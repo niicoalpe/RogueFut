@@ -1,0 +1,221 @@
+import React, { useState } from 'react';
+import {
+  Check,
+  Copy,
+  RotateCcw,
+  ShieldAlert,
+  ShieldCheck,
+  Trophy,
+  X,
+} from 'lucide-react';
+import { computeDailyCompositeScore } from '../core/daily';
+import { DailyChallengeMeta, VerificationResult } from '../core/types';
+
+interface DailyVerificationModalProps {
+  isOpen: boolean;
+  verification: VerificationResult | null;
+  dailyMeta: DailyChallengeMeta | null;
+  onStartNormalMode: () => void;
+  onClose: () => void;
+}
+
+export const DailyVerificationModal: React.FC<DailyVerificationModalProps> =
+  React.memo(({ isOpen, verification, dailyMeta, onStartNormalMode, onClose }) => {
+    const [copied, setCopied] = useState(false);
+
+    if (!isOpen || !verification) return null;
+
+    const { resumenVerificado } = verification;
+    const compositeScore = computeDailyCompositeScore({
+      matchesWon: resumenVerificado.partidosGanados,
+      divisionsCleared: resumenVerificado.divisionesSuperadas,
+      totalPeligro: resumenVerificado.peligroAcumulado,
+    });
+
+    const handleCopyHash = () => {
+      try {
+        if (navigator?.clipboard?.writeText) {
+          void navigator.clipboard.writeText(verification.hashCriptografico);
+          setCopied(true);
+          window.setTimeout(() => setCopied(false), 1800);
+        }
+      } catch {
+        // Clipboard unavailable in restricted iframe
+      }
+    };
+
+    return (
+      <div
+        onClick={onClose}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="daily-verify-title"
+        className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-3 sm:p-5"
+      >
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className={`gpu-layer w-full max-w-xl rounded-3xl border-4 bg-[#071912] text-slate-100 overflow-hidden shadow-[0_18px_40px_rgba(0,0,0,0.85)] animate-elastic-drop ${
+            verification.valida ? 'border-[#34d399]' : 'border-[#ef4444]'
+          }`}
+        >
+          {/* Cabecera Verificación */}
+          <header
+            className={`px-5 py-4 border-b-2 flex items-center justify-between gap-3 ${
+              verification.valida
+                ? 'bg-gradient-to-r from-[#064e3b] via-[#065f46] to-[#064e3b] border-[#34d399]/60'
+                : 'bg-gradient-to-r from-[#7f1d1d] via-[#991b1b] to-[#7f1d1d] border-[#ef4444]/60'
+            }`}
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div
+                className={`w-11 h-11 rounded-xl flex items-center justify-center border-2 border-white shrink-0 ${
+                  verification.valida
+                    ? 'bg-[#34d399] text-slate-950'
+                    : 'bg-[#ef4444] text-white'
+                }`}
+              >
+                {verification.valida ? (
+                  <ShieldCheck className="w-6 h-6" aria-hidden="true" />
+                ) : (
+                  <ShieldAlert className="w-6 h-6" aria-hidden="true" />
+                )}
+              </div>
+              <div className="min-w-0">
+                <div className="text-[11px] font-mono-tabular font-black uppercase tracking-wider text-[#ffd700]">
+                  Auditoría Determinista Mulberry32 · {verification.semilla}
+                </div>
+                <h2
+                  id="daily-verify-title"
+                  className="font-display text-2xl sm:text-3xl font-black text-white leading-tight"
+                >
+                  {verification.valida
+                    ? 'Partida Verificada con Éxito ✅'
+                    : 'Partida Marcada como Inválida ⚠️'}
+                </h2>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Cerrar verificación"
+              className="p-1.5 rounded-lg text-slate-200 hover:text-white hover:bg-white/15 cursor-pointer shrink-0"
+            >
+              <X className="w-5 h-5" aria-hidden="true" />
+            </button>
+          </header>
+
+          <div className="p-5 sm:p-6 space-y-4">
+            {verification.valida ? (
+              <div className="rounded-xl bg-emerald-500/15 border border-[#34d399]/50 px-4 py-3 text-xs sm:text-sm font-semibold text-emerald-100">
+                Partida Verificada con Éxito ✅ (Hash criptográfico generado). Se han re-simulado{' '}
+                <strong className="text-white">{verification.decisionesValidadas}</strong>{' '}
+                decisiones del jugador sin discrepancias (v{verification.versionContenido}).
+              </div>
+            ) : (
+              <div className="rounded-xl bg-rose-500/20 border border-[#ef4444]/60 px-4 py-3 text-xs sm:text-sm font-semibold text-rose-100">
+                Motivo: {verification.motivoInvalidez ?? 'Discrepancia en el replay.'}
+              </div>
+            )}
+
+            {dailyMeta && (
+              <div className="rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="font-bold text-[#ffd700]">
+                  Modificador: {dailyMeta.modifierTitle}
+                </span>
+                <span className="text-slate-300">{dailyMeta.modifierDescription}</span>
+              </div>
+            )}
+
+            {/* Puntuación Oficial para Clasificación */}
+            <div className="rounded-2xl border-2 border-[#ffd700]/65 bg-black/45 p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-mono-tabular font-black uppercase tracking-wider text-[#ffd700]">
+                  <Trophy className="w-4 h-4" aria-hidden="true" />
+                  Puntuación Oficial de Clasificación
+                </span>
+                <span className="font-display text-3xl font-black text-[#ffd700] tabular-nums">
+                  {compositeScore} PTS
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div className="p-2.5 rounded-xl bg-slate-950/90 border border-white/10">
+                  <div className="text-[10px] text-slate-400">Partidos Ganados</div>
+                  <div className="font-display text-2xl font-bold text-[#34d399] tabular-nums">
+                    {resumenVerificado.partidosGanados}
+                  </div>
+                </div>
+                <div className="p-2.5 rounded-xl bg-slate-950/90 border border-white/10">
+                  <div className="text-[10px] text-slate-400">Divisiones</div>
+                  <div className="font-display text-2xl font-bold text-[#ffd700] tabular-nums">
+                    {resumenVerificado.divisionesSuperadas}
+                  </div>
+                </div>
+                <div className="p-2.5 rounded-xl bg-slate-950/90 border border-white/10">
+                  <div className="text-[10px] text-slate-400">Peligro (Desempate)</div>
+                  <div className="font-display text-2xl font-bold text-[#00f0ff] tabular-nums">
+                    {Math.round(resumenVerificado.peligroAcumulado)}
+                  </div>
+                </div>
+                <div className="p-2.5 rounded-xl bg-slate-950/90 border border-white/10">
+                  <div className="text-[10px] text-slate-400">Goles Marcados</div>
+                  <div className="font-display text-2xl font-bold text-white tabular-nums">
+                    {resumenVerificado.golesTotales}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Hash Criptográfico SHA-256 */}
+            <div className="rounded-xl bg-slate-950 border border-white/20 p-3 space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-mono-tabular font-bold uppercase tracking-wider text-slate-400">
+                  Certificado SHA-256 Anti-Trampas
+                </span>
+                <button
+                  type="button"
+                  onClick={handleCopyHash}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-mono-tabular font-bold text-[#00f0ff] cursor-pointer"
+                >
+                  {copied ? (
+                    <>
+                      <Check className="w-3 h-3 text-[#34d399]" aria-hidden="true" />
+                      <span>¡Copiado!</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3 h-3" aria-hidden="true" />
+                      <span>Copiar Hash</span>
+                    </>
+                  )}
+                </button>
+              </div>
+              <div className="font-mono-tabular text-[11px] text-[#00f0ff] break-all select-all">
+                {verification.hashCriptografico}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <button
+                type="button"
+                onClick={onClose}
+                className="arcade-btn-slate px-4 py-2.5 text-xs font-bold rounded-xl cursor-pointer"
+              >
+                Cerrar
+              </button>
+              <button
+                type="button"
+                onClick={onStartNormalMode}
+                className="arcade-btn-gold inline-flex items-center gap-2 px-5 py-2.5 text-xs sm:text-sm font-black rounded-xl cursor-pointer"
+              >
+                <RotateCcw className="w-4 h-4" aria-hidden="true" />
+                Jugar Modo Normal
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  });
+DailyVerificationModal.displayName = 'DailyVerificationModal';

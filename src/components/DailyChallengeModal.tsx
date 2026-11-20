@@ -1,0 +1,226 @@
+import React from 'react';
+import {
+  Calendar,
+  Flame,
+  Heart,
+  Lock,
+  Play,
+  ShieldCheck,
+  Sparkles,
+  Trophy,
+  X,
+} from 'lucide-react';
+import { computeDailyCompositeScore } from '../core/daily';
+import { DailyAttemptRecord, DailyChallengeMeta } from '../core/types';
+
+interface DailyChallengeModalProps {
+  isOpen: boolean;
+  dailyMeta: DailyChallengeMeta;
+  lockoutRecord: DailyAttemptRecord | null;
+  isCurrentlyInDaily: boolean;
+  onStartDaily: () => void;
+  onClose: () => void;
+}
+
+export const DailyChallengeModal: React.FC<DailyChallengeModalProps> = React.memo(
+  ({
+    isOpen,
+    dailyMeta,
+    lockoutRecord,
+    isCurrentlyInDaily,
+    onStartDaily,
+    onClose,
+  }) => {
+    if (!isOpen) return null;
+
+    const locked = Boolean(lockoutRecord);
+    const lockedScore = lockoutRecord
+      ? computeDailyCompositeScore({
+          matchesWon: lockoutRecord.partidosGanados,
+          divisionsCleared: lockoutRecord.divisionesSuperadas,
+          totalPeligro: lockoutRecord.peligroAcumulado,
+        })
+      : 0;
+
+    return (
+      <div
+        onClick={onClose}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="daily-challenge-title"
+        className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-3 sm:p-5"
+      >
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="gpu-layer w-full max-w-xl rounded-3xl border-4 border-[#ffd700] bg-[#081d13] text-slate-100 overflow-hidden shadow-[0_18px_40px_rgba(0,0,0,0.85)] animate-goal-banner"
+        >
+          {/* Cabecera */}
+          <header className="px-5 py-4 bg-gradient-to-r from-[#1e1b4b] via-[#312e81] to-[#1e1b4b] border-b-2 border-[#ffd700]/60 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-11 h-11 rounded-xl bg-gradient-to-b from-[#fde047] to-[#eab308] text-slate-950 flex items-center justify-center border-2 border-white shrink-0">
+                <Calendar className="w-6 h-6" aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-[11px] font-mono-tabular font-black uppercase tracking-wider text-[#00f0ff]">
+                  Semilla Global UTC · {dailyMeta.dailySeed}
+                </div>
+                <h2
+                  id="daily-challenge-title"
+                  className="font-display text-2xl sm:text-3xl font-black text-white leading-none mt-0.5"
+                >
+                  RETO DIARIO OFICIAL
+                </h2>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Cerrar Reto Diario"
+              className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/15 cursor-pointer shrink-0"
+            >
+              <X className="w-5 h-5" aria-hidden="true" />
+            </button>
+          </header>
+
+          <div className="p-5 sm:p-6 space-y-4">
+            {/* Modificador Global del Día */}
+            <div className="rounded-2xl border-2 border-[#ffd700]/75 bg-gradient-to-r from-[#422006]/85 via-[#291704]/90 to-[#422006]/85 p-4 space-y-1.5">
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-mono-tabular font-black uppercase tracking-wider text-[#ffd700]">
+                <Flame className="w-4 h-4 text-[#fb923c]" aria-hidden="true" />
+                <span>Modificador Global de Hoy</span>
+              </div>
+              <div className="font-display text-2xl font-extrabold text-white leading-tight">
+                {dailyMeta.modifierTitle}
+              </div>
+              <p className="text-sm text-amber-100/95 leading-snug">
+                {dailyMeta.modifierDescription}
+              </p>
+            </div>
+
+            {/* Reglas Oficiales del Reto */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="rounded-xl bg-black/45 border border-rose-400/45 p-3.5 flex items-start gap-2.5">
+                <Heart
+                  className="w-5 h-5 text-[#ef4444] fill-[#ef4444] shrink-0 mt-0.5"
+                  aria-hidden="true"
+                />
+                <div>
+                  <div className="text-xs font-extrabold uppercase tracking-wide text-rose-200">
+                    Regla Hardcore: 1 Vida
+                  </div>
+                  <p className="text-xs text-slate-300 mt-0.5 leading-snug">
+                    Exactamente 1 corazón. La primera derrota cierra tu intento oficial del día.
+                  </p>
+                </div>
+              </div>
+
+              <div className="rounded-xl bg-black/45 border border-[#00f0ff]/45 p-3.5 flex items-start gap-2.5">
+                <Trophy
+                  className="w-5 h-5 text-[#ffd700] shrink-0 mt-0.5"
+                  aria-hidden="true"
+                />
+                <div>
+                  <div className="text-xs font-extrabold uppercase tracking-wide text-[#00f0ff]">
+                    Métrica de Ranking
+                  </div>
+                  <p className="text-xs text-slate-300 mt-0.5 leading-snug">
+                    Partidos ganados y divisiones superadas. Desempate por Peligro acumulado.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-xl bg-emerald-950/55 border border-emerald-400/35 px-3.5 py-2.5 flex items-center gap-2 text-xs text-emerald-100">
+              <Sparkles className="w-4 h-4 text-[#34d399] shrink-0" aria-hidden="true" />
+              <span>
+                Mismo once inicial, monedas y rivales para todos los jugadores del mundo hoy ({dailyMeta.dateKey} UTC).
+              </span>
+            </div>
+
+            {/* Estado Bloqueado (Ya completado hoy) vs Disponible */}
+            {locked && lockoutRecord ? (
+              <div className="rounded-2xl border-2 border-slate-500/70 bg-slate-950/90 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="inline-flex items-center gap-2 text-xs font-mono-tabular font-black uppercase tracking-wider text-[#ffd700]">
+                    <Lock className="w-4 h-4" aria-hidden="true" />
+                    <span>Intento Diario Completado ({lockoutRecord.dateKey})</span>
+                  </div>
+                  {lockoutRecord.verified ? (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/20 border border-[#34d399] text-[#34d399] text-[10px] font-mono-tabular font-black">
+                      <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                      VERIFICADA
+                    </span>
+                  ) : (
+                    <span className="px-2 py-0.5 rounded bg-rose-500/20 border border-rose-400 text-rose-200 text-[10px] font-mono-tabular font-black">
+                      INVÁLIDA
+                    </span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div className="p-2 rounded-lg bg-black/50 border border-white/10">
+                    <div className="text-[10px] text-slate-400">Victorias / Div.</div>
+                    <div className="font-display text-xl font-bold text-[#34d399] tabular-nums">
+                      {lockoutRecord.partidosGanados}V · {lockoutRecord.divisionesSuperadas}D
+                    </div>
+                  </div>
+                  <div className="p-2 rounded-lg bg-black/50 border border-white/10">
+                    <div className="text-[10px] text-slate-400">Peligro Total</div>
+                    <div className="font-display text-xl font-bold text-[#00f0ff] tabular-nums">
+                      {Math.round(lockoutRecord.peligroAcumulado)}
+                    </div>
+                  </div>
+                  <div className="p-2 rounded-lg bg-black/50 border border-white/10">
+                    <div className="text-[10px] text-slate-400">Puntos</div>
+                    <div className="font-display text-xl font-bold text-[#ffd700] tabular-nums">
+                      {lockedScore}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="text-[11px] font-mono-tabular text-slate-300 bg-black/50 rounded-lg px-2.5 py-2 border border-white/10 truncate">
+                  Hash SHA-256: <strong className="text-[#00f0ff]">{lockoutRecord.hashCriptografico}</strong>
+                </div>
+
+                <p className="text-xs text-slate-300">
+                  Solo se permite 1 intento oficial al día. Vuelve mañana (00:00 UTC) para un nuevo Reto Diario.
+                </p>
+              </div>
+            ) : isCurrentlyInDaily ? (
+              <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="arcade-btn-emerald inline-flex items-center gap-2 px-5 py-3 text-sm font-black rounded-xl cursor-pointer"
+                >
+                  <Play className="w-4 h-4 fill-current" aria-hidden="true" />
+                  Continuar Reto Diario en Curso
+                </button>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="arcade-btn-slate px-4 py-3 text-xs font-bold rounded-xl cursor-pointer"
+                >
+                  Volver
+                </button>
+                <button
+                  type="button"
+                  onClick={onStartDaily}
+                  className="arcade-btn-gold animate-cta-pulse inline-flex items-center gap-2 px-6 py-3 text-sm sm:text-base font-black rounded-xl cursor-pointer"
+                >
+                  <Calendar className="w-4 h-4" aria-hidden="true" />
+                  INICIAR RETO DIARIO (1 INTENTO)
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+);
+DailyChallengeModal.displayName = 'DailyChallengeModal';

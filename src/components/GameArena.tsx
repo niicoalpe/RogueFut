@@ -1,0 +1,1901 @@
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  ArrowRight,
+  ClipboardList,
+  Droplets,
+  Flame,
+  HeartPulse,
+  RotateCcw,
+  Sparkles,
+  Syringe,
+  Target,
+  Trophy,
+  Users,
+  Zap,
+} from 'lucide-react';
+import {
+  calculateChance,
+  evaluatePokerCombos,
+  evaluateTacticalSequence,
+  findFalso9CardId,
+  FORMATIONS,
+  getMaxCardsAllowedForAttack,
+  getMinCardsRequiredForAttack,
+} from '../core';
+import {
+  ChanceRecord,
+  PendingChance,
+  PlayerCard,
+  RunState,
+} from '../core/types';
+import {
+  playCardStepFx,
+  playCardTapFx,
+  playComboFlashFx,
+  playDuelOutcomeFx,
+  playPerkShiftFx,
+  playRevulsivoFx,
+  playShopCoinFx,
+  playShotKickFx,
+} from '../utils/audio';
+import {
+  EDITION_META,
+  PitchCollectibleCard,
+  POSITION_BANNER,
+} from './CollectibleCard';
+import { ComboPlaybookModal } from './ComboPlaybookModal';
+import { OpponentGoal } from './OpponentGoal';
+import { PegadaIcon } from './PegadaIcon';
+import { PerksMedalRack } from './PerksMedalRack';
+import { ShotImpactOverlay } from './ShotImpactOverlay';
+
+interface GameArenaProps {
+  run: RunState;
+  soundEnabled: boolean;
+  onToggleCard: (cardId: string) => void;
+  onInsertCardAt: (cardId: string, insertIndex?: number) => void;
+  onSwapSelectedCards: (fromIndex: number, toIndex: number) => void;
+  onRemoveSelectedCard: (cardId: string) => void;
+  onClearSelection: () => void;
+  onReorderPerks: (fromIndex: number, toIndex: number) => void;
+  onSellPerk?: (slotIndex: number) => void;
+  onActivateInyeccion: (targetCardIds?: string[]) => void;
+  onActivateSuero: (targetCardId?: string) => void;
+  onEmergencyLastBreath: () => void;
+  onSelectRevulsivo: (slotIndex: number | null) => void;
+  onExecuteDuel: () => ChanceRecord | null;
+  onAdvanceAfterShot: () => void;
+  onGoalCoinsBurst?: () => void;
+}
+
+type ShotPhase = 'idle' | 'cards' | 'combo' | 'perks' | 'impact';
+
+interface DragHoverTarget {
+  zone: 'play' | 'hand';
+  slotIndex?: number;
+}
+
+interface DragPending {
+  source: 'hand' | 'play';
+  card: PlayerCard;
+  fromIndex?: number;
+  startX: number;
+  startY: number;
+  pointerId: number;
+  pointerType: string;
+  engaged: boolean;
+  holdTimer?: number;
+}
+
+interface DragSession {
+  source: 'hand' | 'play';
+  card: PlayerCard;
+  fromIndex?: number;
+  pointerType: string;
+  hoverTarget: DragHoverTarget | null;
+}
+
+const FAN_LAYOUT: Record<number, { rotate: number; y: number }[]> = {
+  1: [{ rotate: 0, y: 0 }],
+  2: [
+    { rotate: -3.5, y: 2 },
+    { rotate: 3.5, y: 2 },
+  ],
+  3: [
+    { rotate: -4.5, y: 6 },
+    { rotate: 0, y: -4 },
+    { rotate: 4.5, y: 6 },
+  ],
+  4: [
+    { rotate: -5.5, y: 10 },
+    { rotate: -1.8, y: -2 },
+    { rotate: 1.8, y: -2 },
+    { rotate: 5.5, y: 10 },
+  ],
+  5: [
+    { rotate: -6.5, y: 14 },
+    { rotate: -3.2, y: 3 },
+    { rotate: 0, y: -4 },
+    { rotate: 3.2, y: 3 },
+    { rotate: 6.5, y: 14 },
+  ],
+  6: [
+    { rotate: -7, y: 16 },
+    { rotate: -4.2, y: 6 },
+    { rotate: -1.4, y: -2 },
+    { rotate: 1.4, y: -2 },
+    { rotate: 4.2, y: 6 },
+    { rotate: 7, y: 16 },
+  ],
+};
+
+function isSameHoverTarget(
+  a: DragHoverTarget | null,
+  b: DragHoverTarget | null
+): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return a.zone === b.zone && a.slotIndex === b.slotIndex;
+}
+
+export const GameArena: React.FC<GameArenaProps> = ({
+  run,
+  soundEnabled,
+  onToggleCard,
+  onInsertCardAt,
+  onSwapSelectedCards,
+  onRemoveSelectedCard,
+  onClearSelection,
+  onReorderPerks,
+  onSellPerk,
+  onActivateInyeccion,
+  onActivateSuero,
+  onEmergencyLastBreath,
+  onSelectRevulsivo,
+  onExecuteDuel,
+  onAdvanceAfterShot,
+  onGoalCoinsBurst,
+}) => {
+  const { matchState, opponent, perks, maxPerkSlots } = run;
+  const [shotPhase, setShotPhase] = useState<ShotPhase>('idle');
+  const [highlightedCardIdx, setHighlightedCardIdx] = useState<number>(-1);
+  const [highlightedPerkIdx, setHighlightedPerkIdx] = useState<number>(-1);
+  const [shotSnapshot, setShotSnapshot] = useState<PendingChance | null>(null);
+  const [impactRecord, setImpactRecord] = useState<ChanceRecord | null>(null);
+  const [paloFreeze, setPaloFreeze] = useState(false);
+  const [revulsivosOpen, setRevulsivosOpen] = useState(false);
+  const [revivingKind, setRevivingKind] = useState<'inyeccion' | 'suero' | null>(null);
+  const [revivePicks, setRevivePicks] = useState<string[]>([]);
+  const [playbookOpen, setPlaybookOpen] = useState(false);
+  const [dragSession, setDragSession] = useState<DragSession | null>(null);
+
+  const timersRef = useRef<number[]>([]);
+  const playZoneRef = useRef<HTMLDivElement | null>(null);
+  const handTrayRef = useRef<HTMLDivElement | null>(null);
+  const playSlotRefs = useRef<Record<number, HTMLElement | null>>({});
+  const dragPendingRef = useRef<DragPending | null>(null);
+  const dragGhostRef = useRef<HTMLDivElement | null>(null);
+  const dragPosRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const suppressClickRef = useRef(false);
+
+  const applyGhostTransform = (x: number, y: number, pointerType: string) => {
+    const el = dragGhostRef.current;
+    if (!el) return;
+    const offsetY = pointerType === 'touch' ? y - 32 : y;
+    el.style.transform = `translate3d(${x}px, ${offsetY}px, 0) translate3d(-50%, -50%, 0) scale(1.09) rotate(-2deg)`;
+  };
+
+  useLayoutEffect(() => {
+    if (dragSession) {
+      applyGhostTransform(
+        dragPosRef.current.x,
+        dragPosRef.current.y,
+        dragSession.pointerType
+      );
+    }
+  }, [dragSession]);
+
+  const triggerHaptic = (ms = 14) => {
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        navigator.vibrate(ms);
+      }
+    } catch {
+      // Ignore if vibration API is blocked
+    }
+  };
+
+  const clearTimers = () => {
+    for (const id of timersRef.current) {
+      window.clearTimeout(id);
+    }
+    timersRef.current = [];
+  };
+
+  useEffect(() => {
+    return () => clearTimers();
+  }, []);
+
+  useEffect(() => {
+    clearTimers();
+    setShotPhase('idle');
+    setHighlightedCardIdx(-1);
+    setHighlightedPerkIdx(-1);
+    setShotSnapshot(null);
+    setImpactRecord(null);
+    setPaloFreeze(false);
+    setRevulsivosOpen(false);
+    setRevivingKind(null);
+    setRevivePicks([]);
+    setPlaybookOpen(false);
+    setDragSession(null);
+    dragPendingRef.current = null;
+  }, [matchState.config.seed]);
+
+  const activePerks = perks.slice(0, maxPerkSlots);
+  const isHomeGame =
+    matchState.config.isHomeGame ?? opponent.isHomeGame ?? true;
+
+  const selectedIds = matchState.selectedCardIds ?? [];
+  const selectedIdSet = new Set(selectedIds);
+  const exhaustedIds = matchState.exhaustedCardIds ?? [];
+  const exhaustedSet = new Set(exhaustedIds);
+  const shotChainIdSet =
+    shotPhase !== 'idle' && shotSnapshot
+      ? new Set(shotSnapshot.chain.map((c) => c.id))
+      : null;
+  const displayedExhaustedSet = shotChainIdSet
+    ? new Set(exhaustedIds.filter((id) => !shotChainIdSet.has(id)))
+    : exhaustedSet;
+  const availableCount = matchState.squad.length - displayedExhaustedSet.size;
+  const minRequired = getMinCardsRequiredForAttack(matchState);
+  const maxSelectable = getMaxCardsAllowedForAttack(matchState);
+
+  const cardMap = new Map(matchState.squad.map((c) => [c.id, c]));
+  const liveSelectedCards: PlayerCard[] = selectedIds
+    .map((id) => cardMap.get(id))
+    .filter((c): c is PlayerCard => Boolean(c));
+
+  const activeSnapshot = shotSnapshot ?? matchState.pendingChance;
+  const displayCards: PlayerCard[] =
+    shotPhase !== 'idle' && activeSnapshot
+      ? activeSnapshot.chain
+      : liveSelectedCards;
+
+  const fanMap = FAN_LAYOUT[displayCards.length] ?? FAN_LAYOUT[4];
+  const activeCalc =
+    impactRecord?.calculation ?? activeSnapshot?.calculation ?? null;
+
+  const liveChanceNumber =
+    matchState.history.length + 1;
+
+  const livePreviewCalc =
+    activeCalc ??
+    (displayCards.length > 0
+      ? calculateChance({
+          chain: displayCards,
+          formation: matchState.config.formation,
+          formationChainBonusApplied: false,
+          perks: activePerks,
+          revulsivo: null,
+          barraRivalBase: matchState.barraRivalBase,
+          isExtraTime: matchState.status === 'EXTRA_TIME',
+          bossModifier: opponent.bossModifier ?? 'NONE',
+          enablePokerCombos: true,
+          enableTacticalOrder: true,
+          isHomeGame,
+          chanceNumber: liveChanceNumber,
+          infiniteSeason: run.infiniteSeason,
+        })
+      : null);
+
+  const liveFalso9Id =
+    livePreviewCalc?.falso9CardId ?? findFalso9CardId(displayCards, activePerks);
+  const tacticalSeq =
+    livePreviewCalc?.tacticalSequence ??
+    evaluateTacticalSequence(displayCards, {
+      falso9CardId: liveFalso9Id,
+      bossModifier: opponent.bossModifier ?? 'NONE',
+    });
+  const liveCombos =
+    livePreviewCalc?.pokerCombos ??
+    evaluatePokerCombos(displayCards, { falso9CardId: liveFalso9Id });
+
+  const activeFichas = livePreviewCalc ? livePreviewCalc.finalFichas : 0;
+  const activeMult = livePreviewCalc ? livePreviewCalc.finalMult : 1;
+  const activePeligro = livePreviewCalc ? livePreviewCalc.peligro : 0;
+
+  const canShoot =
+    shotPhase === 'idle' &&
+    minRequired > 0 &&
+    liveSelectedCards.length >= minRequired &&
+    liveSelectedCards.length <= maxSelectable &&
+    matchState.pendingChance !== null;
+
+  const hasInyeccionPerk = activePerks.some(
+    (p) => p.specialEffect === 'INYECCION_REVIVE_2'
+  );
+  const canUseInyeccion =
+    shotPhase === 'idle' &&
+    hasInyeccionPerk &&
+    !matchState.inyeccionUsedThisMatch &&
+    exhaustedSet.size > 0;
+
+  const hasSueroPerk = activePerks.some(
+    (p) => p.specialEffect === 'SUERO_REVIVE_1'
+  );
+  const canUseSuero =
+    shotPhase === 'idle' &&
+    hasSueroPerk &&
+    !matchState.sueroUsedThisMatch &&
+    exhaustedSet.size > 0;
+
+  const availableRevulsivos = matchState.revulsivos.filter((r) => !r.used).length;
+  const armedRevulsivo =
+    matchState.pendingChance?.revulsivoSlotIndex !== null &&
+    matchState.pendingChance?.revulsivoSlotIndex !== undefined
+      ? matchState.revulsivos[matchState.pendingChance.revulsivoSlotIndex]
+      : null;
+
+  const finishImpactCycle = useCallback(() => {
+    clearTimers();
+    setShotPhase('idle');
+    setHighlightedCardIdx(-1);
+    setHighlightedPerkIdx(-1);
+    setShotSnapshot(null);
+    setImpactRecord(null);
+    setPaloFreeze(false);
+    setRevulsivosOpen(false);
+    onAdvanceAfterShot();
+  }, [onAdvanceAfterShot]);
+
+  const handleClosePlaybook = useCallback(() => {
+    setPlaybookOpen(false);
+  }, []);
+
+  useEffect(() => {
+    if (shotPhase !== 'impact' || !impactRecord || paloFreeze) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        finishImpactCycle();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [shotPhase, impactRecord, paloFreeze, finishImpactCycle]);
+
+  const handleToggleInyeccionMode = useCallback(() => {
+    if (!canUseInyeccion) return;
+    if (exhaustedSet.size <= 2) {
+      playRevulsivoFx(soundEnabled);
+      onActivateInyeccion(exhaustedIds);
+      setRevivingKind(null);
+      setRevivePicks([]);
+      return;
+    }
+    setRevivePicks([]);
+    setRevivingKind((prev) => (prev === 'inyeccion' ? null : 'inyeccion'));
+  }, [canUseInyeccion, exhaustedIds, exhaustedSet.size, onActivateInyeccion, soundEnabled]);
+
+  const handleToggleSueroMode = useCallback(() => {
+    if (!canUseSuero) return;
+    if (exhaustedSet.size === 1) {
+      playRevulsivoFx(soundEnabled);
+      onActivateSuero(exhaustedIds[0]);
+      setRevivingKind(null);
+      setRevivePicks([]);
+      return;
+    }
+    setRevivePicks([]);
+    setRevivingKind((prev) => (prev === 'suero' ? null : 'suero'));
+  }, [canUseSuero, exhaustedIds, exhaustedSet.size, onActivateSuero, soundEnabled]);
+
+  const computeDragHoverTarget = (
+    clientX: number,
+    clientY: number,
+    pending: DragPending
+  ): DragHoverTarget | null => {
+    const playEl = playZoneRef.current;
+    if (playEl) {
+      const pr = playEl.getBoundingClientRect();
+      const insidePlay =
+        clientX >= pr.left - 16 &&
+        clientX <= pr.right + 16 &&
+        clientY >= pr.top - 28 &&
+        clientY <= pr.bottom + 24;
+
+      if (insidePlay) {
+        // Check direct slot hit first
+        const maxChecks = 6;
+        for (let i = 0; i < maxChecks; i++) {
+          const slotEl = playSlotRefs.current[i];
+          if (!slotEl) continue;
+          const sr = slotEl.getBoundingClientRect();
+          if (
+            clientX >= sr.left - 8 &&
+            clientX <= sr.right + 8 &&
+            clientY >= sr.top - 8 &&
+            clientY <= sr.bottom + 8
+          ) {
+            return { zone: 'play', slotIndex: i };
+          }
+        }
+        return {
+          zone: 'play',
+          slotIndex:
+            pending.source === 'hand'
+              ? liveSelectedCards.length
+              : pending.fromIndex,
+        };
+      }
+    }
+
+    if (pending.source === 'play') {
+      return { zone: 'hand' };
+    }
+
+    return null;
+  };
+
+  const dragCallbacksRef = useRef({
+    computeDragHoverTarget,
+    onInsertCardAt,
+    onSwapSelectedCards,
+    onRemoveSelectedCard,
+    soundEnabled,
+  });
+  dragCallbacksRef.current = {
+    computeDragHoverTarget,
+    onInsertCardAt,
+    onSwapSelectedCards,
+    onRemoveSelectedCard,
+    soundEnabled,
+  };
+
+  useEffect(() => {
+    const handlePointerMove = (e: PointerEvent) => {
+      const pending = dragPendingRef.current;
+      if (!pending || pending.pointerId !== e.pointerId) return;
+
+      const dx = e.clientX - pending.startX;
+      const dy = e.clientY - pending.startY;
+      const dist = Math.hypot(dx, dy);
+
+      if (!pending.engaged) {
+        if (pending.source === 'hand' && pending.pointerType === 'touch') {
+          if (Math.abs(dx) > 10 && Math.abs(dx) >= Math.abs(dy)) {
+            if (pending.holdTimer) window.clearTimeout(pending.holdTimer);
+            dragPendingRef.current = null;
+            return;
+          }
+          if (dy < -12 && Math.abs(dy) > Math.abs(dx) * 1.15) {
+            if (pending.holdTimer) window.clearTimeout(pending.holdTimer);
+            pending.engaged = true;
+            suppressClickRef.current = true;
+            triggerHaptic(14);
+          } else {
+            return;
+          }
+        } else {
+          if (dist < 8) return;
+          if (pending.holdTimer) window.clearTimeout(pending.holdTimer);
+          pending.engaged = true;
+          suppressClickRef.current = true;
+          if (pending.pointerType === 'touch') triggerHaptic(14);
+        }
+      }
+
+      // Direct GPU transform mutation — zero React re-renders per pointer pixel
+      dragPosRef.current = { x: e.clientX, y: e.clientY };
+      applyGhostTransform(e.clientX, e.clientY, pending.pointerType);
+
+      const hoverTarget = dragCallbacksRef.current.computeDragHoverTarget(
+        e.clientX,
+        e.clientY,
+        pending
+      );
+
+      setDragSession((prev) => {
+        if (
+          prev &&
+          prev.card.id === pending.card.id &&
+          isSameHoverTarget(prev.hoverTarget, hoverTarget)
+        ) {
+          return prev;
+        }
+        return {
+          source: pending.source,
+          card: pending.card,
+          fromIndex: pending.fromIndex,
+          pointerType: pending.pointerType,
+          hoverTarget,
+        };
+      });
+    };
+
+    const handleTouchMove = (e: TouchEvent) => {
+      if (dragPendingRef.current?.engaged) {
+        e.preventDefault();
+      }
+    };
+
+    const handlePointerEnd = (e: PointerEvent) => {
+      const pending = dragPendingRef.current;
+      if (!pending || pending.pointerId !== e.pointerId) return;
+      if (pending.holdTimer) window.clearTimeout(pending.holdTimer);
+
+      if (pending.engaged) {
+        const hoverTarget = dragCallbacksRef.current.computeDragHoverTarget(
+          e.clientX,
+          e.clientY,
+          pending
+        );
+        const {
+          onInsertCardAt: insertFn,
+          onSwapSelectedCards: swapFn,
+          onRemoveSelectedCard: removeFn,
+          soundEnabled: sfx,
+        } = dragCallbacksRef.current;
+
+        if (pending.source === 'hand' && hoverTarget?.zone === 'play') {
+          insertFn(pending.card.id, hoverTarget.slotIndex);
+          playCardTapFx(true, sfx);
+          if (pending.pointerType === 'touch') triggerHaptic(10);
+        } else if (pending.source === 'play') {
+          if (
+            hoverTarget?.zone === 'play' &&
+            hoverTarget.slotIndex !== undefined &&
+            pending.fromIndex !== undefined &&
+            hoverTarget.slotIndex !== pending.fromIndex
+          ) {
+            swapFn(pending.fromIndex, hoverTarget.slotIndex);
+            playPerkShiftFx(sfx);
+            if (pending.pointerType === 'touch') triggerHaptic(10);
+          } else if (hoverTarget?.zone === 'hand') {
+            removeFn(pending.card.id);
+            playCardTapFx(false, sfx);
+          }
+        }
+
+        window.setTimeout(() => {
+          suppressClickRef.current = false;
+        }, 60);
+      }
+
+      dragPendingRef.current = null;
+      setDragSession(null);
+    };
+
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', handlePointerEnd);
+    window.addEventListener('pointercancel', handlePointerEnd);
+    window.addEventListener('touchmove', handleTouchMove, { passive: false });
+
+    return () => {
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerEnd);
+      window.removeEventListener('pointercancel', handlePointerEnd);
+      window.removeEventListener('touchmove', handleTouchMove);
+    };
+  }, []);
+
+  const handleStartCardPointerDrag = (
+    e: React.PointerEvent,
+    source: 'hand' | 'play',
+    card: PlayerCard,
+    fromIndex?: number
+  ) => {
+    if (shotPhase !== 'idle' || revivingKind !== null) return;
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    if (source === 'hand') {
+      if (exhaustedSet.has(card.id)) return;
+      const limitForCard = getMaxCardsAllowedForAttack(matchState, card.id);
+      if (selectedIdSet.has(card.id) || selectedIds.length >= limitForCard) return;
+    }
+
+    const pending: DragPending = {
+      source,
+      card,
+      fromIndex,
+      startX: e.clientX,
+      startY: e.clientY,
+      pointerId: e.pointerId,
+      pointerType: e.pointerType,
+      engaged: false,
+    };
+
+    if (source === 'hand' && e.pointerType === 'touch') {
+      pending.holdTimer = window.setTimeout(() => {
+        const cur = dragPendingRef.current;
+        if (!cur || cur.pointerId !== e.pointerId || cur.engaged) return;
+        cur.engaged = true;
+        suppressClickRef.current = true;
+        triggerHaptic(16);
+        dragPosRef.current = { x: cur.startX, y: cur.startY };
+        setDragSession({
+          source: cur.source,
+          card: cur.card,
+          fromIndex: cur.fromIndex,
+          pointerType: cur.pointerType,
+          hoverTarget: dragCallbacksRef.current.computeDragHoverTarget(
+            cur.startX,
+            cur.startY,
+            cur
+          ),
+        });
+      }, 165);
+    }
+
+    dragPendingRef.current = pending;
+  };
+
+  const handleCardTap = (card: PlayerCard) => {
+    if (suppressClickRef.current) {
+      suppressClickRef.current = false;
+      return;
+    }
+    if (shotPhase !== 'idle') return;
+
+    if (revivingKind !== null) {
+      if (!exhaustedSet.has(card.id)) return;
+      if (revivingKind === 'suero') {
+        playRevulsivoFx(soundEnabled);
+        onActivateSuero(card.id);
+        setRevivingKind(null);
+        setRevivePicks([]);
+        return;
+      }
+
+      const alreadyPicked = revivePicks.includes(card.id);
+      const nextPicks = alreadyPicked
+        ? revivePicks.filter((id) => id !== card.id)
+        : [...revivePicks, card.id];
+      playCardTapFx(!alreadyPicked, soundEnabled);
+
+      const targetCount = Math.min(2, exhaustedSet.size);
+      if (nextPicks.length >= targetCount) {
+        playRevulsivoFx(soundEnabled);
+        onActivateInyeccion(nextPicks);
+        setRevivingKind(null);
+        setRevivePicks([]);
+      } else {
+        setRevivePicks(nextPicks);
+      }
+      return;
+    }
+
+    if (exhaustedSet.has(card.id)) return;
+
+    const currentlySelected = selectedIdSet.has(card.id);
+    const limitForCard = getMaxCardsAllowedForAttack(matchState, card.id);
+    if (!currentlySelected && selectedIds.length >= limitForCard) return;
+
+    playCardTapFx(!currentlySelected, soundEnabled);
+    onToggleCard(card.id);
+  };
+
+  const handleReorderPerks = useCallback(
+    (fromIdx: number, toIdx: number) => {
+      if (shotPhase !== 'idle') return;
+      playPerkShiftFx(soundEnabled);
+      onReorderPerks(fromIdx, toIdx);
+    },
+    [onReorderPerks, shotPhase, soundEnabled]
+  );
+
+  const handleShoot = () => {
+    if (!canShoot || !matchState.pendingChance) return;
+
+    clearTimers();
+    setRevulsivosOpen(false);
+    setRevivingKind(null);
+    setRevivePicks([]);
+    const snapshot = matchState.pendingChance;
+    setShotSnapshot(snapshot);
+    setImpactRecord(null);
+    setShotPhase('cards');
+
+    const totalCards = snapshot.chain.length;
+    const hasCombos = (snapshot.calculation.pokerCombos?.length ?? 0) > 0;
+    const activePerksCount = activePerks.length;
+
+    const cardStepMs = 175;
+    const comboDurationMs = hasCombos ? 350 : 0;
+    const perkStepMs = 190;
+
+    let cursorMs = 0;
+
+    // 1. Selected cards ignite in order
+    for (let i = 0; i < totalCards; i++) {
+      const delay = cursorMs;
+      const t = window.setTimeout(() => {
+        setShotPhase('cards');
+        setHighlightedCardIdx(i);
+        playCardStepFx(i, soundEnabled);
+      }, delay);
+      timersRef.current.push(t);
+      cursorMs += cardStepMs;
+    }
+
+    // 2. Combo badge flashes
+    if (hasCombos) {
+      const comboDelay = cursorMs + 40;
+      const comboTimer = window.setTimeout(() => {
+        setHighlightedCardIdx(-1);
+        setShotPhase('combo');
+        playComboFlashFx(soundEnabled);
+      }, comboDelay);
+      timersRef.current.push(comboTimer);
+      cursorMs = comboDelay + comboDurationMs;
+    } else {
+      cursorMs += 75;
+    }
+
+    // 3. Perks multiply sequentially left-to-right with ascending sounds
+    for (let p = 0; p < activePerksCount; p++) {
+      const pDelay = cursorMs;
+      const perkTimer = window.setTimeout(() => {
+        setHighlightedCardIdx(-1);
+        setShotPhase('perks');
+        setHighlightedPerkIdx(p);
+        playCardStepFx(totalCards + p, soundEnabled);
+      }, pDelay);
+      timersRef.current.push(perkTimer);
+      cursorMs += perkStepMs;
+    }
+
+    // 4. Total Peligro slams into the rival Defense Bar!
+    const impactDelay = cursorMs + 140;
+    const impactTimer = window.setTimeout(() => {
+      setHighlightedCardIdx(-1);
+      setHighlightedPerkIdx(-1);
+      playShotKickFx(soundEnabled);
+      const record = onExecuteDuel();
+      if (record) {
+        setImpactRecord(record);
+        setShotPhase('impact');
+
+        if (record.duel.outcome === 'PALO') {
+          // Pausa dramática de impacto (0.3s freeze-frame) antes de sacudir y mostrar ¡AL PALO!
+          setPaloFreeze(true);
+          playDuelOutcomeFx('PALO', soundEnabled);
+          const unfreezeTimer = window.setTimeout(() => {
+            setPaloFreeze(false);
+          }, 300);
+          timersRef.current.push(unfreezeTimer);
+        } else {
+          setPaloFreeze(false);
+          playDuelOutcomeFx(record.duel.outcome, soundEnabled);
+          if (record.duel.outcome === 'GOL') {
+            onGoalCoinsBurst?.();
+          }
+          if ((record.instantCoinsEarned ?? 0) > 0) {
+            playShopCoinFx(soundEnabled);
+          }
+        }
+      } else {
+        finishImpactCycle();
+      }
+    }, impactDelay);
+
+    timersRef.current.push(impactTimer);
+  };
+
+  const handleToggleRevulsivoSlot = (slotIdx: number) => {
+    if (shotPhase !== 'idle' || !matchState.pendingChance) return;
+    const isCurrentlySelected =
+      matchState.pendingChance.revulsivoSlotIndex === slotIdx;
+    onSelectRevulsivo(isCurrentlySelected ? null : slotIdx);
+    if (!isCurrentlySelected) {
+      playRevulsivoFx(soundEnabled);
+      setRevulsivosOpen(false);
+    }
+  };
+
+  const isGolImpact =
+    shotPhase === 'impact' && impactRecord?.duel.outcome === 'GOL';
+  const isPaloShudder =
+    shotPhase === 'impact' &&
+    impactRecord?.duel.outcome === 'PALO' &&
+    !paloFreeze;
+  const isParadaShudder =
+    shotPhase === 'impact' && impactRecord?.duel.outcome === 'PARADA';
+
+  const arenaShakeClass = isGolImpact
+    ? 'animate-goal-shake-violent'
+    : isPaloShudder || isParadaShudder
+    ? 'animate-camera-shudder'
+    : '';
+
+  const goalStage =
+    shotPhase === 'impact'
+      ? 'impact'
+      : shotPhase === 'idle'
+      ? 'idle'
+      : 'buildup';
+
+  const currentChanceDisplay =
+    shotPhase !== 'idle' && shotSnapshot
+      ? shotSnapshot.chanceNumber
+      : Math.min(
+          matchState.history.length + 1,
+          matchState.status === 'EXTRA_TIME' ? 5 : matchState.chancesRegularTotal
+        );
+
+  const isClimaxAttack = currentChanceDisplay >= matchState.chancesRegularTotal;
+
+  return (
+    <div className={`gpu-layer relative space-y-4 ${arenaShakeClass}`}>
+      {/* Destello Blanco -> Esmeralda a Pantalla Completa en ¡¡GOLAZO!! (Compositor opacity-only) */}
+      {isGolImpact && (
+        <>
+          <div
+            aria-hidden="true"
+            className="gpu-layer pointer-events-none fixed inset-0 z-40 bg-gradient-to-b from-white/85 via-emerald-300/60 to-emerald-500/35 animate-goal-flash"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none fixed inset-0 z-30 bg-[radial-gradient(circle_at_50%_35%,rgba(52,211,153,0.3),rgba(255,215,0,0.14)_45%,transparent_72%)]"
+          />
+        </>
+      )}
+
+      {/* Sutil atmósfera de lluvia/barro en el campo contra el Jefe Barro F.C. */}
+      {opponent.bossModifier === 'BARRO_FISICO_60' && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-0 overflow-hidden rounded-3xl opacity-55"
+        >
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_40%_at_50%_88%,rgba(92,58,28,0.28),transparent_70%)]" />
+        </div>
+      )}
+
+      {/* 1. PERKS RACK REORDENABLE + INSPECTOR/VENTA */}
+      <PerksMedalRack
+        perks={perks}
+        maxSlots={maxPerkSlots}
+        activePerkIndex={highlightedPerkIdx}
+        pulseActive={shotPhase === 'perks'}
+        locked={shotPhase !== 'idle'}
+        isHomeGame={isHomeGame}
+        inyeccionUsed={Boolean(matchState.inyeccionUsedThisMatch)}
+        sueroUsed={Boolean(matchState.sueroUsedThisMatch)}
+        exhaustedCount={exhaustedSet.size}
+        revivingKind={revivingKind}
+        bossModifier={opponent.bossModifier}
+        onTriggerInyeccion={handleToggleInyeccionMode}
+        onTriggerSuero={handleToggleSueroMode}
+        onReorderPerks={handleReorderPerks}
+        onSellPerk={onSellPerk}
+      />
+
+      {/* 2. PORTERÍA RIVAL Y BARRA DE DEFENSA */}
+      <OpponentGoal
+        opponent={opponent}
+        barraRivalBase={matchState.barraRivalBase}
+        kickoffBarraOriginal={matchState.kickoffBarraOriginal}
+        maletinApplied={Boolean(matchState.maletinApplied)}
+        adjustedDefensePreview={livePreviewCalc?.adjustedBarraRival ?? null}
+        effectiveBarPreview={
+          impactRecord ? impactRecord.duel.barraEfectiva : null
+        }
+        shotPeligro={impactRecord ? impactRecord.duel.peligro : activePeligro}
+        shotStage={goalStage}
+        outcome={impactRecord?.duel.outcome ?? null}
+        currentChanceNumber={currentChanceDisplay}
+        isExtraTime={matchState.status === 'EXTRA_TIME'}
+      />
+
+      {/* 3. COMBO BADGE + ZONA DE JUGADA (2 A 5/6 CROMOS) */}
+      <section
+        aria-label="Zona de Jugada Activa"
+        className="relative rounded-3xl border-2 border-white/20 bg-black/30 px-3 sm:px-6 pt-3.5 sm:pt-4 pb-4 sm:pb-6"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 mb-2.5">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <span className="font-display text-xl sm:text-2xl font-bold text-white tracking-wide">
+              {matchState.status === 'EXTRA_TIME'
+                ? '¡PRÓRROGA · GOL DE ORO!'
+                : isClimaxAttack && currentChanceDisplay === 4
+                ? 'Ataque Final · Ocasión 4 de 4'
+                : `Zona de Jugada · Ocasión ${currentChanceDisplay} de ${matchState.chancesRegularTotal}`}
+            </span>
+            <span className="text-[11px] sm:text-xs font-mono-tabular text-emerald-200/90">
+              ({liveSelectedCards.length}/{Math.min(maxSelectable, Math.max(liveSelectedCards.length, availableCount))} · mín. {minRequired})
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 text-xs text-emerald-200/85">
+            {liveSelectedCards.length > 0 && shotPhase === 'idle' && (
+              <button
+                type="button"
+                onClick={() => {
+                  playCardTapFx(false, soundEnabled);
+                  onClearSelection();
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 font-semibold cursor-pointer"
+              >
+                <RotateCcw className="w-3 h-3" aria-hidden="true" />
+                Limpiar
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setPlaybookOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-950/90 hover:bg-emerald-900 border border-[#ffd700]/75 hover:border-[#ffd700] text-[#ffd700] font-bold transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#ffd700] whitespace-nowrap"
+            >
+              <ClipboardList className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Pizarra de Combos</span>
+            </button>
+          </div>
+        </div>
+
+        {/* FORMACIÓN TÁCTICA ACTIVA SOBRE EL CÉSPED */}
+        {(() => {
+          const activeFormationBonusLabel = livePreviewCalc
+            ? livePreviewCalc.formationChipsBonus > 0
+              ? `+${livePreviewCalc.formationChipsBonus} PEGADA`
+              : livePreviewCalc.formationMultBonus > 0
+              ? `+${livePreviewCalc.formationMultBonus.toFixed(2)} Mult`
+              : null
+            : null;
+          return (
+            <div
+              className={`mb-3 px-3 py-1.5 rounded-xl border text-xs flex flex-wrap items-center justify-between gap-2 ${
+                activeFormationBonusLabel
+                  ? 'bg-emerald-950/75 border-[#34d399]/60 text-emerald-100'
+                  : 'bg-black/35 border-white/10 text-slate-300'
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                <span className="px-2 py-0.5 rounded bg-slate-900 border border-[#00f0ff]/45 font-mono-tabular text-[11px] font-extrabold text-[#00f0ff]">
+                  {matchState.config.formation}
+                </span>
+                <span className="font-semibold text-white">
+                  {FORMATIONS[matchState.config.formation].label.replace(`${matchState.config.formation} `, '')}
+                </span>
+                <span className="hidden sm:inline text-slate-400">·</span>
+                <span className="text-emerald-200/85">
+                  {FORMATIONS[matchState.config.formation].summary}
+                </span>
+              </div>
+              {activeFormationBonusLabel && (
+                <span className="font-mono-tabular text-[11px] font-extrabold text-[#34d399]">
+                  ACTIVO: {activeFormationBonusLabel}
+                </span>
+              )}
+            </div>
+          );
+        })()}
+
+        {/* BADGE ÚNICO DE SINERGIA NEÓN SOBRE LOS CROMOS */}
+        {liveCombos.length > 0 && (
+          <div className="mb-3.5 flex justify-center">
+            {(() => {
+              const totalComboPegada = liveCombos.reduce(
+                (acc, c) => acc + c.chipsBonus,
+                0
+              );
+              const totalComboMult = liveCombos.reduce(
+                (acc, c) => acc * c.multFactor,
+                1
+              );
+              const comboNames = liveCombos.map((c) => c.name).join(' + ');
+              const bonusParts: string[] = [];
+              if (totalComboPegada > 0) bonusParts.push(`+${totalComboPegada} PEGADA`);
+              if (totalComboMult > 1) {
+                bonusParts.push(
+                  `x${totalComboMult.toFixed(2).replace(/(\.\d)0$/, '$1')} Mult`
+                );
+              }
+              const combinedLabel = bonusParts.join(' · ');
+
+              return (
+                <div
+                  className={`gpu-layer inline-flex flex-wrap items-center justify-center gap-2.5 px-5 py-2 rounded-2xl border-2 font-display text-lg sm:text-xl font-bold tracking-wide transition-transform duration-200 animate-goal-banner ${
+                    shotPhase === 'combo'
+                      ? 'scale-110 bg-gradient-to-r from-[#fde047] via-[#facc15] to-[#f59e0b] text-slate-950 border-white'
+                      : 'bg-gradient-to-r from-[#042f38] via-emerald-950 to-[#042f38] text-[#00f0ff] border-[#00f0ff]'
+                  }`}
+                >
+                  <Trophy
+                    className={`w-5 h-5 shrink-0 ${
+                      shotPhase === 'combo' ? 'text-slate-950' : 'text-[#ffd700]'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span
+                    className={
+                      shotPhase === 'combo' ? 'text-slate-950' : 'text-white'
+                    }
+                  >
+                    {comboNames}
+                  </span>
+                  {combinedLabel && (
+                    <span
+                      className={`font-mono-tabular text-xs font-extrabold px-2.5 py-0.5 rounded-lg ${
+                        shotPhase === 'combo'
+                          ? 'bg-slate-950/20 text-slate-950'
+                          : 'bg-[#00f0ff]/15 text-[#00f0ff] border border-[#00f0ff]/40'
+                      }`}
+                    >
+                      {combinedLabel}
+                    </span>
+                  )}
+                </div>
+              );
+            })()}
+          </div>
+        )}
+
+        {/* SECUENCIA TÁCTICA EN VIVO: [1º Salida: DEF] -> [2º Pase: MED] -> [3º Remate: DEL] */}
+        {displayCards.length > 0 && (
+          <div className="mb-3.5 rounded-2xl border border-white/15 bg-black/40 px-3.5 py-2 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
+            {tacticalSeq.cardRoles.map((node, idx) => {
+              const posBanner = POSITION_BANNER[node.position];
+              const isNodeLit =
+                shotPhase === 'cards' && highlightedCardIdx === idx;
+              const wasNodeLit =
+                shotPhase === 'cards' && highlightedCardIdx > idx;
+              const arrowLit =
+                shotPhase === 'cards' && highlightedCardIdx >= idx;
+
+              return (
+                <React.Fragment key={`${node.cardId}-seq-${idx}`}>
+                  {idx > 0 && (
+                    <div className="flex flex-col items-center px-0.5">
+                      {node.paredWithPrevious && (
+                        <span className="text-[9px] font-mono-tabular font-extrabold text-[#00f0ff] bg-[#042f38] border border-[#00f0ff]/60 px-1.5 py-0.5 rounded mb-0.5 whitespace-nowrap">
+                          Pared +30 PEGADA
+                        </span>
+                      )}
+                      <ArrowRight
+                        aria-hidden="true"
+                        className={`w-4 h-4 sm:w-5 sm:h-5 transition-transform duration-150 ${
+                          node.paredWithPrevious
+                            ? 'text-[#00f0ff]'
+                            : arrowLit
+                            ? 'text-[#ffd700] scale-110'
+                            : 'text-[#ffd700]/75'
+                        }`}
+                      />
+                    </div>
+                  )}
+
+                  <div
+                    className={`gpu-layer inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border font-mono-tabular text-[11px] sm:text-xs font-bold transition-transform duration-150 ${
+                      isNodeLit
+                        ? 'bg-[#ffd700] text-slate-950 border-white scale-105'
+                        : wasNodeLit
+                        ? 'bg-emerald-900/80 text-white border-[#34d399]'
+                        : node.bonusActive
+                        ? 'bg-emerald-950/90 text-white border-[#34d399]/70'
+                        : 'bg-slate-900/85 text-slate-200 border-white/20'
+                    }`}
+                  >
+                    <span
+                      className={`px-1.5 py-0.5 rounded text-[10px] font-extrabold ${posBanner.bg} ${posBanner.text}`}
+                    >
+                      {node.roleLabel}
+                    </span>
+                    {node.bonusLabel && (
+                      <span
+                        className={
+                          isNodeLit
+                            ? 'text-slate-950 font-black'
+                            : node.bonusActive
+                            ? 'text-[#00f0ff]'
+                            : 'text-amber-300/85'
+                        }
+                      >
+                        {node.bonusLabel}
+                      </span>
+                    )}
+                  </div>
+                </React.Fragment>
+              );
+            })}
+          </div>
+        )}
+
+        {/* CARTAS SELECCIONADAS EN ZONA DE JUGADA (2 A 5 CROMOS) */}
+        <div
+          ref={playZoneRef}
+          className={`min-h-[156px] sm:min-h-[210px] rounded-2xl border-2 px-2.5 sm:px-3 py-3 sm:py-4 flex items-center justify-center transition-colors duration-150 ${
+            dragSession?.hoverTarget?.zone === 'play'
+              ? 'border-[#00f0ff] bg-emerald-900/55 ring-2 ring-[#00f0ff]/60'
+              : dragSession?.source === 'hand'
+              ? 'border-[#ffd700]/70 bg-emerald-950/45'
+              : 'border-white/12 bg-emerald-950/35'
+          }`}
+        >
+          {availableCount === 0 && displayCards.length === 0 ? (
+            <div className="max-w-lg w-full rounded-2xl border-2 border-amber-400/60 bg-black/55 p-6 text-center space-y-3">
+              <HeartPulse
+                className="w-9 h-9 text-[#34d399] mx-auto"
+                aria-hidden="true"
+              />
+              <h3 className="font-display text-2xl font-bold text-white">
+                ¡Toda la plantilla está agotada!
+              </h3>
+              <p className="text-xs text-emerald-100/85">
+                {canUseInyeccion
+                  ? 'Activa tu Inyección Milagrosa para revivir hasta 2 jugadores agotados y completar el ataque.'
+                  : canUseSuero
+                  ? 'Activa tu Suero Fisiológico para recuperar a 1 jugador agotado.'
+                  : 'Reagrupa de emergencia a 2 jugadores cansados para lanzar este último ataque.'}
+              </p>
+              {canUseInyeccion ? (
+                <button
+                  type="button"
+                  onClick={handleToggleInyeccionMode}
+                  className="arcade-btn-emerald inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold cursor-pointer"
+                >
+                  <Syringe className="w-4 h-4" aria-hidden="true" />
+                  Usar Inyección Milagrosa (Revivir 2)
+                </button>
+              ) : canUseSuero ? (
+                <button
+                  type="button"
+                  onClick={handleToggleSueroMode}
+                  className="arcade-btn-emerald inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold cursor-pointer"
+                >
+                  <Droplets className="w-4 h-4" aria-hidden="true" />
+                  Usar Suero Fisiológico (Revivir 1)
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    playRevulsivoFx(soundEnabled);
+                    onEmergencyLastBreath();
+                  }}
+                  className="arcade-btn-gold inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold cursor-pointer"
+                >
+                  <HeartPulse className="w-4 h-4" aria-hidden="true" />
+                  Último Aliento (Recuperar 2 Jugadores)
+                </button>
+              )}
+            </div>
+          ) : displayCards.length === 0 ? (
+            <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3 text-center py-2 sm:py-3">
+              {Array.from({
+                length: Math.min(
+                  matchState.config.formation === '5-3-2' ? 6 : 5,
+                  Math.max(1, availableCount)
+                ),
+              }).map((_, i) => {
+                const isRequiredSlot = i < minRequired;
+                const isFiveThreeTwoExtra = i === 5;
+                const isDropSlotLit =
+                  dragSession?.source === 'hand' &&
+                  dragSession.hoverTarget?.zone === 'play' &&
+                  (dragSession.hoverTarget.slotIndex === i ||
+                    (i === 0 && dragSession.hoverTarget.slotIndex === 0));
+                return (
+                  <div
+                    key={i}
+                    ref={(el) => {
+                      playSlotRefs.current[i] = el;
+                    }}
+                    className={`gpu-layer w-[104px] sm:w-[140px] h-[132px] sm:h-[168px] rounded-2xl border-2 border-dashed flex flex-col items-center justify-center p-2 sm:p-3 transition-transform duration-150 ${
+                      isDropSlotLit
+                        ? 'border-[#00f0ff] bg-[#00f0ff]/15 scale-105 text-white'
+                        : isRequiredSlot
+                        ? 'border-[#ffd700]/50 bg-black/30 text-emerald-100/85'
+                        : isFiveThreeTwoExtra
+                        ? 'border-[#00f0ff]/45 bg-sky-950/20 text-sky-200/80'
+                        : 'border-white/20 bg-black/15 text-emerald-100/50'
+                    }`}
+                  >
+                    <Sparkles
+                      className={`w-4 h-4 sm:w-5 sm:h-5 mb-1.5 sm:mb-2 ${
+                        isDropSlotLit || isFiveThreeTwoExtra
+                          ? 'text-[#00f0ff]'
+                          : isRequiredSlot
+                          ? 'text-[#ffd700]/80'
+                          : 'text-white/30'
+                      }`}
+                      aria-hidden="true"
+                    />
+                    <span
+                      className={`font-display text-sm sm:text-base font-bold ${
+                        isRequiredSlot ? 'text-white/95' : 'text-white/60'
+                      }`}
+                    >
+                      {isDropSlotLit
+                        ? 'Soltar Aquí'
+                        : isFiveThreeTwoExtra
+                        ? '6º Muro DEF'
+                        : i === 0
+                        ? '1º Salida'
+                        : i === 1 && minRequired >= 2
+                        ? '2º Remate'
+                        : `${i + 1}º Opcional`}
+                    </span>
+                    <span className="text-[10px] sm:text-[11px] mt-1 leading-snug">
+                      {isFiveThreeTwoExtra
+                        ? 'Requiere 1 DEF'
+                        : i === 0
+                        ? 'DEF/POR (+25)'
+                        : i === 1 && minRequired >= 2
+                        ? 'DEL (+50%)'
+                        : matchState.config.formation === '5-3-2'
+                        ? 'Hasta 6 c/DEF'
+                        : 'Hasta 5'}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:flex lg:items-center lg:justify-center gap-2 w-full">
+              {displayCards.map((card, idx) => {
+                const contrib = livePreviewCalc?.cardContributions[idx];
+                const seqRole = tacticalSeq.cardRoles[idx];
+                const isLit = shotPhase === 'cards' && highlightedCardIdx === idx;
+                const wasLit = shotPhase === 'cards' && highlightedCardIdx > idx;
+                const connectorLit =
+                  shotPhase === 'cards' && highlightedCardIdx >= idx;
+                const fan = fanMap[idx] ?? { rotate: 0, y: 0 };
+                const totalCardChips = contrib
+                  ? contrib.baseCalidad +
+                    contrib.finisherBonusChips +
+                    contrib.editionChips
+                  : card.attributes.calidad;
+                const isStrikerFinisher =
+                  Boolean(seqRole) &&
+                  seqRole.role === 'REMATE' &&
+                  seqRole.effectivePosition === 'DEL';
+                const isFalso9 = liveFalso9Id === card.id;
+                const isBeingDragged =
+                  dragSession?.source === 'play' && dragSession.card.id === card.id;
+                const isSwapTarget =
+                  dragSession?.hoverTarget?.zone === 'play' &&
+                  dragSession.hoverTarget.slotIndex === idx &&
+                  !(dragSession.source === 'play' && dragSession.fromIndex === idx);
+
+                return (
+                  <React.Fragment key={`${card.id}-play-${idx}`}>
+                    {idx > 0 && (
+                      <div
+                        aria-hidden="true"
+                        className="hidden lg:flex flex-col items-center justify-center px-0.5 shrink-0"
+                      >
+                        {seqRole?.paredWithPrevious && (
+                          <span className="mb-1 px-1.5 py-0.5 rounded bg-[#042f38] border border-[#00f0ff] text-[9px] font-mono-tabular font-extrabold text-[#00f0ff] whitespace-nowrap">
+                            PARED +30 PEGADA
+                          </span>
+                        )}
+                        <div
+                          className={`gpu-layer w-7 h-7 rounded-full flex items-center justify-center border transition-transform duration-150 ${
+                            seqRole?.paredWithPrevious
+                              ? 'bg-[#042f38] border-[#00f0ff] text-[#00f0ff]'
+                              : connectorLit
+                              ? 'bg-[#ffd700] border-white text-slate-950 scale-110'
+                              : 'bg-black/55 border-[#ffd700]/60 text-[#ffd700]'
+                          }`}
+                        >
+                          <ArrowRight className="w-4 h-4" />
+                        </div>
+                      </div>
+                    )}
+
+                    <button
+                      ref={(el) => {
+                        playSlotRefs.current[idx] = el;
+                      }}
+                      type="button"
+                      disabled={shotPhase !== 'idle'}
+                      onPointerDown={(e) =>
+                        handleStartCardPointerDrag(e, 'play', card, idx)
+                      }
+                      onClick={() => handleCardTap(card)}
+                      title={
+                        shotPhase === 'idle'
+                          ? `Toca para retirar o arrastra para intercambiar a ${card.name}`
+                          : undefined
+                      }
+                      className={`gpu-layer relative text-left w-full lg:w-[184px] select-none touch-none transition-[transform,opacity] duration-200 ease-out cursor-grab active:cursor-grabbing disabled:cursor-default ${
+                        isBeingDragged
+                          ? 'opacity-35 scale-95'
+                          : isSwapTarget
+                          ? 'z-20 scale-[1.04]'
+                          : isLit
+                          ? 'z-20 -translate-y-6 scale-105'
+                          : wasLit
+                          ? 'z-10 -translate-y-2'
+                          : 'hover:-translate-y-2'
+                      }`}
+                      style={{
+                        transform:
+                          isLit || shotPhase === 'impact' || isBeingDragged || isSwapTarget
+                            ? undefined
+                            : `translate3d(0, ${fan.y}px, 0) rotate(${fan.rotate}deg)`,
+                      }}
+                    >
+                      {isSwapTarget && (
+                        <div className="pointer-events-none absolute -top-3 left-1/2 -translate-x-1/2 z-30 whitespace-nowrap px-2.5 py-0.5 rounded-full bg-[#00f0ff] text-slate-950 text-[10px] font-mono-tabular font-black">
+                          {dragSession?.source === 'play' ? '⇄ INTERCAMBIAR' : '⬇ INSERTAR AQUÍ'}
+                        </div>
+                      )}
+
+                      {(isLit ||
+                        (shotPhase === 'impact' &&
+                          !contrib?.blockedByBossModifier)) && (
+                        <div className="gpu-layer pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 z-30 whitespace-nowrap px-2.5 py-1 rounded-lg bg-slate-950 border border-[#ffd700] text-xs font-mono-tabular font-extrabold text-[#00f0ff] animate-goal-banner">
+                          {contrib?.blockedByBossModifier
+                            ? 'BLOQUEADO'
+                            : `+${Math.round(totalCardChips)} PEGADA${
+                                contrib && contrib.editionMultFactor > 1
+                                  ? ` · x${contrib.editionMultFactor}`
+                                  : ''
+                              }`}
+                        </div>
+                      )}
+
+                      <div
+                        className={`h-full rounded-2xl ${
+                          isSwapTarget
+                            ? 'ring-4 ring-[#00f0ff]'
+                            : isLit
+                            ? 'ring-4 ring-[#ffd700]'
+                            : isFalso9
+                            ? 'ring-2 ring-rose-400'
+                            : seqRole?.bonusActive
+                            ? 'ring-2 ring-[#34d399]'
+                            : 'ring-2 ring-[#ffd700]/75'
+                        }`}
+                      >
+                        <PitchCollectibleCard
+                          card={card}
+                          orderNumber={idx + 1}
+                          isFinisher={isStrikerFinisher}
+                          finisherBadgeText="REM +50%"
+                          isFalso9={isFalso9}
+                          finisherBonusChips={contrib?.finisherBonusChips ?? 0}
+                          blockedByBossModifier={
+                            opponent.bossModifier === 'BARRO_FISICO_60' &&
+                            card.attributes.fisico < 60
+                          }
+                        />
+                      </div>
+                    </button>
+                  </React.Fragment>
+                );
+              })}
+
+              {shotPhase === 'idle' &&
+                displayCards.length < Math.min(maxSelectable, availableCount) && (
+                  <div
+                    ref={(el) => {
+                      playSlotRefs.current[displayCards.length] = el;
+                    }}
+                    className={`gpu-layer w-full lg:w-[152px] min-h-[140px] sm:min-h-[180px] rounded-2xl border-2 border-dashed flex flex-col items-center justify-center p-3 text-center transition-transform duration-150 ${
+                      dragSession?.source === 'hand' &&
+                      dragSession.hoverTarget?.zone === 'play' &&
+                      dragSession.hoverTarget.slotIndex === displayCards.length
+                        ? 'border-[#00f0ff] bg-[#00f0ff]/15 scale-[1.03] text-white'
+                        : displayCards.length < minRequired
+                        ? 'border-[#ffd700]/55 bg-black/30 text-amber-100'
+                        : 'border-white/25 bg-black/15 text-emerald-100/75'
+                    }`}
+                  >
+                    <span
+                      className={`font-display text-lg font-bold ${
+                        displayCards.length < minRequired
+                          ? 'text-[#ffd700]'
+                          : 'text-white/90'
+                      }`}
+                    >
+                      {dragSession?.source === 'hand'
+                        ? '⬇ Soltar Aquí'
+                        : displayCards.length < minRequired
+                        ? `+${minRequired - displayCards.length} Cromo Mínimo`
+                        : `+${displayCards.length + 1}º Opcional`}
+                    </span>
+                    <span className="text-xs mt-1 text-emerald-100/75">
+                      {displayCards.length < minRequired
+                        ? `Toca o arrastra hasta ${Math.min(maxSelectable, availableCount) - displayCards.length} más.`
+                        : `Arrastra aquí o intercambia el orden entre huecos.`}
+                    </span>
+                  </div>
+                )}
+            </div>
+          )}
+        </div>
+
+        {/* MARCADOR DE POTENCIA ([PEGADA] × [MULT] = [PELIGRO]) */}
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-[#042f38] border-2 border-[#00f0ff]">
+            <PegadaIcon className="w-5 h-5 sm:w-6 sm:h-6 text-[#00f0ff] shrink-0" />
+            <div className="flex items-baseline gap-1.5">
+              <span className="font-display text-xl sm:text-3xl font-extrabold tabular-nums text-[#00f0ff] leading-none">
+                {activeFichas.toFixed(activeFichas % 1 === 0 ? 0 : 1)}
+              </span>
+              <span className="font-display text-xs sm:text-base font-extrabold uppercase tracking-wider text-[#00f0ff]/90 leading-none">
+                PEGADA
+              </span>
+            </div>
+          </div>
+
+          <span className="font-display text-xl sm:text-2xl font-bold text-white">×</span>
+
+          <div className="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-[#3b0a0a] border-2 border-[#ff3838]">
+            <Flame className="w-4 h-4 sm:w-5 sm:h-5 text-[#ff3838] shrink-0" aria-hidden="true" />
+            <div className="flex items-baseline gap-1.5">
+              <span className="font-display text-xl sm:text-3xl font-extrabold tabular-nums text-[#ff6b6b] leading-none">
+                {activeMult.toFixed(2)}
+              </span>
+              <span className="font-display text-xs sm:text-base font-extrabold uppercase tracking-wider text-rose-200/90 leading-none">
+                MULT
+              </span>
+            </div>
+          </div>
+
+          <span className="font-display text-xl sm:text-2xl font-bold text-white">=</span>
+
+          <div className="flex items-center gap-1.5 sm:gap-2 px-4 sm:px-5 py-1.5 sm:py-2 rounded-xl bg-gradient-to-b from-[#422006] to-[#1e1003] border-2 border-[#ffd700]">
+            <Trophy className="w-4 h-4 sm:w-5 sm:h-5 text-[#ffd700] shrink-0" aria-hidden="true" />
+            <div className="flex items-baseline gap-1.5">
+              <span className="font-display text-xl sm:text-3xl font-extrabold tabular-nums text-[#ffd700] leading-none">
+                {Math.round(activePeligro)}
+              </span>
+              <span className="font-display text-xs sm:text-base font-extrabold uppercase tracking-wider text-amber-200/95 leading-none">
+                PELIGRO
+              </span>
+              {livePreviewCalc?.softCapApplied && (
+                <span className="ml-1 px-1.5 py-0.5 rounded bg-[#00f0ff]/20 border border-[#00f0ff]/60 font-mono-tabular text-[10px] font-bold text-[#00f0ff]">
+                  SOFT-CAP
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* BANDEJA DE REVULSIVOS */}
+        {revulsivosOpen && shotPhase === 'idle' && (
+          <div className="mt-4 p-3.5 sm:p-4 rounded-2xl bg-black/75 border-2 border-[#ffd700]/45">
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <span className="font-display text-lg sm:text-xl font-bold text-[#ffd700]">
+                Banquillo de Revulsivos (1 uso por carta)
+              </span>
+              <button
+                type="button"
+                onClick={() => setRevulsivosOpen(false)}
+                className="text-xs font-semibold text-slate-300 hover:text-white cursor-pointer"
+              >
+                Cerrar
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {matchState.revulsivos.map((rev, idx) => {
+                const isSelected =
+                  matchState.pendingChance?.revulsivoSlotIndex === idx;
+                return (
+                  <button
+                    key={rev.id}
+                    type="button"
+                    disabled={rev.used}
+                    onClick={() => handleToggleRevulsivoSlot(idx)}
+                    className={`p-3.5 rounded-xl border-2 text-left transition-colors cursor-pointer disabled:opacity-35 disabled:pointer-events-none ${
+                      isSelected
+                        ? 'bg-[#ffd700]/20 border-[#ffd700]'
+                        : 'bg-slate-900/90 border-white/15 hover:border-[#00f0ff]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-display text-lg font-bold text-white">
+                        {rev.name}
+                      </span>
+                      <span className="text-[11px] font-mono-tabular font-bold text-[#ffd700]">
+                        {rev.used ? 'AGOTADO' : isSelected ? 'ACTIVO' : 'ACTIVAR'}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-300 mt-1">{rev.description}</p>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* BOTONES DE ACCIÓN EN ESCRITORIO (md+) */}
+        <div className="hidden md:flex mt-5 items-center justify-center gap-4">
+          <button
+            type="button"
+            disabled={!canShoot}
+            onClick={handleShoot}
+            className={`px-8 py-4 rounded-2xl font-display text-3xl font-bold tracking-wide inline-flex items-center justify-center gap-3 cursor-pointer disabled:opacity-45 disabled:pointer-events-none ${
+              canShoot
+                ? 'arcade-btn-emerald ring-2 ring-[#34d399]'
+                : 'arcade-btn-slate'
+            }`}
+          >
+            <Target className="w-7 h-7 shrink-0" aria-hidden="true" />
+            <span>
+              {shotPhase === 'cards'
+                ? 'ENCADENANDO JUGADA...'
+                : shotPhase === 'combo'
+                ? '¡COMBO ACTIVADO!'
+                : shotPhase === 'perks'
+                ? 'MULTIPLICANDO PERKS...'
+                : shotPhase === 'impact'
+                ? '¡DISPARO EJECUTADO!'
+                : liveSelectedCards.length < minRequired
+                ? minRequired < 2
+                  ? 'ELIGE 1 CROMO RESTANTE'
+                  : 'ELIGE 2 A 5 CROMOS PARA DISPARAR'
+                : '¡DISPARAR A PUERTA!'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            disabled={!canShoot || availableRevulsivos === 0}
+            onClick={() => setRevulsivosOpen((o) => !o)}
+            className={`px-6 py-4 rounded-2xl font-display text-xl font-bold tracking-wide inline-flex items-center justify-center gap-2.5 disabled:opacity-45 disabled:pointer-events-none cursor-pointer ${
+              armedRevulsivo
+                ? 'arcade-btn-gold'
+                : 'arcade-btn-slate border-2 border-white/20'
+            }`}
+          >
+            <Zap className="w-5 h-5 text-[#ffd700]" aria-hidden="true" />
+            <span>
+              {armedRevulsivo
+                ? `REVULSIVO: ${armedRevulsivo.name}`
+                : `JUGAR REVULSIVO (${availableRevulsivos})`}
+            </span>
+          </button>
+        </div>
+
+        {/* Overlay Persistente Aislado (React.memo) de Impacto */}
+        {shotPhase === 'impact' && impactRecord && !paloFreeze && (
+          <ShotImpactOverlay
+            impactRecord={impactRecord}
+            scorerCard={
+              shotSnapshot?.chain[shotSnapshot.chain.length - 1] ??
+              impactRecord.chain[impactRecord.chain.length - 1]
+            }
+            golesUsuario={matchState.golesUsuario}
+            onDismiss={finishImpactCycle}
+          />
+        )}
+      </section>
+
+      {/* 5. ZONA DEL PULGAR: PLANTILLA DESLIZABLE EN MÓVIL + DISPARO STICKY */}
+      <section
+        ref={handTrayRef}
+        aria-label="Tu Plantilla Disponible"
+        className={`dugout-shelf border-2 rounded-3xl p-3.5 sm:p-5 transition-colors duration-150 ${
+          dragSession?.source === 'play' && dragSession.hoverTarget?.zone === 'hand'
+            ? 'border-amber-400 ring-2 ring-amber-400/70'
+            : 'border-white/15'
+        }`}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2.5 mb-3">
+          <div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h2 className="font-display text-xl sm:text-2xl font-bold text-white leading-none">
+                Tu Plantilla · Toca o Arrastra Cromos
+              </h2>
+              <span
+                className={`inline-flex items-center gap-1.5 font-mono-tabular text-xs font-extrabold ${
+                  availableCount <= 3 ? 'text-amber-300' : 'text-[#34d399]'
+                }`}
+              >
+                <Users className="w-4 h-4" aria-hidden="true" />
+                {availableCount}/{matchState.squad.length} Disponibles
+              </span>
+            </div>
+            <p className="text-[11px] sm:text-xs text-emerald-200/80 mt-1">
+              {revivingKind === 'inyeccion'
+                ? `Inyección Milagrosa activa: elige hasta ${Math.min(
+                    2,
+                    exhaustedSet.size
+                  )} jugadores agotados para devolverlos al campo (${revivePicks.length}/${Math.min(
+                    2,
+                    exhaustedSet.size
+                  )}).`
+                : revivingKind === 'suero'
+                ? 'Suero Fisiológico activo: elige 1 jugador agotado para recuperarlo.'
+                : `Toca o arrastra hacia arriba para alinear 2 a ${
+                    matchState.config.formation === '5-3-2' ? '6 (c/DEF)' : '5'
+                  } cromos. Arrastra entre huecos para reordenar.`}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {canUseInyeccion && (
+              <button
+                type="button"
+                onClick={handleToggleInyeccionMode}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
+                  revivingKind === 'inyeccion' ? 'arcade-btn-slate' : 'arcade-btn-emerald'
+                }`}
+              >
+                <Syringe className="w-3.5 h-3.5" aria-hidden="true" />
+                {revivingKind === 'inyeccion'
+                  ? 'Cancelar Inyección'
+                  : 'Inyección Milagrosa (Revivir 2)'}
+              </button>
+            )}
+
+            {canUseSuero && (
+              <button
+                type="button"
+                onClick={handleToggleSueroMode}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
+                  revivingKind === 'suero' ? 'arcade-btn-slate' : 'arcade-btn-emerald'
+                }`}
+              >
+                <Droplets className="w-3.5 h-3.5" aria-hidden="true" />
+                {revivingKind === 'suero'
+                  ? 'Cancelar Suero'
+                  : 'Suero Fisiológico (Revivir 1)'}
+              </button>
+            )}
+
+            {displayedExhaustedSet.size > 0 && (
+              <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-300">
+                <Droplets className="w-4 h-4 text-sky-300" aria-hidden="true" />
+                <span>{displayedExhaustedSet.size} agotados</span>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Bandeja táctil horizontal en móvil (< md) y cuadrícula completa en tablet/escritorio (md+) */}
+        <div className="flex flex-nowrap overflow-x-auto snap-x snap-mandatory gap-2.5 pb-2 no-scrollbar md:grid md:grid-cols-4 lg:grid-cols-6 md:overflow-visible md:pb-0">
+          {matchState.squad.map((card) => {
+            const isSelected = selectedIdSet.has(card.id);
+            const isExhausted = displayedExhaustedSet.has(card.id);
+            const isReviveCandidate = revivingKind !== null && isExhausted;
+            const isRevivePicked = revivePicks.includes(card.id);
+            const blockedByBarro =
+              opponent.bossModifier === 'BARRO_FISICO_60' &&
+              card.attributes.fisico < 60;
+            const pos = POSITION_BANNER[card.position];
+            const isMaldito = card.edition === 'MALDITO';
+            const isFoil = card.edition === 'FOIL';
+            const isHolo = card.edition === 'HOLOGRAFICO';
+            const isCanterano = card.edition === 'CANTERANO';
+            const limitForCard = getMaxCardsAllowedForAttack(matchState, card.id);
+            const selectionOrder = selectedIds.indexOf(card.id) + 1;
+            const isHandBeingDragged =
+              dragSession?.source === 'hand' && dragSession.card.id === card.id;
+
+            return (
+              <button
+                key={card.id}
+                type="button"
+                disabled={
+                  shotPhase !== 'idle' ||
+                  (revivingKind !== null
+                    ? !isExhausted
+                    : isExhausted || (!isSelected && selectedIds.length >= limitForCard))
+                }
+                onPointerDown={(e) =>
+                  handleStartCardPointerDrag(e, 'hand', card)
+                }
+                onClick={() => handleCardTap(card)}
+                className={`gpu-layer w-[136px] shrink-0 snap-start md:w-auto relative rounded-xl overflow-hidden text-left select-none transition-[transform,opacity] duration-150 flex flex-col justify-between border-2 ${
+                  isHandBeingDragged
+                    ? 'opacity-35 scale-95 border-[#00f0ff]'
+                    : isRevivePicked
+                    ? 'bg-emerald-900/80 border-[#34d399] ring-2 ring-[#34d399] -translate-y-1 cursor-pointer'
+                    : isReviveCandidate
+                    ? 'bg-slate-800/90 border-[#34d399] hover:-translate-y-1 cursor-pointer'
+                    : isExhausted
+                    ? 'bg-slate-800/80 border-slate-600/60 opacity-45 cursor-not-allowed'
+                    : isSelected
+                    ? 'bg-emerald-950/80 border-[#ffd700] -translate-y-1 cursor-pointer'
+                    : isMaldito
+                    ? 'edition-maldito border-purple-500/80 hover:-translate-y-1 cursor-grab active:cursor-grabbing disabled:opacity-50'
+                    : isHolo
+                    ? 'card-stock border-fuchsia-400 ring-1 ring-[#00f0ff] hover:-translate-y-1 cursor-grab active:cursor-grabbing disabled:opacity-50'
+                    : isFoil
+                    ? 'edition-foil border-[#00f0ff] hover:-translate-y-1 cursor-grab active:cursor-grabbing disabled:opacity-50'
+                    : isCanterano
+                    ? 'card-stock edition-canterano hover:-translate-y-1 cursor-grab active:cursor-grabbing disabled:opacity-50'
+                    : 'card-stock border-white/60 hover:-translate-y-1 cursor-grab active:cursor-grabbing disabled:opacity-50'
+                }`}
+              >
+                {/* Franja de Posición */}
+                <div
+                  className={`${pos.bg} ${pos.text} px-2.5 py-1 flex items-center justify-between border-b ${pos.border}`}
+                >
+                  <span className="font-display text-sm font-bold tracking-wider leading-none">
+                    {pos.label}
+                  </span>
+                  {isReviveCandidate ? (
+                    <span className="inline-flex items-center gap-0.5 font-mono-tabular text-[9px] font-extrabold bg-emerald-950 text-[#34d399] px-1.5 py-0.5 rounded">
+                      <Syringe className="w-2.5 h-2.5" aria-hidden="true" />
+                      {isRevivePicked ? 'ELEGIDO' : 'REVIVIR'}
+                    </span>
+                  ) : isExhausted ? (
+                    <span className="inline-flex items-center gap-0.5 font-mono-tabular text-[9px] font-extrabold bg-slate-950/90 text-sky-200 px-1.5 py-0.5 rounded">
+                      <Droplets className="w-2.5 h-2.5" aria-hidden="true" />
+                      AGOTADO
+                    </span>
+                  ) : isSelected ? (
+                    <span className="font-mono-tabular text-[10px] font-extrabold bg-slate-950 text-[#ffd700] px-1.5 py-0.5 rounded">
+                      {selectionOrder === 1
+                        ? '1º SALIDA'
+                        : selectedIds.length >= 2 &&
+                          selectionOrder === selectedIds.length
+                        ? `${selectionOrder}º REMATE`
+                        : `${selectionOrder}º PASE`}
+                    </span>
+                  ) : (
+                    <span className="font-mono-tabular text-[10px] font-bold opacity-90">
+                      {EDITION_META[card.edition].label.split(' ')[0]}
+                    </span>
+                  )}
+                </div>
+
+                {/* Cuerpo compacto de Carta */}
+                <div className="p-2.5 space-y-1.5">
+                  <div
+                    className={`font-display text-base font-bold leading-tight truncate ${
+                      isExhausted || isSelected
+                        ? 'text-white'
+                        : isMaldito
+                        ? 'text-purple-50'
+                        : 'text-slate-900'
+                    }`}
+                  >
+                    {card.name}
+                  </div>
+
+                  {isExhausted ? (
+                    <div className="text-[10px] font-semibold text-sky-200 leading-tight">
+                      {isReviveCandidate
+                        ? 'Toca para recuperar energía'
+                        : 'Sin energía este partido'}
+                    </div>
+                  ) : (
+                    <div
+                      className={`text-[10px] font-semibold truncate ${
+                        isSelected
+                          ? 'text-emerald-200'
+                          : isMaldito
+                          ? 'text-[#00f0ff]/90'
+                          : 'text-emerald-800'
+                      }`}
+                    >
+                      {[
+                        card.nationalityCode,
+                        card.tags.length > 0 ? card.tags.join(' · ') : 'Plantilla',
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-between pt-1 border-t border-current/15 font-mono-tabular text-[11px]">
+                    <span
+                      className={
+                        blockedByBarro
+                          ? 'line-through text-rose-500 font-bold'
+                          : isExhausted
+                          ? 'text-slate-300'
+                          : isSelected || isMaldito
+                          ? 'text-[#00f0ff] font-extrabold'
+                          : 'text-sky-700 font-extrabold'
+                      }
+                    >
+                      CAL {card.attributes.calidad}
+                    </span>
+                    <span
+                      className={
+                        blockedByBarro
+                          ? 'text-rose-500 font-bold'
+                          : isExhausted || isSelected || isMaldito
+                          ? 'text-slate-300'
+                          : 'text-slate-700'
+                      }
+                    >
+                      FIS {card.attributes.fisico}
+                    </span>
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* ZONA DEL PULGAR STICKY EN MÓVIL (< md): ¡DISPARAR A PUERTA! + REVULSIVO */}
+      <div className="md:hidden sticky bottom-2 z-30 rounded-2xl bg-slate-950/95 border-2 border-white/20 p-2 shadow-[0_6px_16px_rgba(0,0,0,0.65)] flex items-center gap-2">
+        <button
+          type="button"
+          disabled={!canShoot}
+          onClick={handleShoot}
+          className={`flex-1 py-3 px-4 rounded-xl font-display text-xl font-bold tracking-wide inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-45 disabled:pointer-events-none ${
+            canShoot
+              ? 'arcade-btn-emerald ring-2 ring-[#34d399]'
+              : 'arcade-btn-slate'
+          }`}
+        >
+          <Target className="w-5 h-5 shrink-0" aria-hidden="true" />
+          <span className="truncate">
+            {shotPhase === 'cards'
+              ? 'ENCADENANDO...'
+              : shotPhase === 'combo'
+              ? '¡COMBO!'
+              : shotPhase === 'perks'
+              ? 'PERKS...'
+              : shotPhase === 'impact'
+              ? '¡DISPARADO!'
+              : liveSelectedCards.length < minRequired
+              ? minRequired < 2
+                ? 'ELIGE 1 CROMO'
+                : `ELIGE ${minRequired}-5 CROMOS`
+              : '¡DISPARAR A PUERTA!'}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          disabled={!canShoot || availableRevulsivos === 0}
+          onClick={() => setRevulsivosOpen((o) => !o)}
+          aria-label={
+            armedRevulsivo
+              ? `Revulsivo: ${armedRevulsivo.name}`
+              : `Jugar Revulsivo (${availableRevulsivos})`
+          }
+          className={`px-3 py-3 rounded-xl font-display text-sm font-bold inline-flex items-center justify-center gap-1.5 disabled:opacity-45 disabled:pointer-events-none cursor-pointer shrink-0 ${
+            armedRevulsivo
+              ? 'arcade-btn-gold'
+              : 'arcade-btn-slate border border-white/20'
+          }`}
+        >
+          <Zap className="w-4 h-4 text-[#ffd700] shrink-0" aria-hidden="true" />
+          <span>{availableRevulsivos}</span>
+        </button>
+      </div>
+
+      {/* CROMO FLOTANTE GPU-ACELERADO DURANTE DRAG & DROP (0 re-renders por movimiento) */}
+      {dragSession && (
+        <div
+          ref={dragGhostRef}
+          aria-hidden="true"
+          className="gpu-layer pointer-events-none fixed left-0 top-0 z-50 w-[148px] sm:w-[168px]"
+        >
+          <div className="rounded-2xl ring-4 ring-[#ffd700] shadow-[0_14px_28px_rgba(0,0,0,0.75)] overflow-hidden">
+            <PitchCollectibleCard
+              card={dragSession.card}
+              orderNumber={
+                dragSession.fromIndex !== undefined
+                  ? dragSession.fromIndex + 1
+                  : liveSelectedCards.length + 1
+              }
+              isFinisher={false}
+            />
+          </div>
+          {dragSession.source === 'play' && dragSession.hoverTarget?.zone === 'hand' && (
+            <div className="mt-1.5 text-center">
+              <span className="inline-block px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-mono-tabular font-black">
+                ↩ DEVOLVER A PLANTILLA
+              </span>
+            </div>
+          )}
+          {dragSession.source === 'hand' && dragSession.hoverTarget?.zone === 'play' && (
+            <div className="mt-1.5 text-center">
+              <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#00f0ff] text-slate-950 text-[10px] font-mono-tabular font-black">
+                ⬇ ALINEAR EN JUGADA
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+
+      <ComboPlaybookModal
+        open={playbookOpen}
+        onClose={handleClosePlaybook}
+      />
+    </div>
+  );
+};

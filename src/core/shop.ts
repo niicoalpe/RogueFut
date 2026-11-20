@@ -1,0 +1,303 @@
+import {
+  INTERNATIONAL_PLAYER_POOLS,
+  TRAITS_BY_POSITION,
+} from './data';
+import { PERK_CATALOG, PERK_RARITY_PRICE } from './data/perksData';
+import { clampAttribute, getMatchesInDivision } from './formulas';
+import { RogueFutRng } from './rng';
+import {
+  BoosterPackState,
+  CardEdition,
+  CardRarity,
+  MatchState,
+  Perk,
+  PerkRarity,
+  PlayerCard,
+  Position,
+  PostMatchRewards,
+  Revulsivo,
+  RngStreamName,
+  ShopCardOffer,
+  ShopPerkOffer,
+  ShopState,
+  SkipShopReward,
+  SynergyTag,
+} from './types';
+
+export const REVULSIVO_RESTOCK_COST = 3;
+export const BOOSTER_PACK_COST = 5;
+export const BASE_REROLL_COST = 2;
+
+const FIRST_NAMES = [
+  'Mateo',
+  'Iker',
+  'Hugo',
+  'Leo',
+  'Santi',
+  'Nico',
+  'Bruno',
+  'Álvaro',
+  'Gorka',
+  'Marcos',
+  'Rafa',
+  'Diego',
+  'Pau',
+  'Adrián',
+  'Unai',
+  'Javi',
+] as const;
+
+const LAST_NAMES = [
+  'Mendoza',
+  'Salazar',
+  'Cárdenas',
+  'Roldán',
+  'Bastos',
+  'Vidal',
+  'Ibarra',
+  'Cano',
+  'Peralta',
+  'Soler',
+  'Aranda',
+  'Zúñiga',
+  'Linares',
+  'Gallego',
+  'Montoya',
+  'Fuentes',
+] as const;
+
+const POSITIONS: readonly Position[] = ['POR', 'DEF', 'MED', 'DEL'] as const;
+
+const SYNERGY_TAGS: readonly SynergyTag[] = [
+  'Canterano',
+  'Veterano',
+  'Crack',
+  'Muro',
+  'Tanque',
+] as const;
+
+export { PERK_RARITY_PRICE };
+
+export const CARD_RARITY_PRICE: Record<CardRarity, number> = {
+  COMUN: 4,
+  RARA: 7,
+};
+
+export function getCardLevelUpCost(card: PlayerCard): number {
+  return card.attributes.calidad < 35 ? 5 : 8;
+}
+
+export function rollCardEdition(roll: number): CardEdition {
+  if (roll < 0.75) return 'NORMAL'; // 75%
+  if (roll < 0.9) return 'FOIL'; // 15%
+  if (roll < 0.96) return 'HOLOGRAFICO'; // 6%
+  if (roll < 0.99) return 'CANTERANO'; // 3%
+  return 'MALDITO'; // 1%
+}
+
+export function generateProceduralCard(
+  rng: RogueFutRng,
+  streamName: RngStreamName,
+  rarity: CardRarity,
+  idSuffix: string
+): PlayerCard {
+  const s = rng.stream(streamName);
+  const useIntlPool = s.next() < 0.75;
+  const intlPool = s.pick(INTERNATIONAL_PLAYER_POOLS);
+  const first = useIntlPool ? s.pick(intlPool.firstNames) : s.pick(FIRST_NAMES);
+  const last = useIntlPool ? s.pick(intlPool.lastNames) : s.pick(LAST_NAMES);
+  const position = s.pick(POSITIONS);
+
+  const calidad =
+    rarity === 'RARA' ? s.nextInt(36, 50) : s.nextInt(25, 35);
+  const fisico =
+    rarity === 'RARA' ? s.nextInt(62, 88) : s.nextInt(54, 78);
+  const mentalidad =
+    rarity === 'RARA' ? s.nextInt(65, 90) : s.nextInt(56, 78);
+
+  const edition: CardEdition = rollCardEdition(s.next());
+
+  const tag1 = s.pick(SYNERGY_TAGS);
+  const tag2Candidate = s.pick(SYNERGY_TAGS);
+  const tags: SynergyTag[] =
+    tag2Candidate !== tag1 && s.next() < 0.65 ? [tag1, tag2Candidate] : [tag1];
+
+  return {
+    id: `proc-${idSuffix}-${Math.floor(s.next() * 100000)}`,
+    name: `${first} ${last}`,
+    position,
+    attributes: {
+      calidad: clampAttribute(calidad),
+      fisico: clampAttribute(fisico),
+      mentalidad: clampAttribute(mentalidad),
+    },
+    edition,
+    tags,
+    matchesPlayed: 0,
+    nationality: intlPool.country,
+    nationalityCode: intlPool.code,
+    trait: s.pick(TRAITS_BY_POSITION[position]),
+  };
+}
+
+export function generateBoosterPack(
+  rng: RogueFutRng,
+  source: BoosterPackState['source'],
+  idPrefix: string
+): BoosterPackState {
+  const s = rng.stream('sobres');
+  const cards: PlayerCard[] = [
+    generateProceduralCard(rng, 'sobres', 'COMUN', `${idPrefix}-1`),
+    generateProceduralCard(rng, 'sobres', 'RARA', `${idPrefix}-2`),
+    generateProceduralCard(
+      rng,
+      'sobres',
+      s.next() < 0.55 ? 'RARA' : 'COMUN',
+      `${idPrefix}-3`
+    ),
+  ];
+  return { source, cards };
+}
+
+export function computePostMatchRewards(
+  matchState: MatchState,
+  coinsBeforeReward: number
+): PostMatchRewards {
+  const victory = matchState.status === 'VICTORIA';
+  if (!victory) {
+    return {
+      victory: false,
+      baseCoins: 0,
+      goalAdvantageBonus: 0,
+      interestBonus: 0,
+      bossBonus: 0,
+      totalCoinsEarned: 0,
+      isDivisionBossWin: false,
+      isContinentalTrophyWin: false,
+      unlockedPerkSlot: null,
+    };
+  }
+
+  const baseCoins = 4;
+  const goalAdvantageBonus = Math.max(
+    0,
+    matchState.golesUsuario - matchState.golesRival
+  );
+  const interestBonus = Math.min(5, Math.floor(Math.max(0, coinsBeforeReward) / 5));
+  const divisionBossMatch = getMatchesInDivision(matchState.config.division);
+  const isDivisionBossWin =
+    matchState.config.matchType === 'jefe' &&
+    matchState.config.matchNumber === divisionBossMatch;
+  const isContinentalTrophyWin =
+    isDivisionBossWin && matchState.config.division === 4;
+  const unlockedPerkSlot =
+    isDivisionBossWin && matchState.config.division === 1
+      ? 4
+      : isDivisionBossWin && matchState.config.division === 2
+      ? 5
+      : null;
+  const bossBonus = isDivisionBossWin ? (matchState.config.division >= 4 ? 15 : 10) : 0;
+
+  return {
+    victory: true,
+    baseCoins,
+    goalAdvantageBonus,
+    interestBonus,
+    bossBonus,
+    totalCoinsEarned: baseCoins + goalAdvantageBonus + interestBonus + bossBonus,
+    isDivisionBossWin,
+    isContinentalTrophyWin,
+    unlockedPerkSlot,
+  };
+}
+
+export function generateSkipShopChoices(): SkipShopReward[] {
+  return [
+    {
+      id: 'skip-free-pack',
+      type: 'FREE_PACK',
+      title: 'Sobre Gratis',
+      description: 'Abre un sobre de 3 cromos sin coste y ficha a 1.',
+    },
+    {
+      id: 'skip-bonus-coins',
+      type: 'BONUS_COINS',
+      title: '+8 MON',
+      description: 'Inyección directa de +8 MON para tu hucha.',
+    },
+    {
+      id: 'skip-foil-upgrade',
+      type: 'FOIL_UPGRADE',
+      title: 'Mejora Foil / Brillante',
+      description: 'Convierte un cromo de tu once a edición FOIL (+20 PEGADA).',
+    },
+  ];
+}
+
+export function generateShopState(
+  rng: RogueFutRng,
+  ownedPerkIds: readonly string[],
+  rerollCount = 0
+): ShopState {
+  const s = rng.stream('tienda');
+  const tag = `r${rerollCount}`;
+
+  const commonCard = generateProceduralCard(rng, 'tienda', 'COMUN', `${tag}-c1`);
+  const rareCard = generateProceduralCard(rng, 'tienda', 'RARA', `${tag}-c2`);
+
+  const cards: ShopCardOffer[] = [
+    {
+      offerId: `offer-card-1-${tag}`,
+      card: commonCard,
+      rarity: 'COMUN',
+      price: CARD_RARITY_PRICE.COMUN,
+      sold: false,
+    },
+    {
+      offerId: `offer-card-2-${tag}`,
+      card: rareCard,
+      rarity: 'RARA',
+      price: CARD_RARITY_PRICE.RARA,
+      sold: false,
+    },
+  ];
+
+  // Pick 1 unowned perk, prioritizing rule-breaking special perks when available
+  const unowned = PERK_CATALOG.filter((p) => !ownedPerkIds.includes(p.id));
+  const pool = unowned.length > 0 ? unowned : PERK_CATALOG;
+  const unownedSpecial = pool.filter(
+    (p) => p.specialEffect && p.specialEffect !== 'NONE'
+  );
+  const chosenPerk =
+    unownedSpecial.length > 0 && s.next() < 0.75
+      ? s.pick(unownedSpecial)
+      : s.pick(pool);
+  const rarity: PerkRarity = chosenPerk.rarity ?? 'COMUN';
+
+  const perk: ShopPerkOffer = {
+    offerId: `offer-perk-${chosenPerk.id}-${tag}`,
+    perk: { ...chosenPerk },
+    rarity,
+    price: PERK_RARITY_PRICE[rarity],
+    sold: false,
+  };
+
+  return {
+    cards,
+    perk,
+    packPrice: BOOSTER_PACK_COST,
+    packBought: false,
+    rerollCount,
+    rerollCost: BASE_REROLL_COST + rerollCount,
+    skipChoices: generateSkipShopChoices(),
+  };
+}
+
+export function restockRevulsivoSlot(
+  revulsivos: readonly Revulsivo[],
+  slotIndex: number
+): Revulsivo[] {
+  return revulsivos.map((rev, idx) =>
+    idx === slotIndex ? { ...rev, used: false } : { ...rev }
+  );
+}

@@ -1,0 +1,660 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  BookOpen,
+  CheckCircle2,
+  Flame,
+  Layers,
+  Shield,
+  Sparkles,
+  Sprout,
+  Swords,
+  X,
+  Zap,
+} from 'lucide-react';
+import {
+  FORMATIONS,
+  getPerkPurchasePrice,
+  getPerkSellPrice,
+  PERK_CATALOG,
+} from '../core';
+import {
+  CardEdition,
+  FormationId,
+  Perk,
+  PerkRarity,
+  PlayerCard,
+} from '../core/types';
+import { EDITION_META, PitchCollectibleCard } from './CollectibleCard';
+import { PerkIllustration } from './PerkIllustration';
+
+interface AlbumModalProps {
+  isOpen: boolean;
+  equippedPerks?: readonly Perk[];
+  activeFormation?: FormationId;
+  onClose: () => void;
+}
+
+type AlbumSectionTab = 'PERKS' | 'EDITIONS' | 'FORMATIONS';
+type RarityFilter = 'ALL' | PerkRarity;
+
+const RARITY_ORDER: readonly PerkRarity[] = ['LEGENDARIA', 'RARA', 'COMUN'];
+
+const RARITY_HEADER_META: Record<
+  PerkRarity,
+  { title: string; priceInfo: string; badgeClass: string; borderClass: string }
+> = {
+  LEGENDARIA: {
+    title: 'Reliquias Legendarias',
+    priceInfo: 'Compra 14 MON · Venta 7 MON',
+    badgeClass: 'bg-[#ffd700] text-slate-950',
+    borderClass: 'border-[#ffd700]/65',
+  },
+  RARA: {
+    title: 'Reliquias Raras',
+    priceInfo: 'Compra 9 MON · Venta 4 MON',
+    badgeClass: 'bg-[#00f0ff] text-slate-950',
+    borderClass: 'border-[#00f0ff]/60',
+  },
+  COMUN: {
+    title: 'Reliquias Comunes',
+    priceInfo: 'Compra 6 MON · Venta 3 MON',
+    badgeClass: 'bg-slate-200 text-slate-950',
+    borderClass: 'border-slate-300/45',
+  },
+};
+
+function getPerkSynergyTip(perk: Perk): string {
+  switch (perk.specialEffect) {
+    case 'MALETIN_KICKOFF_15':
+    case 'MALETIN_KICKOFF_25':
+      return 'Sinergia: Ideal contra Jefes defensivos o junto a Hooligans para desplomar la barra rival.';
+    case 'FACTOR_ESTADIO_HOME_20':
+    case 'GRADA_HOME_MULT_45':
+    case 'HOOLIGANS_HOME_15':
+    case 'HOOLIGANS_HOME_25':
+      return 'Sinergia: Brilla en partidos impares (1º y 3º de cada división, en casa).';
+    case 'PASE_HUECO_2_MED_25':
+    case 'PARED_INFINITA_MULT_50':
+      return 'Sinergia: Combina con Pared Corta, Jugada de Pizarra y formación 3-5-2.';
+    case 'AUTOBUS_DEF_35':
+    case 'MARCAJE_DEF_10':
+    case 'CATENACCIO_ROTO_2DEF_X2':
+      return 'Sinergia: Explota el sistema 5-3-2 Muro Defensivo y los combos Contragolpe Letal.';
+    case 'SUERO_REVIVE_1':
+    case 'INYECCION_REVIVE_2':
+      return 'Sinergia: Permite lanzar asedios de 4-5 cromos pronto y recuperar titulares para el final.';
+    case 'CORNER_3PLUS_30':
+      return 'Sinergia: Colócalo antes de multiplicadores xMult; activa fácil en Jugada de Pizarra.';
+    case 'CANTERA_CHIPS_18':
+      return 'Sinergia: Multiplica su valor con cromos edición Canterano y Química de Cantera.';
+    case 'POR_MULT_60':
+      return 'Sinergia: Inicia jugadas con POR → MED → DEL para sumar Salida Limpia + Jugada de Pizarra.';
+    case 'FISICO70_CHIPS_28':
+    case 'ALL_FIS60_MULT_50':
+      return 'Sinergia: Combina de maravilla con jugadores Tanque y neutraliza el Barrizal de Barro F.C.';
+    case 'FIRST_ATTACK_CHIPS_35':
+      return 'Sinergia: Golpea fuerte en la Ocasión 1 para jugar el resto del partido con ventaja.';
+    case 'DEL_CHIPS_15':
+    case 'REMATE_DEL_CHIPS_55':
+    case 'NUEVE_TANQUE_50':
+      return 'Sinergia: Coloca siempre un DEL al final (o juega 4-3-3 Tridente Ofensivo).';
+    case 'ASPERSOR_2CARDS_X2_PEGADA':
+      return 'Sinergia: Duplica el impacto de jugadas rápidas de 2 cartas (Contragolpe Directo o Doble DEL).';
+    case 'PRIMA_POR_GOL_2':
+      return 'Sinergia: Genera economía explosiva para cobrar hasta +5 MON de interés en La Tienda.';
+    case 'FALSO_9':
+      return 'Sinergia: Convierte a tu mejor MED en rematador estrella aunque no tengas DEL disponible.';
+    case 'CLIMAX_BARRA_MINUS_18':
+      return 'Sinergia: Contrarresta directamente la defensa +25% de Galácticos Continentales en Ocasión 4.';
+    case 'CRACK_DUO_X2':
+      return 'Sinergia: Combina con Sociedad Galáctica (2+ Cracks) para alcanzar multiplicadores > x4.';
+    case 'BARRILETE_CHANCE4_X3_PEGADA':
+      return 'Sinergia: Reserva tu cromo con mayor Calidad (o Canterano entrenado) para la Ocasión 4.';
+    case 'LASER_VERDE_MULT3':
+      return 'Sinergia: Elimina la mala suerte del portero rival cuando superas x3.00 Mult.';
+    case 'MANO_DE_DIOS_PALO_GOL':
+      return 'Sinergia: Seguro de vida ante el 10% del larguero; combina bien con Ruleta del Míster.';
+    case 'RULETA_X3_OR_PALO':
+      return 'Sinergia: Alto riesgo. Acompáñalo con Mano de Dios para transformar el palo en gol.';
+    default:
+      if (perk.operation === '+mult') {
+        return 'Sinergia: Colócalo a la IZQUIERDA de tus perks xMult para multiplicar esta suma.';
+      }
+      if (perk.operation === 'x_mult') {
+        return 'Sinergia: Colócalo a la DERECHA de tus perks +Mult (y supera x2.0 ante Petrodólares).';
+      }
+      if (perk.operation === 'rival_barra_pct') {
+        return 'Sinergia: Reduce el umbral del gol y facilita superar la zona de palo.';
+      }
+      return 'Sinergia: Suma PEGADA pura antes de aplicar multiplicadores de combo y formación.';
+  }
+}
+
+interface EditionShowcaseItem {
+  edition: Exclude<CardEdition, 'NORMAL'>;
+  title: string;
+  rate: string;
+  effectBadge: string;
+  tip: string;
+  accentClass: string;
+  sampleCard: PlayerCard;
+}
+
+const EDITION_SHOWCASE: EditionShowcaseItem[] = [
+  {
+    edition: 'FOIL',
+    title: 'CROMO FOIL',
+    rate: '15%',
+    effectBadge: '+20 PEGADA',
+    tip: 'Brillo metálico cian que suma +20 PEGADA directa en cada disparo. Explosivo con Aspersor Traicionero.',
+    accentClass: 'border-[#00f0ff]/75 bg-gradient-to-b from-cyan-950/60 to-slate-950/90',
+    sampleCard: {
+      id: 'showcase-foil',
+      name: 'Álvaro Merino',
+      position: 'MED',
+      nationality: 'España',
+      nationalityCode: 'ESP',
+      trait: 'Metrónomo',
+      attributes: { calidad: 34, fisico: 72, mentalidad: 78 },
+      edition: 'FOIL',
+      tags: ['Veterano', 'Canterano'],
+    },
+  },
+  {
+    edition: 'HOLOGRAFICO',
+    title: 'CROMO HOLOGRÁFICO',
+    rate: '6%',
+    effectBadge: 'x1.5 Mult',
+    tip: 'Marco arcoíris prismático que multiplica x1.5 tu Mult. Vigila a Petrodólares (< x2.0 no cuenta).',
+    accentClass: 'border-fuchsia-400/75 bg-gradient-to-b from-fuchsia-950/55 to-slate-950/90',
+    sampleCard: {
+      id: 'showcase-holo',
+      name: 'Enzo Navarro',
+      position: 'DEL',
+      nationality: 'Argentina',
+      nationalityCode: 'ARG',
+      trait: 'Frío en el Área',
+      attributes: { calidad: 38, fisico: 70, mentalidad: 84 },
+      edition: 'HOLOGRAFICO',
+      tags: ['Crack'],
+    },
+  },
+  {
+    edition: 'CANTERANO',
+    title: 'CROMO CANTERANO',
+    rate: '3%',
+    effectBadge: '+5 Calidad/victoria',
+    tip: 'Sello de lacre verde formativo: gana +5 CALIDAD permanente tras cada victoria en tu plantilla.',
+    accentClass: 'border-emerald-400/75 bg-gradient-to-b from-emerald-950/60 to-slate-950/90',
+    sampleCard: {
+      id: 'showcase-canterano',
+      name: 'Hugo Serrano',
+      position: 'DEF',
+      nationality: 'España',
+      nationalityCode: 'ESP',
+      trait: 'Central Pulcro',
+      attributes: { calidad: 29, fisico: 76, mentalidad: 74 },
+      edition: 'CANTERANO',
+      tags: ['Canterano', 'Muro'],
+    },
+  },
+  {
+    edition: 'MALDITO',
+    title: 'CROMO MALDITO',
+    rate: '1%',
+    effectBadge: 'x2.0 Mult · rival +15% def.',
+    tip: 'Aura púrpura oscura: duplica x2.0 tu Mult al instante, a cambio de reforzar +15% la barra rival.',
+    accentClass: 'border-purple-400/80 bg-gradient-to-b from-purple-950/75 to-slate-950/95',
+    sampleCard: {
+      id: 'showcase-maldito',
+      name: 'Víctor Sangre',
+      position: 'DEL',
+      nationality: 'Brasil',
+      nationalityCode: 'BRA',
+      trait: 'Ariete Tanque',
+      attributes: { calidad: 41, fisico: 85, mentalidad: 79 },
+      edition: 'MALDITO',
+      tags: ['Tanque', 'Crack'],
+    },
+  },
+];
+
+const FORMATION_DIAGRAM_LINES: Record<
+  FormationId,
+  { rows: number[]; tip: string }
+> = {
+  '4-4-2': {
+    rows: [1, 4, 4, 2],
+    tip: 'Sistema sólido de arranque cuando aún mezclas posiciones en tu once.',
+  },
+  '5-3-2': {
+    rows: [1, 5, 3, 2],
+    tip: 'Permite alinear hasta 6 cromos (si hay 1 DEF) y sumar +20 PEGADA. Imbatible para Asedio Masivo.',
+  },
+  '4-3-3': {
+    rows: [1, 4, 3, 3],
+    tip: 'Explota Tridente Ofensivo y Doble Delantero: cada DEL aporta +15 PEGADA adicional.',
+  },
+  '3-5-2': {
+    rows: [1, 3, 5, 2],
+    tip: 'Escala el Multiplicador (+0.20 por cada MED) junto a Pared Corta y Control Total.',
+  },
+};
+
+export const AlbumModal: React.FC<AlbumModalProps> = ({
+  isOpen,
+  equippedPerks = [],
+  activeFormation,
+  onClose,
+}) => {
+  const [activeTab, setActiveTab] = useState<AlbumSectionTab>('PERKS');
+  const [rarityFilter, setRarityFilter] = useState<RarityFilter>('ALL');
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [isOpen, onClose]);
+
+  const equippedIdSet = useMemo(
+    () => new Set(equippedPerks.map((p) => p.id)),
+    [equippedPerks]
+  );
+
+  const groupedPerks = useMemo(() => {
+    const groups: Record<PerkRarity, { perk: Perk; number: number }[]> = {
+      LEGENDARIA: [],
+      RARA: [],
+      COMUN: [],
+    };
+    PERK_CATALOG.forEach((perk, idx) => {
+      const r: PerkRarity = perk.rarity ?? 'COMUN';
+      groups[r].push({ perk, number: idx + 1 });
+    });
+    return groups;
+  }, []);
+
+  if (!isOpen) return null;
+
+  const visibleRarities =
+    rarityFilter === 'ALL' ? RARITY_ORDER : [rarityFilter];
+
+  return (
+    <div
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label="El Álbum del Míster"
+      className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-2.5 sm:p-5"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-5xl max-h-[92vh] rounded-3xl border-4 border-[#ffd700] bg-[#0b1f16] text-slate-100 flex flex-col overflow-hidden shadow-[0_18px_42px_rgba(0,0,0,0.85)]"
+      >
+        {/* Cabecera estilo Álbum Panini Táctico */}
+        <header className="px-4 sm:px-6 py-4 bg-gradient-to-r from-[#071911] via-[#0e3222] to-[#071911] border-b-2 border-[#ffd700]/45 flex flex-wrap items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-xl bg-gradient-to-b from-[#fde047] to-[#ca8a04] text-slate-950 flex items-center justify-center border-2 border-white shrink-0">
+              <BookOpen className="w-6 h-6" aria-hidden="true" />
+            </div>
+            <div>
+              <h2 className="font-display text-2xl sm:text-3xl font-black tracking-wide text-[#ffd700] leading-none">
+                EL ÁLBUM DEL MÍSTER
+              </h2>
+              <p className="text-xs text-emerald-100/85 mt-1 font-mono-tabular">
+                Colección Oficial · 40 Perks · 5 Ediciones de Cromo · 4 Sistemas Tácticos
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            className="arcade-btn-slate inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <X className="w-4 h-4" aria-hidden="true" />
+            <span>Cerrar Álbum</span>
+          </button>
+        </header>
+
+        {/* Pestañas de Navegación */}
+        <div className="px-4 sm:px-6 py-2.5 bg-black/45 border-b border-white/15 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+          <div className="flex items-center gap-1.5 bg-slate-950/90 p-1 rounded-xl border border-white/15">
+            <button
+              type="button"
+              onClick={() => setActiveTab('PERKS')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                activeTab === 'PERKS'
+                  ? 'bg-[#ffd700] text-slate-950'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              40 Perks y Reliquias
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('EDITIONS')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                activeTab === 'EDITIONS'
+                  ? 'bg-[#00f0ff] text-slate-950'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              Ediciones de Cromo
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('FORMATIONS')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                activeTab === 'FORMATIONS'
+                  ? 'bg-[#34d399] text-slate-950'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              Formaciones Tácticas
+            </button>
+          </div>
+
+          {activeTab === 'PERKS' && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { id: 'ALL', label: 'Todos (40)' },
+                  { id: 'LEGENDARIA', label: 'Legendario (6)' },
+                  { id: 'RARA', label: 'Raro (14)' },
+                  { id: 'COMUN', label: 'Común (20)' },
+                ] as const
+              ).map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setRarityFilter(f.id)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-mono-tabular font-bold border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                    rarityFilter === f.id
+                      ? 'bg-emerald-800 border-[#34d399] text-white'
+                      : 'bg-slate-950/70 border-white/15 text-slate-300 hover:border-white/40'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Contenido Desplazable del Álbum */}
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
+          {activeTab === 'PERKS' &&
+            visibleRarities.map((rarity) => {
+              const meta = RARITY_HEADER_META[rarity];
+              const entries = groupedPerks[rarity];
+              return (
+                <section key={rarity} className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/15">
+                    <div className="flex items-center gap-2.5">
+                      <span
+                        className={`px-2.5 py-0.5 rounded font-mono-tabular text-[11px] font-black uppercase ${meta.badgeClass}`}
+                      >
+                        {rarity === 'LEGENDARIA'
+                          ? 'Legendario'
+                          : rarity === 'RARA'
+                          ? 'Raro'
+                          : 'Común'}
+                      </span>
+                      <h3 className="font-display text-2xl font-bold text-white">
+                        {meta.title} ({entries.length})
+                      </h3>
+                    </div>
+                    <span className="text-xs font-mono-tabular text-[#ffd700] font-bold">
+                      {meta.priceInfo}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {entries.map(({ perk, number }) => {
+                      const isEquipped = equippedIdSet.has(perk.id);
+                      const buyPrice = getPerkPurchasePrice(perk);
+                      const sellPrice = getPerkSellPrice(perk);
+                      return (
+                        <article
+                          key={perk.id}
+                          className={`rounded-2xl border-2 p-3.5 bg-[#091510] flex items-start gap-3.5 ${
+                            isEquipped
+                              ? 'border-[#34d399] ring-1 ring-[#34d399]/60'
+                              : meta.borderClass
+                          }`}
+                        >
+                          <div className="flex flex-col items-center gap-1 shrink-0">
+                            <div className="w-14 h-14 rounded-xl bg-slate-950 border border-white/20 p-1.5 flex items-center justify-center">
+                              <PerkIllustration perk={perk} className="w-full h-full" />
+                            </div>
+                            <span className="font-mono-tabular text-[10px] font-bold text-slate-400">
+                              #{String(number).padStart(2, '0')}
+                            </span>
+                          </div>
+
+                          <div className="min-w-0 flex-1 space-y-1.5">
+                            <div className="flex flex-wrap items-center justify-between gap-1.5">
+                              <h4 className="font-display text-xl font-bold text-white leading-tight">
+                                {perk.name}
+                              </h4>
+                              <div className="flex items-center gap-1.5 font-mono-tabular text-[11px] font-bold">
+                                {isEquipped && (
+                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/20 border border-[#34d399] text-[#34d399] text-[10px]">
+                                    <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
+                                    EN USO
+                                  </span>
+                                )}
+                                <span className="text-[#ffd700]">
+                                  {buyPrice} / +{sellPrice} MON
+                                </span>
+                              </div>
+                            </div>
+
+                            <p className="text-xs sm:text-sm text-slate-200 leading-snug">
+                              {perk.description}
+                            </p>
+
+                            <p className="text-[11px] text-emerald-200/85 bg-emerald-950/55 border border-emerald-500/20 rounded-lg px-2.5 py-1.5 leading-snug">
+                              {getPerkSynergyTip(perk)}
+                            </p>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                </section>
+              );
+            })}
+
+          {activeTab === 'EDITIONS' && (
+            <section className="space-y-4">
+              <div className="pb-2 border-b border-white/15">
+                <h3 className="font-display text-2xl font-bold text-white">
+                  Vitrina de Ediciones Especiales de Cromos
+                </h3>
+                <p className="text-xs text-emerald-100/80 mt-0.5">
+                  Inspecciona el acabado visual y la bonificación exacta de cada edición al abrir sobres o fichar en tienda.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                {EDITION_SHOWCASE.map((item, idx) => {
+                  const meta = EDITION_META[item.edition];
+                  return (
+                    <article
+                      key={item.edition}
+                      className={`rounded-2xl border-2 p-3 flex flex-col justify-between gap-3 ${item.accentClass}`}
+                    >
+                      <div className="flex items-center justify-between gap-2 text-[11px] font-mono-tabular font-black">
+                        <span className="inline-flex items-center gap-1.5 text-white">
+                          {item.edition === 'FOIL' && (
+                            <Sparkles className="w-3.5 h-3.5 text-[#00f0ff]" aria-hidden="true" />
+                          )}
+                          {item.edition === 'HOLOGRAFICO' && (
+                            <Sparkles className="w-3.5 h-3.5 text-fuchsia-300" aria-hidden="true" />
+                          )}
+                          {item.edition === 'CANTERANO' && (
+                            <Sprout className="w-3.5 h-3.5 text-emerald-300" aria-hidden="true" />
+                          )}
+                          {item.edition === 'MALDITO' && (
+                            <Flame className="w-3.5 h-3.5 text-purple-300" aria-hidden="true" />
+                          )}
+                          <span>{item.title}</span>
+                        </span>
+                        <span className="px-1.5 py-0.5 rounded bg-black/55 border border-white/15 text-[#ffd700]">
+                          {item.rate}
+                        </span>
+                      </div>
+
+                      {/* Mockup visual real del cromo */}
+                      <div className="pointer-events-none select-none">
+                        <PitchCollectibleCard
+                          card={item.sampleCard}
+                          orderNumber={idx + 1}
+                          isFinisher={false}
+                        />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <div className="px-2.5 py-1 rounded-lg bg-black/55 border border-white/15 font-mono-tabular text-xs font-black text-[#00f0ff] text-center">
+                          {item.effectBadge} · {meta.effect}
+                        </div>
+                        <p className="text-[11px] text-slate-200 leading-snug">
+                          {item.tip}
+                        </p>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+
+              {/* Resumen compacto de Edición Estándar (75%) */}
+              <div className="rounded-2xl border border-white/20 bg-black/40 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-mono-tabular font-bold text-slate-200">
+                  <Shield className="w-4 h-4 text-slate-400" aria-hidden="true" />
+                  <span>CROMO NORMAL (Estándar)</span>
+                  <span className="px-1.5 py-0.5 rounded bg-slate-800 border border-white/15 text-[#ffd700]">
+                    75%
+                  </span>
+                </div>
+                <p className="text-xs text-slate-300">
+                  Base equilibrada sin coste añadido. Sube +5 CAL en La Tienda o mejóralo a FOIL saltando tienda.
+                </p>
+              </div>
+            </section>
+          )}
+
+          {activeTab === 'FORMATIONS' && (
+            <section className="space-y-4">
+              <div className="pb-2 border-b border-white/15">
+                <h3 className="font-display text-2xl font-bold text-white">
+                  Sistemas Tácticos y Pasivas de Campo
+                </h3>
+                <p className="text-xs text-emerald-100/80 mt-0.5">
+                  Elige tu esquema antes de cada partido o desde Tácticas en La Tienda del Míster.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {(['4-4-2', '5-3-2', '4-3-3', '3-5-2'] as FormationId[]).map(
+                  (fId) => {
+                    const spec = FORMATIONS[fId];
+                    const diagram = FORMATION_DIAGRAM_LINES[fId];
+                    const isActive = activeFormation === fId;
+                    const icon =
+                      fId === '5-3-2' ? (
+                        <Shield className="w-5 h-5 text-sky-400" aria-hidden="true" />
+                      ) : fId === '4-3-3' ? (
+                        <Swords className="w-5 h-5 text-rose-400" aria-hidden="true" />
+                      ) : fId === '3-5-2' ? (
+                        <Zap className="w-5 h-5 text-amber-400" aria-hidden="true" />
+                      ) : (
+                        <Layers className="w-5 h-5 text-emerald-400" aria-hidden="true" />
+                      );
+
+                    return (
+                      <article
+                        key={fId}
+                        className={`rounded-2xl border-2 p-4 bg-[#081d13] flex items-center gap-4 ${
+                          isActive
+                            ? 'border-[#ffd700] ring-1 ring-[#ffd700]/60'
+                            : 'border-white/15'
+                        }`}
+                      >
+                        {/* Mini Diagrama Táctico de Puntos */}
+                        <div className="w-20 h-28 rounded-xl bg-[#0c3c24] border border-white/25 p-2 flex flex-col justify-between shrink-0">
+                          {[...diagram.rows].reverse().map((count, rIdx) => (
+                            <div
+                              key={rIdx}
+                              className="flex items-center justify-center gap-1"
+                            >
+                              {Array.from({ length: count }).map((_, dIdx) => (
+                                <span
+                                  key={dIdx}
+                                  className={`w-2 h-2 rounded-full ${
+                                    rIdx === 0
+                                      ? 'bg-[#ef4444]'
+                                      : rIdx === 1
+                                      ? 'bg-[#f59e0b]'
+                                      : rIdx === 2
+                                      ? 'bg-[#3b82f6]'
+                                      : 'bg-[#eab308]'
+                                  }`}
+                                />
+                              ))}
+                            </div>
+                          ))}
+                        </div>
+
+                        <div className="min-w-0 flex-1 space-y-1.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              {icon}
+                              <h4 className="font-display text-2xl font-bold text-white leading-none">
+                                {spec.label}
+                              </h4>
+                            </div>
+                            {isActive && (
+                              <span className="font-mono-tabular text-[10px] font-black px-2 py-0.5 rounded bg-[#ffd700] text-slate-950">
+                                ACTIVA
+                              </span>
+                            )}
+                          </div>
+
+                          <p className="text-sm font-bold text-[#00f0ff]">
+                            {spec.summary}
+                          </p>
+                          <p className="text-xs text-slate-300 leading-snug">
+                            {diagram.tip}
+                          </p>
+                        </div>
+                      </article>
+                    );
+                  }
+                )}
+              </div>
+            </section>
+          )}
+        </div>
+
+        {/* Pie con Botón Limpio [Cerrar Álbum] */}
+        <footer className="px-4 sm:px-6 py-3 bg-black/55 border-t border-white/15 flex items-center justify-between gap-3 shrink-0">
+          <span className="text-xs font-mono-tabular text-emerald-200/80">
+            Pulsa Esc o el botón para volver al partido
+          </span>
+          <button
+            type="button"
+            onClick={onClose}
+            className="arcade-btn-gold inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-black cursor-pointer"
+          >
+            Cerrar Álbum
+          </button>
+        </footer>
+      </div>
+    </div>
+  );
+};

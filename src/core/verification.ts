@@ -1,0 +1,727 @@
+import { round2 } from './formulas';
+import { RogueFutRng } from './rng';
+import {
+  advanceFromShopToNextMatch,
+  applySkipShopReward,
+  buyBoosterPackInRun,
+  buyShopCardAndReplace,
+  buyShopPerk,
+  createDailyRun,
+  createInitialRun,
+  dismissBoosterPack,
+  enterShopAfterPromotion,
+  levelUpCardInShop,
+  pickCardFromBoosterPack,
+  proceedAfterPostMatch,
+  rerollShopInRun,
+  restockRevulsivoInShop,
+  runActivateInyeccion,
+  runActivateSuero,
+  runClearCardSelection,
+  runEmergencyLastBreath,
+  runInsertCardAt,
+  runReorderPerks,
+  runResolveDuel,
+  runSelectRevulsivo,
+  runSellPerk,
+  startRunMatch,
+  syncPreMatchEdits,
+} from './run';
+import { getCardLevelUpCost, REVULSIVO_RESTOCK_COST } from './shop';
+import {
+  AccionJugador,
+  RunClientSummary,
+  RunReplayPayload,
+  RunState,
+  VerificationResult,
+} from './types';
+
+export const CONTENT_VERSION = '1.0.0';
+
+const SHA256_K = new Uint32Array([
+  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1,
+  0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3,
+  0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786,
+  0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147,
+  0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13,
+  0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b,
+  0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a,
+  0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208,
+  0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+]);
+
+function rotr(value: number, bits: number): number {
+  return (value >>> bits) | (value << (32 - bits));
+}
+
+/**
+ * Pure synchronous FIPS 180-4 SHA-256 cryptographic digest (hex) over UTF-8 strings.
+ */
+export function sha256Hex(message: string): string {
+  const bytes = new TextEncoder().encode(message);
+  const bitLen = bytes.length * 8;
+  const paddedLen = Math.ceil((bytes.length + 9) / 64) * 64;
+  const padded = new Uint8Array(paddedLen);
+  padded.set(bytes);
+  padded[bytes.length] = 0x80;
+
+  const view = new DataView(padded.buffer);
+  const highBits = Math.floor(bitLen / 0x100000000);
+  const lowBits = bitLen >>> 0;
+  view.setUint32(paddedLen - 8, highBits, false);
+  view.setUint32(paddedLen - 4, lowBits, false);
+
+  let h0 = 0x6a09e667;
+  let h1 = 0xbb67ae85;
+  let h2 = 0x3c6ef372;
+  let h3 = 0xa54ff53a;
+  let h4 = 0x510e527f;
+  let h5 = 0x9b05688c;
+  let h6 = 0x1f83d9ab;
+  let h7 = 0x5be0cd19;
+
+  const w = new Uint32Array(64);
+
+  for (let offset = 0; offset < paddedLen; offset += 64) {
+    for (let i = 0; i < 16; i++) {
+      w[i] = view.getUint32(offset + i * 4, false);
+    }
+    for (let i = 16; i < 64; i++) {
+      const s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+      const s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+    }
+
+    let a = h0;
+    let b = h1;
+    let c = h2;
+    let d = h3;
+    let e = h4;
+    let f = h5;
+    let g = h6;
+    let h = h7;
+
+    for (let i = 0; i < 64; i++) {
+      const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+      const ch = (e & f) ^ (~e & g);
+      const temp1 = (h + S1 + ch + SHA256_K[i] + w[i]) >>> 0;
+      const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+      const maj = (a & b) ^ (a & c) ^ (b & c);
+      const temp2 = (S0 + maj) >>> 0;
+
+      h = g;
+      g = f;
+      f = e;
+      e = (d + temp1) >>> 0;
+      d = c;
+      c = b;
+      b = a;
+      a = (temp1 + temp2) >>> 0;
+    }
+
+    h0 = (h0 + a) >>> 0;
+    h1 = (h1 + b) >>> 0;
+    h2 = (h2 + c) >>> 0;
+    h3 = (h3 + d) >>> 0;
+    h4 = (h4 + e) >>> 0;
+    h5 = (h5 + f) >>> 0;
+    h6 = (h6 + g) >>> 0;
+    h7 = (h7 + h) >>> 0;
+  }
+
+  return [h0, h1, h2, h3, h4, h5, h6, h7]
+    .map((n) => n.toString(16).padStart(8, '0'))
+    .join('');
+}
+
+function moveArrayItem<T>(items: readonly T[], fromIndex: number, toIndex: number): T[] {
+  const copy = [...items];
+  const [moved] = copy.splice(fromIndex, 1);
+  copy.splice(toIndex, 0, moved);
+  return copy;
+}
+
+function summarizeRun(run: RunState): RunClientSummary {
+  return {
+    partidosGanados: run.matchesWon,
+    divisionesSuperadas: run.divisionsCleared ?? 0,
+    peligroAcumulado: round2(run.totalPeligro ?? 0),
+    golesTotales: run.totalGoalsScored,
+    faseFinal: run.phase,
+  };
+}
+
+function kickoffMatchHeadless(run: RunState): {
+  readyRun: RunState;
+  matchRng: RogueFutRng;
+} {
+  const readyRun = run.phase === 'PRE_MATCH' ? startRunMatch(run) : run;
+  return {
+    readyRun,
+    matchRng: new RogueFutRng(readyRun.matchState.config.seed),
+  };
+}
+
+/**
+ * Pure headless anti-cheat verification engine:
+ * Replays every recorded player decision from scratch using Mulberry32
+ * and compares outcomes + computes a SHA-256 cryptographic certificate hash.
+ */
+export function verifyRun(
+  payload: Omit<RunReplayPayload, 'versionContenido'> & {
+    versionContenido?: string;
+  }
+): VerificationResult {
+  const versionContenido = payload.versionContenido ?? CONTENT_VERSION;
+  const semilla = (payload.semilla ?? '').trim();
+  const decisiones: readonly AccionJugador[] = Array.isArray(payload.decisiones)
+    ? payload.decisiones
+    : [];
+  const esRetoDiario =
+    Boolean(payload.esRetoDiario) || semilla.toUpperCase().startsWith('DAILY-');
+
+  const buildInvalid = (
+    reason: string,
+    validatedCount: number,
+    currentRun: RunState | null
+  ): VerificationResult => {
+    const summary: RunClientSummary = currentRun
+      ? summarizeRun(currentRun)
+      : {
+          partidosGanados: 0,
+          divisionesSuperadas: 0,
+          peligroAcumulado: 0,
+          golesTotales: 0,
+          faseFinal: 'PRE_MATCH',
+        };
+    const digestInput = JSON.stringify({
+      versionContenido,
+      semilla,
+      esRetoDiario,
+      valida: false,
+      reason,
+      decisionesValidadas: validatedCount,
+      resumenVerificado: summary,
+    });
+    return {
+      valida: false,
+      motivoInvalidez: reason,
+      hashCriptografico: sha256Hex(digestInput),
+      versionContenido,
+      semilla,
+      esRetoDiario,
+      decisionesValidadas: validatedCount,
+      resumenVerificado: summary,
+      finalRunState: currentRun,
+    };
+  };
+
+  if (!semilla) {
+    return buildInvalid('La semilla de la partida está vacía.', 0, null);
+  }
+
+  if (versionContenido !== CONTENT_VERSION) {
+    return buildInvalid(
+      `Versión de contenido incompatible (${versionContenido} !== ${CONTENT_VERSION}).`,
+      0,
+      null
+    );
+  }
+
+  let run: RunState = esRetoDiario
+    ? createDailyRun(semilla)
+    : createInitialRun(semilla);
+  const runRng = new RogueFutRng(run.runSeed);
+  let matchRng = new RogueFutRng(run.matchState.config.seed);
+
+  for (let i = 0; i < decisiones.length; i++) {
+    const accion = decisiones[i];
+    if (!accion || typeof accion !== 'object' || !('tipo' in accion)) {
+      return buildInvalid(`Decisión #${i + 1} malformada.`, i, run);
+    }
+
+    switch (accion.tipo) {
+      case 'CAMBIAR_FORMACION': {
+        if (run.phase !== 'PRE_MATCH' && run.phase !== 'SHOP') {
+          return buildInvalid(
+            `Decisión #${i + 1}: no se puede cambiar formación en fase ${run.phase}.`,
+            i,
+            run
+          );
+        }
+        run = syncPreMatchEdits(run, run.squad, run.perks, accion.formacion);
+        break;
+      }
+
+      case 'MOVER_CROMO_PLANTILLA': {
+        if (run.phase !== 'PRE_MATCH' && run.phase !== 'SHOP') {
+          return buildInvalid(
+            `Decisión #${i + 1}: no se puede reordenar plantilla en fase ${run.phase}.`,
+            i,
+            run
+          );
+        }
+        if (
+          accion.desde < 0 ||
+          accion.hasta < 0 ||
+          accion.desde >= run.squad.length ||
+          accion.hasta >= run.squad.length
+        ) {
+          return buildInvalid(
+            `Decisión #${i + 1}: índices inválidos al mover cromo.`,
+            i,
+            run
+          );
+        }
+        const nextSquad = moveArrayItem(run.squad, accion.desde, accion.hasta);
+        run = syncPreMatchEdits(run, nextSquad, run.perks, run.formation);
+        break;
+      }
+
+      case 'REORDENAR_PERKS': {
+        const maxAllowed = Math.min(run.perks.length, run.maxPerkSlots);
+        if (
+          accion.desde < 0 ||
+          accion.hasta < 0 ||
+          accion.desde >= maxAllowed ||
+          accion.hasta >= maxAllowed
+        ) {
+          return buildInvalid(
+            `Decisión #${i + 1}: índices de perks fuera de rango.`,
+            i,
+            run
+          );
+        }
+        if (run.phase === 'IN_MATCH') {
+          run = runReorderPerks(run, accion.desde, accion.hasta);
+        } else {
+          const nextPerks = moveArrayItem(run.perks, accion.desde, accion.hasta);
+          run = syncPreMatchEdits(run, run.squad, nextPerks, run.formation);
+        }
+        break;
+      }
+
+      case 'VENDER_PERK': {
+        if (accion.hueco < 0 || accion.hueco >= run.perks.length) {
+          return buildInvalid(
+            `Decisión #${i + 1}: hueco de perk inválido (${accion.hueco}).`,
+            i,
+            run
+          );
+        }
+        run = runSellPerk(run, accion.hueco);
+        break;
+      }
+
+      case 'INICIAR_PARTIDO': {
+        if (run.phase !== 'PRE_MATCH') {
+          return buildInvalid(
+            `Decisión #${i + 1}: INICIAR_PARTIDO requiere fase PRE_MATCH.`,
+            i,
+            run
+          );
+        }
+        const kicked = kickoffMatchHeadless(run);
+        run = kicked.readyRun;
+        matchRng = kicked.matchRng;
+        break;
+      }
+
+      case 'ACTIVAR_INYECCION': {
+        if (run.phase !== 'IN_MATCH') {
+          return buildInvalid(
+            `Decisión #${i + 1}: Inyección solo puede usarse en partido.`,
+            i,
+            run
+          );
+        }
+        const beforeUsed = Boolean(run.matchState.inyeccionUsedThisMatch);
+        run = runActivateInyeccion(run, accion.targetCardIds);
+        if (beforeUsed || !run.matchState.inyeccionUsedThisMatch) {
+          return buildInvalid(
+            `Decisión #${i + 1}: activación ilegal de Inyección Milagrosa.`,
+            i,
+            run
+          );
+        }
+        break;
+      }
+
+      case 'ACTIVAR_SUERO': {
+        if (run.phase !== 'IN_MATCH') {
+          return buildInvalid(
+            `Decisión #${i + 1}: Suero solo puede usarse en partido.`,
+            i,
+            run
+          );
+        }
+        const beforeUsed = Boolean(run.matchState.sueroUsedThisMatch);
+        run = runActivateSuero(run, accion.targetCardId);
+        if (beforeUsed || !run.matchState.sueroUsedThisMatch) {
+          return buildInvalid(
+            `Decisión #${i + 1}: activación ilegal de Suero Fisiológico.`,
+            i,
+            run
+          );
+        }
+        break;
+      }
+
+      case 'ULTIMO_ALIENTO': {
+        if (run.phase !== 'IN_MATCH') {
+          return buildInvalid(
+            `Decisión #${i + 1}: Último Aliento solo válido en partido.`,
+            i,
+            run
+          );
+        }
+        run = runEmergencyLastBreath(run);
+        break;
+      }
+
+      case 'EJECUTAR_ATAQUE': {
+        if (run.phase !== 'IN_MATCH') {
+          return buildInvalid(
+            `Decisión #${i + 1}: EJECUTAR_ATAQUE fuera de partido (${run.phase}).`,
+            i,
+            run
+          );
+        }
+        const expectedIdx = run.matchState.history.length + 1;
+        if (accion.indiceAtaque !== expectedIdx) {
+          return buildInvalid(
+            `Decisión #${i + 1}: índice de ataque inconsistente (${accion.indiceAtaque} !== ${expectedIdx}).`,
+            i,
+            run
+          );
+        }
+
+        const uniqueIds = new Set(accion.cardIds);
+        if (uniqueIds.size !== accion.cardIds.length) {
+          return buildInvalid(
+            `Decisión #${i + 1}: cromos duplicados en una misma jugada.`,
+            i,
+            run
+          );
+        }
+
+        const squadIds = new Set(run.squad.map((c) => c.id));
+        const exhaustedIds = new Set(run.matchState.exhaustedCardIds ?? []);
+        for (const cid of accion.cardIds) {
+          if (!squadIds.has(cid)) {
+            return buildInvalid(
+              `Decisión #${i + 1}: el cromo "${cid}" no pertenece al once titular.`,
+              i,
+              run
+            );
+          }
+          if (exhaustedIds.has(cid)) {
+            return buildInvalid(
+              `Decisión #${i + 1}: el cromo "${cid}" estaba agotado.`,
+              i,
+              run
+            );
+          }
+        }
+
+        run = runClearCardSelection(run);
+        for (const cid of accion.cardIds) {
+          run = runInsertCardAt(run, cid);
+        }
+
+        if (!run.matchState.pendingChance) {
+          return buildInvalid(
+            `Decisión #${i + 1}: selección de cromos insuficiente o inválida para disparar.`,
+            i,
+            run
+          );
+        }
+
+        if (accion.revulsivoSlot !== null) {
+          const rev = run.matchState.revulsivos[accion.revulsivoSlot];
+          if (!rev || rev.used) {
+            return buildInvalid(
+              `Decisión #${i + 1}: revulsivo inválido o ya consumido (hueco ${accion.revulsivoSlot}).`,
+              i,
+              run
+            );
+          }
+          run = runSelectRevulsivo(run, accion.revulsivoSlot);
+        }
+
+        run = runResolveDuel(run, matchRng);
+        break;
+      }
+
+      case 'AVANZAR_POST_PARTIDO': {
+        if (run.phase !== 'POST_MATCH') {
+          return buildInvalid(
+            `Decisión #${i + 1}: AVANZAR_POST_PARTIDO inválido en fase ${run.phase}.`,
+            i,
+            run
+          );
+        }
+        run = proceedAfterPostMatch(run, runRng);
+        if (run.phase === 'PRE_MATCH') {
+          const kicked = kickoffMatchHeadless(run);
+          run = kicked.readyRun;
+          matchRng = kicked.matchRng;
+        }
+        break;
+      }
+
+      case 'ENTRAR_TIENDA_ASCENSO': {
+        if (run.phase !== 'PROMOTED') {
+          return buildInvalid(
+            `Decisión #${i + 1}: ENTRAR_TIENDA_ASCENSO inválido en fase ${run.phase}.`,
+            i,
+            run
+          );
+        }
+        run = enterShopAfterPromotion(run, runRng);
+        break;
+      }
+
+      case 'REFRESCAR_TIENDA': {
+        if (run.phase !== 'SHOP' || !run.shop || run.coins < run.shop.rerollCost) {
+          return buildInvalid(
+            `Decisión #${i + 1}: refresco de tienda inválido o sin MON suficientes.`,
+            i,
+            run
+          );
+        }
+        run = rerollShopInRun(run, runRng);
+        break;
+      }
+
+      case 'COMPRAR_CROMO_TIENDA': {
+        if (run.phase !== 'SHOP' || !run.shop) {
+          return buildInvalid(
+            `Decisión #${i + 1}: compra de cromo fuera de tienda.`,
+            i,
+            run
+          );
+        }
+        const offer = run.shop.cards.find((c) => c.offerId === accion.offerId);
+        if (!offer || offer.sold || run.coins < offer.price) {
+          return buildInvalid(
+            `Decisión #${i + 1}: oferta de cromo inválida, vendida o sin saldo.`,
+            i,
+            run
+          );
+        }
+        if (
+          accion.replaceSquadIndex < 0 ||
+          accion.replaceSquadIndex >= run.squad.length
+        ) {
+          return buildInvalid(
+            `Decisión #${i + 1}: índice de sustitución en once inválido.`,
+            i,
+            run
+          );
+        }
+        run = buyShopCardAndReplace(
+          run,
+          accion.offerId,
+          accion.replaceSquadIndex
+        );
+        break;
+      }
+
+      case 'COMPRAR_PERK_TIENDA': {
+        if (
+          run.phase !== 'SHOP' ||
+          !run.shop?.perk ||
+          run.shop.perk.sold ||
+          run.coins < run.shop.perk.price
+        ) {
+          return buildInvalid(
+            `Decisión #${i + 1}: compra de perk inválida o sin saldo.`,
+            i,
+            run
+          );
+        }
+        run = buyShopPerk(run, accion.replaceSlotIndex);
+        break;
+      }
+
+      case 'COMPRAR_SOBRE': {
+        if (
+          run.phase !== 'SHOP' ||
+          !run.shop ||
+          run.shop.packBought ||
+          run.coins < run.shop.packPrice
+        ) {
+          return buildInvalid(
+            `Decisión #${i + 1}: compra de sobre inválida o sin saldo.`,
+            i,
+            run
+          );
+        }
+        run = buyBoosterPackInRun(run, runRng);
+        break;
+      }
+
+      case 'ELEGIR_CROMO_SOBRE': {
+        if (
+          !run.activePack ||
+          !run.activePack.cards[accion.packCardIndex] ||
+          accion.replaceSquadIndex < 0 ||
+          accion.replaceSquadIndex >= run.squad.length
+        ) {
+          return buildInvalid(
+            `Decisión #${i + 1}: selección de cromo de sobre inválida.`,
+            i,
+            run
+          );
+        }
+        run = pickCardFromBoosterPack(
+          run,
+          accion.packCardIndex,
+          accion.replaceSquadIndex
+        );
+        if (run.phase === 'PRE_MATCH') {
+          const kicked = kickoffMatchHeadless(run);
+          run = kicked.readyRun;
+          matchRng = kicked.matchRng;
+        }
+        break;
+      }
+
+      case 'DESCARTAR_SOBRE': {
+        if (!run.activePack) {
+          return buildInvalid(
+            `Decisión #${i + 1}: no hay sobre activo para descartar.`,
+            i,
+            run
+          );
+        }
+        run = dismissBoosterPack(run);
+        if (run.phase === 'PRE_MATCH') {
+          const kicked = kickoffMatchHeadless(run);
+          run = kicked.readyRun;
+          matchRng = kicked.matchRng;
+        }
+        break;
+      }
+
+      case 'REPONER_REVULSIVO': {
+        const rev = run.revulsivos[accion.slotIndex];
+        if (
+          run.phase !== 'SHOP' ||
+          !rev ||
+          !rev.used ||
+          run.coins < REVULSIVO_RESTOCK_COST
+        ) {
+          return buildInvalid(
+            `Decisión #${i + 1}: reposición de revulsivo inválida.`,
+            i,
+            run
+          );
+        }
+        run = restockRevulsivoInShop(run, accion.slotIndex);
+        break;
+      }
+
+      case 'ENTRENAR_CROMO': {
+        const card = run.squad[accion.squadIndex];
+        if (
+          run.phase !== 'SHOP' ||
+          !card ||
+          card.attributes.calidad >= 99 ||
+          run.coins < getCardLevelUpCost(card)
+        ) {
+          return buildInvalid(
+            `Decisión #${i + 1}: entrenamiento de cromo inválido.`,
+            i,
+            run
+          );
+        }
+        run = levelUpCardInShop(run, accion.squadIndex);
+        break;
+      }
+
+      case 'SALTAR_TIENDA': {
+        if (run.phase !== 'SHOP') {
+          return buildInvalid(
+            `Decisión #${i + 1}: no se puede saltar tienda en fase ${run.phase}.`,
+            i,
+            run
+          );
+        }
+        run = applySkipShopReward(
+          run,
+          accion.rewardType,
+          runRng,
+          accion.foilTargetSquadIndex
+        );
+        if (run.phase === 'PRE_MATCH') {
+          const kicked = kickoffMatchHeadless(run);
+          run = kicked.readyRun;
+          matchRng = kicked.matchRng;
+        }
+        break;
+      }
+
+      case 'SIGUIENTE_PARTIDO': {
+        if (run.phase !== 'SHOP') {
+          return buildInvalid(
+            `Decisión #${i + 1}: SIGUIENTE_PARTIDO inválido en fase ${run.phase}.`,
+            i,
+            run
+          );
+        }
+        run = advanceFromShopToNextMatch(run);
+        const kicked = kickoffMatchHeadless(run);
+        run = kicked.readyRun;
+        matchRng = kicked.matchRng;
+        break;
+      }
+
+      default:
+        return buildInvalid(`Acción desconocida en decisión #${i + 1}.`, i, run);
+    }
+  }
+
+  const resumenVerificado = summarizeRun(run);
+
+  if (payload.resumenCliente) {
+    const cli = payload.resumenCliente;
+    if (
+      cli.partidosGanados !== resumenVerificado.partidosGanados ||
+      cli.divisionesSuperadas !== resumenVerificado.divisionesSuperadas ||
+      cli.golesTotales !== resumenVerificado.golesTotales ||
+      cli.faseFinal !== resumenVerificado.faseFinal ||
+      Math.abs(cli.peligroAcumulado - resumenVerificado.peligroAcumulado) > 0.05
+    ) {
+      return buildInvalid(
+        `Discrepancia detectada entre el cliente y la simulación determinista (Cliente: ${cli.partidosGanados}V/${cli.peligroAcumulado}P vs Motor: ${resumenVerificado.partidosGanados}V/${resumenVerificado.peligroAcumulado}P).`,
+        decisiones.length,
+        run
+      );
+    }
+  }
+
+  const digestInput = JSON.stringify({
+    versionContenido,
+    semilla,
+    esRetoDiario,
+    valida: true,
+    decisiones,
+    resumenVerificado,
+  });
+
+  return {
+    valida: true,
+    motivoInvalidez: null,
+    hashCriptografico: sha256Hex(digestInput),
+    versionContenido,
+    semilla,
+    esRetoDiario,
+    decisionesValidadas: decisiones.length,
+    resumenVerificado,
+    finalRunState: run,
+  };
+}
