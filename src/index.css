@@ -762,6 +762,42 @@
 }
 
 /* Chunky 3D Arcade Buttons (GPU transform/opacity only, zero layout reflows or filter repaints) */
+@keyframes crest-glow-pulse {
+  0%, 100% {
+    filter: drop-shadow(0 0 16px rgba(255, 215, 0, 0.45)) drop-shadow(0 0 32px rgba(0, 240, 255, 0.25));
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    filter: drop-shadow(0 0 28px rgba(255, 215, 0, 0.75)) drop-shadow(0 0 45px rgba(0, 240, 255, 0.4));
+    transform: translate3d(0, -2px, 0) scale(1.02);
+  }
+}
+
+.animate-crest-glow {
+  animation: crest-glow-pulse 3.2s ease-in-out infinite;
+  will-change: transform, filter;
+}
+
+@keyframes float-particle-a {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.35; }
+  50% { transform: translate3d(12px, -24px, 0) scale(1.3); opacity: 0.85; }
+}
+
+@keyframes float-particle-b {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.4; }
+  50% { transform: translate3d(-14px, -30px, 0) scale(1.25); opacity: 0.9; }
+}
+
+@keyframes float-particle-c {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(0.9); opacity: 0.3; }
+  50% { transform: translate3d(8px, -20px, 0) scale(1.4); opacity: 0.8; }
+}
+
+.animate-particle-1 { animation: float-particle-a 4s ease-in-out infinite; }
+.animate-particle-2 { animation: float-particle-b 5.2s ease-in-out infinite 0.7s; }
+.animate-particle-3 { animation: float-particle-c 4.5s ease-in-out infinite 1.4s; }
+.animate-particle-4 { animation: float-particle-a 6s ease-in-out infinite 2.1s; }
+
 .arcade-btn-emerald,
 .arcade-btn-gold,
 .arcade-btn-crimson,

@@ -9,3 +9,5 @@ export * from './daily';
 export * from './verification';
 export * from './rivalThemes';
 export * from './tests';
+export * from './generator/namesData';
+export * from './generator/procedural';
