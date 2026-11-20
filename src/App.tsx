@@ -62,6 +62,7 @@ import {
 } from './core/types';
 import { AlbumModal } from './components/AlbumModal';
 import { ArcadeLogo } from './components/ArcadeLogo';
+import { CompactPerksBar } from './components/CompactPerksBar';
 import { DailyChallengeModal } from './components/DailyChallengeModal';
 import { DailyVerificationModal } from './components/DailyVerificationModal';
 import { GameArena } from './components/GameArena';
@@ -81,10 +82,12 @@ const HEART_SHARDS = [
   { sx: '26px', sy: '16px', srot: '110deg', color: '#dc2626' },
 ] as const;
 
+const CURRENT_STORAGE_VERSION = 1;
 const SAVED_RUN_KEY = 'roguefut_active_run_v1';
 const HALL_OF_FAME_KEY = 'roguefut_hall_of_fame_v1';
 
 interface SavedRunData {
+  version: number;
   runState: RunState;
   runRngMasterSeed: string;
   runRngSnapshot: RngSuiteSnapshot;
@@ -94,11 +97,35 @@ interface SavedRunData {
   savedAt: string;
 }
 
+function migrateSavedRunData(data: any): SavedRunData | null {
+  if (!data || typeof data !== 'object') return null;
+  // Si no tiene version, asumimos version 1 inicial
+  const version = typeof data.version === 'number' ? data.version : 1;
+  if (version === 1) {
+    if (!data.runState || !data.runRngMasterSeed || !data.matchRngMasterSeed) {
+      return null;
+    }
+    return {
+      version: 1,
+      runState: data.runState,
+      runRngMasterSeed: data.runRngMasterSeed,
+      runRngSnapshot: data.runRngSnapshot,
+      matchRngMasterSeed: data.matchRngMasterSeed,
+      matchRngSnapshot: data.matchRngSnapshot,
+      decisionLog: Array.isArray(data.decisionLog) ? data.decisionLog : [],
+      savedAt: data.savedAt || new Date().toISOString(),
+    };
+  }
+  // Migraciones para versiones futuras si version > CURRENT_STORAGE_VERSION se descartarían o manejarían aquí
+  return null;
+}
+
 function loadSavedRun(): SavedRunData | null {
   try {
     const raw = localStorage.getItem(SAVED_RUN_KEY);
     if (!raw) return null;
-    return JSON.parse(raw);
+    const parsed = JSON.parse(raw);
+    return migrateSavedRunData(parsed);
   } catch {
     return null;
   }
@@ -112,6 +139,7 @@ function saveCurrentRun(
 ): void {
   try {
     const data: SavedRunData = {
+      version: CURRENT_STORAGE_VERSION,
       runState: run,
       runRngMasterSeed: runRng.masterSeed,
       runRngSnapshot: runRng.snapshot(),
@@ -241,11 +269,21 @@ export default function App() {
     useState<DailyAttemptRecord | null>(() => loadDailyLockoutRecord(dailyDateKey));
 
   const initialSetup = useMemo(() => {
+    const saved = loadSavedRun();
+    if (saved && !saved.runState.isDailyChallenge && saved.runState.phase !== 'GAME_OVER') {
+      return {
+        readyRun: saved.runState,
+        matchRng: new RogueFutRng(saved.matchRngMasterSeed, saved.matchRngSnapshot),
+        runRng: new RogueFutRng(saved.runRngMasterSeed, saved.runRngSnapshot),
+        savedDecisions: saved.decisionLog,
+      };
+    }
     const baseRun = createInitialRun(createRandomRunSeed());
     return {
       readyRun: baseRun,
       matchRng: new RogueFutRng(baseRun.matchState.config.seed),
       runRng: new RogueFutRng(baseRun.runSeed),
+      savedDecisions: [] as AccionJugador[],
     };
   }, []);
 
@@ -264,7 +302,7 @@ export default function App() {
 
   const runRngRef = useRef<RogueFutRng>(initialSetup.runRng);
   const matchRngRef = useRef<RogueFutRng>(initialSetup.matchRng);
-  const decisionLogRef = useRef<AccionJugador[]>([]);
+  const decisionLogRef = useRef<AccionJugador[]>([...initialSetup.savedDecisions]);
 
   const recordDecision = useCallback((accion: AccionJugador) => {
     decisionLogRef.current.push(accion);
@@ -276,21 +314,20 @@ export default function App() {
   }, []);
 
   // Auto-guardado y Hall of Fame
-  useEffect(() => {
-    if (appView !== 'game') return;
-    if (runState.phase === 'GAME_OVER') {
+  const persistRunState = useCallback((run: RunState) => {
+    if (run.phase === 'GAME_OVER') {
       clearSavedRun();
-      saveToHallOfFame(runState);
+      saveToHallOfFame(run);
       setHasSavedRun(false);
       setHallOfFame(loadHallOfFame());
     } else if (
       ['PRE_MATCH', 'IN_MATCH', 'POST_MATCH', 'SHOP', 'PROMOTED'].includes(
-        runState.phase
+        run.phase
       )
     ) {
-      if (!runState.isDailyChallenge) {
+      if (!run.isDailyChallenge) {
         saveCurrentRun(
-          runState,
+          run,
           runRngRef.current,
           matchRngRef.current,
           decisionLogRef.current
@@ -298,7 +335,12 @@ export default function App() {
         setHasSavedRun(true);
       }
     }
-  }, [runState, appView]);
+  }, []);
+
+  useEffect(() => {
+    if (appView !== 'game') return;
+    persistRunState(runState);
+  }, [runState, appView, persistRunState]);
 
   useEffect(() => {
     if (showingArenaImpact) return;
@@ -379,6 +421,13 @@ export default function App() {
     commitRun(dailyRun);
     setAppView('game');
   }, [commitRun, dailyMeta.dateKey]);
+
+  const handleAbandonRun = useCallback(() => {
+    clearSavedRun();
+    setHasSavedRun(false);
+    handleRestartRun();
+    setAppView('menu');
+  }, [handleRestartRun]);
 
   const handleResetAllData = useCallback(() => {
     clearSavedRun();
@@ -755,6 +804,8 @@ export default function App() {
           soundEnabled={soundEnabled}
           onToggleSound={() => setSoundEnabled((s) => !s)}
           onResetAllData={handleResetAllData}
+          hasActiveRun={hasSavedRun}
+          onAbandonRun={handleAbandonRun}
         />
       </>
     );
@@ -785,16 +836,17 @@ export default function App() {
       <StadiumBackground />
 
       {/* BARRA SUPERIOR DE JUEGO LIMPIA Y ENFOCADA */}
-      <header className="relative z-10 border-b-2 border-white/15 bg-black/75">
-        <div className="max-w-[1280px] mx-auto px-3 sm:px-6 py-2 sm:py-2.5 flex flex-wrap items-center justify-between gap-2.5 sm:gap-6">
-          {/* Zona 1: Logo Arcade 3D */}
-          <ArcadeLogo />
+      <header className="relative z-10 border-b-2 border-white/15 bg-black/85 shrink-0">
+        <div className="max-w-[1280px] mx-auto px-2 sm:px-4 py-1.5 sm:py-2 flex items-center justify-between gap-1.5 sm:gap-4 flex-nowrap">
+          {/* Zona 1: Logo Arcade o Vidas */}
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+            <div className="hidden sm:block">
+              <ArcadeLogo />
+            </div>
 
-          {/* Zona 2: Vidas + Insignia de División + Monedero */}
-          <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-5">
             {/* 3 Corazones Rojos */}
             <div
-              className="flex items-center gap-1"
+              className="flex items-center gap-0.5 sm:gap-1"
               aria-label={`${runState.lives} de ${runState.maxLives} vidas`}
             >
               {Array.from({ length: runState.maxLives }).map((_, idx) => {
@@ -803,53 +855,14 @@ export default function App() {
                 return (
                   <div
                     key={`heart-${idx}`}
-                    className="relative w-5 h-5 sm:w-6 sm:h-6 flex items-center justify-center"
+                    className="relative w-4 h-4 sm:w-5 sm:h-5 flex items-center justify-center shrink-0"
                   >
                     {isCracking ? (
-                      <>
-                        <svg
-                          viewBox="0 0 24 24"
-                          aria-hidden="true"
-                          className="gpu-layer w-7 h-7 animate-heart-crack"
-                        >
-                          <path
-                            d="M12 21s-6.8-4.4-9.2-8.4C.9 9.4 2.4 5 6.4 4.3c2.1-.4 4.1.5 5.1 2l-1.4 4.1 2.4 2.6-1.8 3.8L12 21z"
-                            fill="#ef4444"
-                            stroke="#fecdd3"
-                            strokeWidth="1.2"
-                            transform="translate(-1.3,-0.6) rotate(-8 12 12)"
-                          />
-                          <path
-                            d="M12 21s6.8-4.4 9.2-8.4C23.1 9.4 21.6 5 17.6 4.3c-2.1-.4-4.1.5-5.1 2l-1.4 4.1 2.4 2.6-1.8 3.8L12 21z"
-                            fill="#b91c1c"
-                            stroke="#fecdd3"
-                            strokeWidth="1.2"
-                            transform="translate(1.5,0.6) rotate(9 12 12)"
-                          />
-                        </svg>
-                        {HEART_SHARDS.map((sh, sIdx) => (
-                          <span
-                            key={sIdx}
-                            aria-hidden="true"
-                            style={
-                              {
-                                '--sx': sh.sx,
-                                '--sy': sh.sy,
-                                '--srot': sh.srot,
-                                backgroundColor: sh.color,
-                                clipPath: 'polygon(50% 0%, 100% 45%, 65% 100%, 10% 65%)',
-                              } as React.CSSProperties
-                            }
-                            className="gpu-layer pointer-events-none absolute w-2.5 h-2.5 animate-crystal-shard"
-                          />
-                        ))}
-                      </>
+                      <Heart className="w-4 h-4 sm:w-5 sm:h-5 text-rose-500 animate-heart-crack fill-rose-500" />
                     ) : (
                       <Heart
-                        className={`w-5 h-5 sm:w-6 sm:h-6 transition-colors ${
-                          alive
-                            ? 'fill-[#ef4444] text-rose-300'
-                            : 'text-slate-600/80'
+                        className={`w-4 h-4 sm:w-5 sm:h-5 transition-colors ${
+                          alive ? 'fill-[#ef4444] text-rose-300' : 'text-slate-600/80'
                         }`}
                         aria-hidden="true"
                       />
@@ -858,49 +871,71 @@ export default function App() {
                 );
               })}
             </div>
+          </div>
 
-            {/* Insignia de División y Partido */}
-            <div className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-white whitespace-nowrap shrink-0">
+          {/* Zona 2: División + Marcador (en partido) + Monedas + Perks */}
+          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+            {/* División */}
+            <div className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-bold text-white whitespace-nowrap">
               <Trophy
-                className={`w-4 h-4 shrink-0 ${
+                className={`w-3.5 h-3.5 shrink-0 ${
                   runState.hasContinentalTrophy ? 'text-[#00f0ff]' : 'text-[#ffd700]'
                 }`}
                 aria-hidden="true"
               />
               <span>
                 {runState.isInfiniteMode
-                  ? `Élite T${runState.infiniteSeason} · P${runState.matchNumber}/${getMatchesInDivision(
-                      runState.division
-                    )}`
-                  : `${divisionInfo.tierLabel} · P${runState.matchNumber}/${getMatchesInDivision(
-                      runState.division
-                    )}`}
+                  ? `Élite T${runState.infiniteSeason} P${runState.matchNumber}`
+                  : `D${runState.division} · P${runState.matchNumber}`}
               </span>
             </div>
 
-            {/* Monedero Arcade */}
+            {/* Marcador compacto en partido */}
+            {inGameArena && (
+              <div className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg bg-black/60 border border-white/20 font-display text-sm sm:text-base font-black tabular-nums whitespace-nowrap">
+                <span className="text-[#34d399]">{matchState.golesUsuario}</span>
+                <span className="text-slate-500">-</span>
+                <span className="text-[#ff6b6b]">{matchState.golesRival}</span>
+              </div>
+            )}
+
+            {/* Monedero */}
             <div
-              className={`gpu-layer inline-flex items-center gap-1.5 px-2.5 py-1 sm:px-3.5 sm:py-1.5 rounded-xl bg-gradient-to-b from-[#facc15] to-[#eab308] text-slate-950 border-b-4 border-[#a16207] font-mono-tabular text-xs font-extrabold whitespace-nowrap shrink-0 ${
+              className={`gpu-layer inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-gradient-to-b from-[#facc15] to-[#eab308] text-slate-950 font-mono-tabular text-[10px] sm:text-xs font-black whitespace-nowrap shrink-0 ${
                 coinHudPop ? 'animate-coin-pop' : ''
               }`}
             >
-              <Coins className="w-4 h-4" aria-hidden="true" />
-              <span>{runState.coins} MON</span>
+              <Coins className="w-3 h-3 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
+              <span>{runState.coins}</span>
             </div>
+
+            {/* Perks como iconos compactos expandibles */}
+            <CompactPerksBar
+              perks={runState.perks}
+              maxSlots={runState.maxPerkSlots}
+              isHomeGame={runState.opponent?.isHomeGame}
+              inyeccionUsed={Boolean(matchState.inyeccionUsedThisMatch)}
+              sueroUsed={Boolean(matchState.sueroUsedThisMatch)}
+              exhaustedCount={matchState.exhaustedCardIds?.length ?? 0}
+              onTriggerInyeccion={handleActivateInyeccion}
+              onTriggerSuero={handleActivateSuero}
+              onReorderPerks={handleShopMovePerk}
+              onSellPerk={handleSellPerk}
+            />
           </div>
 
           {/* Zona 3: Botón Menú Principal y Sonido */}
-          <div className="flex items-center justify-end gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center justify-end gap-1 shrink-0">
             <button
               type="button"
               onClick={() => setSoundEnabled((s) => !s)}
               aria-label={soundEnabled ? 'Silenciar audio' : 'Activar audio'}
-              className="arcade-btn-slate inline-flex items-center gap-1.5 px-2 sm:px-3 py-1.5 sm:py-2 text-xs font-semibold rounded-xl whitespace-nowrap shrink-0 cursor-pointer"
+              className="p-1 sm:px-2 sm:py-1 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white cursor-pointer"
             >
               {soundEnabled ? (
-                <Volume2 className="w-4 h-4 text-[#00f0ff]" aria-hidden="true" />
+                <Volume2 className="w-3.5 h-3.5 text-[#00f0ff]" aria-hidden="true" />
               ) : (
-                <VolumeX className="w-4 h-4 text-slate-400" aria-hidden="true" />
+                <VolumeX className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
               )}
             </button>
 
@@ -908,9 +943,9 @@ export default function App() {
               type="button"
               onClick={() => setAppView('menu')}
               aria-label="Volver al Menú Principal"
-              className="arcade-btn-slate inline-flex items-center gap-1.5 px-3 py-1.5 sm:py-2 text-xs font-bold rounded-xl whitespace-nowrap shrink-0 cursor-pointer text-[#ffd700]"
+              className="p-1 sm:px-2.5 sm:py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[#ffd700] font-bold text-xs cursor-pointer flex items-center gap-1"
             >
-              <Home className="w-4 h-4 text-[#ffd700]" aria-hidden="true" />
+              <Home className="w-3.5 h-3.5" aria-hidden="true" />
               <span className="hidden sm:inline">Menú</span>
             </button>
           </div>
@@ -918,28 +953,25 @@ export default function App() {
       </header>
 
       {/* CONTENEDOR DEL ESTADIO */}
-      <main className="relative z-10 flex-1 max-w-[1200px] w-full mx-auto px-2.5 sm:px-6 py-2.5 sm:py-4 space-y-2.5 sm:space-y-4">
+      <main className="relative z-10 flex-1 max-w-[1200px] w-full mx-auto px-2 sm:px-4 py-1.5 sm:py-3 space-y-1.5 sm:space-y-3">
         {/* BANNER ACTIVO DE RETO DIARIO */}
         {runState.isDailyChallenge && runState.dailyChallenge && (
           <section
             aria-label="Banner de Reto Diario Activo"
-            className="rounded-2xl border-2 border-[#00f0ff]/65 bg-gradient-to-r from-[#1e1b4b]/95 via-[#0f172a]/95 to-[#1e1b4b]/95 px-3.5 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs"
+            className="rounded-xl border border-[#00f0ff]/65 bg-gradient-to-r from-[#1e1b4b]/95 via-[#0f172a]/95 to-[#1e1b4b]/95 px-2.5 sm:px-4 py-1 sm:py-1.5 flex flex-wrap items-center justify-between gap-1.5 text-xs"
           >
-            <div className="flex flex-wrap items-center gap-2 min-w-0">
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#00f0ff] text-slate-950 font-mono-tabular font-black text-[10px]">
+            <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-[#00f0ff] text-slate-950 font-mono-tabular font-black text-[9px]">
                 RETO DIARIO · {runState.dailyChallenge.dateKey}
               </span>
-              <span className="inline-flex items-center gap-1 font-bold text-[#ffd700]">
-                <Flame className="w-3.5 h-3.5 text-[#fb923c]" aria-hidden="true" />
-                {runState.dailyChallenge.modifierTitle}:
-              </span>
-              <span className="text-slate-200">
-                {runState.dailyChallenge.modifierDescription}
+              <span className="inline-flex items-center gap-1 font-bold text-[#ffd700] text-[11px]">
+                <Flame className="w-3 h-3 text-[#fb923c]" aria-hidden="true" />
+                {runState.dailyChallenge.modifierTitle}
               </span>
             </div>
 
-            <div className="flex items-center gap-3 font-mono-tabular text-[11px] font-bold shrink-0">
-              <span className="text-rose-300">1 VIDA ❤️</span>
+            <div className="flex items-center gap-2 font-mono-tabular text-[10px] sm:text-[11px] font-bold shrink-0">
+              <span className="text-rose-300">1❤️</span>
               <span className="text-[#00f0ff]">
                 Peligro: {Math.round(runState.totalPeligro ?? 0)}
               </span>
@@ -947,21 +979,21 @@ export default function App() {
           </section>
         )}
 
-        {/* MARCADOR DEL ESTADIO (visible durante el partido) */}
+        {/* MARCADOR DEL ESTADIO (visible en escritorio para mayor detalle) */}
         {inGameArena && (
           <section
             aria-label="Marcador del Partido"
-            className="dugout-shelf border-2 border-white/20 rounded-2xl px-3.5 sm:px-5 py-2 sm:py-3 flex flex-wrap items-center justify-between gap-2 sm:gap-4"
+            className="hidden md:flex dugout-shelf border-2 border-white/20 rounded-2xl px-3.5 sm:px-5 py-2 sm:py-2.5 items-center justify-between gap-2 sm:gap-4"
           >
             <div className="flex items-center gap-3">
-              <div className="font-display text-2xl sm:text-4xl font-extrabold tracking-wide text-white tabular-nums flex items-center gap-2">
+              <div className="font-display text-2xl sm:text-3xl font-extrabold tracking-wide text-white tabular-nums flex items-center gap-2">
                 <span className="text-[#34d399]">TÚ {matchState.golesUsuario}</span>
-                <span className="text-slate-400 text-xl sm:text-2xl">-</span>
+                <span className="text-slate-400 text-xl">-</span>
                 <span className="text-[#ff6b6b]">{matchState.golesRival} RIVAL</span>
               </div>
             </div>
 
-            <div className="font-display text-base sm:text-2xl font-bold text-[#ffd700] tracking-wide">
+            <div className="font-display text-base sm:text-xl font-bold text-[#ffd700] tracking-wide">
               {formatGoalTargetText(matchState.golesUsuario, matchState.golesRival)}
             </div>
           </section>
@@ -1094,6 +1126,8 @@ export default function App() {
         soundEnabled={soundEnabled}
         onToggleSound={() => setSoundEnabled((s) => !s)}
         onResetAllData={handleResetAllData}
+        hasActiveRun={hasSavedRun || (!runState.isDailyChallenge && runState.phase !== 'GAME_OVER')}
+        onAbandonRun={handleAbandonRun}
       />
     </div>
   );

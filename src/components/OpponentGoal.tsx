@@ -16,6 +16,7 @@ interface OpponentGoalProps {
   outcome: DuelOutcome | null;
   currentChanceNumber?: number;
   isExtraTime?: boolean;
+  compact?: boolean;
 }
 
 const RAIN_STREAKS = [
@@ -85,6 +86,7 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
   outcome,
   currentChanceNumber = 1,
   isExtraTime = false,
+  compact = false,
 }) => {
   const isBoss = opponent.matchType === 'jefe';
   const isMiniBoss = opponent.matchType === 'mini-jefe';
@@ -147,7 +149,11 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
         background: theme.arenaBgGradient,
         borderColor: isBoss ? '#fbbf24' : `${theme.primaryColor}88`,
       }}
-      className="relative rounded-2xl border-2 px-3 sm:px-5 pt-3 sm:pt-4 pb-3.5 sm:pb-5 overflow-hidden shadow-[0_8px_20px_rgba(0,0,0,0.45)]"
+      className={`relative rounded-2xl border-2 overflow-hidden shadow-[0_8px_20px_rgba(0,0,0,0.45)] ${
+        compact
+          ? 'px-2.5 sm:px-5 py-2 sm:py-3.5'
+          : 'px-3 sm:px-5 pt-3 sm:pt-4 pb-3.5 sm:pb-5'
+      }`}
     >
       {/* Atmósfera elemental de fondo en la arena */}
       {(isBossMud || archetype === 'MUD') && (
@@ -243,8 +249,8 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
 
       {/* BANNER AMENAZANTE DE PELIGRO DEL JEFE CON FRANJAS DE PELIGRO */}
       {opponent.bossModifier !== 'NONE' && (
-        <div className="relative z-10 mb-3.5 hazard-stripes-bg p-[3px] rounded-xl">
-          <div className="flex items-center justify-center sm:justify-between gap-2.5 rounded-[9px] bg-[#140d07] px-3.5 py-2 text-amber-200">
+        <div className={`relative z-10 hazard-stripes-bg p-[2px] sm:p-[3px] rounded-xl ${compact ? 'mb-2' : 'mb-3.5'}`}>
+          <div className="flex items-center justify-center sm:justify-between gap-2.5 rounded-[9px] bg-[#140d07] px-2.5 sm:px-3.5 py-1.5 sm:py-2 text-amber-200">
             <div className="flex items-center gap-2.5">
               <AlertTriangle
                 className="w-5 h-5 text-[#fbbf24] shrink-0"
@@ -275,7 +281,7 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
       )}
 
       {/* 2. PORTERÍA TEMÁTICA EN PERSPECTIVA + AURA ELEMENTAL + PORTERO PERSONALIZADO */}
-      <div className="relative z-10 max-w-2xl mx-auto">
+      <div className={`relative z-10 max-w-2xl mx-auto ${compact ? 'hidden md:block' : ''}`}>
         <div
           className={`gpu-layer relative mx-auto w-full h-[146px] sm:h-[202px] rounded-2xl overflow-hidden border bg-gradient-to-b from-[#04110b] via-[#082c1a] to-[#0b3f24] ${
             isPalo ? 'animate-camera-shudder' : ''

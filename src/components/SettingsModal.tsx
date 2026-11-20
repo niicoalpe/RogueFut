@@ -15,6 +15,8 @@ interface SettingsModalProps {
   soundEnabled: boolean;
   onToggleSound: () => void;
   onResetAllData: () => void;
+  hasActiveRun?: boolean;
+  onAbandonRun?: () => void;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -23,8 +25,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   soundEnabled,
   onToggleSound,
   onResetAllData,
+  hasActiveRun = false,
+  onAbandonRun,
 }) => {
   const [confirmingReset, setConfirmingReset] = useState(false);
+  const [confirmingAbandon, setConfirmingAbandon] = useState(false);
 
   if (!isOpen) return null;
 
@@ -106,6 +111,60 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
 
           {/* Reset Data */}
+          {/* Abandonar Run Activa */}
+          {hasActiveRun && onAbandonRun && (
+            <div className="p-3.5 rounded-2xl bg-amber-950/30 border border-amber-500/30 space-y-2.5">
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" aria-hidden="true" />
+                <div>
+                  <div className="font-display text-base font-bold text-amber-200">
+                    Abandonar Run Activa
+                  </div>
+                  <p className="text-xs text-amber-200/80 mt-0.5 leading-relaxed">
+                    Termina la partida en curso y borra su progreso guardado. Podrás comenzar una nueva carrera.
+                  </p>
+                </div>
+              </div>
+
+              {!confirmingAbandon ? (
+                <button
+                  type="button"
+                  onClick={() => setConfirmingAbandon(true)}
+                  className="w-full py-2.5 text-xs font-bold rounded-xl cursor-pointer flex items-center justify-center gap-1.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 transition-colors"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  Abandonar Run
+                </button>
+              ) : (
+                <div className="space-y-2 pt-1 border-t border-amber-500/20">
+                  <p className="text-[11px] font-mono-tabular text-amber-300 text-center font-bold">
+                    ¿Abandonar la partida actual? Perderás el progreso de la run.
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setConfirmingAbandon(false)}
+                      className="arcade-btn-slate flex-1 py-2 text-xs font-bold rounded-xl cursor-pointer"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onAbandonRun();
+                        setConfirmingAbandon(false);
+                        onClose();
+                      }}
+                      className="flex-1 py-2 text-xs font-bold rounded-xl cursor-pointer bg-amber-600 hover:bg-amber-500 text-slate-950 font-mono-tabular transition-colors"
+                    >
+                      Confirmar
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="p-3.5 rounded-2xl bg-rose-950/30 border border-rose-500/30 space-y-2.5">
             <div className="flex items-start gap-2.5">
               <AlertTriangle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" aria-hidden="true" />

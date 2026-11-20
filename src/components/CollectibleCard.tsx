@@ -75,6 +75,7 @@ interface PitchCollectibleCardProps {
   finisherBadgeText?: string;
   finisherBonusChips?: number;
   blockedByBossModifier?: boolean;
+  compact?: boolean;
 }
 
 export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.memo(
@@ -86,6 +87,7 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
     finisherBadgeText = 'REM',
     finisherBonusChips = 0,
     blockedByBossModifier = false,
+    compact = false,
   }) => {
     const pos = POSITION_BANNER[card.position];
     const isMaldito = card.edition === 'MALDITO';
@@ -99,6 +101,60 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
         : card.edition === 'MALDITO'
         ? 'edition-maldito'
         : 'card-stock border border-black/15 shadow-[0_4px_10px_rgba(0,0,0,0.32)]';
+
+    if (compact) {
+      return (
+        <div
+          className={`gpu-layer relative rounded-xl overflow-hidden flex flex-col justify-between h-full w-full select-none ${cardSurfaceClass} ${
+            blockedByBossModifier ? 'opacity-80' : ''
+          }`}
+        >
+          {/* Cabecera miniatura */}
+          <div
+            className={`relative z-10 ${pos.bg} ${pos.text} px-1.5 py-0.5 flex items-center justify-between border-b ${pos.border} leading-none`}
+          >
+            <span className="font-display text-xs sm:text-sm font-extrabold tracking-wider">
+              {pos.label}
+            </span>
+            <span className="font-mono-tabular text-[9px] font-bold opacity-90">
+              #{orderNumber}
+            </span>
+          </div>
+
+          {/* Cuerpo miniatura */}
+          <div className="relative z-10 p-1 sm:p-1.5 flex-1 flex flex-col justify-between">
+            <div className="flex items-center justify-between gap-1">
+              <span
+                className={`font-display text-xs sm:text-sm font-bold leading-none truncate max-w-[58px] sm:max-w-[70px] ${
+                  isMaldito ? 'text-purple-50' : 'text-slate-900'
+                }`}
+              >
+                {card.name.split(' ')[0]}
+              </span>
+              {(isFinisher || isFalso9) && !blockedByBossModifier && (
+                <span
+                  className={`inline-flex items-center px-1 py-0.2 rounded font-mono-tabular text-[8px] font-extrabold shrink-0 ${
+                    isFalso9 && !isFinisher ? 'bg-rose-500 text-white' : 'bg-[#ffd700] text-slate-950'
+                  }`}
+                >
+                  {isFalso9 && !isFinisher ? 'F9' : 'REM'}
+                </span>
+              )}
+            </div>
+
+            {/* Atributo principal */}
+            <div className="flex items-center justify-between font-mono-tabular text-[10px] sm:text-[11px] font-extrabold mt-0.5 pt-0.5 border-t border-black/10">
+              <span className={blockedByBossModifier ? 'line-through text-rose-500' : isMaldito ? 'text-[#00f0ff]' : 'text-sky-700'}>
+                CAL {card.attributes.calidad}
+              </span>
+              <span className="text-slate-600 text-[9px] font-normal">
+                {card.attributes.fisico}F
+              </span>
+            </div>
+          </div>
+        </div>
+      );
+    }
 
     const innerCard = (
       <div
