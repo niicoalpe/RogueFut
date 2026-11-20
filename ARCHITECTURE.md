@@ -1,0 +1,658 @@
+# ARCHITECTURE.md — RogueFut Arcade V1
+
+> **Deterministic football roguelike deck-builder** — jugador de fútbol con cromos coleccionables, perks, tienda del míster y sistema de verificación anti-trampa.
+
+---
+
+## Tabla de Contenidos
+
+1. [Visión General](#1-visión-general)
+2. [Stack Tecnológico](#2-stack-tecnológico)
+3. [Estructura de Directorios](#3-estructura-de-directorios)
+4. [Arquitectura del Core (Motor de Juego)](#4-arquitectura-del-core-motor-de-juego)
+5. [Modelo de Datos (Tipos)](#5-modelo-de-datos-tipos)
+6. [Sistema RNG Determinista](#6-sistema-rng-determinista)
+7. [Fórmulas y Motor de Combate](#7-fórmulas-y-motor-de-combate)
+8. [Flujo de una Partida (Run)](#8-flujo-de-una-partida-run)
+9. [Sistema de Perks](#9-sistema-de-perks)
+10. [Tienda del Míster (Shop)](#10-tienda-del-míster-shop)
+11. [Reto Diario](#11-reto-diario)
+12. [Verificación Anti-Trampa](#12-verificación-anti-trampa)
+13. [Capa de Presentación (React)](#13-capa-de-presentación-react)
+14. [Audio Generativo](#14-audio-generativo)
+15. [Decisiones Técnicas Clave](#15-decisiones-técnicas-clave)
+16. [Cómo Ejecutar el Proyecto](#16-cómo-ejecutar-el-proyecto)
+
+---
+
+## 1. Visión General
+
+RogueFut es un juego de navegador donde el jugador gestiona un equipo de 11 cromos (cards) a lo largo de una **run** roguelike dividida en 4 divisiones (+ Modo Infinito). En cada partido hay 4 ocasiones de gol; el jugador selecciona una cadena de 2–5 cromos, aplica perks, y el motor calcula el **Peligro** (chips × mult) para determinar si es Gol, Palo o Parada contra la **Barra Rival**.
+
+**Principio arquitectónico fundamental:** todo el estado del juego es **100% determinista y reproducible** a partir de una semilla. No existe ninguna llamada a `Math.random()` en la lógica de juego; solo se usa la Web Crypto CSPRNG para generar la semilla inicial de una nueva partida. Esto permite la verificación completa de cualquier run en modo headless.
+
+---
+
+## 2. Stack Tecnológico
+
+| Capa | Tecnología | Versión |
+|------|-----------|---------|
+| Framework UI | React | 19 |
+| Lenguaje | TypeScript | 7 (ES2022) |
+| Build / Dev Server | Vite | 8 |
+| Estilos | Tailwind CSS v4 (plugin Vite) | 4.3 |
+| Animaciones | Motion (Framer Motion) | 12 |
+| Iconos | Lucide React | 0.546 |
+| Audio | Web Audio API (nativo, sin librerías) | — |
+| Hashing / Cripto | SHA-256 puro JS (FIPS 180-4) | — |
+| RNG | Mulberry32 + FNV-1a custom | — |
+
+> **Sin backend en producción.** El juego corre íntegramente en el cliente. `express` y `dotenv` están listados en dependencias para desarrollo / entorno de AI Studio.
+
+---
+
+## 3. Estructura de Directorios
+
+```
+RogueFut/
+├── index.html                  # Punto de entrada HTML (SPA, dark mode, fuentes Google)
+├── package.json                # Scripts y dependencias
+├── vite.config.ts              # Configuración Vite (plugins React + Tailwind, alias @)
+├── tsconfig.json               # TypeScript strict, ES2022, bundler resolution
+├── metadata.json               # Metadatos del proyecto (AI Studio)
+├── .env.example                # Variables de entorno (GEMINI_API_KEY, APP_URL)
+│
+└── src/
+    ├── main.tsx                # Punto de entrada React (createRoot)
+    ├── App.tsx                 # Componente raíz — orquestador de estado global
+    ├── index.css               # Estilos globales Tailwind + custom animations
+    │
+    ├── core/                   # 🎮 Motor de juego puro (sin dependencias React)
+    │   ├── index.ts            # Re-exporta todo el core como API pública
+    │   ├── types.ts            # Todos los tipos TypeScript del dominio
+    │   ├── rng.ts              # Motor RNG determinista (Mulberry32, FNV-1a)
+    │   ├── formulas.ts         # Fórmulas de combate, perks, combos, sinergias
+    │   ├── engine.ts           # Estado de partido (MatchState), generación de ocasiones
+    │   ├── run.ts              # Estado de run completa (RunState), transiciones de fase
+    │   ├── data.ts             # Plantillas de squad, pools de nombres internacionales
+    │   ├── shop.ts             # Tienda, packs de sobres, recompensas post-partido
+    │   ├── daily.ts            # Reto Diario, modificadores, lockout en localStorage
+    │   ├── rivalThemes.ts      # Temas visuales de rival (6 arquetipos elementales)
+    │   ├── verification.ts     # Motor headless anti-trampa (SHA-256 + replay)
+    │   ├── tests.ts            # Suite de tests unitarios ejecutable en cliente
+    │   └── data/
+    │       └── perksData.ts    # Catálogo completo de 40 Perks (20C + 14R + 6L)
+    │
+    ├── components/             # Componentes de UI React
+    │   ├── GameArena.tsx       # Arena de partido (selección de cromos, duelo)
+    │   ├── PreMatchStrategy.tsx# Pantalla pre-partido (formación, perks, rival)
+    │   ├── PostMatchPanel.tsx  # Resumen post-partido y recompensas
+    │   ├── MisterShop.tsx      # Tienda del Míster entre partidos
+    │   ├── AlbumModal.tsx      # Álbum de cromos coleccionables
+    │   ├── DailyChallengeModal.tsx  # Modal del Reto Diario
+    │   ├── DailyVerificationModal.tsx # Resultado de verificación de run diaria
+    │   ├── SlotMachinePackModal.tsx  # Apertura de sobres (animación slot machine)
+    │   ├── ComboPlaybookModal.tsx   # Manual de combos futbolísticos
+    │   ├── CollectibleCard.tsx # Cromo individual con edición visual
+    │   ├── ActivePerksBar.tsx  # Barra de perks activos
+    │   ├── PerksMedalRack.tsx  # Medallero de perks
+    │   ├── CardQueueInspector.tsx  # Visualizador de cola circular
+    │   ├── MatchSimulator.tsx  # Simulador de partido (modo test/debug)
+    │   ├── OpponentGoal.tsx    # Portería del rival con tema elemental SVG
+    │   ├── ShotImpactOverlay.tsx   # Overlay animado de impacto tras disparo
+    │   ├── PreMatchStrategy.tsx
+    │   ├── RivalCrest.tsx      # Escudo del rival procedural
+    │   ├── PerkIllustration.tsx
+    │   ├── PegadaIcon.tsx
+    │   ├── ArcadeLogo.tsx      # Logo del juego
+    │   └── UnitTestsConsole.tsx # Consola de tests unitarios en UI
+    │
+    └── utils/
+        └── audio.ts            # Motor de audio procedural (Web Audio API)
+```
+
+---
+
+## 4. Arquitectura del Core (Motor de Juego)
+
+El core sigue una arquitectura **funcional e inmutable**: todas las funciones reciben estado y devuelven nuevo estado, sin mutación directa. Nunca importa React.
+
+```mermaid
+flowchart TD
+    A[types.ts\nDomain Types] --> B[rng.ts\nRogueFutRng]
+    A --> C[formulas.ts\nBarraRival · Peligro · Perks · Combos]
+    B --> C
+    C --> D[engine.ts\nMatchState · generateNextChance · resolvePendingDuel]
+    A --> D
+    D --> E[run.ts\nRunState · startRunMatch · proceedAfterPostMatch]
+    C --> E
+    D --> E
+    F[data.ts\nSquads · Pools] --> E
+    G[shop.ts\nShopState · Booster Packs · Rewards] --> E
+    H[daily.ts\nReto Diario · Modificadores] --> E
+    I[rivalThemes.ts\nTemas visuales] --> E
+    E --> J[verification.ts\nReplay headless · SHA-256]
+    E --> K[index.ts\nAPI pública]
+    K --> L[App.tsx\nReact Orchestrator]
+```
+
+### Separación de responsabilidades
+
+| Módulo | Responsabilidad |
+|--------|----------------|
+| `types.ts` | Contrato de tipos de todo el dominio |
+| `rng.ts` | PRNG determinista; nunca toca `Math.random` |
+| `formulas.ts` | Matemáticas puras: escalado de Barra, Peligro, evaluación de perks, sinergias, combos poker, secuencia táctica |
+| `engine.ts` | Máquina de estados del partido (MatchState); genera ocasiones, resuelve duelos, gestiona cola circular, agotamientos |
+| `run.ts` | Máquina de estados de la run completa (RunState); transiciones de fase, creación de partidas, gestión de tienda |
+| `data.ts` | Pools de datos: plantillas de squad, nombres internacionales, blueprints de sinergias |
+| `shop.ts` | Generación de tienda, sobres, cálculo de recompensas post-partido |
+| `daily.ts` | Reto Diario: selección de modificador por fecha UTC, aplicación a cartas, lockout en localStorage |
+| `rivalThemes.ts` | Resolución de tema visual (6 arquetipos) según nombre/modificador del rival |
+| `verification.ts` | Motor headless anti-trampa: replay completo de decisiones + hash SHA-256 |
+
+---
+
+## 5. Modelo de Datos (Tipos)
+
+### Entidades principales
+
+```
+PlayerCard
+  id, name, position (POR|DEF|MED|DEL)
+  attributes: { calidad, fisico, mentalidad }  // 1–99
+  edition: NORMAL|FOIL|HOLOGRAFICO|CANTERANO|MALDITO
+  tags: SynergyTag[]  // Canterano|Veterano|Crack|Bocazas|Muro|Tanque
+  nationality, nationalityCode, trait, matchesPlayed
+
+Perk
+  id, name, description
+  operation: +fichas | +mult | x_mult | rival_barra_pct
+  value, rarity (COMUN|RARA|LEGENDARIA), specialEffect?
+
+Revulsivo  // Bench card — single use per match
+  operation, value, used: boolean
+
+RunState   // Estado completo de la run
+  runSeed, phase (PRE_MATCH|IN_MATCH|POST_MATCH|SHOP|PROMOTED|GAME_OVER)
+  division (1–4, 5+ = Infinite), matchNumber, lives, coins
+  squad: PlayerCard[11], perks: Perk[], revulsivos: Revulsivo[3]
+  matchState: MatchState, shop: ShopState | null
+  isDailyChallenge, dailyChallenge
+
+MatchState  // Estado del partido en curso
+  config: MatchConfig (seed, division, formation, bossModifier, dailyModifierId)
+  squad[11], queueCursor, perks, revulsivos
+  golesRival, golesUsuario, barraRivalBase
+  currentChanceNumber, status (IN_PROGRESS|EXTRA_TIME|VICTORIA|DERROTA)
+  pendingChance: PendingChance | null
+  history: ChanceRecord[], exhaustedCardIds
+```
+
+### Ciclo de ocasión
+
+```
+PendingChance  →  ChanceCalculation  →  DuelResolution  →  ChanceRecord
+   (cadena)      (fichas, mult,          (GOL|PALO|        (guardado en
+                  peligro, perkSteps)     PARADA)           history)
+```
+
+---
+
+## 6. Sistema RNG Determinista
+
+```
+src/core/rng.ts
+```
+
+**Principio:** reproducibilidad total a partir de una semilla de texto.
+
+### Algoritmos
+
+| Algoritmo | Uso |
+|-----------|-----|
+| **FNV-1a** (32-bit) + Murmur3 finalizer | Hash de semilla de texto |
+| **Mulberry32** | PRNG por stream (rápido, alta calidad estadística) |
+
+### 5 Streams aislados
+
+```typescript
+type RngStreamName = 'partido' | 'duelo' | 'tienda' | 'sobres' | 'cosmetico'
+```
+
+Cada stream se deriva de la semilla maestra con una sal única (`roguefut::stream::<nombre>`), evitando contaminación cruzada. Avanzar `partido` 100 veces no altera el estado de `duelo`.
+
+### Semilla de partida
+
+- **Nueva Partida:** `crypto.getRandomValues()` → `RUN-<16 hex chars>` (CSPRNG, cero Math.random)
+- **Reto Diario:** `DAILY-YYYY-MM-DD` (UTC), idéntica para todos los jugadores ese día
+- **Match seed:** `${runSeed}-D${division}-P${matchNumber}-R${retryCount}`
+
+---
+
+## 7. Fórmulas y Motor de Combate
+
+```
+src/core/formulas.ts
+```
+
+### Barra Rival (defensa del portero)
+
+```
+Divisiones 1–4:
+  BarraRival(d, k, tipo) = B0 × G^(d-1) × (1 + 0.15×(k-1)) × FactorTipo(d, tipo)
+
+  B0 = 121.5,  G = 2.2 (crecimiento por división)
+  FactorTipo: normal×1.0 | mini-jefe×1.25 | jefe×{1.5, 1.7, 2.0, 2.5}
+
+Modo Infinito (d ≥ 5, s = d - 4):
+  BarraÉlite(k, tipo) = B0 × G^4 × (1 + 0.15×(k-1)) × FactorTipo(5, tipo)
+  BarraRival(s, k, tipo) = BarraÉlite(k, tipo) × 2.5^(s-1)
+  + Soft-cap logarítmico: C = 100000 × 3^(s-1)
+```
+
+### Peligro (potencia de ataque)
+
+```
+Peligro = fichas × mult   (con soft-cap en Infinite Mode)
+```
+
+### Contribución de un cromo
+
+```
+Fichas base = card.attributes.calidad
+  + Bono de rematador (último cromo, calidad × 0.25)
+  + Bono físico (físico ≥ 70 → +6)
+  + Bono edición (FOIL +20 / HOLO +0 / MALDITO +15% barra rival)
+  - Bloqueado si BARRO_FISICO_60 y físico < 60
+```
+
+### Resolución del duelo
+
+```
+BarraEfectiva = AjustedBarraRival × (1 + e)   // e ∈ [-0.10, +0.10] del stream 'duelo'
+GOL    si Peligro ≥ BarraEfectiva
+PALO   si 0.90 × BarraEfectiva ≤ Peligro < BarraEfectiva
+PARADA en otro caso
+```
+
+### Combos Futbolísticos (Poker Combos) — 14 combos
+
+Inspirados en combinaciones de naipes poker, se activan según la composición posicional de la cadena:
+
+| Combo | Requisito | Efecto |
+|-------|-----------|--------|
+| Contragolpe Directo | DEF + DEL (2) | ×1.3 mult |
+| Pared Corta | MED + MED (2) | +25 fichas |
+| Doble Delantero | DEL + DEL (2) | +35 fichas |
+| Jugada de Pizarra | DEF + MED×2 + DEL | ×2.0 mult |
+| Tiki-Taka Total | 4+ cromos CAL≥60 | +60 fichas + ×1.5 |
+| Asedio Desesperada | 5 cromos | ×2.5 mult |
+| Transición Perfecta | DEF + MED + DEL | +45 fichas |
+| Tridente Ofensivo | 3+ DEL | +50 fichas |
+| Control Total | 3+ MED | +40 fichas |
+| Contragolpe Letal | 2+ DEF + DEL | ×1.8 mult |
+| Química Cantera | 2+ Canteranos | +30 fichas |
+| Sociedad Galáctica | 2+ Crack | ×1.6 mult |
+| Muro Infranqueable | 3+ DEF | −20% barra rival |
+| Tanque Rompedor | 2+ Tanque + DEL | +35 fichas |
+
+### Secuencia Táctica
+
+Cada cromo en la cadena recibe un **rol** según su posición:
+
+| Posición en cadena | Rol | Bono |
+|-------------------|-----|------|
+| 1º | SALIDA | +25 fichas si DEF/POR (Salida Limpia) |
+| Intermedio MED | PASE | +0.35 mult por MED (máximo acumulable) |
+| Último | REMATE | +50% de calidad si es DEL (Definición) |
+| MED + MED consecutivos | — | +30 fichas (Pared Rápida) |
+
+### Sinergias de etiquetas
+
+Requieren ≥ 2 cromos con la misma tag en la cadena:
+
+| Tag | Efecto |
+|-----|--------|
+| Canterano | +8 fichas × count |
+| Veterano | +0.15 mult (si mentalidad media ≥ 60) |
+| Crack | +0.25 mult |
+| Bocazas | +0.30 mult, +5% barra rival |
+| Muro | −8% barra rival |
+| Tanque | +15 fichas (si físico medio ≥ 65) |
+
+---
+
+## 8. Flujo de una Partida (Run)
+
+```mermaid
+flowchart TD
+    A([Nueva Partida / Reto Diario]) --> B[PRE_MATCH\nFormación · Perks · Rival]
+    B --> C[IN_MATCH\n4 Ocasiones regulares]
+    C --> D{¿Resultado?}
+    D -- Victoria --> E[POST_MATCH\nRecompensas]
+    D -- Empate tras 4 --> F[EXTRA_TIME\n5ª Ocasión Gol de Oro]
+    F --> G{¿Resultado?}
+    G -- GOL --> E
+    G -- Fallo --> H{¿Vidas?}
+    D -- Derrota --> H
+    H -- Vidas > 0 --> B
+    H -- Vidas = 0 --> I[GAME_OVER]
+    E --> J{¿Jefe de División?}
+    J -- Sí --> K[PROMOTED\nDesbloqueo de hueco Perk]
+    J -- No --> L[SHOP\nTienda del Míster]
+    K --> L
+    L --> B
+```
+
+### Fases de RunState
+
+| Fase | Descripción |
+|------|-------------|
+| `PRE_MATCH` | Configuración táctica: formación, orden de cromos, perks |
+| `IN_MATCH` | Partido activo: selección de cadena, aplicación de revulsivos, duelos |
+| `POST_MATCH` | Resumen de recompensas: monedas base + ventaja goles + interés |
+| `PROMOTED` | División superada: nuevo hueco de perk desbloqueado |
+| `SHOP` | Tienda: compra/venta de cromos, perks, sobres, mejora de cromos |
+| `GAME_OVER` | Run terminada (sin vidas) |
+
+### Cola Circular de 11 Cromos
+
+En `IN_MATCH`, los cromos se consumen de una **cola circular de 11 posiciones**. Cada ocasión automática extrae L cromos (L ∈ {2,3,4} con distribución 30/45/25%) avanzando el cursor, que vuelve al índice 0 al llegar al final. En el modo **Ataque Libre** (Activo), el jugador elige manualmente de 2 a 5 cromos.
+
+Los cromos **agotados** tras participar no pueden volver a usarse hasta que se recuperen con:
+- **Inyección Milagrosa** (perk): revive hasta 2 cromos (1 uso/partido)
+- **Suero Fisiológico** (perk): revive 1 cromo (1 uso/partido)
+- **Último Aliento**: recuperación de emergencia cuando quedan 0 disponibles
+
+---
+
+## 9. Sistema de Perks
+
+```
+src/core/data/perksData.ts
+```
+
+**40 perks** organizados en 3 raridades:
+
+| Rareza | Count | Precio compra | Precio venta |
+|--------|-------|--------------|-------------|
+| COMÚN | 20 | 6 MON | 3 MON |
+| RARA | 14 | 9 MON | 4 MON |
+| LEGENDARIA | 6 | 14 MON | 7 MON |
+
+### Tipos de operación
+
+```typescript
+type PerkOperation = '+fichas' | '+mult' | 'x_mult' | 'rival_barra_pct'
+```
+
+Los perks se evalúan **de izquierda a derecha** (orden importa: `+mult` antes de `x_mult` maximiza el multiplicador). El jugador puede reordenarlos libremente en PRE_MATCH y durante el partido.
+
+### Efectos especiales destacados
+
+| specialEffect | Nombre | Efecto |
+|--------------|--------|--------|
+| `MALETIN_KICKOFF_15/25` | El Maletín | Reduce 15% ó 25% la Barra Rival desde el pitido inicial |
+| `FALSO_9` | Falso 9 | El MED con mayor Calidad cuenta como DEL para combos/remate |
+| `RULETA_X3_OR_PALO` | Ruleta Rusa | 50% × 3.0 Peligro / 50% fuerza PALO |
+| `MANO_DE_DIOS_PALO_GOL` | Mano de Dios | 1 PALO/partido se convierte en GOL |
+| `LASER_VERDE_MULT3` | Láser Verde | Si Mult > 3×, elimina la varianza aleatoria del duelo |
+| `PRIMA_POR_GOL_2` | Prima por Gol | +2 MON instantáneos por cada gol marcado |
+| `BARRILETE_CHANCE4_X3_PEGADA` | Barrilete Cósmico | En la 4ª ocasión, mejor cromo aporta ×3.0 su Calidad en fichas |
+| `CRACK_DUO_X2` | Dupla Dorada | ×2.0 mult si 2+ Crack en la cadena |
+
+### Revulsivos (banco)
+
+3 slots de banco de un solo uso por partido (reponiéndose en la tienda):
+- **Sprint Final:** +35 fichas
+- **Remate de Chilena:** ×1.50 mult
+- **Marcaje Férreo:** −15% barra rival
+
+---
+
+## 10. Tienda del Míster (Shop)
+
+Aparece después de cada victoria (o al ascender de división).
+
+### Oferta estándar
+
+| Ítem | Precio |
+|------|--------|
+| Cromo COMÚN | 4 MON |
+| Cromo RARO | 7 MON |
+| Perk (precio según rareza) | 6 / 9 / 14 MON |
+| Sobre Booster (3 cromos) | 5 MON |
+| Refresco de tienda | 2 MON + 1 MON por refresco adicional |
+| Reposición Revulsivo | 3 MON |
+| Entrenamiento (Calidad < 35: +X Calidad) | 5 / 8 MON |
+
+### Recompensas por saltar tienda
+
+El jugador puede no comprar nada y elegir una recompensa:
+- **Sobre Gratis** (3 cromos, gratis)
+- **+8 MON** directos
+- **Mejora FOIL** (convierte 1 cromo del XI a edición FOIL, +20 fichas base)
+
+### Sistema de intereses
+
+Recompensa post-partido: `baseCoins(4) + goalAdvantage + floor(coins/5)` (máximo +5 de interés), incentivando el ahorro.
+
+---
+
+## 11. Reto Diario
+
+```
+src/core/daily.ts
+```
+
+- Semilla fija: `DAILY-YYYY-MM-DD` (UTC), igual para todos los jugadores ese día.
+- **1 sola vida** (máxima dificultad).
+- **Modificador del día** (seleccionado deterministamente de la semilla):
+
+| Modificador | Efecto |
+|------------|--------|
+| Día del Barro | Todos los cromos +15 Físico, −10 Calidad |
+| Fiebre de Goles | GolesRival +1, pero jugadas ×1.3 Mult |
+| Bolsillos Llenos | Inicio con 10 MON (+4), Barra Rival +15% |
+| Césped Rápido | Jugadas +25 fichas base, Barra Rival +15% |
+| Estadio Caldera | +0.35 Mult, +10 Mentalidad; −10 Físico |
+
+- **Lockout:** un único intento por día, guardado en `localStorage` (`roguefut_daily_lockout_v1`).
+- Al finalizar, se ejecuta verificación automática y se muestra el resultado con hash SHA-256.
+- **Score compuesto:** `divisionsCleared × 10000 + matchesWon × 1000 + min(999999, peligroTotal)`.
+
+---
+
+## 12. Verificación Anti-Trampa
+
+```
+src/core/verification.ts
+```
+
+### Principio
+
+Cada decisión del jugador se registra como `AccionJugador[]` (log de acciones). Al terminar una run, el motor de verificación **replaya** toda la partida desde cero en modo headless usando la misma semilla y compara el resultado con el resumen del cliente.
+
+### Acciones registradas
+
+```typescript
+type AccionJugador =
+  | { tipo: 'CAMBIAR_FORMACION'; formacion: FormationId }
+  | { tipo: 'INICIAR_PARTIDO' }
+  | { tipo: 'EJECUTAR_ATAQUE'; indiceAtaque; cardIds; revulsivoSlot }
+  | { tipo: 'AVANZAR_POST_PARTIDO' }
+  | { tipo: 'COMPRAR_CROMO_TIENDA'; offerId; replaceSquadIndex }
+  | { tipo: 'COMPRAR_PERK_TIENDA'; replaceSlotIndex }
+  | ... // 16 tipos en total
+```
+
+### Hash criptográfico
+
+```
+digestInput = JSON.stringify({ versionContenido, semilla, esRetoDiario, valida, decisiones, resumenVerificado })
+hashCriptografico = SHA-256(digestInput)   // implementación FIPS 180-4 pura en JS
+```
+
+Versión del contenido (`CONTENT_VERSION = '1.0.0'`) garantiza que replays de versiones distintas se detecten.
+
+---
+
+## 13. Capa de Presentación (React)
+
+```
+src/App.tsx  — Orquestador principal
+```
+
+### Gestión de estado
+
+`App.tsx` mantiene en `useState` el único `RunState` global. Usa `useRef` para:
+- **`matchRngRef`:** RNG del partido activo (stateful, avanza con cada duelo)
+- **`runRngRef`:** RNG de la run (para tienda, sobres, etc.)
+- **`decisionLogRef`:** Log de decisiones para verificación
+
+### Patrón de actualización
+
+```
+Handler → recordDecision(accion) → commitRun(next: RunState)
+```
+
+Todas las funciones del core son **puras** y devuelven nuevo estado; `commitRun` simplemente hace `setRunState(next)`.
+
+### Componentes principales
+
+| Componente | Fase visible | Responsabilidad |
+|-----------|-------------|----------------|
+| `PreMatchStrategy` | PRE_MATCH | Formación, orden de cromos, perks, info del rival |
+| `GameArena` | IN_MATCH | Selección de cadena, peligrometro, duelo, revulsivos |
+| `PostMatchPanel` | POST_MATCH / PROMOTED / GAME_OVER | Resumen, recompensas, ascenso |
+| `MisterShop` | SHOP | Tienda del míster completa |
+| `AlbumModal` | Siempre | Álbum de cromos (modal) |
+| `DailyChallengeModal` | Siempre | Info y arranque del Reto Diario |
+| `SlotMachinePackModal` | SHOP / Pack activo | Apertura de sobre con slot machine |
+
+### Renderizado del estadio (temas del rival)
+
+`rivalThemes.ts` resuelve un **arquetipo elemental** (FIRE, LIGHTNING, MUD, GOLD, OCEAN, WALL) a partir del nombre del rival, el modificador del jefe y el `archetypeHint` generado proceduralmente. El arquetipo determina:
+- Colores de portería, red, foco, fondo de arena
+- Patrón de camiseta (stripes, sash, halves, hoops, armored)
+- Gradiente del peligrómetro (Barra Rival)
+
+---
+
+## 14. Audio Generativo
+
+```
+src/utils/audio.ts
+```
+
+Sin archivos de audio externos. Todo el sonido se genera programáticamente con **Web Audio API**:
+
+- **Osciladores:** `triangle`, `sine`, `sawtooth`, `square` con rampas exponenciales de frecuencia y ganancia.
+- **Ruido de multitud:** Buffer PCM generado con LCG determinista (cero `Math.random`) + filtro bandpass.
+- Efectos: tap de cromo, flash de combo, shift de perk, kick de disparo, resultado de duelo (gol/palo/parada), victoria, apertura de sobre (slot machine), corazón roto.
+
+---
+
+## 15. Decisiones Técnicas Clave
+
+### ¿Por qué Mulberry32 y no `Math.random`?
+
+`Math.random` no es reproducible entre sesiones ni controlable. Mulberry32 es un PRNG de 32 bits con alta calidad estadística, compacto e implementable puramente en JS, que permite reproducir cualquier partida a partir de su semilla.
+
+### ¿Por qué 5 streams RNG aislados?
+
+Para garantizar que las decisiones del jugador en un dominio (ej. tienda) no afecten al RNG de los duelos o del dado de GolesRival. Cada stream avanza de forma completamente independiente. Los tests verifican la aislación (200 extracciones en 4 streams no alteran el 5º).
+
+### ¿Por qué SHA-256 implementado en JS puro?
+
+No depende de APIs asíncronas (`crypto.subtle.digest` es Promise), no requiere bundler especial y es ejecutable en cualquier contexto (Node, browser, worker). La implementación es FIPS 180-4 y se verifica contra vectores estándar.
+
+### ¿Por qué el estado es completamente inmutable?
+
+Facilita la verificación por replay: dado la misma semilla y la misma lista de acciones, el motor siempre produce el mismo estado final. También simplifica el debugging (cada acción produce un snapshot nuevo).
+
+### ¿Por qué no hay backend?
+
+El juego es un SPA autocontenido. La verificación se hace en el cliente porque el motor es determinista y no hay estado secreto que proteger en servidor. Esto reduce latencia y complejidad de infraestructura.
+
+### Formaciones y su impacto mecánico
+
+| Formación | Mecánica especial |
+|-----------|------------------|
+| 4-4-2 | Ninguna (equilibrada) |
+| 5-3-2 | +1 carta máx en ataque con DEF + L automático +1 si ≥3 DEF en XI |
+| 4-3-3 | +15 fichas por DEL en la cadena |
+| 3-5-2 | +0.20 mult por MED en la cadena |
+
+### Divisiones y progresión
+
+| División (interna) | Nombre | Partidos | Jefe |
+|-------------------|--------|----------|------|
+| 1 | Liga del Barro | 3 | Barro F.C. (BARRO_FISICO_60) |
+| 2 | Copa de Cemento | 4 | Club de los Petrodólares (PETRODOLARES_MIN_X2) |
+| 3 | Superliga de Plata | 4 | Equipo del Régimen (REGIMEN_PENALTIES_2) |
+| 4 | Olimpo Continental | 4 | Galácticos Continentales (GALACTICOS_LAST_CHANCE_25) |
+| 5+ | Modo Infinito Élite | 4 | Rotación cíclica de 4 modificadores |
+
+---
+
+## 16. Cómo Ejecutar el Proyecto
+
+### Requisitos
+
+- **Node.js** ≥ 20
+- **npm** ≥ 10
+
+### Instalación
+
+```bash
+cd d:\RogueFut\RogueFut
+npm install
+```
+
+### Desarrollo (con HMR)
+
+```bash
+npm run dev
+# → http://localhost:3000
+```
+
+> En entornos de AI Studio, HMR se desactiva automáticamente vía la variable de entorno `DISABLE_HMR=true` para evitar parpadeos durante ediciones del agente.
+
+### Build de producción
+
+```bash
+npm run build
+# Output en dist/
+```
+
+El plugin `copy-unbundled-src-assets` en `vite.config.ts` copia automáticamente `src/assets/` a `dist/src/assets/` para mantener URLs root-relative válidas en producción.
+
+### Preview de producción
+
+```bash
+npm run preview
+```
+
+### Verificación de tipos TypeScript
+
+```bash
+npm run lint
+# Equivale a: tsc --noEmit
+```
+
+### Variables de entorno
+
+```bash
+cp .env.example .env
+# Editar GEMINI_API_KEY y APP_URL si se usa integración con Gemini API
+```
+
+### Tests unitarios en cliente
+
+Los tests del motor se ejecutan **dentro del propio navegador** desde la UI. Abre el juego, navega al componente `UnitTestsConsole` y ejecuta la suite de ~15 tests que cubre RNG, perks, cola circular, fórmulas, duelos, combos, tienda y verificación.
+
+---
+
+> _Arquitectura documentada automáticamente el 2026-11-20 analizando el código fuente completo del proyecto._
