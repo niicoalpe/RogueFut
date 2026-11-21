@@ -66,13 +66,15 @@ import { CompactPerksBar } from './components/CompactPerksBar';
 import { DailyChallengeModal } from './components/DailyChallengeModal';
 import { DailyVerificationModal } from './components/DailyVerificationModal';
 import { GameArena } from './components/GameArena';
+import { LeaderboardsModal } from './components/LeaderboardsModal';
 import { MainMenu } from './components/MainMenu';
 import { MisterShop } from './components/MisterShop';
 import { PerksMedalRack } from './components/PerksMedalRack';
 import { PostMatchPanel } from './components/PostMatchPanel';
 import { PreMatchStrategy } from './components/PreMatchStrategy';
-import { HallOfFameEntry, RankingsModal } from './components/RankingsModal';
+import type { HallOfFameEntry } from './components/RankingsModal';
 import { SettingsModal } from './components/SettingsModal';
+import { backend, buildSubmittedRunFromState, RankingScope } from './services/backend';
 import { playHeartCrackFx, playPerkShiftFx, playShopCoinFx } from './utils/audio';
 
 const HEART_SHARDS = [
@@ -256,6 +258,7 @@ export default function App() {
   const [dailyVerificationResult, setDailyVerificationResult] =
     useState<VerificationResult | null>(null);
   const [rankingsOpen, setRankingsOpen] = useState(false);
+  const [rankingsInitialTab, setRankingsInitialTab] = useState<RankingScope>('DAILY');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [hasSavedRun, setHasSavedRun] = useState<boolean>(() => Boolean(loadSavedRun()));
   const [hallOfFame, setHallOfFame] = useState<HallOfFameEntry[]>(() => loadHallOfFame());
@@ -303,6 +306,7 @@ export default function App() {
   const runRngRef = useRef<RogueFutRng>(initialSetup.runRng);
   const matchRngRef = useRef<RogueFutRng>(initialSetup.matchRng);
   const decisionLogRef = useRef<AccionJugador[]>([...initialSetup.savedDecisions]);
+  const submittedRunKeysRef = useRef<Set<string>>(new Set());
 
   const recordDecision = useCallback((accion: AccionJugador) => {
     decisionLogRef.current.push(accion);
@@ -442,22 +446,48 @@ export default function App() {
     setDailyLockoutRecord(null);
   }, [dailyMeta.dateKey]);
 
+  const verifyAndSubmitRun = useCallback((finalRun: RunState): VerificationResult => {
+    const verification = verifyRun({
+      versionContenido: CONTENT_VERSION,
+      semilla: finalRun.runSeed,
+      esRetoDiario: Boolean(finalRun.isDailyChallenge),
+      decisiones: [...decisionLogRef.current],
+      resumenCliente: {
+        partidosGanados: finalRun.matchesWon,
+        divisionesSuperadas: finalRun.divisionsCleared ?? 0,
+        peligroAcumulado: round2(finalRun.totalPeligro ?? 0),
+        golesTotales: finalRun.totalGoalsScored,
+        faseFinal: finalRun.phase,
+      },
+    });
+
+    if (verification.valida) {
+      const submissionKey = `${finalRun.runSeed}:${finalRun.phase}:${finalRun.division}:${verification.hashCriptografico}`;
+      if (!submittedRunKeysRef.current.has(submissionKey)) {
+        submittedRunKeysRef.current.add(submissionKey);
+        void (async () => {
+          try {
+            const profile = await backend.getProfile();
+            const submittedRun = buildSubmittedRunFromState(
+              finalRun,
+              verification,
+              profile
+            );
+            await backend.submitRun(submittedRun);
+          } catch {
+            // Ignorar fallos de almacenamiento local
+          }
+        })();
+      }
+    }
+
+    return verification;
+  }, []);
+
   const finalizeAndVerifyDailyRun = useCallback(
     (finalRun: RunState) => {
       if (!finalRun.isDailyChallenge || !finalRun.dailyChallenge) return;
-      const verification = verifyRun({
-        versionContenido: CONTENT_VERSION,
-        semilla: finalRun.runSeed,
-        esRetoDiario: true,
-        decisiones: [...decisionLogRef.current],
-        resumenCliente: {
-          partidosGanados: finalRun.matchesWon,
-          divisionesSuperadas: finalRun.divisionsCleared ?? 0,
-          peligroAcumulado: round2(finalRun.totalPeligro ?? 0),
-          golesTotales: finalRun.totalGoalsScored,
-          faseFinal: finalRun.phase,
-        },
-      });
+      const verification = verifyAndSubmitRun(finalRun);
 
       const attemptRecord: DailyAttemptRecord = {
         dateKey: finalRun.dailyChallenge.dateKey,
@@ -479,7 +509,7 @@ export default function App() {
       setDailyVerificationResult(verification);
       setDailyVerificationOpen(true);
     },
-    []
+    [verifyAndSubmitRun]
   );
 
   const handleToggleCard = useCallback(
@@ -616,8 +646,14 @@ export default function App() {
     }
     setShowingArenaImpact(false);
     commitRun(next);
-    if (next.phase === 'GAME_OVER' && next.isDailyChallenge) {
-      finalizeAndVerifyDailyRun(next);
+    if (next.phase === 'GAME_OVER') {
+      if (next.isDailyChallenge) {
+        finalizeAndVerifyDailyRun(next);
+      } else {
+        verifyAndSubmitRun(next);
+      }
+    } else if (next.phase === 'PROMOTED' && next.division >= 4) {
+      verifyAndSubmitRun(next);
     }
   };
 
@@ -772,7 +808,10 @@ export default function App() {
           onOpenAlbum={() => setAlbumOpen(true)}
           onToggleSound={() => setSoundEnabled((s) => !s)}
           onOpenSettings={() => setSettingsOpen(true)}
-          onOpenRankings={() => setRankingsOpen(true)}
+          onOpenRankings={() => {
+            setRankingsInitialTab('DAILY');
+            setRankingsOpen(true);
+          }}
         />
 
         <AlbumModal
@@ -791,11 +830,10 @@ export default function App() {
           onClose={() => setDailyModalOpen(false)}
         />
 
-        <RankingsModal
+        <LeaderboardsModal
           isOpen={rankingsOpen}
           onClose={() => setRankingsOpen(false)}
-          hallOfFame={hallOfFame}
-          dailyRecord={dailyLockoutRecord}
+          initialTab={rankingsInitialTab}
         />
 
         <SettingsModal
@@ -823,7 +861,7 @@ export default function App() {
     runState.phase === 'GAME_OVER';
 
   return (
-    <div className="min-h-screen stadium-felt-bg text-slate-100 flex flex-col relative overflow-x-hidden">
+    <div className="h-[100dvh] max-h-[100dvh] overflow-hidden md:h-auto md:max-h-none md:min-h-screen md:overflow-visible stadium-felt-bg text-slate-100 flex flex-col relative overflow-x-hidden">
       {/* Viñeta de peligro carmesí al perder una vida */}
       {dangerVignette && (
         <div
@@ -837,9 +875,9 @@ export default function App() {
 
       {/* BARRA SUPERIOR DE JUEGO LIMPIA Y ENFOCADA */}
       <header className="relative z-10 border-b-2 border-white/15 bg-black/85 shrink-0">
-        <div className="max-w-[1280px] mx-auto px-2 sm:px-4 py-1.5 sm:py-2 flex items-center justify-between gap-1.5 sm:gap-4 flex-nowrap">
+        <div className="max-w-[1280px] mx-auto px-1.5 sm:px-4 py-1 sm:py-2 flex items-center justify-between gap-1 sm:gap-4 flex-nowrap">
           {/* Zona 1: Logo Arcade o Vidas */}
-          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-2.5 shrink-0">
             <div className="hidden sm:block">
               <ArcadeLogo />
             </div>
@@ -855,13 +893,13 @@ export default function App() {
                 return (
                   <div
                     key={`heart-${idx}`}
-                    className="relative w-4 h-4 sm:w-5 sm:h-5 flex items-center justify-center shrink-0"
+                    className="relative w-3.5 h-3.5 sm:w-5 sm:h-5 flex items-center justify-center shrink-0"
                   >
                     {isCracking ? (
-                      <Heart className="w-4 h-4 sm:w-5 sm:h-5 text-rose-500 animate-heart-crack fill-rose-500" />
+                      <Heart className="w-3.5 h-3.5 sm:w-5 sm:h-5 text-rose-500 animate-heart-crack fill-rose-500" />
                     ) : (
                       <Heart
-                        className={`w-4 h-4 sm:w-5 sm:h-5 transition-colors ${
+                        className={`w-3.5 h-3.5 sm:w-5 sm:h-5 transition-colors ${
                           alive ? 'fill-[#ef4444] text-rose-300' : 'text-slate-600/80'
                         }`}
                         aria-hidden="true"
@@ -874,25 +912,25 @@ export default function App() {
           </div>
 
           {/* Zona 2: División + Marcador (en partido) + Monedas + Perks */}
-          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-3 min-w-0">
             {/* División */}
-            <div className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-bold text-white whitespace-nowrap">
+            <div className="inline-flex items-center gap-0.5 sm:gap-1 text-[10px] sm:text-xs font-bold text-white whitespace-nowrap shrink-0">
               <Trophy
-                className={`w-3.5 h-3.5 shrink-0 ${
+                className={`w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 ${
                   runState.hasContinentalTrophy ? 'text-[#00f0ff]' : 'text-[#ffd700]'
                 }`}
                 aria-hidden="true"
               />
               <span>
                 {runState.isInfiniteMode
-                  ? `Élite T${runState.infiniteSeason} P${runState.matchNumber}`
-                  : `D${runState.division} · P${runState.matchNumber}`}
+                  ? `ÉT${runState.infiniteSeason}·P${runState.matchNumber}`
+                  : `D${runState.division}·P${runState.matchNumber}`}
               </span>
             </div>
 
             {/* Marcador compacto en partido */}
             {inGameArena && (
-              <div className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg bg-black/60 border border-white/20 font-display text-sm sm:text-base font-black tabular-nums whitespace-nowrap">
+              <div className="inline-flex items-center gap-0.5 sm:gap-1 px-1 sm:px-1.5 py-0.5 rounded-md sm:rounded-lg bg-black/60 border border-white/20 font-display text-xs sm:text-base font-black tabular-nums whitespace-nowrap shrink-0">
                 <span className="text-[#34d399]">{matchState.golesUsuario}</span>
                 <span className="text-slate-500">-</span>
                 <span className="text-[#ff6b6b]">{matchState.golesRival}</span>
@@ -901,7 +939,7 @@ export default function App() {
 
             {/* Monedero */}
             <div
-              className={`gpu-layer inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-gradient-to-b from-[#facc15] to-[#eab308] text-slate-950 font-mono-tabular text-[10px] sm:text-xs font-black whitespace-nowrap shrink-0 ${
+              className={`gpu-layer inline-flex items-center gap-0.5 sm:gap-1 px-1.5 sm:px-2 py-0.5 rounded-md sm:rounded-lg bg-gradient-to-b from-[#facc15] to-[#eab308] text-slate-950 font-mono-tabular text-[10px] sm:text-xs font-black whitespace-nowrap shrink-0 ${
                 coinHudPop ? 'animate-coin-pop' : ''
               }`}
             >
@@ -953,24 +991,24 @@ export default function App() {
       </header>
 
       {/* CONTENEDOR DEL ESTADIO */}
-      <main className="relative z-10 flex-1 max-w-[1200px] w-full mx-auto px-2 sm:px-4 py-1.5 sm:py-3 space-y-1.5 sm:space-y-3">
+      <main className="relative z-10 flex-1 min-h-0 overflow-y-auto md:overflow-visible no-scrollbar max-w-[1200px] w-full mx-auto px-2 sm:px-4 py-1 sm:py-3 space-y-1 sm:space-y-3">
         {/* BANNER ACTIVO DE RETO DIARIO */}
         {runState.isDailyChallenge && runState.dailyChallenge && (
           <section
             aria-label="Banner de Reto Diario Activo"
-            className="rounded-xl border border-[#00f0ff]/65 bg-gradient-to-r from-[#1e1b4b]/95 via-[#0f172a]/95 to-[#1e1b4b]/95 px-2.5 sm:px-4 py-1 sm:py-1.5 flex flex-wrap items-center justify-between gap-1.5 text-xs"
+            className="rounded-xl border border-[#00f0ff]/65 bg-gradient-to-r from-[#1e1b4b]/95 via-[#0f172a]/95 to-[#1e1b4b]/95 px-2 sm:px-4 py-0.5 sm:py-1.5 flex items-center justify-between gap-1.5 text-xs"
           >
-            <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-              <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-[#00f0ff] text-slate-950 font-mono-tabular font-black text-[9px]">
-                RETO DIARIO · {runState.dailyChallenge.dateKey}
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-[#00f0ff] text-slate-950 font-mono-tabular font-black text-[9px] shrink-0">
+                DIARIO · {runState.dailyChallenge.dateKey}
               </span>
-              <span className="inline-flex items-center gap-1 font-bold text-[#ffd700] text-[11px]">
-                <Flame className="w-3 h-3 text-[#fb923c]" aria-hidden="true" />
-                {runState.dailyChallenge.modifierTitle}
+              <span className="inline-flex items-center gap-1 font-bold text-[#ffd700] text-[10px] sm:text-[11px] truncate">
+                <Flame className="w-3 h-3 text-[#fb923c] shrink-0" aria-hidden="true" />
+                <span className="truncate">{runState.dailyChallenge.modifierTitle}</span>
               </span>
             </div>
 
-            <div className="flex items-center gap-2 font-mono-tabular text-[10px] sm:text-[11px] font-bold shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-2 font-mono-tabular text-[10px] sm:text-[11px] font-bold shrink-0 whitespace-nowrap">
               <span className="text-rose-300">1❤️</span>
               <span className="text-[#00f0ff]">
                 Peligro: {Math.round(runState.totalPeligro ?? 0)}
@@ -1001,15 +1039,17 @@ export default function App() {
 
         {/* PREPARACIÓN PRE-PARTIDO: FORMACIÓN TÁCTICA Y PERKS */}
         {runState.phase === 'PRE_MATCH' && (
-          <div className="space-y-3 sm:space-y-4">
-            <PerksMedalRack
-              perks={runState.perks}
-              maxSlots={runState.maxPerkSlots}
-              isHomeGame={runState.opponent.isHomeGame}
-              bossModifier={runState.opponent.bossModifier}
-              onReorderPerks={handleShopMovePerk}
-              onSellPerk={handleSellPerk}
-            />
+          <div className="md:space-y-4">
+            <div className="hidden md:block">
+              <PerksMedalRack
+                perks={runState.perks}
+                maxSlots={runState.maxPerkSlots}
+                isHomeGame={runState.opponent.isHomeGame}
+                bossModifier={runState.opponent.bossModifier}
+                onReorderPerks={handleShopMovePerk}
+                onSellPerk={handleSellPerk}
+              />
+            </div>
             <PreMatchStrategy
               run={runState}
               onSelectFormation={handleSelectPreMatchFormation}
@@ -1043,7 +1083,7 @@ export default function App() {
 
         {/* CELEBRACIÓN POST-PARTIDO / ASCENSO / FIN DE PARTIDA */}
         {inPostSummary && (
-          <div className="py-4 sm:py-6">
+          <div className="py-1 sm:py-6">
             <PostMatchPanel
               run={runState}
               soundEnabled={soundEnabled}
@@ -1055,19 +1095,25 @@ export default function App() {
                   ? () => setDailyVerificationOpen(true)
                   : undefined
               }
+              onOpenRankings={(tab) => {
+                setRankingsInitialTab(tab ?? (runState.isDailyChallenge ? 'DAILY' : 'MUNDIAL'));
+                setRankingsOpen(true);
+              }}
             />
           </div>
         )}
 
         {/* LA TIENDA DEL MÍSTER */}
         {runState.phase === 'SHOP' && (
-          <div className="space-y-3 sm:space-y-4">
-            <PerksMedalRack
-              perks={runState.perks}
-              maxSlots={runState.maxPerkSlots}
-              onReorderPerks={handleShopMovePerk}
-              onSellPerk={handleSellPerk}
-            />
+          <div className="md:space-y-4">
+            <div className="hidden md:block">
+              <PerksMedalRack
+                perks={runState.perks}
+                maxSlots={runState.maxPerkSlots}
+                onReorderPerks={handleShopMovePerk}
+                onSellPerk={handleSellPerk}
+              />
+            </div>
             <MisterShop
               run={runState}
               soundEnabled={soundEnabled}
@@ -1113,11 +1159,10 @@ export default function App() {
         onClose={() => setDailyVerificationOpen(false)}
       />
 
-      <RankingsModal
+      <LeaderboardsModal
         isOpen={rankingsOpen}
         onClose={() => setRankingsOpen(false)}
-        hallOfFame={hallOfFame}
-        dailyRecord={dailyLockoutRecord}
+        initialTab={rankingsInitialTab}
       />
 
       <SettingsModal

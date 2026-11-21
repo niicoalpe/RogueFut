@@ -292,19 +292,19 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-5xl max-h-[92vh] rounded-3xl border-4 border-[#ffd700] bg-[#0b1f16] text-slate-100 flex flex-col overflow-hidden shadow-[0_18px_42px_rgba(0,0,0,0.85)]"
+        className="w-full max-w-5xl max-h-[92dvh] rounded-3xl border-4 border-[#ffd700] bg-[#0b1f16] text-slate-100 flex flex-col overflow-hidden shadow-[0_18px_42px_rgba(0,0,0,0.85)]"
       >
         {/* Cabecera estilo Álbum Panini Táctico */}
-        <header className="px-4 sm:px-6 py-4 bg-gradient-to-r from-[#071911] via-[#0e3222] to-[#071911] border-b-2 border-[#ffd700]/45 flex flex-wrap items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl bg-gradient-to-b from-[#fde047] to-[#ca8a04] text-slate-950 flex items-center justify-center border-2 border-white shrink-0">
-              <BookOpen className="w-6 h-6" aria-hidden="true" />
+        <header className="px-3.5 sm:px-6 py-3 sm:py-4 bg-gradient-to-r from-[#071911] via-[#0e3222] to-[#071911] border-b-2 border-[#ffd700]/45 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-gradient-to-b from-[#fde047] to-[#ca8a04] text-slate-950 flex items-center justify-center border-2 border-white shrink-0">
+              <BookOpen className="w-5 h-5 sm:w-6 sm:h-6" aria-hidden="true" />
             </div>
-            <div>
-              <h2 className="font-display text-2xl sm:text-3xl font-black tracking-wide text-[#ffd700] leading-none">
+            <div className="min-w-0">
+              <h2 className="font-display text-xl sm:text-3xl font-black tracking-wide text-[#ffd700] leading-none">
                 EL ÁLBUM DEL MÍSTER
               </h2>
-              <p className="text-xs text-emerald-100/85 mt-1 font-mono-tabular">
+              <p className="text-[11px] sm:text-xs text-emerald-100/85 mt-1 font-mono-tabular">
                 Colección Oficial · 40 Perks · 5 Ediciones de Cromo · 4 Sistemas Tácticos
               </p>
             </div>
@@ -313,7 +313,7 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="arcade-btn-slate inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer whitespace-nowrap shrink-0"
+            className="arcade-btn-slate inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer whitespace-nowrap shrink-0"
           >
             <X className="w-4 h-4" aria-hidden="true" />
             <span>Cerrar Álbum</span>
@@ -321,12 +321,12 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
         </header>
 
         {/* Pestañas de Navegación */}
-        <div className="px-4 sm:px-6 py-2.5 bg-black/45 border-b border-white/15 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
-          <div className="flex items-center gap-1.5 bg-slate-950/90 p-1 rounded-xl border border-white/15">
+        <div className="px-3.5 sm:px-6 py-2 sm:py-2.5 bg-black/45 border-b border-white/15 flex flex-wrap items-center justify-between gap-2 sm:gap-2.5 shrink-0">
+          <div className="flex items-center gap-1 bg-slate-950/90 p-1 rounded-xl border border-white/15 max-w-full overflow-x-auto no-scrollbar">
             <button
               type="button"
               onClick={() => setActiveTab('PERKS')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 activeTab === 'PERKS'
                   ? 'bg-[#ffd700] text-slate-950'
                   : 'text-slate-300 hover:text-white'
@@ -337,7 +337,7 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab('EDITIONS')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 activeTab === 'EDITIONS'
                   ? 'bg-[#00f0ff] text-slate-950'
                   : 'text-slate-300 hover:text-white'
@@ -348,7 +348,7 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab('FORMATIONS')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 activeTab === 'FORMATIONS'
                   ? 'bg-[#34d399] text-slate-950'
                   : 'text-slate-300 hover:text-white'

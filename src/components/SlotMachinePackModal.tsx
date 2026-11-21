@@ -132,14 +132,14 @@ export const SlotMachinePackModal: React.FC<SlotMachinePackModalProps> =
           role="dialog"
           aria-modal="true"
           aria-labelledby="pack-slot-title"
-          className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-2.5 sm:p-4"
         >
-          <div className="stadium-felt-bg border-2 border-[#ffd700] rounded-2xl max-w-4xl w-full p-5 sm:p-6 space-y-5 shadow-[0_12px_28px_rgba(0,0,0,0.75)]">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <div className="inline-flex items-center gap-1.5 text-xs font-mono-tabular font-bold uppercase tracking-wider text-[#00f0ff]">
-                  <Sparkles className="w-3.5 h-3.5 text-[#ffd700]" aria-hidden="true" />
-                  <span>
+          <div className="stadium-felt-bg border-2 border-[#ffd700] rounded-2xl max-w-4xl w-full max-h-[92dvh] overflow-y-auto p-3.5 sm:p-6 space-y-3.5 sm:space-y-5 shadow-[0_12px_28px_rgba(0,0,0,0.75)]">
+            <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+              <div className="min-w-0">
+                <div className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-mono-tabular font-bold uppercase tracking-wider text-[#00f0ff]">
+                  <Sparkles className="w-3.5 h-3.5 text-[#ffd700] shrink-0" aria-hidden="true" />
+                  <span className="truncate">
                     {activePack.source === 'SKIP_REWARD'
                       ? 'Sobre Gratis · Ruleta de Cromos'
                       : 'Sobre Clásico · Ruleta de Cromos'}
@@ -147,7 +147,7 @@ export const SlotMachinePackModal: React.FC<SlotMachinePackModalProps> =
                 </div>
                 <h3
                   id="pack-slot-title"
-                  className="font-display text-2xl sm:text-3xl font-bold text-white"
+                  className="font-display text-xl sm:text-3xl font-bold text-white leading-tight"
                 >
                   {allLocked
                     ? 'Elige 1 Cromo para tu Once Titular'
@@ -155,12 +155,12 @@ export const SlotMachinePackModal: React.FC<SlotMachinePackModalProps> =
                 </h3>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 shrink-0">
                 {!allLocked && (
                   <button
                     type="button"
                     onClick={handleSkipSpin}
-                    className="arcade-btn-gold px-3.5 py-2 text-xs font-bold rounded-xl cursor-pointer"
+                    className="arcade-btn-gold px-3 sm:px-3.5 py-2 text-xs font-bold rounded-xl cursor-pointer"
                   >
                     Revelar Ya
                   </button>
@@ -169,23 +169,23 @@ export const SlotMachinePackModal: React.FC<SlotMachinePackModalProps> =
                   type="button"
                   disabled={!allLocked}
                   onClick={onDismiss}
-                  className="arcade-btn-slate px-4 py-2 text-xs font-bold rounded-xl disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
+                  className="arcade-btn-slate px-3.5 sm:px-4 py-2 text-xs font-bold rounded-xl disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
                 >
                   Descartar Sobre
                 </button>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
               {activePack.cards.map((card, idx) => {
                 const isLocked = lockedReels[idx];
                 const isFlashing = flashReels[idx];
                 const stripCards = [...SILHOUETTE_SLOTS, ...SILHOUETTE_SLOTS];
 
                 return (
-                  <div key={card.id} className="flex flex-col gap-3">
+                  <div key={card.id} className="flex flex-col gap-2.5 sm:gap-3">
                     {!isLocked ? (
-                      <div className="relative h-[248px] sm:h-[268px] rounded-2xl border-2 border-[#ffd700]/75 bg-gradient-to-b from-slate-950 via-[#091522] to-slate-950 overflow-hidden shadow-[inset_0_0_24px_rgba(0,0,0,0.85)]">
+                      <div className="relative h-[204px] sm:h-[268px] rounded-2xl border-2 border-[#ffd700]/75 bg-gradient-to-b from-slate-950 via-[#091522] to-slate-950 overflow-hidden shadow-[inset_0_0_24px_rgba(0,0,0,0.85)]">
                         {/* Indicador superior de rodillo */}
                         <div className="relative z-10 px-3 py-1.5 bg-black/80 border-b border-[#ffd700]/40 flex items-center justify-between text-[10px] font-mono-tabular font-black text-[#ffd700]">
                           <span>RODILLO #{idx + 1}</span>
@@ -193,7 +193,7 @@ export const SlotMachinePackModal: React.FC<SlotMachinePackModalProps> =
                         </div>
 
                         {/* Tira de siluetas girando a 60 FPS (compositor translate3d) */}
-                        <div className="relative h-[212px] sm:h-[232px] overflow-hidden">
+                        <div className="relative h-[168px] sm:h-[232px] overflow-hidden">
                           <div
                             style={{ animationDelay: `${idx * -110}ms` }}
                             className="gpu-layer animate-slot-reel flex flex-col gap-2.5 p-3"

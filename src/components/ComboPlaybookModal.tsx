@@ -214,7 +214,7 @@ export const ComboPlaybookModal: React.FC<ComboPlaybookModalProps> =
 
     return (
       <div
-        className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/85"
+        className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-5 bg-black/85"
         onClick={onClose}
         role="presentation"
       >
@@ -223,7 +223,7 @@ export const ComboPlaybookModal: React.FC<ComboPlaybookModalProps> =
           aria-modal="true"
           aria-labelledby="combo-playbook-title"
           onClick={(e) => e.stopPropagation()}
-          className="gpu-layer relative w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-3xl border-2 border-[#ffd700]/70 bg-gradient-to-b from-[#07261a] via-[#061b13] to-[#04120d] shadow-[0_14px_32px_rgba(0,0,0,0.75)] p-5 sm:p-7 text-slate-100"
+          className="gpu-layer relative w-full max-w-4xl max-h-[92dvh] overflow-y-auto rounded-3xl border-2 border-[#ffd700]/70 bg-gradient-to-b from-[#07261a] via-[#061b13] to-[#04120d] shadow-[0_14px_32px_rgba(0,0,0,0.75)] p-3.5 sm:p-7 text-slate-100"
         >
         {/* Textura sutil de pizarra táctica */}
         <div
@@ -232,13 +232,13 @@ export const ComboPlaybookModal: React.FC<ComboPlaybookModalProps> =
         />
 
         {/* Cabecera */}
-        <div className="relative flex items-start justify-between gap-4 pb-4 border-b border-white/15">
-          <div className="space-y-1">
+        <div className="relative flex items-start justify-between gap-3 sm:gap-4 pb-3 sm:pb-4 border-b border-white/15">
+          <div className="space-y-1 min-w-0">
             <div className="inline-flex items-center gap-2 text-[#ffd700]">
-              <ClipboardList className="w-6 h-6 shrink-0" aria-hidden="true" />
+              <ClipboardList className="w-5 h-5 sm:w-6 sm:h-6 shrink-0" aria-hidden="true" />
               <h2
                 id="combo-playbook-title"
-                className="font-display text-2xl sm:text-3xl font-extrabold tracking-wide text-white"
+                className="font-display text-xl sm:text-3xl font-extrabold tracking-wide text-white leading-tight"
               >
                 PIZARRA TÁCTICA DEL MÍSTER — GUÍA DE COMBOS
               </h2>
@@ -296,7 +296,7 @@ export const ComboPlaybookModal: React.FC<ComboPlaybookModalProps> =
               </div>
 
               {/* Diagrama de Mini Cromos */}
-              <div className="flex items-center gap-1.5 pt-2 border-t border-white/10">
+              <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-white/10">
                 {entry.cards.map((c, idx) => (
                   <React.Fragment key={`${entry.id}-card-${idx}`}>
                     {idx > 0 && entry.ordered && (
@@ -308,7 +308,7 @@ export const ComboPlaybookModal: React.FC<ComboPlaybookModalProps> =
                       />
                     )}
                     <div
-                      className={`h-11 min-w-[38px] px-2 rounded-lg border-2 flex flex-col items-center justify-center shadow-md font-display text-xs font-extrabold tracking-wide ${MINI_CARD_STYLES[c.tone]}`}
+                      className={`h-10 sm:h-11 min-w-[36px] px-2 rounded-lg border-2 flex flex-col items-center justify-center shadow-md font-display text-xs font-extrabold tracking-wide ${MINI_CARD_STYLES[c.tone]}`}
                     >
                       <span>{c.label}</span>
                     </div>

@@ -62,7 +62,7 @@ export const CompactPerksBar: React.FC<CompactPerksBarProps> = React.memo(
     return (
       <>
         {/* Fila compacta de iconos de perk */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-0.5 sm:gap-1.5 shrink-0">
           {Array.from({ length: maxSlots }).map((_, idx) => {
             const perk = activePerks[idx];
             if (!perk) {
@@ -70,7 +70,7 @@ export const CompactPerksBar: React.FC<CompactPerksBarProps> = React.memo(
                 <div
                   key={`empty-${idx}`}
                   title="Hueco de Perk libre"
-                  className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg border border-dashed border-white/20 bg-black/25 flex items-center justify-center text-[10px] font-mono-tabular text-slate-500 shrink-0"
+                  className="w-5 h-5 sm:w-7 sm:h-7 rounded-md sm:rounded-lg border border-dashed border-white/20 bg-black/25 flex items-center justify-center text-[9px] sm:text-[10px] font-mono-tabular text-slate-500 shrink-0"
                 >
                   {idx + 1}
                 </div>
@@ -91,7 +91,7 @@ export const CompactPerksBar: React.FC<CompactPerksBarProps> = React.memo(
                 type="button"
                 onClick={() => setInspectedIdx(idx)}
                 title={`${perk.name}: Toca para ver detalles`}
-                className={`gpu-layer relative w-6 h-6 sm:w-7 sm:h-7 rounded-lg p-0.5 border flex items-center justify-center transition-transform cursor-pointer shrink-0 ${
+                className={`gpu-layer relative w-5 h-5 sm:w-7 sm:h-7 rounded-md sm:rounded-lg p-0.5 border flex items-center justify-center transition-transform cursor-pointer shrink-0 ${
                   isLit
                     ? 'border-[#ffd700] ring-2 ring-[#ffd700] scale-110 z-10 bg-slate-900'
                     : isRevivingActive
@@ -121,7 +121,7 @@ export const CompactPerksBar: React.FC<CompactPerksBarProps> = React.memo(
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="dugout-shelf border-2 border-[#ffd700]/75 rounded-2xl max-w-sm w-full p-4 space-y-3 shadow-[0_14px_32px_rgba(0,0,0,0.85)] bg-slate-950 text-slate-100"
+              className="dugout-shelf border-2 border-[#ffd700]/75 rounded-2xl max-w-sm w-full max-h-[90dvh] overflow-y-auto p-4 space-y-3 shadow-[0_14px_32px_rgba(0,0,0,0.85)] bg-slate-950 text-slate-100"
             >
               <div className="flex items-start justify-between gap-2.5">
                 <div className="flex items-center gap-2.5 min-w-0">

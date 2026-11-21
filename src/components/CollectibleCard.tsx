@@ -102,59 +102,102 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
         ? 'edition-maldito'
         : 'card-stock border border-black/15 shadow-[0_4px_10px_rgba(0,0,0,0.32)]';
 
-    if (compact) {
-      return (
+    const compactBody = (
+      <div
+        className={`gpu-layer relative rounded-xl overflow-hidden flex flex-col justify-between h-full w-full select-none ${cardSurfaceClass} ${
+          blockedByBossModifier ? 'opacity-80' : ''
+        }`}
+      >
+        {/* Cabecera miniatura */}
         <div
-          className={`gpu-layer relative rounded-xl overflow-hidden flex flex-col justify-between h-full w-full select-none ${cardSurfaceClass} ${
-            blockedByBossModifier ? 'opacity-80' : ''
-          }`}
+          className={`relative z-10 ${pos.bg} ${pos.text} px-0.5 py-0.5 flex items-center justify-between gap-0.5 border-b ${pos.border} leading-none`}
         >
-          {/* Cabecera miniatura */}
-          <div
-            className={`relative z-10 ${pos.bg} ${pos.text} px-1.5 py-0.5 flex items-center justify-between border-b ${pos.border} leading-none`}
-          >
-            <span className="font-display text-xs sm:text-sm font-extrabold tracking-wider">
-              {pos.label}
-            </span>
-            <span className="font-mono-tabular text-[9px] font-bold opacity-90">
+          <span className="font-display text-[9px] font-extrabold tracking-wide truncate">
+            {pos.label}
+          </span>
+          {orderNumber > 0 ? (
+            <span className="font-mono-tabular text-[8px] font-bold opacity-90 shrink-0">
               #{orderNumber}
             </span>
-          </div>
+          ) : (
+            <span className="font-mono-tabular text-[7px] font-bold opacity-85 uppercase shrink-0">
+              {card.edition === 'NORMAL'
+                ? ''
+                : card.edition === 'HOLOGRAFICO'
+                ? 'HOLO'
+                : card.edition === 'CANTERANO'
+                ? 'CANT'
+                : card.edition === 'MALDITO'
+                ? 'MALD'
+                : 'FOIL'}
+            </span>
+          )}
+        </div>
 
-          {/* Cuerpo miniatura */}
-          <div className="relative z-10 p-1 sm:p-1.5 flex-1 flex flex-col justify-between">
-            <div className="flex items-center justify-between gap-1">
+        {/* Cuerpo miniatura */}
+        <div className="relative z-10 px-0.5 py-0.5 flex-1 flex flex-col justify-between min-w-0 overflow-hidden">
+          <div className="flex items-center justify-between gap-0.5 min-w-0">
+            <span
+              className={`font-display text-[10px] font-bold leading-tight truncate min-w-0 ${
+                isMaldito ? 'text-purple-50' : 'text-slate-900'
+              }`}
+            >
+              {card.name.split(' ')[0]}
+            </span>
+            {(isFinisher || isFalso9) && !blockedByBossModifier && (
               <span
-                className={`font-display text-xs sm:text-sm font-bold leading-none truncate max-w-[58px] sm:max-w-[70px] ${
-                  isMaldito ? 'text-purple-50' : 'text-slate-900'
+                className={`inline-flex items-center px-0.5 rounded font-mono-tabular text-[7px] font-extrabold shrink-0 leading-tight ${
+                  isFalso9 && !isFinisher
+                    ? 'bg-rose-500 text-white'
+                    : 'bg-[#ffd700] text-slate-950'
                 }`}
               >
-                {card.name.split(' ')[0]}
+                {isFalso9 && !isFinisher ? 'F9' : 'REM'}
               </span>
-              {(isFinisher || isFalso9) && !blockedByBossModifier && (
-                <span
-                  className={`inline-flex items-center px-1 py-0.2 rounded font-mono-tabular text-[8px] font-extrabold shrink-0 ${
-                    isFalso9 && !isFinisher ? 'bg-rose-500 text-white' : 'bg-[#ffd700] text-slate-950'
-                  }`}
-                >
-                  {isFalso9 && !isFinisher ? 'F9' : 'REM'}
-                </span>
-              )}
-            </div>
+            )}
+          </div>
 
-            {/* Atributo principal */}
-            <div className="flex items-center justify-between font-mono-tabular text-[10px] sm:text-[11px] font-extrabold mt-0.5 pt-0.5 border-t border-black/10">
-              <span className={blockedByBossModifier ? 'line-through text-rose-500' : isMaldito ? 'text-[#00f0ff]' : 'text-sky-700'}>
-                CAL {card.attributes.calidad}
-              </span>
-              <span className="text-slate-600 text-[9px] font-normal">
-                {card.attributes.fisico}F
-              </span>
-            </div>
+          {/* Atributo principal */}
+          <div
+            className={`flex items-center justify-between gap-0.5 font-mono-tabular text-[8px] font-extrabold pt-0.5 border-t leading-none overflow-hidden ${
+              isMaldito ? 'border-purple-400/25' : 'border-black/10'
+            }`}
+          >
+            <span
+              className={`truncate ${
+                blockedByBossModifier
+                  ? 'line-through text-rose-500'
+                  : isMaldito
+                  ? 'text-[#00f0ff]'
+                  : 'text-sky-700'
+              }`}
+            >
+              {card.attributes.calidad}
+              <span className="text-[7px] font-bold opacity-75">C</span>
+            </span>
+            <span
+              className={`text-[7.5px] font-semibold shrink-0 ${
+                blockedByBossModifier
+                  ? 'text-rose-500'
+                  : isMaldito
+                  ? 'text-purple-200'
+                  : 'text-slate-600'
+              }`}
+            >
+              {card.attributes.fisico}F
+            </span>
           </div>
         </div>
-      );
-    }
+      </div>
+    );
+
+    const compactCard = isHolo ? (
+      <div className="gpu-layer edition-holo-frame p-[2px] rounded-xl h-full w-full">
+        {compactBody}
+      </div>
+    ) : (
+      compactBody
+    );
 
     const innerCard = (
       <div
@@ -378,15 +421,24 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
       </div>
     );
 
-    if (isHolo) {
+    const fullCard = isHolo ? (
+      <div className="gpu-layer edition-holo-frame p-[3px] rounded-[14px] h-full transition-transform duration-150 hover:-translate-y-1">
+        {innerCard}
+      </div>
+    ) : (
+      innerCard
+    );
+
+    if (compact) {
       return (
-        <div className="gpu-layer edition-holo-frame p-[3px] rounded-[14px] h-full transition-transform duration-150 hover:-translate-y-1">
-          {innerCard}
-        </div>
+        <>
+          <div className="md:hidden h-full w-full">{compactCard}</div>
+          <div className="hidden md:block h-full w-full">{fullCard}</div>
+        </>
       );
     }
 
-    return innerCard;
+    return fullCard;
   }
 );
 PitchCollectibleCard.displayName = 'PitchCollectibleCard';

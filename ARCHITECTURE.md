@@ -46,8 +46,9 @@ RogueFut es un juego de navegador donde el jugador gestiona un equipo de 11 crom
 | Audio | Web Audio API (nativo, sin librerías) | — |
 | Hashing / Cripto | SHA-256 puro JS (FIPS 180-4) | — |
 | RNG | Mulberry32 + FNV-1a custom | — |
+| Backend / Auth (opcional) | Supabase (`@supabase/supabase-js`) + respaldo `localStorage` | 2.x |
 
-> **Sin backend en producción.** El juego corre íntegramente en el cliente. `express` y `dotenv` están listados en dependencias para desarrollo / entorno de AI Studio.
+> **Modo híbrido cliente + Supabase:** Si `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY` están configuradas, `SupabaseBackend` gestiona sesión anónima, vinculación con Google (`linkIdentity`/`signInWithOAuth`), perfiles y rankings en PostgreSQL con respaldo automático a `LocalStorageBackend` ante fallos de red o claves vacías. `express` y `dotenv` permanecen en dependencias para entorno local / AI Studio.
 
 ---
 
@@ -61,6 +62,8 @@ RogueFut/
 ├── tsconfig.json               # TypeScript strict, ES2022, bundler resolution
 ├── metadata.json               # Metadatos del proyecto (AI Studio)
 ├── .env.example                # Variables de entorno (GEMINI_API_KEY, APP_URL)
+├── supabase/
+│   └── schema.sql              # Esquema PostgreSQL (profiles, runs, índices de ranking, RLS y GRANT)
 │
 └── src/
     ├── main.tsx                # Punto de entrada React (createRoot)
@@ -93,12 +96,16 @@ RogueFut/
     │   ├── DailyVerificationModal.tsx # Resultado de verificación de run diaria
     │   ├── SlotMachinePackModal.tsx  # Apertura de sobres (animación slot machine)
     │   ├── ComboPlaybookModal.tsx   # Manual de combos futbolísticos
-    │   ├── CollectibleCard.tsx # Cromo individual con edición visual
+    │   ├── LeaderboardsModal.tsx    # Clasificaciones (Reto Diario, Mundial, Nacional) con escudos RivalCrest
+    │   ├── RankingsModal.tsx        # Modal legado (reemplazado en UI por LeaderboardsModal)
+    │   ├── SettingsModal.tsx        # Perfil del míster, ajustes de audio y utilidades
+    │   ├── CollectibleCard.tsx # Cromo individual con edición visual (variante compact en móvil)
     │   ├── ActivePerksBar.tsx  # Barra de perks activos
-    │   ├── PerksMedalRack.tsx  # Medallero de perks
+    │   ├── CompactPerksBar.tsx # Perks compactos en cabecera (móvil/escritorio)
+    │   ├── PerksMedalRack.tsx  # Medallero de perks (oculto en móvil < md en prepartido, partido y tienda)
     │   ├── CardQueueInspector.tsx  # Visualizador de cola circular
     │   ├── MatchSimulator.tsx  # Simulador de partido (modo test/debug)
-    │   ├── OpponentGoal.tsx    # Portería del rival con tema elemental SVG
+    │   ├── OpponentGoal.tsx    # Portería 3D (oculta en < md con compact) + barra de defensa rival
     │   ├── ShotImpactOverlay.tsx   # Overlay animado de impacto tras disparo
     │   ├── PreMatchStrategy.tsx
     │   ├── RivalCrest.tsx      # Escudo del rival procedural
@@ -106,6 +113,10 @@ RogueFut/
     │   ├── PegadaIcon.tsx
     │   ├── ArcadeLogo.tsx      # Logo del juego
     │   └── UnitTestsConsole.tsx # Consola de tests unitarios en UI
+    │
+    ├── services/               # 🌐 Capa de servicios / persistencia y Supabase
+    │   ├── supabaseConfig.ts   # Exporta SUPABASE_URL y SUPABASE_PUBLISHABLE_KEY (claves públicas)
+    │   └── backend.ts          # Interfaz RogueFutBackend, SupabaseBackend (auth anónima/Google) y LocalStorageBackend
     │
     └── utils/
         └── audio.ts            # Motor de audio procedural (Web Audio API)
@@ -150,6 +161,8 @@ flowchart TD
 | `daily.ts` | Reto Diario: selección de modificador por fecha UTC, aplicación a cartas, lockout en localStorage |
 | `rivalThemes.ts` | Resolución de tema visual (6 arquetipos) según nombre/modificador del rival |
 | `verification.ts` | Motor headless anti-trampa: replay completo de decisiones + hash SHA-256 |
+| `services/supabaseConfig.ts` | Configuración pública del cliente Supabase (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`) desde `VITE_SUPABASE_*` con valores públicos por defecto |
+| `services/backend.ts` | Interfaz `RogueFutBackend`, `SupabaseBackend` (sesión anónima al primer uso, `linkIdentity`/`signInWithOAuth` con Google, perfiles y rankings en `profiles`/`runs`) y `LocalStorageBackend` como respaldo automático si faltan claves o falla la red |
 
 ---
 
@@ -494,6 +507,12 @@ digestInput = JSON.stringify({ versionContenido, semilla, esRetoDiario, valida, 
 hashCriptografico = SHA-256(digestInput)   // implementación FIPS 180-4 pura en JS
 ```
 
+### Envío automático al servicio de backend (`backend.ts`)
+
+Al finalizar una run (`phase === 'GAME_OVER'` en Carrera o Reto Diario, o `phase === 'PROMOTED'` con `division >= 4` al superar temporada continental/infinita), `App.tsx` ejecuta `verifyRun` de forma pura y, **únicamente si `valida === true`**, construye el payload `{ userId, managerName, country, mode: 'DAILY' | 'CAREER', divisionReached, matchesWon, totalScore, verifiedHash, timestamp }` mediante `buildSubmittedRunFromState` y lo envía a `backend.submitRun(...)`. Si `SupabaseBackend` está activo y conectado, registra la run en `public.runs` (con índice único para una sola run `DAILY` por usuario y día UTC); si no hay claves o falla la red, `LocalStorageBackend` actúa como respaldo sin errores.
+
+> **Nota de seguridad (Edge Function):** `verifyRun` se ejecuta actualmente en el cliente para prevalidación inmediata, pero **debe repetirse en el servidor** (por ejemplo, en una Supabase Edge Function sobre el log de decisiones) antes de aceptar una run en producción.
+
 Versión del contenido (`CONTENT_VERSION = '1.0.0'`) garantiza que replays de versiones distintas se detecten.
 
 ---
@@ -523,13 +542,31 @@ Todas las funciones del core son **puras** y devuelven nuevo estado; `commitRun`
 
 | Componente | Fase visible | Responsabilidad |
 |-----------|-------------|----------------|
-| `PreMatchStrategy` | PRE_MATCH | Formación, orden de cromos, perks, info del rival |
-| `GameArena` | IN_MATCH | Selección de cadena, peligrometro, duelo, revulsivos |
-| `PostMatchPanel` | POST_MATCH / PROMOTED / GAME_OVER | Resumen, recompensas, ascenso |
-| `MisterShop` | SHOP | Tienda del míster completa |
-| `AlbumModal` | Siempre | Álbum de cromos (modal) |
+| `MainMenu` | MENU | Portada arcade, arranque de run, continuación y acceso a Reto Diario, Álbum, Rankings (`LeaderboardsModal`) y Ajustes |
+| `PreMatchStrategy` | PRE_MATCH | Formación (fila única de 4 columnas en móvil), orden de cromos, perks, info del rival |
+| `CompactPerksBar` | Siempre (cabecera) | Perks compactos interactivos en la barra superior (inspector, reordenación y venta) |
+| `PerksMedalRack` | PRE_MATCH / IN_MATCH / SHOP | Medallero expandido de perks (oculto en móvil `< md` en prepartido, partido y tienda) |
+| `GameArena` | IN_MATCH | Toque en plantilla para alinear en el siguiente hueco libre, drag-and-drop exclusivo entre huecos de la jugada para reordenar, peligrometro, duelo y revulsivos (`100dvh` en `< md`) |
+| `PostMatchPanel` | POST_MATCH / PROMOTED / GAME_OVER | Resumen compacto, recompensas, ascenso, fin de run y acceso directo a `LeaderboardsModal` |
+| `MisterShop` | SHOP | Tienda del míster, mejora/sustitución de cromos, perks y revulsivos |
+| `AlbumModal` | Siempre | Álbum de cromos (modal `max-h-[92dvh]` con pestañas adaptables) |
 | `DailyChallengeModal` | Siempre | Info y arranque del Reto Diario |
+| `DailyVerificationModal` | Siempre | Verificación criptográfica SHA-256 de runs diarias |
+| `ComboPlaybookModal` | Siempre | Manual de combos futbolísticos con diagramas `flex-wrap` |
+| `LeaderboardsModal` | Siempre | Clasificación con 3 pestañas (`📅 RETO DIARIO`, `🌍 MUNDIAL`, `${bandera} NACIONAL`), escudos `RivalCrest`, victorias, Peligro total y sello ✅ de verificación |
+| `RankingsModal` | Legado | Tipos `HallOfFameEntry` y modal previo |
+| `SettingsModal` | Siempre | Perfil del míster (apodo, país con bandera e ISO, ID de invitado/cuenta visible, botón «Vincular con Google» activo solo cuando hay cliente Supabase usando `linkIdentity`/`signInWithOAuth`) persistido vía `src/services/backend.ts`, ajustes de audio y utilidades |
 | `SlotMachinePackModal` | SHOP / Pack activo | Apertura de sobre con slot machine |
+
+### Interacción de cromos y layout móvil (`100dvh` a `360×640` y `390×844`)
+
+- **Interacción en `GameArena`:** tocar un cromo en `Tu Plantilla` lo coloca automáticamente en el siguiente hueco libre de la `Zona de Jugada` (o lo retira si ya estaba alineado). El arrastre por puntero (`onPointerDown`) está limitado exclusivamente a los huecos ocupados dentro de la `Zona de Jugada` para reordenar la secuencia táctica (`onSwapSelectedCards`), sin arrastre desde la plantilla ni hacia fuera de los huecos.
+- **Contenedor raíz `100dvh` (`App.tsx`):** en móvil (`< md`), la aplicación queda acotada a `h-[100dvh] max-h-[100dvh] overflow-hidden` con `<main>` interno (`flex-1 min-h-0 overflow-y-auto overflow-x-hidden`) y cabecera compacta de una sola fila, eliminando el scroll global de página en `360×640` y `390×844`.
+- **`PerksMedalRack`:** se oculta en móvil (`hidden md:block`) en `PRE_MATCH`, `IN_MATCH` y `SHOP` porque `CompactPerksBar` ya expone los perks e interacciones en la cabecera.
+- **`PreMatchStrategy`, `MainMenu`, `PostMatchPanel` y `MisterShop`:** compactan espaciados, cabeceras, insignias y filas con `min-w-0`/`truncate` para encajar dentro del viewport móvil sin scroll ni recorte horizontal.
+- **`OpponentGoal` y `CollectibleCard`:** `OpponentGoal` (`compact`) oculta la portería 3D en `< md` (`hidden md:block`) conservando barra de defensa, marcador y banner de jefe; `PitchCollectibleCard` (`compact`) adapta su tamaño en `< md` para la cuadrícula `5-3-2` (hasta 6 huecos) sin desbordar `360px`.
+- **`GameArena` en `< md`:** flujo vertical compacto con `Zona de Jugada` en una sola fila (`grid-cols-5` o `grid-cols-6`), secuencia táctica en línea única (`flex-nowrap overflow-x-auto`), marcador `PEGADA × MULT = PELIGRO`, bandeja de plantilla horizontal, cajón flotante de revulsivos (`fixed inset-x-2 bottom-[58px]`) y barra de disparo `sticky bottom-0`.
+- **Modales (`max-h-[92dvh]`):** todos los modales (`AlbumModal`, `ComboPlaybookModal`, `LeaderboardsModal`, `SettingsModal`, `DailyChallengeModal`, `DailyVerificationModal`, `SlotMachinePackModal`, `ShotImpactOverlay`, modales de `MisterShop` y `CompactPerksBar`) acotan su altura a `92dvh` con scroll interno y protección contra desborde horizontal (`overflow-x-hidden`, `min-w-0`, `flex-wrap`).
 
 ### Renderizado del estadio (temas del rival)
 
@@ -572,9 +609,9 @@ No depende de APIs asíncronas (`crypto.subtle.digest` es Promise), no requiere 
 
 Facilita la verificación por replay: dado la misma semilla y la misma lista de acciones, el motor siempre produce el mismo estado final. También simplifica el debugging (cada acción produce un snapshot nuevo).
 
-### ¿Por qué no hay backend?
+### ¿Por qué el backend es híbrido (Supabase + respaldo local)?
 
-El juego es un SPA autocontenido. La verificación se hace en el cliente porque el motor es determinista y no hay estado secreto que proteger en servidor. Esto reduce latencia y complejidad de infraestructura.
+El motor del juego es 100% determinista en cliente, y la persistencia de perfiles y rankings utiliza `SupabaseBackend` cuando existe cliente configurado (sesión anónima al primer uso + vinculación opcional con Google para hacer permanente la cuenta conservando sus runs), manteniendo `LocalStorageBackend` como respaldo transparente si la URL/clave están vacías o hay fallos de red. En producción, la validación `verifyRun` debe replicarse en servidor (p. ej. Edge Function) antes de aceptar runs.
 
 ### Formaciones y su impacto mecánico
 
@@ -655,4 +692,4 @@ Los tests del motor se ejecutan **dentro del propio navegador** desde la UI. Abr
 
 ---
 
-> _Arquitectura documentada automáticamente el 2026-11-20 analizando el código fuente completo del proyecto._
+> _Arquitectura actualizada el 2026-11-21 (añadido `src/services/supabaseConfig.ts`, `supabase/schema.sql` con RLS y `GRANT`, y `SupabaseBackend` en `src/services/backend.ts` con sesión anónima, vinculación con Google vía `linkIdentity`/`signInWithOAuth` en `SettingsModal.tsx` y respaldo automático a `LocalStorageBackend`, sin modificar `engine.ts` ni `formulas.ts`)._

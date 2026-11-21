@@ -50,43 +50,43 @@ export const DailyVerificationModal: React.FC<DailyVerificationModalProps> =
         role="dialog"
         aria-modal="true"
         aria-labelledby="daily-verify-title"
-        className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-3 sm:p-5"
+        className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-2.5 sm:p-5"
       >
         <div
           onClick={(e) => e.stopPropagation()}
-          className={`gpu-layer w-full max-w-xl rounded-3xl border-4 bg-[#071912] text-slate-100 overflow-hidden shadow-[0_18px_40px_rgba(0,0,0,0.85)] animate-elastic-drop ${
+          className={`gpu-layer w-full max-w-xl max-h-[92dvh] flex flex-col rounded-3xl border-4 bg-[#071912] text-slate-100 overflow-hidden shadow-[0_18px_40px_rgba(0,0,0,0.85)] animate-elastic-drop ${
             verification.valida ? 'border-[#34d399]' : 'border-[#ef4444]'
           }`}
         >
           {/* Cabecera Verificación */}
           <header
-            className={`px-5 py-4 border-b-2 flex items-center justify-between gap-3 ${
+            className={`px-3.5 py-3 sm:px-5 sm:py-4 border-b-2 flex items-center justify-between gap-2.5 sm:gap-3 shrink-0 ${
               verification.valida
                 ? 'bg-gradient-to-r from-[#064e3b] via-[#065f46] to-[#064e3b] border-[#34d399]/60'
                 : 'bg-gradient-to-r from-[#7f1d1d] via-[#991b1b] to-[#7f1d1d] border-[#ef4444]/60'
             }`}
           >
-            <div className="flex items-center gap-3 min-w-0">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
               <div
-                className={`w-11 h-11 rounded-xl flex items-center justify-center border-2 border-white shrink-0 ${
+                className={`w-9 h-9 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center border-2 border-white shrink-0 ${
                   verification.valida
                     ? 'bg-[#34d399] text-slate-950'
                     : 'bg-[#ef4444] text-white'
                 }`}
               >
                 {verification.valida ? (
-                  <ShieldCheck className="w-6 h-6" aria-hidden="true" />
+                  <ShieldCheck className="w-5 h-5 sm:w-6 sm:h-6" aria-hidden="true" />
                 ) : (
-                  <ShieldAlert className="w-6 h-6" aria-hidden="true" />
+                  <ShieldAlert className="w-5 h-5 sm:w-6 sm:h-6" aria-hidden="true" />
                 )}
               </div>
               <div className="min-w-0">
-                <div className="text-[11px] font-mono-tabular font-black uppercase tracking-wider text-[#ffd700]">
+                <div className="text-[10px] sm:text-[11px] font-mono-tabular font-black uppercase tracking-wider text-[#ffd700] truncate">
                   Auditoría Determinista Mulberry32 · {verification.semilla}
                 </div>
                 <h2
                   id="daily-verify-title"
-                  className="font-display text-2xl sm:text-3xl font-black text-white leading-tight"
+                  className="font-display text-xl sm:text-3xl font-black text-white leading-tight"
                 >
                   {verification.valida
                     ? 'Partida Verificada con Éxito ✅'
@@ -105,21 +105,21 @@ export const DailyVerificationModal: React.FC<DailyVerificationModalProps> =
             </button>
           </header>
 
-          <div className="p-5 sm:p-6 space-y-4">
+          <div className="p-3.5 sm:p-6 space-y-3 sm:space-y-4 overflow-y-auto">
             {verification.valida ? (
-              <div className="rounded-xl bg-emerald-500/15 border border-[#34d399]/50 px-4 py-3 text-xs sm:text-sm font-semibold text-emerald-100">
+              <div className="rounded-xl bg-emerald-500/15 border border-[#34d399]/50 px-3.5 py-2.5 sm:px-4 sm:py-3 text-xs sm:text-sm font-semibold text-emerald-100">
                 Partida Verificada con Éxito ✅ (Hash criptográfico generado). Se han re-simulado{' '}
                 <strong className="text-white">{verification.decisionesValidadas}</strong>{' '}
                 decisiones del jugador sin discrepancias (v{verification.versionContenido}).
               </div>
             ) : (
-              <div className="rounded-xl bg-rose-500/20 border border-[#ef4444]/60 px-4 py-3 text-xs sm:text-sm font-semibold text-rose-100">
+              <div className="rounded-xl bg-rose-500/20 border border-[#ef4444]/60 px-3.5 py-2.5 sm:px-4 sm:py-3 text-xs sm:text-sm font-semibold text-rose-100">
                 Motivo: {verification.motivoInvalidez ?? 'Discrepancia en el replay.'}
               </div>
             )}
 
             {dailyMeta && (
-              <div className="rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="rounded-xl bg-black/40 border border-white/15 px-3 sm:px-3.5 py-2 sm:py-2.5 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 text-xs">
                 <span className="font-bold text-[#ffd700]">
                   Modificador: {dailyMeta.modifierTitle}
                 </span>
@@ -128,39 +128,39 @@ export const DailyVerificationModal: React.FC<DailyVerificationModalProps> =
             )}
 
             {/* Puntuación Oficial para Clasificación */}
-            <div className="rounded-2xl border-2 border-[#ffd700]/65 bg-black/45 p-4 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-xs font-mono-tabular font-black uppercase tracking-wider text-[#ffd700]">
-                  <Trophy className="w-4 h-4" aria-hidden="true" />
+            <div className="rounded-2xl border-2 border-[#ffd700]/65 bg-black/45 p-3 sm:p-4 space-y-2.5 sm:space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-mono-tabular font-black uppercase tracking-wider text-[#ffd700]">
+                  <Trophy className="w-4 h-4 shrink-0" aria-hidden="true" />
                   Puntuación Oficial de Clasificación
                 </span>
-                <span className="font-display text-3xl font-black text-[#ffd700] tabular-nums">
+                <span className="font-display text-2xl sm:text-3xl font-black text-[#ffd700] tabular-nums">
                   {compositeScore} PTS
                 </span>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                <div className="p-2.5 rounded-xl bg-slate-950/90 border border-white/10">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5">
+                <div className="p-2 sm:p-2.5 rounded-xl bg-slate-950/90 border border-white/10">
                   <div className="text-[10px] text-slate-400">Partidos Ganados</div>
-                  <div className="font-display text-2xl font-bold text-[#34d399] tabular-nums">
+                  <div className="font-display text-xl sm:text-2xl font-bold text-[#34d399] tabular-nums">
                     {resumenVerificado.partidosGanados}
                   </div>
                 </div>
-                <div className="p-2.5 rounded-xl bg-slate-950/90 border border-white/10">
+                <div className="p-2 sm:p-2.5 rounded-xl bg-slate-950/90 border border-white/10">
                   <div className="text-[10px] text-slate-400">Divisiones</div>
-                  <div className="font-display text-2xl font-bold text-[#ffd700] tabular-nums">
+                  <div className="font-display text-xl sm:text-2xl font-bold text-[#ffd700] tabular-nums">
                     {resumenVerificado.divisionesSuperadas}
                   </div>
                 </div>
-                <div className="p-2.5 rounded-xl bg-slate-950/90 border border-white/10">
+                <div className="p-2 sm:p-2.5 rounded-xl bg-slate-950/90 border border-white/10">
                   <div className="text-[10px] text-slate-400">Peligro (Desempate)</div>
-                  <div className="font-display text-2xl font-bold text-[#00f0ff] tabular-nums">
+                  <div className="font-display text-xl sm:text-2xl font-bold text-[#00f0ff] tabular-nums">
                     {Math.round(resumenVerificado.peligroAcumulado)}
                   </div>
                 </div>
-                <div className="p-2.5 rounded-xl bg-slate-950/90 border border-white/10">
+                <div className="p-2 sm:p-2.5 rounded-xl bg-slate-950/90 border border-white/10">
                   <div className="text-[10px] text-slate-400">Goles Marcados</div>
-                  <div className="font-display text-2xl font-bold text-white tabular-nums">
+                  <div className="font-display text-xl sm:text-2xl font-bold text-white tabular-nums">
                     {resumenVerificado.golesTotales}
                   </div>
                 </div>
@@ -168,15 +168,15 @@ export const DailyVerificationModal: React.FC<DailyVerificationModalProps> =
             </div>
 
             {/* Hash Criptográfico SHA-256 */}
-            <div className="rounded-xl bg-slate-950 border border-white/20 p-3 space-y-1.5">
+            <div className="rounded-xl bg-slate-950 border border-white/20 p-2.5 sm:p-3 space-y-1.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-mono-tabular font-bold uppercase tracking-wider text-slate-400">
+                <span className="text-[10px] sm:text-[11px] font-mono-tabular font-bold uppercase tracking-wider text-slate-400">
                   Certificado SHA-256 Anti-Trampas
                 </span>
                 <button
                   type="button"
                   onClick={handleCopyHash}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-mono-tabular font-bold text-[#00f0ff] cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-mono-tabular font-bold text-[#00f0ff] cursor-pointer shrink-0"
                 >
                   {copied ? (
                     <>
@@ -191,12 +191,12 @@ export const DailyVerificationModal: React.FC<DailyVerificationModalProps> =
                   )}
                 </button>
               </div>
-              <div className="font-mono-tabular text-[11px] text-[#00f0ff] break-all select-all">
+              <div className="font-mono-tabular text-[10px] sm:text-[11px] text-[#00f0ff] break-all select-all">
                 {verification.hashCriptografico}
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 pt-1">
               <button
                 type="button"
                 onClick={onClose}
@@ -207,7 +207,7 @@ export const DailyVerificationModal: React.FC<DailyVerificationModalProps> =
               <button
                 type="button"
                 onClick={onStartNormalMode}
-                className="arcade-btn-gold inline-flex items-center gap-2 px-5 py-2.5 text-xs sm:text-sm font-black rounded-xl cursor-pointer"
+                className="arcade-btn-gold inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 text-xs sm:text-sm font-black rounded-xl cursor-pointer"
               >
                 <RotateCcw className="w-4 h-4" aria-hidden="true" />
                 Jugar Modo Normal

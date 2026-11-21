@@ -53,6 +53,7 @@ import {
   enterShopAfterPromotion,
   getOpponentMeta,
   proceedAfterPostMatch,
+  runEmergencyLastBreath,
   runInsertCardAt,
   runResolveDuel,
   runSellPerk,
@@ -2044,6 +2045,105 @@ export function runAllUnitTests(): UnitTestResult[] {
         );
 
         return `SHA-256 ${verifA.hashCriptografico.slice(0, 16)}… · ${verifA.decisionesValidadas} decisiones · Peligro ${verifA.resumenVerificado.peligroAcumulado} · Anti-cheat OK`;
+      }
+    )
+  );
+
+  results.push(
+    runTest(
+      'verify-career-run-completion',
+      'Motor verifyRun: valida una carrera completa hasta GAME_OVER y rechaza resúmenes con fase final falsificada',
+      'RNG',
+      () => {
+        const seed = 'RUN-CAREER-VERIFY-TEST';
+        let simRun = createInitialRun(seed);
+        const decisiones: AccionJugador[] = [];
+        const runRng = new RogueFutRng(simRun.runSeed);
+
+        let guard = 0;
+        while (simRun.phase !== 'GAME_OVER' && guard < 12) {
+          guard += 1;
+          if (simRun.phase === 'PRE_MATCH') {
+            decisiones.push({ tipo: 'INICIAR_PARTIDO' });
+            simRun = startRunMatch(simRun);
+            const matchRng = new RogueFutRng(simRun.matchState.config.seed);
+
+            let attackIdx = 1;
+            let innerGuard = 0;
+            while (simRun.phase === 'IN_MATCH' && innerGuard < 10) {
+              innerGuard += 1;
+              let exhausted = new Set(simRun.matchState.exhaustedCardIds);
+              let available = simRun.squad.filter((c) => !exhausted.has(c.id));
+              if (available.length < 2) {
+                decisiones.push({ tipo: 'ULTIMO_ALIENTO' });
+                simRun = runEmergencyLastBreath(simRun);
+                exhausted = new Set(simRun.matchState.exhaustedCardIds);
+                available = simRun.squad.filter((c) => !exhausted.has(c.id));
+              }
+              const picked = available.slice(0, 2);
+              const cardIds = picked.map((c) => c.id);
+              for (const cid of cardIds) {
+                simRun = runInsertCardAt(simRun, cid);
+              }
+              decisiones.push({
+                tipo: 'EJECUTAR_ATAQUE',
+                indiceAtaque: attackIdx,
+                cardIds,
+                revulsivoSlot: null,
+              });
+              simRun = runResolveDuel(simRun, matchRng);
+              attackIdx += 1;
+            }
+          }
+
+          if (simRun.phase === 'POST_MATCH') {
+            decisiones.push({ tipo: 'AVANZAR_POST_PARTIDO' });
+            simRun = proceedAfterPostMatch(simRun, runRng);
+          } else if (simRun.phase === 'PROMOTED') {
+            decisiones.push({ tipo: 'ENTRAR_TIENDA_ASCENSO' });
+            simRun = enterShopAfterPromotion(simRun, runRng);
+          } else if (simRun.phase === 'SHOP') {
+            decisiones.push({ tipo: 'SIGUIENTE_PARTIDO' });
+            simRun = advanceFromShopToNextMatch(simRun);
+          }
+        }
+
+        const resumenCliente = {
+          partidosGanados: simRun.matchesWon,
+          divisionesSuperadas: simRun.divisionsCleared ?? 0,
+          peligroAcumulado: Math.round((simRun.totalPeligro ?? 0) * 100) / 100,
+          golesTotales: simRun.totalGoalsScored,
+          faseFinal: simRun.phase,
+        };
+
+        const validCareer = verifyRun({
+          versionContenido: CONTENT_VERSION,
+          semilla: seed,
+          esRetoDiario: false,
+          decisiones,
+          resumenCliente,
+        });
+        assert(
+          validCareer.valida === true && validCareer.esRetoDiario === false,
+          `La carrera debería verificar como válida: ${validCareer.motivoInvalidez}`
+        );
+
+        const forgedPhase = verifyRun({
+          versionContenido: CONTENT_VERSION,
+          semilla: seed,
+          esRetoDiario: false,
+          decisiones,
+          resumenCliente: {
+            ...resumenCliente,
+            divisionesSuperadas: resumenCliente.divisionesSuperadas + 2,
+          },
+        });
+        assert(
+          forgedPhase.valida === false,
+          'verifyRun debe rechazar divisionesSuperadas manipuladas en modo Carrera'
+        );
+
+        return `Carrera ${simRun.phase} verificada (${validCareer.decisionesValidadas} dec.) · Hash ${validCareer.hashCriptografico.slice(0, 12)}…`;
       }
     )
   );

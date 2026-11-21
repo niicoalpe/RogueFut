@@ -59,22 +59,22 @@ export const RankingsModal: React.FC<RankingsModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="rankings-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/85 backdrop-blur-md animate-fade-in"
+      className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-5 bg-black/85 backdrop-blur-md animate-fade-in"
     >
-      <div className="relative w-full max-w-2xl max-h-[90dvh] flex flex-col rounded-3xl border-2 border-[#ffd700]/70 bg-gradient-to-b from-[#0b3d22] via-[#072916] to-[#041a0d] shadow-[0_20px_50px_rgba(0,0,0,0.85)] overflow-hidden">
+      <div className="relative w-full max-w-2xl max-h-[92dvh] flex flex-col rounded-3xl border-2 border-[#ffd700]/70 bg-gradient-to-b from-[#0b3d22] via-[#072916] to-[#041a0d] shadow-[0_20px_50px_rgba(0,0,0,0.85)] overflow-hidden">
         {/* Cabecera con título arcade */}
-        <div className="relative px-5 py-4 border-b-2 border-white/15 bg-black/50 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-b from-[#ffd700] to-[#b45309] text-slate-950 flex items-center justify-center shadow-[0_0_16px_rgba(250,204,21,0.5)]">
-              <Trophy className="w-5 h-5" aria-hidden="true" />
+        <div className="relative px-3.5 py-3 sm:px-5 sm:py-4 border-b-2 border-white/15 bg-black/50 flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-gradient-to-b from-[#ffd700] to-[#b45309] text-slate-950 flex items-center justify-center shadow-[0_0_16px_rgba(250,204,21,0.5)] shrink-0">
+              <Trophy className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
             </div>
-            <div>
-              <div className="text-[10px] font-mono-tabular font-extrabold uppercase tracking-widest text-[#ffd700]">
+            <div className="min-w-0">
+              <div className="text-[10px] font-mono-tabular font-extrabold uppercase tracking-widest text-[#ffd700] truncate">
                 Salón de la Gloria
               </div>
               <h2
                 id="rankings-title"
-                className="font-display text-2xl sm:text-3xl font-extrabold text-white tracking-wide leading-tight"
+                className="font-display text-xl sm:text-3xl font-extrabold text-white tracking-wide leading-tight truncate"
               >
                 RANKINGS & LEADERBOARD
               </h2>
@@ -85,50 +85,50 @@ export const RankingsModal: React.FC<RankingsModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Cerrar modal de rankings"
-            className="w-9 h-9 rounded-xl bg-slate-900/80 border border-white/20 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer transition-colors"
+            className="w-9 h-9 rounded-xl bg-slate-900/80 border border-white/20 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer transition-colors shrink-0"
           >
             <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
 
         {/* Selector de Pestañas (Mundial, Nacional, Zonal) */}
-        <div className="px-4 pt-3 pb-2 bg-black/30 border-b border-white/10 flex items-center gap-2 shrink-0">
+        <div className="px-3 sm:px-4 pt-2.5 sm:pt-3 pb-2 bg-black/30 border-b border-white/10 flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
             type="button"
             onClick={() => setActiveTab('mundial')}
-            className={`flex-1 py-2 px-3 rounded-xl font-display text-base font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+            className={`flex-1 py-2 px-2 sm:px-3 rounded-xl font-display text-xs sm:text-base font-extrabold flex items-center justify-center gap-1 sm:gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
               activeTab === 'mundial'
                 ? 'bg-gradient-to-b from-[#ffd700] to-[#eab308] text-slate-950 shadow-[0_2px_10px_rgba(250,204,21,0.4)]'
                 : 'bg-black/40 text-slate-300 hover:bg-black/60'
             }`}
           >
-            <Globe className="w-4 h-4" aria-hidden="true" />
+            <Globe className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" aria-hidden="true" />
             <span>Mundial</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab('nacional')}
-            className={`flex-1 py-2 px-3 rounded-xl font-display text-base font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+            className={`flex-1 py-2 px-2 sm:px-3 rounded-xl font-display text-xs sm:text-base font-extrabold flex items-center justify-center gap-1 sm:gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
               activeTab === 'nacional'
                 ? 'bg-gradient-to-b from-[#ffd700] to-[#eab308] text-slate-950 shadow-[0_2px_10px_rgba(250,204,21,0.4)]'
                 : 'bg-black/40 text-slate-300 hover:bg-black/60'
             }`}
           >
-            <Medal className="w-4 h-4" aria-hidden="true" />
+            <Medal className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" aria-hidden="true" />
             <span>Nacional</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab('zonal')}
-            className={`flex-1 py-2 px-3 rounded-xl font-display text-base font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+            className={`flex-1 py-2 px-2 sm:px-3 rounded-xl font-display text-xs sm:text-base font-extrabold flex items-center justify-center gap-1 sm:gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
               activeTab === 'zonal'
                 ? 'bg-gradient-to-b from-[#ffd700] to-[#eab308] text-slate-950 shadow-[0_2px_10px_rgba(250,204,21,0.4)]'
                 : 'bg-black/40 text-slate-300 hover:bg-black/60'
             }`}
           >
-            <MapPin className="w-4 h-4" aria-hidden="true" />
+            <MapPin className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" aria-hidden="true" />
             <span>Zonal (Diario)</span>
           </button>
         </div>
@@ -148,9 +148,9 @@ export const RankingsModal: React.FC<RankingsModalProps> = ({
                 {MOCK_MUNDIAL_LEADERBOARD.map((item) => (
                   <div
                     key={item.rank}
-                    className="p-3 rounded-2xl bg-black/40 border border-white/10 flex items-center justify-between gap-3 hover:border-white/25 transition-colors"
+                    className="p-2.5 sm:p-3 rounded-2xl bg-black/40 border border-white/10 flex items-center justify-between gap-2 sm:gap-3 hover:border-white/25 transition-colors"
                   >
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
                       <span
                         className={`w-7 h-7 rounded-xl flex items-center justify-center font-mono-tabular text-xs font-black shrink-0 ${
                           item.rank === 1
@@ -164,21 +164,21 @@ export const RankingsModal: React.FC<RankingsModalProps> = ({
                       >
                         {item.rank <= 3 ? <Crown className="w-3.5 h-3.5" /> : item.rank}
                       </span>
-                      <div>
-                        <div className="font-display text-base font-bold text-white flex items-center gap-1.5">
-                          <span>{item.name}</span>
-                          <span className="text-[10px] font-mono-tabular px-1.5 py-0.2 rounded bg-white/10 text-slate-300">
+                      <div className="min-w-0">
+                        <div className="font-display text-sm sm:text-base font-bold text-white flex items-center gap-1.5 min-w-0">
+                          <span className="truncate">{item.name}</span>
+                          <span className="text-[10px] font-mono-tabular px-1.5 py-0.2 rounded bg-white/10 text-slate-300 shrink-0">
                             {item.tag}
                           </span>
                         </div>
-                        <div className="text-[11px] font-mono-tabular text-emerald-300/80">
+                        <div className="text-[11px] font-mono-tabular text-emerald-300/80 truncate">
                           {item.division}
                         </div>
                       </div>
                     </div>
 
-                    <div className="text-right font-mono-tabular">
-                      <div className="text-sm font-extrabold text-[#ffd700]">
+                    <div className="text-right font-mono-tabular shrink-0">
+                      <div className="text-xs sm:text-sm font-extrabold text-[#ffd700]">
                         {item.points.toLocaleString()} PTS
                       </div>
                       <div className="text-[10px] text-slate-400">Puntaje ARCADE</div>
@@ -211,22 +211,22 @@ export const RankingsModal: React.FC<RankingsModalProps> = ({
                   {hallOfFame.map((entry, idx) => (
                     <div
                       key={entry.id || idx}
-                      className="p-3 rounded-2xl bg-black/40 border border-white/15 flex items-center justify-between gap-3"
+                      className="p-2.5 sm:p-3 rounded-2xl bg-black/40 border border-white/15 flex items-center justify-between gap-2 sm:gap-3"
                     >
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
                         <span className="w-7 h-7 rounded-xl bg-[#ffd700]/20 text-[#ffd700] border border-[#ffd700]/40 flex items-center justify-center font-mono-tabular text-xs font-black shrink-0">
                           #{idx + 1}
                         </span>
-                        <div>
-                          <div className="font-display text-base font-bold text-white flex items-center gap-2">
-                            <span>{entry.divisionLabel}</span>
+                        <div className="min-w-0">
+                          <div className="font-display text-sm sm:text-base font-bold text-white flex items-center gap-2 min-w-0">
+                            <span className="truncate">{entry.divisionLabel}</span>
                             {entry.hasContinentalTrophy && (
-                              <span className="px-1.5 py-0.5 rounded bg-[#00f0ff] text-slate-950 text-[9px] font-black uppercase">
+                              <span className="px-1.5 py-0.5 rounded bg-[#00f0ff] text-slate-950 text-[9px] font-black uppercase shrink-0">
                                 Campeón
                               </span>
                             )}
                           </div>
-                          <div className="text-[11px] font-mono-tabular text-slate-400 flex items-center gap-2">
+                          <div className="text-[11px] font-mono-tabular text-slate-400 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                             <span>{new Date(entry.dateIso).toLocaleDateString()}</span>
                             <span>·</span>
                             <span>{entry.matchesWon} victorias</span>
@@ -236,8 +236,8 @@ export const RankingsModal: React.FC<RankingsModalProps> = ({
                         </div>
                       </div>
 
-                      <div className="text-right font-mono-tabular">
-                        <div className="text-sm font-extrabold text-[#ffd700]">
+                      <div className="text-right font-mono-tabular shrink-0">
+                        <div className="text-xs sm:text-sm font-extrabold text-[#ffd700]">
                           {Math.round(entry.totalPeligro)} Peligro
                         </div>
                       </div>

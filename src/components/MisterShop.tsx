@@ -101,24 +101,26 @@ export const MisterShop: React.FC<MisterShopProps> = ({
     onSelectIndex: (idx: number) => void,
     onCancel: () => void
   ) => (
-    <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
-      <div className="dugout-shelf border-2 border-[#ffd700]/70 rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden shadow-[0_12px_28px_rgba(0,0,0,0.75)]">
-        <div className="px-5 py-4 border-b border-white/15 flex items-center justify-between gap-3 bg-black/35">
-          <div>
-            <h3 className="font-display text-2xl font-bold text-white">{title}</h3>
+    <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-2.5 sm:p-4">
+      <div className="dugout-shelf border-2 border-[#ffd700]/70 rounded-2xl max-w-2xl w-full max-h-[92dvh] flex flex-col overflow-hidden shadow-[0_12px_28px_rgba(0,0,0,0.75)]">
+        <div className="px-3.5 py-3 sm:px-5 sm:py-4 border-b border-white/15 flex items-center justify-between gap-3 bg-black/35 shrink-0">
+          <div className="min-w-0">
+            <h3 className="font-display text-xl sm:text-2xl font-bold text-white leading-tight">
+              {title}
+            </h3>
             <p className="text-xs text-emerald-200/85 mt-0.5">{subtitle}</p>
           </div>
           <button
             type="button"
             onClick={onCancel}
             aria-label="Cerrar selector"
-            className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/15 cursor-pointer"
+            className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/15 cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
 
-        <div className="p-4 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div className="p-3 sm:p-4 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           {squad.map((c: PlayerCard, idx: number) => {
             const pos = POSITION_BANNER[c.position];
             return (
@@ -155,33 +157,33 @@ export const MisterShop: React.FC<MisterShopProps> = ({
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* Cabecera de La Tienda del Míster */}
       <section
         aria-label="La Tienda del Míster"
         className="dugout-shelf border-2 border-[#ffd700]/45 rounded-2xl overflow-hidden"
       >
-        <div className="px-6 py-4 border-b border-white/15 bg-black/35 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl bg-gradient-to-b from-[#fde047] to-[#eab308] text-slate-950 flex items-center justify-center shadow-[0_4px_14px_rgba(250,204,21,0.4)] shrink-0">
-              <ShoppingBag className="w-6 h-6" aria-hidden="true" />
+        <div className="px-3.5 py-3 sm:px-6 sm:py-4 border-b border-white/15 bg-black/35 flex flex-wrap items-center justify-between gap-3 sm:gap-4">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-gradient-to-b from-[#fde047] to-[#eab308] text-slate-950 flex items-center justify-center shadow-[0_4px_14px_rgba(250,204,21,0.4)] shrink-0">
+              <ShoppingBag className="w-5 h-5 sm:w-6 sm:h-6" aria-hidden="true" />
             </div>
-            <div>
-              <h2 className="font-display text-3xl font-bold text-white leading-none">
+            <div className="min-w-0">
+              <h2 className="font-display text-2xl sm:text-3xl font-bold text-white leading-none">
                 La Tienda del Míster
               </h2>
-              <p className="text-xs text-emerald-200/85 mt-1 font-mono-tabular">
+              <p className="text-[11px] sm:text-xs text-emerald-200/85 mt-1 font-mono-tabular">
                 Monedero: <strong className="text-[#ffd700]">{coins} MON</strong> · Interés próximo partido: +{interestPreview} MON (máx +5)
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
             {onChangeFormation && onMoveSquadCard && (
               <button
                 type="button"
                 onClick={() => setShowTacticsModal(true)}
-                className="arcade-btn-slate inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold rounded-xl transition-colors cursor-pointer"
+                className="arcade-btn-slate inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 text-xs font-bold rounded-xl transition-colors cursor-pointer"
               >
                 <Users className="w-4 h-4 text-[#34d399]" aria-hidden="true" />
                 Táctica y Once ({run.formation})
@@ -195,7 +197,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                 playShopCoinFx(soundEnabled);
                 onRerollShop();
               }}
-              className="arcade-btn-slate inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold rounded-xl disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer"
+              className="arcade-btn-slate inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 text-xs font-bold rounded-xl disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer"
             >
               <RefreshCw className="w-4 h-4 text-[#00f0ff]" aria-hidden="true" />
               Refrescar ({shop.rerollCost} MON)
@@ -207,7 +209,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                 setPickingFoilTarget(false);
                 setShowSkipModal(true);
               }}
-              className="arcade-btn-slate inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold rounded-xl transition-colors cursor-pointer"
+              className="arcade-btn-slate inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 text-xs font-bold rounded-xl transition-colors cursor-pointer"
             >
               <FastForward className="w-4 h-4 text-[#ffd700]" aria-hidden="true" />
               Saltar Tienda
@@ -216,7 +218,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
             <button
               type="button"
               onClick={onProceedToNextMatch}
-              className="arcade-btn-emerald inline-flex items-center gap-2 px-5 py-2.5 text-sm font-bold rounded-xl transition-colors cursor-pointer"
+              className="arcade-btn-emerald inline-flex items-center gap-1.5 sm:gap-2 px-4 sm:px-5 py-2 sm:py-2.5 text-xs sm:text-sm font-bold rounded-xl transition-colors cursor-pointer"
             >
               Siguiente Partido
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -225,7 +227,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
         </div>
 
         {/* Inventario Principal: 2 Cromos, 1 Perk, 1 Sobre */}
-        <div className="p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 border-b border-white/15">
+        <div className="p-3.5 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 border-b border-white/15">
           {/* 2 Cromos Procedurales */}
           <div className="lg:col-span-6 space-y-3">
             <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-200">
@@ -370,7 +372,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
         </div>
 
         {/* Fila Inferior: Revulsivos + Entrenamiento (+5 Calidad) */}
-        <div className="p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 bg-black/20">
+        <div className="p-3.5 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 bg-black/20">
           {/* Banquillo de Revulsivos */}
           <div className="lg:col-span-5 space-y-3">
             <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-200 flex items-center gap-1.5">
@@ -381,9 +383,9 @@ export const MisterShop: React.FC<MisterShopProps> = ({
               {revulsivos.map((rev, idx) => (
                 <div
                   key={rev.id}
-                  className="p-3 rounded-xl bg-black/35 border border-white/12 flex items-center justify-between gap-3"
+                  className="p-2.5 sm:p-3 rounded-xl bg-black/35 border border-white/12 flex items-center justify-between gap-2.5 sm:gap-3"
                 >
-                  <div>
+                  <div className="min-w-0">
                     <div className="font-display text-lg font-bold text-white leading-none">
                       {rev.name}
                     </div>
@@ -466,46 +468,49 @@ export const MisterShop: React.FC<MisterShopProps> = ({
 
       {/* Modal: Sustituir Perk si los Huecos están Llenos */}
       {pendingPerkReplace && shop.perk && (
-        <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
-          <div className="dugout-shelf border-2 border-[#ffd700]/70 rounded-2xl max-w-lg w-full p-5 space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="font-display text-2xl font-bold text-white">
+        <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-2.5 sm:p-4">
+          <div className="dugout-shelf border-2 border-[#ffd700]/70 rounded-2xl max-w-lg w-full max-h-[92dvh] flex flex-col overflow-hidden shadow-[0_12px_28px_rgba(0,0,0,0.75)]">
+            <div className="px-4 py-3 sm:px-5 sm:py-4 border-b border-white/15 bg-black/35 flex items-center justify-between gap-2 shrink-0">
+              <h3 className="font-display text-xl sm:text-2xl font-bold text-white leading-tight">
                 Banquillo Lleno · Elige Hueco a Sustituir
               </h3>
               <button
                 type="button"
                 onClick={() => setPendingPerkReplace(false)}
-                className="p-1 text-slate-300 hover:text-white cursor-pointer"
+                aria-label="Cerrar selector de perk"
+                className="p-1 text-slate-300 hover:text-white cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" aria-hidden="true" />
               </button>
             </div>
-            <p className="text-xs text-slate-300">
-              Sustituye uno de tus {maxPerkSlots} perks actuales por{' '}
-              <strong className="text-[#ffd700]">{shop.perk.perk.name}</strong>.
-            </p>
-            <div className="space-y-2">
-              {perks.slice(0, maxPerkSlots).map((p, idx) => (
-                <button
-                  key={`${p.id}-${idx}`}
-                  type="button"
-                  onClick={() => {
-                    onBuyPerk(idx);
-                    setPendingPerkReplace(false);
-                  }}
-                  className="w-full p-3 rounded-xl bg-black/40 hover:bg-emerald-500/20 border border-white/15 hover:border-[#ffd700] text-left flex items-center gap-3 cursor-pointer"
-                >
-                  <div className="w-11 h-11 rounded-xl bg-slate-950/90 border border-white/15 flex items-center justify-center p-1.5 shrink-0">
-                    <PerkIllustration perk={p} className="w-full h-full" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="font-display text-lg font-bold text-white">
-                      Hueco #{idx + 1}: {p.name}
+            <div className="p-3.5 sm:p-5 space-y-3 overflow-y-auto">
+              <p className="text-xs text-slate-300">
+                Sustituye uno de tus {maxPerkSlots} perks actuales por{' '}
+                <strong className="text-[#ffd700]">{shop.perk.perk.name}</strong>.
+              </p>
+              <div className="space-y-2">
+                {perks.slice(0, maxPerkSlots).map((p, idx) => (
+                  <button
+                    key={`${p.id}-${idx}`}
+                    type="button"
+                    onClick={() => {
+                      onBuyPerk(idx);
+                      setPendingPerkReplace(false);
+                    }}
+                    className="w-full p-2.5 sm:p-3 rounded-xl bg-black/40 hover:bg-emerald-500/20 border border-white/15 hover:border-[#ffd700] text-left flex items-center gap-3 cursor-pointer"
+                  >
+                    <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-slate-950/90 border border-white/15 flex items-center justify-center p-1.5 shrink-0">
+                      <PerkIllustration perk={p} className="w-full h-full" />
                     </div>
-                    <div className="text-xs text-slate-300">{p.description}</div>
-                  </div>
-                </button>
-              ))}
+                    <div className="min-w-0">
+                      <div className="font-display text-base sm:text-lg font-bold text-white truncate">
+                        Hueco #{idx + 1}: {p.name}
+                      </div>
+                      <div className="text-xs text-slate-300">{p.description}</div>
+                    </div>
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         </div>
@@ -544,11 +549,11 @@ export const MisterShop: React.FC<MisterShopProps> = ({
 
       {/* Modal: Saltar Tienda (1 de 3 Etiquetas de Recompensa) */}
       {showSkipModal && !pickingFoilTarget && (
-        <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
-          <div className="dugout-shelf border-2 border-[#ffd700] rounded-2xl max-w-2xl w-full p-6 space-y-5 shadow-[0_12px_28px_rgba(0,0,0,0.75)]">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <h3 className="font-display text-3xl font-bold text-white">
+        <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-2.5 sm:p-4">
+          <div className="dugout-shelf border-2 border-[#ffd700] rounded-2xl max-w-2xl w-full max-h-[92dvh] overflow-y-auto p-4 sm:p-6 space-y-3.5 sm:space-y-5 shadow-[0_12px_28px_rgba(0,0,0,0.75)]">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h3 className="font-display text-2xl sm:text-3xl font-bold text-white leading-tight">
                   Saltar Tienda · Elige 1 Recompensa
                 </h3>
                 <p className="text-xs text-slate-300 mt-1">
@@ -559,13 +564,13 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                 type="button"
                 onClick={() => setShowSkipModal(false)}
                 aria-label="Volver a la tienda"
-                className="p-1.5 text-slate-300 hover:text-white cursor-pointer"
+                className="p-1.5 text-slate-300 hover:text-white cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" aria-hidden="true" />
               </button>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3.5">
               {shop.skipChoices.map((choice) => (
                 <button
                   key={choice.id}
@@ -578,21 +583,21 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                       onApplySkipReward(choice.type);
                     }
                   }}
-                  className="p-4 rounded-xl bg-black/40 hover:bg-emerald-500/20 border-2 border-white/15 hover:border-[#ffd700] text-left flex flex-col justify-between gap-3 transition-colors cursor-pointer"
+                  className="p-3 sm:p-4 rounded-xl bg-black/40 hover:bg-emerald-500/20 border-2 border-white/15 hover:border-[#ffd700] text-left flex flex-col justify-between gap-2.5 sm:gap-3 transition-colors cursor-pointer"
                 >
                   <div>
-                    <div className="w-9 h-9 rounded-lg bg-[#ffd700]/20 text-[#ffd700] flex items-center justify-center mb-2.5">
+                    <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-[#ffd700]/20 text-[#ffd700] flex items-center justify-center mb-2">
                       {choice.type === 'FREE_PACK' && (
-                        <PackageOpen className="w-5 h-5" aria-hidden="true" />
+                        <PackageOpen className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
                       )}
                       {choice.type === 'BONUS_COINS' && (
-                        <Coins className="w-5 h-5" aria-hidden="true" />
+                        <Coins className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
                       )}
                       {choice.type === 'FOIL_UPGRADE' && (
-                        <Sparkles className="w-5 h-5" aria-hidden="true" />
+                        <Sparkles className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
                       )}
                     </div>
-                    <div className="font-display text-xl font-bold text-white">
+                    <div className="font-display text-lg sm:text-xl font-bold text-white">
                       {choice.title}
                     </div>
                     <p className="text-xs text-slate-300 mt-1 leading-relaxed">
@@ -626,11 +631,11 @@ export const MisterShop: React.FC<MisterShopProps> = ({
 
       {/* Modal: Táctica, Formación y Orden del Once / Medallas */}
       {showTacticsModal && onChangeFormation && onMoveSquadCard && (
-        <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
-          <div className="dugout-shelf border-2 border-white/25 rounded-2xl max-w-3xl w-full max-h-[88vh] flex flex-col overflow-hidden shadow-[0_12px_28px_rgba(0,0,0,0.75)]">
-            <div className="px-5 py-4 border-b border-white/15 flex items-center justify-between gap-3 bg-black/35">
-              <div>
-                <h3 className="font-display text-2xl font-bold text-white">
+        <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-2.5 sm:p-4">
+          <div className="dugout-shelf border-2 border-white/25 rounded-2xl max-w-3xl w-full max-h-[92dvh] flex flex-col overflow-hidden shadow-[0_12px_28px_rgba(0,0,0,0.75)]">
+            <div className="px-3.5 py-3 sm:px-5 sm:py-4 border-b border-white/15 flex items-center justify-between gap-3 bg-black/35 shrink-0">
+              <div className="min-w-0">
+                <h3 className="font-display text-xl sm:text-2xl font-bold text-white leading-tight">
                   Pizarra Táctica del Míster
                 </h3>
                 <p className="text-xs text-emerald-200/85 mt-0.5">
@@ -641,25 +646,25 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                 type="button"
                 onClick={() => setShowTacticsModal(false)}
                 aria-label="Cerrar pizarra táctica"
-                className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/15 cursor-pointer"
+                className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/15 cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" aria-hidden="true" />
               </button>
             </div>
 
-            <div className="p-5 overflow-y-auto space-y-5">
+            <div className="p-3.5 sm:p-5 overflow-y-auto space-y-4 sm:space-y-5">
               {/* Formación */}
               <div>
                 <div className="text-xs font-bold uppercase tracking-wider text-emerald-200 mb-2">
                   Formación ({FORMATIONS[run.formation].summary})
                 </div>
-                <div className="grid grid-cols-4 gap-2">
+                <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
                   {(Object.keys(FORMATIONS) as FormationId[]).map((fId) => (
                     <button
                       key={fId}
                       type="button"
                       onClick={() => onChangeFormation(fId)}
-                      className={`py-2 px-3 text-xs font-mono-tabular font-bold rounded-xl cursor-pointer ${
+                      className={`py-2 px-1.5 sm:px-3 text-xs font-mono-tabular font-bold rounded-xl cursor-pointer ${
                         run.formation === fId ? 'arcade-btn-emerald' : 'arcade-btn-slate'
                       }`}
                     >
@@ -723,19 +728,19 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                         key={card.id}
                         className="px-3 py-2 rounded-xl bg-black/40 border border-white/12 flex items-center justify-between gap-2"
                       >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="font-mono-tabular text-xs text-slate-400">
+                        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+                          <span className="font-mono-tabular text-[11px] sm:text-xs text-slate-400 shrink-0">
                             #{String(idx + 1).padStart(2, '0')}
                           </span>
                           <span
-                            className={`px-1.5 py-0.5 rounded text-[10px] font-mono-tabular font-bold ${pos.bg} ${pos.text}`}
+                            className={`px-1.5 py-0.5 rounded text-[10px] font-mono-tabular font-bold shrink-0 ${pos.bg} ${pos.text}`}
                           >
                             {pos.label}
                           </span>
-                          <span className="text-sm font-semibold text-white truncate">
+                          <span className="text-xs sm:text-sm font-semibold text-white truncate">
                             {card.name}
                           </span>
-                          <span className="font-mono-tabular text-xs text-[#00f0ff]">
+                          <span className="font-mono-tabular text-[11px] sm:text-xs text-[#00f0ff] shrink-0">
                             CAL {card.attributes.calidad} · FIS {card.attributes.fisico}
                           </span>
                         </div>

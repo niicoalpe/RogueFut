@@ -721,6 +721,12 @@
   display: none;
 }
 
+@media (min-width: 768px) {
+  .play-fan-card {
+    transform: translate3d(0, var(--fan-y, 0px), 0) rotate(var(--fan-rot, 0deg));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-goal-shake,
   .animate-goal-shake-violent,

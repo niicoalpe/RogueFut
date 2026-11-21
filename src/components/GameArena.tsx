@@ -53,9 +53,9 @@ interface GameArenaProps {
   run: RunState;
   soundEnabled: boolean;
   onToggleCard: (cardId: string) => void;
-  onInsertCardAt: (cardId: string, insertIndex?: number) => void;
+  onInsertCardAt?: (cardId: string, insertIndex?: number) => void;
   onSwapSelectedCards: (fromIndex: number, toIndex: number) => void;
-  onRemoveSelectedCard: (cardId: string) => void;
+  onRemoveSelectedCard?: (cardId: string) => void;
   onClearSelection: () => void;
   onReorderPerks: (fromIndex: number, toIndex: number) => void;
   onSellPerk?: (slotIndex: number) => void;
@@ -71,26 +71,23 @@ interface GameArenaProps {
 type ShotPhase = 'idle' | 'cards' | 'combo' | 'perks' | 'impact';
 
 interface DragHoverTarget {
-  zone: 'play' | 'hand';
-  slotIndex?: number;
+  zone: 'play';
+  slotIndex: number;
 }
 
 interface DragPending {
-  source: 'hand' | 'play';
   card: PlayerCard;
-  fromIndex?: number;
+  fromIndex: number;
   startX: number;
   startY: number;
   pointerId: number;
   pointerType: string;
   engaged: boolean;
-  holdTimer?: number;
 }
 
 interface DragSession {
-  source: 'hand' | 'play';
   card: PlayerCard;
-  fromIndex?: number;
+  fromIndex: number;
   pointerType: string;
   hoverTarget: DragHoverTarget | null;
 }
@@ -142,9 +139,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
   run,
   soundEnabled,
   onToggleCard,
-  onInsertCardAt,
   onSwapSelectedCards,
-  onRemoveSelectedCard,
   onClearSelection,
   onReorderPerks,
   onSellPerk,
@@ -171,7 +166,6 @@ export const GameArena: React.FC<GameArenaProps> = ({
 
   const timersRef = useRef<number[]>([]);
   const playZoneRef = useRef<HTMLDivElement | null>(null);
-  const handTrayRef = useRef<HTMLDivElement | null>(null);
   const playSlotRefs = useRef<Record<number, HTMLElement | null>>({});
   const dragPendingRef = useRef<DragPending | null>(null);
   const dragGhostRef = useRef<HTMLDivElement | null>(null);
@@ -394,62 +388,62 @@ export const GameArena: React.FC<GameArenaProps> = ({
   const computeDragHoverTarget = (
     clientX: number,
     clientY: number,
-    pending: DragPending
+    fromIndex: number
   ): DragHoverTarget | null => {
     const playEl = playZoneRef.current;
-    if (playEl) {
-      const pr = playEl.getBoundingClientRect();
-      const insidePlay =
-        clientX >= pr.left - 16 &&
-        clientX <= pr.right + 16 &&
-        clientY >= pr.top - 28 &&
-        clientY <= pr.bottom + 24;
+    const occupiedCount = liveSelectedCards.length;
+    if (!playEl || occupiedCount < 2) return null;
 
-      if (insidePlay) {
-        // Check direct slot hit first
-        const maxChecks = 6;
-        for (let i = 0; i < maxChecks; i++) {
-          const slotEl = playSlotRefs.current[i];
-          if (!slotEl) continue;
-          const sr = slotEl.getBoundingClientRect();
-          if (
-            clientX >= sr.left - 8 &&
-            clientX <= sr.right + 8 &&
-            clientY >= sr.top - 8 &&
-            clientY <= sr.bottom + 8
-          ) {
-            return { zone: 'play', slotIndex: i };
-          }
-        }
-        return {
-          zone: 'play',
-          slotIndex:
-            pending.source === 'hand'
-              ? liveSelectedCards.length
-              : pending.fromIndex,
-        };
+    const pr = playEl.getBoundingClientRect();
+    const insidePlay =
+      clientX >= pr.left - 20 &&
+      clientX <= pr.right + 20 &&
+      clientY >= pr.top - 36 &&
+      clientY <= pr.bottom + 36;
+
+    if (!insidePlay) return null;
+
+    // 1. Impacto directo sobre alguno de los huecos ocupados
+    for (let i = 0; i < occupiedCount; i++) {
+      const slotEl = playSlotRefs.current[i];
+      if (!slotEl) continue;
+      const sr = slotEl.getBoundingClientRect();
+      if (
+        clientX >= sr.left - 6 &&
+        clientX <= sr.right + 6 &&
+        clientY >= sr.top - 10 &&
+        clientY <= sr.bottom + 10
+      ) {
+        return { zone: 'play', slotIndex: i };
       }
     }
 
-    if (pending.source === 'play') {
-      return { zone: 'hand' };
+    // 2. Ajuste al hueco ocupado más cercano horizontalmente dentro de la zona de jugada
+    let nearestIdx = fromIndex;
+    let bestDist = Infinity;
+    for (let i = 0; i < occupiedCount; i++) {
+      const slotEl = playSlotRefs.current[i];
+      if (!slotEl) continue;
+      const sr = slotEl.getBoundingClientRect();
+      const centerX = sr.left + sr.width / 2;
+      const dx = Math.abs(clientX - centerX);
+      if (dx < bestDist) {
+        bestDist = dx;
+        nearestIdx = i;
+      }
     }
 
-    return null;
+    return { zone: 'play', slotIndex: nearestIdx };
   };
 
   const dragCallbacksRef = useRef({
     computeDragHoverTarget,
-    onInsertCardAt,
     onSwapSelectedCards,
-    onRemoveSelectedCard,
     soundEnabled,
   });
   dragCallbacksRef.current = {
     computeDragHoverTarget,
-    onInsertCardAt,
     onSwapSelectedCards,
-    onRemoveSelectedCard,
     soundEnabled,
   };
 
@@ -463,27 +457,10 @@ export const GameArena: React.FC<GameArenaProps> = ({
       const dist = Math.hypot(dx, dy);
 
       if (!pending.engaged) {
-        if (pending.source === 'hand' && pending.pointerType === 'touch') {
-          if (Math.abs(dx) > 10 && Math.abs(dx) >= Math.abs(dy)) {
-            if (pending.holdTimer) window.clearTimeout(pending.holdTimer);
-            dragPendingRef.current = null;
-            return;
-          }
-          if (dy < -12 && Math.abs(dy) > Math.abs(dx) * 1.15) {
-            if (pending.holdTimer) window.clearTimeout(pending.holdTimer);
-            pending.engaged = true;
-            suppressClickRef.current = true;
-            triggerHaptic(14);
-          } else {
-            return;
-          }
-        } else {
-          if (dist < 8) return;
-          if (pending.holdTimer) window.clearTimeout(pending.holdTimer);
-          pending.engaged = true;
-          suppressClickRef.current = true;
-          if (pending.pointerType === 'touch') triggerHaptic(14);
-        }
+        if (dist < 8) return;
+        pending.engaged = true;
+        suppressClickRef.current = true;
+        if (pending.pointerType === 'touch') triggerHaptic(14);
       }
 
       // Direct GPU transform mutation — zero React re-renders per pointer pixel
@@ -493,7 +470,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
       const hoverTarget = dragCallbacksRef.current.computeDragHoverTarget(
         e.clientX,
         e.clientY,
-        pending
+        pending.fromIndex
       );
 
       setDragSession((prev) => {
@@ -505,7 +482,6 @@ export const GameArena: React.FC<GameArenaProps> = ({
           return prev;
         }
         return {
-          source: pending.source,
           card: pending.card,
           fromIndex: pending.fromIndex,
           pointerType: pending.pointerType,
@@ -523,39 +499,20 @@ export const GameArena: React.FC<GameArenaProps> = ({
     const handlePointerEnd = (e: PointerEvent) => {
       const pending = dragPendingRef.current;
       if (!pending || pending.pointerId !== e.pointerId) return;
-      if (pending.holdTimer) window.clearTimeout(pending.holdTimer);
 
       if (pending.engaged) {
         const hoverTarget = dragCallbacksRef.current.computeDragHoverTarget(
           e.clientX,
           e.clientY,
-          pending
+          pending.fromIndex
         );
-        const {
-          onInsertCardAt: insertFn,
-          onSwapSelectedCards: swapFn,
-          onRemoveSelectedCard: removeFn,
-          soundEnabled: sfx,
-        } = dragCallbacksRef.current;
+        const { onSwapSelectedCards: swapFn, soundEnabled: sfx } =
+          dragCallbacksRef.current;
 
-        if (pending.source === 'hand' && hoverTarget?.zone === 'play') {
-          insertFn(pending.card.id, hoverTarget.slotIndex);
-          playCardTapFx(true, sfx);
+        if (hoverTarget && hoverTarget.slotIndex !== pending.fromIndex) {
+          swapFn(pending.fromIndex, hoverTarget.slotIndex);
+          playPerkShiftFx(sfx);
           if (pending.pointerType === 'touch') triggerHaptic(10);
-        } else if (pending.source === 'play') {
-          if (
-            hoverTarget?.zone === 'play' &&
-            hoverTarget.slotIndex !== undefined &&
-            pending.fromIndex !== undefined &&
-            hoverTarget.slotIndex !== pending.fromIndex
-          ) {
-            swapFn(pending.fromIndex, hoverTarget.slotIndex);
-            playPerkShiftFx(sfx);
-            if (pending.pointerType === 'touch') triggerHaptic(10);
-          } else if (hoverTarget?.zone === 'hand') {
-            removeFn(pending.card.id);
-            playCardTapFx(false, sfx);
-          }
         }
 
         window.setTimeout(() => {
@@ -580,22 +537,16 @@ export const GameArena: React.FC<GameArenaProps> = ({
     };
   }, []);
 
-  const handleStartCardPointerDrag = (
+  const handleStartPlaySlotDrag = (
     e: React.PointerEvent,
-    source: 'hand' | 'play',
     card: PlayerCard,
-    fromIndex?: number
+    fromIndex: number
   ) => {
     if (shotPhase !== 'idle' || revivingKind !== null) return;
+    if (liveSelectedCards.length < 2) return;
     if (e.button !== 0 && e.pointerType === 'mouse') return;
-    if (source === 'hand') {
-      if (exhaustedSet.has(card.id)) return;
-      const limitForCard = getMaxCardsAllowedForAttack(matchState, card.id);
-      if (selectedIdSet.has(card.id) || selectedIds.length >= limitForCard) return;
-    }
 
-    const pending: DragPending = {
-      source,
+    dragPendingRef.current = {
       card,
       fromIndex,
       startX: e.clientX,
@@ -604,30 +555,6 @@ export const GameArena: React.FC<GameArenaProps> = ({
       pointerType: e.pointerType,
       engaged: false,
     };
-
-    if (source === 'hand' && e.pointerType === 'touch') {
-      pending.holdTimer = window.setTimeout(() => {
-        const cur = dragPendingRef.current;
-        if (!cur || cur.pointerId !== e.pointerId || cur.engaged) return;
-        cur.engaged = true;
-        suppressClickRef.current = true;
-        triggerHaptic(16);
-        dragPosRef.current = { x: cur.startX, y: cur.startY };
-        setDragSession({
-          source: cur.source,
-          card: cur.card,
-          fromIndex: cur.fromIndex,
-          pointerType: cur.pointerType,
-          hoverTarget: dragCallbacksRef.current.computeDragHoverTarget(
-            cur.startX,
-            cur.startY,
-            cur
-          ),
-        });
-      }, 165);
-    }
-
-    dragPendingRef.current = pending;
   };
 
   const handleCardTap = (card: PlayerCard) => {
@@ -825,8 +752,20 @@ export const GameArena: React.FC<GameArenaProps> = ({
 
   const isClimaxAttack = currentChanceDisplay >= matchState.chancesRegularTotal;
 
+  const targetSlotsCount = Math.min(
+    matchState.config.formation === '5-3-2' ? 6 : 5,
+    Math.max(1, availableCount)
+  );
+  const activePlayRowCols =
+    matchState.config.formation === '5-3-2' &&
+    Math.min(maxSelectable, availableCount) >= 6
+      ? 6
+      : 5;
+
   return (
-    <div className={`gpu-layer relative space-y-4 ${arenaShakeClass}`}>
+    <div
+      className={`gpu-layer relative min-h-full md:min-h-0 flex flex-col gap-1 md:block md:space-y-4 ${arenaShakeClass}`}
+    >
       {/* Destello Blanco -> Esmeralda a Pantalla Completa en ¡¡GOLAZO!! (Compositor opacity-only) */}
       {isGolImpact && (
         <>
@@ -851,24 +790,26 @@ export const GameArena: React.FC<GameArenaProps> = ({
         </div>
       )}
 
-      {/* 1. PERKS RACK REORDENABLE + INSPECTOR/VENTA */}
-      <PerksMedalRack
-        perks={perks}
-        maxSlots={maxPerkSlots}
-        activePerkIndex={highlightedPerkIdx}
-        pulseActive={shotPhase === 'perks'}
-        locked={shotPhase !== 'idle'}
-        isHomeGame={isHomeGame}
-        inyeccionUsed={Boolean(matchState.inyeccionUsedThisMatch)}
-        sueroUsed={Boolean(matchState.sueroUsedThisMatch)}
-        exhaustedCount={exhaustedSet.size}
-        revivingKind={revivingKind}
-        bossModifier={opponent.bossModifier}
-        onTriggerInyeccion={handleToggleInyeccionMode}
-        onTriggerSuero={handleToggleSueroMode}
-        onReorderPerks={handleReorderPerks}
-        onSellPerk={onSellPerk}
-      />
+      {/* 1. PERKS RACK REORDENABLE + INSPECTOR/VENTA (solo escritorio, en móvil vive en cabecera) */}
+      <div className="hidden md:block">
+        <PerksMedalRack
+          perks={perks}
+          maxSlots={maxPerkSlots}
+          activePerkIndex={highlightedPerkIdx}
+          pulseActive={shotPhase === 'perks'}
+          locked={shotPhase !== 'idle'}
+          isHomeGame={isHomeGame}
+          inyeccionUsed={Boolean(matchState.inyeccionUsedThisMatch)}
+          sueroUsed={Boolean(matchState.sueroUsedThisMatch)}
+          exhaustedCount={exhaustedSet.size}
+          revivingKind={revivingKind}
+          bossModifier={opponent.bossModifier}
+          onTriggerInyeccion={handleToggleInyeccionMode}
+          onTriggerSuero={handleToggleSueroMode}
+          onReorderPerks={handleReorderPerks}
+          onSellPerk={onSellPerk}
+        />
+      </div>
 
       {/* 2. PORTERÍA RIVAL Y BARRA DE DEFENSA */}
       <OpponentGoal
@@ -885,28 +826,36 @@ export const GameArena: React.FC<GameArenaProps> = ({
         outcome={impactRecord?.duel.outcome ?? null}
         currentChanceNumber={currentChanceDisplay}
         isExtraTime={matchState.status === 'EXTRA_TIME'}
+        compact
       />
 
       {/* 3. COMBO BADGE + ZONA DE JUGADA (2 A 5/6 CROMOS) */}
       <section
         aria-label="Zona de Jugada Activa"
-        className="relative rounded-3xl border-2 border-white/20 bg-black/30 px-3 sm:px-6 pt-3.5 sm:pt-4 pb-4 sm:pb-6"
+        className="relative rounded-2xl md:rounded-3xl border-2 border-white/20 bg-black/30 px-2 md:px-6 pt-1.5 md:pt-4 pb-1.5 md:pb-6"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 mb-2.5">
-          <div className="flex flex-wrap items-center gap-2 min-w-0">
-            <span className="font-display text-xl sm:text-2xl font-bold text-white tracking-wide">
-              {matchState.status === 'EXTRA_TIME'
-                ? '¡PRÓRROGA · GOL DE ORO!'
-                : isClimaxAttack && currentChanceDisplay === 4
-                ? 'Ataque Final · Ocasión 4 de 4'
-                : `Zona de Jugada · Ocasión ${currentChanceDisplay} de ${matchState.chancesRegularTotal}`}
+        <div className="flex flex-wrap items-center justify-between gap-1 md:gap-3 mb-1 md:mb-2.5">
+          <div className="flex flex-wrap items-center gap-1 md:gap-2 min-w-0">
+            <span className="font-display text-sm md:text-2xl font-bold text-white tracking-wide leading-none">
+              <span className="md:hidden">
+                {matchState.status === 'EXTRA_TIME'
+                  ? '¡GOL DE ORO!'
+                  : `Ocasión ${currentChanceDisplay}/${matchState.chancesRegularTotal}`}
+              </span>
+              <span className="hidden md:inline">
+                {matchState.status === 'EXTRA_TIME'
+                  ? '¡PRÓRROGA · GOL DE ORO!'
+                  : isClimaxAttack && currentChanceDisplay === 4
+                  ? 'Ataque Final · Ocasión 4 de 4'
+                  : `Zona de Jugada · Ocasión ${currentChanceDisplay} de ${matchState.chancesRegularTotal}`}
+              </span>
             </span>
-            <span className="text-[11px] sm:text-xs font-mono-tabular text-emerald-200/90">
+            <span className="text-[10px] md:text-xs font-mono-tabular text-emerald-200/90">
               ({liveSelectedCards.length}/{Math.min(maxSelectable, Math.max(liveSelectedCards.length, availableCount))} · mín. {minRequired})
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 text-xs text-emerald-200/85">
+          <div className="flex flex-wrap items-center gap-1 md:gap-2 text-[10px] md:text-xs text-emerald-200/85">
             {liveSelectedCards.length > 0 && shotPhase === 'idle' && (
               <button
                 type="button"
@@ -914,19 +863,20 @@ export const GameArena: React.FC<GameArenaProps> = ({
                   playCardTapFx(false, soundEnabled);
                   onClearSelection();
                 }}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 font-semibold cursor-pointer"
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 md:px-2.5 md:py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 font-semibold cursor-pointer"
               >
                 <RotateCcw className="w-3 h-3" aria-hidden="true" />
-                Limpiar
+                <span>Limpiar</span>
               </button>
             )}
             <button
               type="button"
               onClick={() => setPlaybookOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-950/90 hover:bg-emerald-900 border border-[#ffd700]/75 hover:border-[#ffd700] text-[#ffd700] font-bold transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#ffd700] whitespace-nowrap"
+              className="inline-flex items-center gap-1 md:gap-1.5 px-2 py-0.5 md:px-3 md:py-1.5 rounded-lg md:rounded-xl bg-emerald-950/90 hover:bg-emerald-900 border border-[#ffd700]/75 hover:border-[#ffd700] text-[#ffd700] font-bold transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#ffd700] whitespace-nowrap"
             >
-              <ClipboardList className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>Pizarra de Combos</span>
+              <ClipboardList className="w-3 h-3 md:w-3.5 md:h-3.5 shrink-0" aria-hidden="true" />
+              <span className="md:hidden">Combos</span>
+              <span className="hidden md:inline">Pizarra de Combos</span>
             </button>
           </div>
         </div>
@@ -942,27 +892,27 @@ export const GameArena: React.FC<GameArenaProps> = ({
             : null;
           return (
             <div
-              className={`mb-3 px-3 py-1.5 rounded-xl border text-xs flex flex-wrap items-center justify-between gap-2 ${
+              className={`mb-1 md:mb-3 px-2 py-0.5 md:px-3 md:py-1.5 rounded-lg md:rounded-xl border text-[10px] md:text-xs flex items-center justify-between gap-2 ${
                 activeFormationBonusLabel
                   ? 'bg-emerald-950/75 border-[#34d399]/60 text-emerald-100'
                   : 'bg-black/35 border-white/10 text-slate-300'
               }`}
             >
-              <div className="flex items-center gap-2">
-                <span className="px-2 py-0.5 rounded bg-slate-900 border border-[#00f0ff]/45 font-mono-tabular text-[11px] font-extrabold text-[#00f0ff]">
+              <div className="flex items-center gap-1.5 md:gap-2 min-w-0">
+                <span className="px-1.5 py-0.2 rounded bg-slate-900 border border-[#00f0ff]/45 font-mono-tabular text-[9px] md:text-[11px] font-extrabold text-[#00f0ff] shrink-0">
                   {matchState.config.formation}
                 </span>
-                <span className="font-semibold text-white">
+                <span className="font-semibold text-white truncate">
                   {FORMATIONS[matchState.config.formation].label.replace(`${matchState.config.formation} `, '')}
                 </span>
-                <span className="hidden sm:inline text-slate-400">·</span>
-                <span className="text-emerald-200/85">
+                <span className="hidden md:inline text-slate-400">·</span>
+                <span className="hidden md:inline text-emerald-200/85 truncate">
                   {FORMATIONS[matchState.config.formation].summary}
                 </span>
               </div>
               {activeFormationBonusLabel && (
-                <span className="font-mono-tabular text-[11px] font-extrabold text-[#34d399]">
-                  ACTIVO: {activeFormationBonusLabel}
+                <span className="font-mono-tabular text-[9px] md:text-[11px] font-extrabold text-[#34d399] shrink-0">
+                  {activeFormationBonusLabel}
                 </span>
               )}
             </div>
@@ -971,7 +921,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
 
         {/* BADGE ÚNICO DE SINERGIA NEÓN SOBRE LOS CROMOS */}
         {liveCombos.length > 0 && (
-          <div className="mb-3.5 flex justify-center">
+          <div className="mb-1 md:mb-3.5 flex justify-center">
             {(() => {
               const totalComboPegada = liveCombos.reduce(
                 (acc, c) => acc + c.chipsBonus,
@@ -993,28 +943,28 @@ export const GameArena: React.FC<GameArenaProps> = ({
 
               return (
                 <div
-                  className={`gpu-layer inline-flex flex-wrap items-center justify-center gap-2.5 px-5 py-2 rounded-2xl border-2 font-display text-lg sm:text-xl font-bold tracking-wide transition-transform duration-200 animate-goal-banner ${
+                  className={`gpu-layer inline-flex flex-nowrap max-w-full items-center justify-center gap-1 md:gap-2.5 px-2 py-0.5 md:px-5 md:py-2 rounded-xl md:rounded-2xl border-2 font-display text-[11px] md:text-xl font-bold tracking-wide transition-transform duration-200 animate-goal-banner ${
                     shotPhase === 'combo'
                       ? 'scale-110 bg-gradient-to-r from-[#fde047] via-[#facc15] to-[#f59e0b] text-slate-950 border-white'
                       : 'bg-gradient-to-r from-[#042f38] via-emerald-950 to-[#042f38] text-[#00f0ff] border-[#00f0ff]'
                   }`}
                 >
                   <Trophy
-                    className={`w-5 h-5 shrink-0 ${
+                    className={`w-3 h-3 md:w-5 md:h-5 shrink-0 ${
                       shotPhase === 'combo' ? 'text-slate-950' : 'text-[#ffd700]'
                     }`}
                     aria-hidden="true"
                   />
                   <span
-                    className={
+                    className={`truncate min-w-0 ${
                       shotPhase === 'combo' ? 'text-slate-950' : 'text-white'
-                    }
+                    }`}
                   >
                     {comboNames}
                   </span>
                   {combinedLabel && (
                     <span
-                      className={`font-mono-tabular text-xs font-extrabold px-2.5 py-0.5 rounded-lg ${
+                      className={`font-mono-tabular text-[9px] md:text-xs font-extrabold px-1.5 py-0.2 md:px-2.5 md:py-0.5 rounded-md md:rounded-lg shrink-0 whitespace-nowrap ${
                         shotPhase === 'combo'
                           ? 'bg-slate-950/20 text-slate-950'
                           : 'bg-[#00f0ff]/15 text-[#00f0ff] border border-[#00f0ff]/40'
@@ -1031,7 +981,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
 
         {/* SECUENCIA TÁCTICA EN VIVO: [1º Salida: DEF] -> [2º Pase: MED] -> [3º Remate: DEL] */}
         {displayCards.length > 0 && (
-          <div className="mb-3.5 rounded-2xl border border-white/15 bg-black/40 px-3.5 py-2 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
+          <div className="mb-1 md:mb-3.5 rounded-xl md:rounded-2xl border border-white/15 bg-black/40 px-1 py-0.5 md:px-3.5 md:py-2 flex flex-nowrap overflow-x-auto no-scrollbar items-center justify-start md:flex-wrap md:justify-center md:overflow-visible gap-0.5 md:gap-2">
             {tacticalSeq.cardRoles.map((node, idx) => {
               const posBanner = POSITION_BANNER[node.position];
               const isNodeLit =
@@ -1044,15 +994,15 @@ export const GameArena: React.FC<GameArenaProps> = ({
               return (
                 <React.Fragment key={`${node.cardId}-seq-${idx}`}>
                   {idx > 0 && (
-                    <div className="flex flex-col items-center px-0.5">
+                    <div className="flex flex-col items-center px-0.5 shrink-0">
                       {node.paredWithPrevious && (
-                        <span className="text-[9px] font-mono-tabular font-extrabold text-[#00f0ff] bg-[#042f38] border border-[#00f0ff]/60 px-1.5 py-0.5 rounded mb-0.5 whitespace-nowrap">
+                        <span className="hidden md:inline text-[9px] font-mono-tabular font-extrabold text-[#00f0ff] bg-[#042f38] border border-[#00f0ff]/60 px-1.5 py-0.5 rounded mb-0.5 whitespace-nowrap">
                           Pared +30 PEGADA
                         </span>
                       )}
                       <ArrowRight
                         aria-hidden="true"
-                        className={`w-4 h-4 sm:w-5 sm:h-5 transition-transform duration-150 ${
+                        className={`w-2.5 h-2.5 md:w-5 md:h-5 transition-transform duration-150 ${
                           node.paredWithPrevious
                             ? 'text-[#00f0ff]'
                             : arrowLit
@@ -1064,7 +1014,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                   )}
 
                   <div
-                    className={`gpu-layer inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border font-mono-tabular text-[11px] sm:text-xs font-bold transition-transform duration-150 ${
+                    className={`gpu-layer inline-flex items-center gap-0.5 md:gap-1.5 px-1 py-0.2 md:px-2.5 md:py-1 rounded-md md:rounded-xl border font-mono-tabular text-[8px] md:text-xs font-bold transition-transform duration-150 shrink-0 whitespace-nowrap ${
                       isNodeLit
                         ? 'bg-[#ffd700] text-slate-950 border-white scale-105'
                         : wasNodeLit
@@ -1075,7 +1025,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                     }`}
                   >
                     <span
-                      className={`px-1.5 py-0.5 rounded text-[10px] font-extrabold ${posBanner.bg} ${posBanner.text}`}
+                      className={`px-1 py-0.2 md:px-1.5 md:py-0.5 rounded text-[8px] md:text-[10px] font-extrabold ${posBanner.bg} ${posBanner.text}`}
                     >
                       {node.roleLabel}
                     </span>
@@ -1099,24 +1049,22 @@ export const GameArena: React.FC<GameArenaProps> = ({
           </div>
         )}
 
-        {/* CARTAS SELECCIONADAS EN ZONA DE JUGADA (2 A 5 CROMOS) */}
+        {/* CARTAS SELECCIONADAS EN ZONA DE JUGADA (2 A 5/6 CROMOS EN 1 FILA EN MÓVIL) */}
         <div
           ref={playZoneRef}
-          className={`min-h-[156px] sm:min-h-[210px] rounded-2xl border-2 px-2.5 sm:px-3 py-3 sm:py-4 flex items-center justify-center transition-colors duration-150 ${
+          className={`min-h-[64px] md:min-h-[210px] rounded-xl md:rounded-2xl border-2 px-1 md:px-3 py-1 md:py-4 flex items-center justify-center transition-colors duration-150 ${
             dragSession?.hoverTarget?.zone === 'play'
               ? 'border-[#00f0ff] bg-emerald-900/55 ring-2 ring-[#00f0ff]/60'
-              : dragSession?.source === 'hand'
-              ? 'border-[#ffd700]/70 bg-emerald-950/45'
               : 'border-white/12 bg-emerald-950/35'
           }`}
         >
           {availableCount === 0 && displayCards.length === 0 ? (
-            <div className="max-w-lg w-full rounded-2xl border-2 border-amber-400/60 bg-black/55 p-6 text-center space-y-3">
+            <div className="max-w-lg w-full rounded-2xl border-2 border-amber-400/60 bg-black/55 p-3 sm:p-6 text-center space-y-2 sm:space-y-3">
               <HeartPulse
-                className="w-9 h-9 text-[#34d399] mx-auto"
+                className="w-7 h-7 sm:w-9 sm:h-9 text-[#34d399] mx-auto"
                 aria-hidden="true"
               />
-              <h3 className="font-display text-2xl font-bold text-white">
+              <h3 className="font-display text-xl sm:text-2xl font-bold text-white">
                 ¡Toda la plantilla está agotada!
               </h3>
               <p className="text-xs text-emerald-100/85">
@@ -1159,30 +1107,21 @@ export const GameArena: React.FC<GameArenaProps> = ({
               )}
             </div>
           ) : displayCards.length === 0 ? (
-            <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3 text-center py-2 sm:py-3">
+            <div
+              className={`grid ${
+                targetSlotsCount === 6 ? 'grid-cols-6' : 'grid-cols-5'
+              } gap-1 w-full md:flex md:flex-wrap md:items-center md:justify-center md:gap-3 text-center md:py-3`}
+            >
               {Array.from({
-                length: Math.min(
-                  matchState.config.formation === '5-3-2' ? 6 : 5,
-                  Math.max(1, availableCount)
-                ),
+                length: targetSlotsCount,
               }).map((_, i) => {
                 const isRequiredSlot = i < minRequired;
                 const isFiveThreeTwoExtra = i === 5;
-                const isDropSlotLit =
-                  dragSession?.source === 'hand' &&
-                  dragSession.hoverTarget?.zone === 'play' &&
-                  (dragSession.hoverTarget.slotIndex === i ||
-                    (i === 0 && dragSession.hoverTarget.slotIndex === 0));
                 return (
                   <div
                     key={i}
-                    ref={(el) => {
-                      playSlotRefs.current[i] = el;
-                    }}
-                    className={`gpu-layer w-[104px] sm:w-[140px] h-[132px] sm:h-[168px] rounded-2xl border-2 border-dashed flex flex-col items-center justify-center p-2 sm:p-3 transition-transform duration-150 ${
-                      isDropSlotLit
-                        ? 'border-[#00f0ff] bg-[#00f0ff]/15 scale-105 text-white'
-                        : isRequiredSlot
+                    className={`gpu-layer w-full md:w-[140px] h-[58px] md:h-[168px] rounded-xl md:rounded-2xl border-2 border-dashed flex flex-col items-center justify-center p-0.5 md:p-3 transition-transform duration-150 ${
+                      isRequiredSlot
                         ? 'border-[#ffd700]/50 bg-black/30 text-emerald-100/85'
                         : isFiveThreeTwoExtra
                         ? 'border-[#00f0ff]/45 bg-sky-950/20 text-sky-200/80'
@@ -1190,8 +1129,8 @@ export const GameArena: React.FC<GameArenaProps> = ({
                     }`}
                   >
                     <Sparkles
-                      className={`w-4 h-4 sm:w-5 sm:h-5 mb-1.5 sm:mb-2 ${
-                        isDropSlotLit || isFiveThreeTwoExtra
+                      className={`w-3 h-3 md:w-5 md:h-5 mb-0.5 md:mb-2 ${
+                        isFiveThreeTwoExtra
                           ? 'text-[#00f0ff]'
                           : isRequiredSlot
                           ? 'text-[#ffd700]/80'
@@ -1200,21 +1139,30 @@ export const GameArena: React.FC<GameArenaProps> = ({
                       aria-hidden="true"
                     />
                     <span
-                      className={`font-display text-sm sm:text-base font-bold ${
+                      className={`font-display text-[10px] md:text-base font-bold leading-none ${
                         isRequiredSlot ? 'text-white/95' : 'text-white/60'
                       }`}
                     >
-                      {isDropSlotLit
-                        ? 'Soltar Aquí'
-                        : isFiveThreeTwoExtra
-                        ? '6º Muro DEF'
-                        : i === 0
-                        ? '1º Salida'
-                        : i === 1 && minRequired >= 2
-                        ? '2º Remate'
-                        : `${i + 1}º Opcional`}
+                      <span className="md:hidden">
+                        {isFiveThreeTwoExtra
+                          ? '6º DEF'
+                          : i === 0
+                          ? '1º Sal'
+                          : i === 1 && minRequired >= 2
+                          ? '2º Rem'
+                          : `${i + 1}º`}
+                      </span>
+                      <span className="hidden md:inline">
+                        {isFiveThreeTwoExtra
+                          ? '6º Muro DEF'
+                          : i === 0
+                          ? '1º Salida'
+                          : i === 1 && minRequired >= 2
+                          ? '2º Remate'
+                          : `${i + 1}º Opcional`}
+                      </span>
                     </span>
-                    <span className="text-[10px] sm:text-[11px] mt-1 leading-snug">
+                    <span className="hidden md:block text-[11px] mt-1 leading-snug">
                       {isFiveThreeTwoExtra
                         ? 'Requiere 1 DEF'
                         : i === 0
@@ -1230,7 +1178,11 @@ export const GameArena: React.FC<GameArenaProps> = ({
               })}
             </div>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:flex lg:items-center lg:justify-center gap-2 w-full">
+            <div
+              className={`grid ${
+                activePlayRowCols === 6 ? 'grid-cols-6' : 'grid-cols-5'
+              } gap-1 md:flex md:flex-wrap lg:flex-nowrap md:items-center md:justify-center md:gap-2 w-full`}
+            >
               {displayCards.map((card, idx) => {
                 const contrib = livePreviewCalc?.cardContributions[idx];
                 const seqRole = tacticalSeq.cardRoles[idx];
@@ -1249,12 +1201,15 @@ export const GameArena: React.FC<GameArenaProps> = ({
                   seqRole.role === 'REMATE' &&
                   seqRole.effectivePosition === 'DEL';
                 const isFalso9 = liveFalso9Id === card.id;
-                const isBeingDragged =
-                  dragSession?.source === 'play' && dragSession.card.id === card.id;
+                const isBeingDragged = dragSession?.card.id === card.id;
                 const isSwapTarget =
                   dragSession?.hoverTarget?.zone === 'play' &&
                   dragSession.hoverTarget.slotIndex === idx &&
-                  !(dragSession.source === 'play' && dragSession.fromIndex === idx);
+                  dragSession.fromIndex !== idx;
+                const canDragReorder =
+                  shotPhase === 'idle' &&
+                  revivingKind === null &&
+                  displayCards.length >= 2;
 
                 return (
                   <React.Fragment key={`${card.id}-play-${idx}`}>
@@ -1288,46 +1243,53 @@ export const GameArena: React.FC<GameArenaProps> = ({
                       }}
                       type="button"
                       disabled={shotPhase !== 'idle'}
-                      onPointerDown={(e) =>
-                        handleStartCardPointerDrag(e, 'play', card, idx)
-                      }
+                      onPointerDown={(e) => handleStartPlaySlotDrag(e, card, idx)}
                       onClick={() => handleCardTap(card)}
                       title={
                         shotPhase === 'idle'
-                          ? `Toca para retirar o arrastra para intercambiar a ${card.name}`
+                          ? canDragReorder
+                            ? `Toca para retirar o arrastra a otro hueco para reordenar a ${card.name}`
+                            : `Toca para retirar a ${card.name}`
                           : undefined
                       }
-                      className={`gpu-layer relative text-left w-full lg:w-[184px] select-none touch-none transition-[transform,opacity] duration-200 ease-out cursor-grab active:cursor-grabbing disabled:cursor-default ${
+                      className={`gpu-layer relative text-left w-full h-[58px] md:h-auto md:w-[156px] lg:w-[184px] select-none transition-[transform,opacity] duration-200 ease-out disabled:cursor-default ${
+                        canDragReorder
+                          ? 'touch-none cursor-grab active:cursor-grabbing'
+                          : 'cursor-pointer'
+                      } ${
                         isBeingDragged
                           ? 'opacity-35 scale-95'
                           : isSwapTarget
                           ? 'z-20 scale-[1.04]'
                           : isLit
-                          ? 'z-20 -translate-y-6 scale-105'
+                          ? 'z-20 -translate-y-3 md:-translate-y-6 scale-105'
                           : wasLit
-                          ? 'z-10 -translate-y-2'
-                          : 'hover:-translate-y-2'
+                          ? 'z-10 -translate-y-1 md:-translate-y-2'
+                          : 'play-fan-card md:hover:-translate-y-2'
                       }`}
-                      style={{
-                        transform:
-                          isLit || shotPhase === 'impact' || isBeingDragged || isSwapTarget
-                            ? undefined
-                            : `translate3d(0, ${fan.y}px, 0) rotate(${fan.rotate}deg)`,
-                      }}
+                      style={
+                        isLit || shotPhase === 'impact' || isBeingDragged || isSwapTarget
+                          ? undefined
+                          : ({
+                              '--fan-y': `${fan.y}px`,
+                              '--fan-rot': `${fan.rotate}deg`,
+                            } as React.CSSProperties)
+                      }
                     >
                       {isSwapTarget && (
-                        <div className="pointer-events-none absolute -top-3 left-1/2 -translate-x-1/2 z-30 whitespace-nowrap px-2.5 py-0.5 rounded-full bg-[#00f0ff] text-slate-950 text-[10px] font-mono-tabular font-black">
-                          {dragSession?.source === 'play' ? '⇄ INTERCAMBIAR' : '⬇ INSERTAR AQUÍ'}
+                        <div className="pointer-events-none absolute -top-2.5 left-1/2 -translate-x-1/2 z-30 whitespace-nowrap px-1.5 md:px-2.5 py-0.5 rounded-full bg-[#00f0ff] text-slate-950 text-[9px] md:text-[10px] font-mono-tabular font-black">
+                          <span className="md:hidden">⇄</span>
+                          <span className="hidden md:inline">⇄ INTERCAMBIAR</span>
                         </div>
                       )}
 
                       {(isLit ||
                         (shotPhase === 'impact' &&
                           !contrib?.blockedByBossModifier)) && (
-                        <div className="gpu-layer pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 z-30 whitespace-nowrap px-2.5 py-1 rounded-lg bg-slate-950 border border-[#ffd700] text-xs font-mono-tabular font-extrabold text-[#00f0ff] animate-goal-banner">
+                        <div className="gpu-layer pointer-events-none absolute -top-6 md:-top-8 left-1/2 -translate-x-1/2 z-30 whitespace-nowrap px-1.5 py-0.5 md:px-2.5 md:py-1 rounded-md md:rounded-lg bg-slate-950 border border-[#ffd700] text-[9px] md:text-xs font-mono-tabular font-extrabold text-[#00f0ff] animate-goal-banner">
                           {contrib?.blockedByBossModifier
-                            ? 'BLOQUEADO'
-                            : `+${Math.round(totalCardChips)} PEGADA${
+                            ? 'BLOQ'
+                            : `+${Math.round(totalCardChips)}${
                                 contrib && contrib.editionMultFactor > 1
                                   ? ` · x${contrib.editionMultFactor}`
                                   : ''
@@ -1336,11 +1298,11 @@ export const GameArena: React.FC<GameArenaProps> = ({
                       )}
 
                       <div
-                        className={`h-full rounded-2xl ${
+                        className={`h-full rounded-xl md:rounded-2xl ${
                           isSwapTarget
-                            ? 'ring-4 ring-[#00f0ff]'
+                            ? 'ring-2 md:ring-4 ring-[#00f0ff]'
                             : isLit
-                            ? 'ring-4 ring-[#ffd700]'
+                            ? 'ring-2 md:ring-4 ring-[#ffd700]'
                             : isFalso9
                             ? 'ring-2 ring-rose-400'
                             : seqRole?.bonusActive
@@ -1359,6 +1321,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                             opponent.bossModifier === 'BARRO_FISICO_60' &&
                             card.attributes.fisico < 60
                           }
+                          compact
                         />
                       </div>
                     </button>
@@ -1369,36 +1332,34 @@ export const GameArena: React.FC<GameArenaProps> = ({
               {shotPhase === 'idle' &&
                 displayCards.length < Math.min(maxSelectable, availableCount) && (
                   <div
-                    ref={(el) => {
-                      playSlotRefs.current[displayCards.length] = el;
-                    }}
-                    className={`gpu-layer w-full lg:w-[152px] min-h-[140px] sm:min-h-[180px] rounded-2xl border-2 border-dashed flex flex-col items-center justify-center p-3 text-center transition-transform duration-150 ${
-                      dragSession?.source === 'hand' &&
-                      dragSession.hoverTarget?.zone === 'play' &&
-                      dragSession.hoverTarget.slotIndex === displayCards.length
-                        ? 'border-[#00f0ff] bg-[#00f0ff]/15 scale-[1.03] text-white'
-                        : displayCards.length < minRequired
+                    className={`gpu-layer w-full md:w-[152px] h-[58px] md:h-auto md:min-h-[180px] rounded-xl md:rounded-2xl border-2 border-dashed flex flex-col items-center justify-center p-0.5 md:p-3 text-center transition-transform duration-150 ${
+                      displayCards.length < minRequired
                         ? 'border-[#ffd700]/55 bg-black/30 text-amber-100'
                         : 'border-white/25 bg-black/15 text-emerald-100/75'
                     }`}
                   >
                     <span
-                      className={`font-display text-lg font-bold ${
+                      className={`font-display text-[10px] md:text-lg font-bold leading-tight ${
                         displayCards.length < minRequired
                           ? 'text-[#ffd700]'
                           : 'text-white/90'
                       }`}
                     >
-                      {dragSession?.source === 'hand'
-                        ? '⬇ Soltar Aquí'
-                        : displayCards.length < minRequired
-                        ? `+${minRequired - displayCards.length} Cromo Mínimo`
-                        : `+${displayCards.length + 1}º Opcional`}
+                      <span className="md:hidden">
+                        {displayCards.length < minRequired
+                          ? `+${minRequired - displayCards.length} Mín`
+                          : `+${displayCards.length + 1}º`}
+                      </span>
+                      <span className="hidden md:inline">
+                        {displayCards.length < minRequired
+                          ? `+${minRequired - displayCards.length} Cromo Mínimo`
+                          : `+${displayCards.length + 1}º Hueco Libre`}
+                      </span>
                     </span>
-                    <span className="text-xs mt-1 text-emerald-100/75">
+                    <span className="hidden md:block text-xs mt-1 text-emerald-100/75">
                       {displayCards.length < minRequired
-                        ? `Toca o arrastra hasta ${Math.min(maxSelectable, availableCount) - displayCards.length} más.`
-                        : `Arrastra aquí o intercambia el orden entre huecos.`}
+                        ? `Toca en tu plantilla para añadir hasta ${Math.min(maxSelectable, availableCount) - displayCards.length} más.`
+                        : 'Toca un cromo para añadirlo aquí. Arrastra entre huecos para reordenar.'}
                     </span>
                   </div>
                 )}
@@ -1407,58 +1368,58 @@ export const GameArena: React.FC<GameArenaProps> = ({
         </div>
 
         {/* MARCADOR DE POTENCIA ([PEGADA] × [MULT] = [PELIGRO]) */}
-        <div className="mt-4 flex flex-wrap items-center justify-center gap-2 sm:gap-3">
-          <div className="flex items-center gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-[#042f38] border-2 border-[#00f0ff]">
-            <PegadaIcon className="w-5 h-5 sm:w-6 sm:h-6 text-[#00f0ff] shrink-0" />
-            <div className="flex items-baseline gap-1.5">
-              <span className="font-display text-xl sm:text-3xl font-extrabold tabular-nums text-[#00f0ff] leading-none">
+        <div className="mt-1 md:mt-4 flex flex-nowrap md:flex-wrap items-center justify-center gap-1 md:gap-3">
+          <div className="flex items-center gap-1 md:gap-2 px-1.5 md:px-4 py-0.5 md:py-2 rounded-lg md:rounded-xl bg-[#042f38] border-2 border-[#00f0ff] shrink-0">
+            <PegadaIcon className="w-3 h-3 md:w-6 md:h-6 text-[#00f0ff] shrink-0" />
+            <div className="flex items-baseline gap-0.5 md:gap-1.5">
+              <span className="font-display text-sm md:text-3xl font-extrabold tabular-nums text-[#00f0ff] leading-none">
                 {activeFichas.toFixed(activeFichas % 1 === 0 ? 0 : 1)}
               </span>
-              <span className="font-display text-xs sm:text-base font-extrabold uppercase tracking-wider text-[#00f0ff]/90 leading-none">
+              <span className="font-display text-[9px] md:text-base font-extrabold uppercase tracking-wide md:tracking-wider text-[#00f0ff]/90 leading-none">
                 PEGADA
               </span>
             </div>
           </div>
 
-          <span className="font-display text-xl sm:text-2xl font-bold text-white">×</span>
+          <span className="font-display text-sm md:text-2xl font-bold text-white shrink-0">×</span>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-[#3b0a0a] border-2 border-[#ff3838]">
-            <Flame className="w-4 h-4 sm:w-5 sm:h-5 text-[#ff3838] shrink-0" aria-hidden="true" />
-            <div className="flex items-baseline gap-1.5">
-              <span className="font-display text-xl sm:text-3xl font-extrabold tabular-nums text-[#ff6b6b] leading-none">
+          <div className="flex items-center gap-1 md:gap-2 px-1.5 md:px-4 py-0.5 md:py-2 rounded-lg md:rounded-xl bg-[#3b0a0a] border-2 border-[#ff3838] shrink-0">
+            <Flame className="w-3 h-3 md:w-5 md:h-5 text-[#ff3838] shrink-0" aria-hidden="true" />
+            <div className="flex items-baseline gap-0.5 md:gap-1.5">
+              <span className="font-display text-sm md:text-3xl font-extrabold tabular-nums text-[#ff6b6b] leading-none">
                 {activeMult.toFixed(2)}
               </span>
-              <span className="font-display text-xs sm:text-base font-extrabold uppercase tracking-wider text-rose-200/90 leading-none">
+              <span className="font-display text-[9px] md:text-base font-extrabold uppercase tracking-wide md:tracking-wider text-rose-200/90 leading-none">
                 MULT
               </span>
             </div>
           </div>
 
-          <span className="font-display text-xl sm:text-2xl font-bold text-white">=</span>
+          <span className="font-display text-sm md:text-2xl font-bold text-white shrink-0">=</span>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 px-4 sm:px-5 py-1.5 sm:py-2 rounded-xl bg-gradient-to-b from-[#422006] to-[#1e1003] border-2 border-[#ffd700]">
-            <Trophy className="w-4 h-4 sm:w-5 sm:h-5 text-[#ffd700] shrink-0" aria-hidden="true" />
-            <div className="flex items-baseline gap-1.5">
-              <span className="font-display text-xl sm:text-3xl font-extrabold tabular-nums text-[#ffd700] leading-none">
+          <div className="flex items-center gap-1 md:gap-2 px-1.5 md:px-5 py-0.5 md:py-2 rounded-lg md:rounded-xl bg-gradient-to-b from-[#422006] to-[#1e1003] border-2 border-[#ffd700] shrink-0">
+            <Trophy className="w-3 h-3 md:w-5 md:h-5 text-[#ffd700] shrink-0" aria-hidden="true" />
+            <div className="flex items-baseline gap-0.5 md:gap-1.5">
+              <span className="font-display text-sm md:text-3xl font-extrabold tabular-nums text-[#ffd700] leading-none">
                 {Math.round(activePeligro)}
               </span>
-              <span className="font-display text-xs sm:text-base font-extrabold uppercase tracking-wider text-amber-200/95 leading-none">
+              <span className="font-display text-[9px] md:text-base font-extrabold uppercase tracking-wide md:tracking-wider text-amber-200/95 leading-none">
                 PELIGRO
               </span>
               {livePreviewCalc?.softCapApplied && (
-                <span className="ml-1 px-1.5 py-0.5 rounded bg-[#00f0ff]/20 border border-[#00f0ff]/60 font-mono-tabular text-[10px] font-bold text-[#00f0ff]">
-                  SOFT-CAP
+                <span className="ml-0.5 md:ml-1 px-1 py-0.5 md:px-1.5 rounded bg-[#00f0ff]/20 border border-[#00f0ff]/60 font-mono-tabular text-[8px] md:text-[10px] font-bold text-[#00f0ff]">
+                  CAP
                 </span>
               )}
             </div>
           </div>
         </div>
 
-        {/* BANDEJA DE REVULSIVOS */}
+        {/* BANDEJA DE REVULSIVOS (flotante sobre el fondo en móvil para no causar scroll) */}
         {revulsivosOpen && shotPhase === 'idle' && (
-          <div className="mt-4 p-3.5 sm:p-4 rounded-2xl bg-black/75 border-2 border-[#ffd700]/45">
-            <div className="flex items-center justify-between gap-2 mb-3">
-              <span className="font-display text-lg sm:text-xl font-bold text-[#ffd700]">
+          <div className="fixed inset-x-2 bottom-[58px] z-40 max-h-[55dvh] overflow-y-auto p-3 rounded-2xl bg-slate-950/95 border-2 border-[#ffd700]/75 shadow-[0_12px_30px_rgba(0,0,0,0.85)] md:static md:mt-4 md:max-h-none md:overflow-visible md:p-4 md:bg-black/75 md:border-[#ffd700]/45">
+            <div className="flex items-center justify-between gap-2 mb-2 md:mb-3">
+              <span className="font-display text-base sm:text-xl font-bold text-[#ffd700]">
                 Banquillo de Revulsivos (1 uso por carta)
               </span>
               <button
@@ -1469,7 +1430,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                 Cerrar
               </button>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 md:gap-3">
               {matchState.revulsivos.map((rev, idx) => {
                 const isSelected =
                   matchState.pendingChance?.revulsivoSlotIndex === idx;
@@ -1479,21 +1440,21 @@ export const GameArena: React.FC<GameArenaProps> = ({
                     type="button"
                     disabled={rev.used}
                     onClick={() => handleToggleRevulsivoSlot(idx)}
-                    className={`p-3.5 rounded-xl border-2 text-left transition-colors cursor-pointer disabled:opacity-35 disabled:pointer-events-none ${
+                    className={`p-2.5 md:p-3.5 rounded-xl border-2 text-left transition-colors cursor-pointer disabled:opacity-35 disabled:pointer-events-none ${
                       isSelected
                         ? 'bg-[#ffd700]/20 border-[#ffd700]'
                         : 'bg-slate-900/90 border-white/15 hover:border-[#00f0ff]'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-display text-lg font-bold text-white">
+                      <span className="font-display text-base md:text-lg font-bold text-white">
                         {rev.name}
                       </span>
-                      <span className="text-[11px] font-mono-tabular font-bold text-[#ffd700]">
+                      <span className="text-[10px] md:text-[11px] font-mono-tabular font-bold text-[#ffd700]">
                         {rev.used ? 'AGOTADO' : isSelected ? 'ACTIVO' : 'ACTIVAR'}
                       </span>
                     </div>
-                    <p className="text-xs text-slate-300 mt-1">{rev.description}</p>
+                    <p className="text-[11px] md:text-xs text-slate-300 mt-0.5 md:mt-1">{rev.description}</p>
                   </button>
                 );
               })}
@@ -1566,30 +1527,31 @@ export const GameArena: React.FC<GameArenaProps> = ({
 
       {/* 5. ZONA DEL PULGAR: PLANTILLA DESLIZABLE EN MÓVIL + DISPARO STICKY */}
       <section
-        ref={handTrayRef}
         aria-label="Tu Plantilla Disponible"
-        className={`dugout-shelf border-2 rounded-3xl p-3.5 sm:p-5 transition-colors duration-150 ${
-          dragSession?.source === 'play' && dragSession.hoverTarget?.zone === 'hand'
-            ? 'border-amber-400 ring-2 ring-amber-400/70'
-            : 'border-white/15'
-        }`}
+        className="dugout-shelf border-2 border-white/15 rounded-2xl md:rounded-3xl p-1.5 md:p-5 transition-colors duration-150"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2.5 mb-3">
-          <div>
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h2 className="font-display text-xl sm:text-2xl font-bold text-white leading-none">
-                Tu Plantilla · Toca o Arrastra Cromos
+        <div className="flex flex-wrap items-center justify-between gap-1 md:gap-2.5 mb-1 md:mb-3">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5 md:gap-2">
+              <h2 className="font-display text-sm md:text-2xl font-bold text-white leading-none">
+                <span className="md:hidden">Tu Plantilla · Toca para Alinear</span>
+                <span className="hidden md:inline">Tu Plantilla · Toca para Alinear</span>
               </h2>
               <span
-                className={`inline-flex items-center gap-1.5 font-mono-tabular text-xs font-extrabold ${
+                className={`inline-flex items-center gap-1 font-mono-tabular text-[10px] md:text-xs font-extrabold ${
                   availableCount <= 3 ? 'text-amber-300' : 'text-[#34d399]'
                 }`}
               >
-                <Users className="w-4 h-4" aria-hidden="true" />
-                {availableCount}/{matchState.squad.length} Disponibles
+                <Users className="w-3 h-3 md:w-4 md:h-4" aria-hidden="true" />
+                {availableCount}/{matchState.squad.length}
+                <span className="hidden md:inline">Disponibles</span>
               </span>
             </div>
-            <p className="text-[11px] sm:text-xs text-emerald-200/80 mt-1">
+            <p
+              className={`text-[10px] md:text-xs text-emerald-200/80 mt-0.5 md:mt-1 ${
+                revivingKind !== null ? 'block' : 'hidden md:block'
+              }`}
+            >
               {revivingKind === 'inyeccion'
                 ? `Inyección Milagrosa activa: elige hasta ${Math.min(
                     2,
@@ -1600,25 +1562,30 @@ export const GameArena: React.FC<GameArenaProps> = ({
                   )}).`
                 : revivingKind === 'suero'
                 ? 'Suero Fisiológico activo: elige 1 jugador agotado para recuperarlo.'
-                : `Toca o arrastra hacia arriba para alinear 2 a ${
-                    matchState.config.formation === '5-3-2' ? '6 (c/DEF)' : '5'
-                  } cromos. Arrastra entre huecos para reordenar.`}
+                : `Toca un cromo para colocarlo en el siguiente hueco libre (${minRequired} a ${
+                    matchState.config.formation === '5-3-2' ? '6 c/DEF' : '5'
+                  }). Arrastra entre huecos de la jugada para reordenar.`}
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1 md:gap-2">
             {canUseInyeccion && (
               <button
                 type="button"
                 onClick={handleToggleInyeccionMode}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
+                className={`inline-flex items-center gap-1 px-2 py-0.5 md:px-3 md:py-1.5 rounded-lg md:rounded-xl text-[10px] md:text-xs font-bold cursor-pointer ${
                   revivingKind === 'inyeccion' ? 'arcade-btn-slate' : 'arcade-btn-emerald'
                 }`}
               >
-                <Syringe className="w-3.5 h-3.5" aria-hidden="true" />
-                {revivingKind === 'inyeccion'
-                  ? 'Cancelar Inyección'
-                  : 'Inyección Milagrosa (Revivir 2)'}
+                <Syringe className="w-3 h-3 md:w-3.5 md:h-3.5" aria-hidden="true" />
+                <span className="md:hidden">
+                  {revivingKind === 'inyeccion' ? 'Cancelar' : 'Inyección (2)'}
+                </span>
+                <span className="hidden md:inline">
+                  {revivingKind === 'inyeccion'
+                    ? 'Cancelar Inyección'
+                    : 'Inyección Milagrosa (Revivir 2)'}
+                </span>
               </button>
             )}
 
@@ -1626,28 +1593,33 @@ export const GameArena: React.FC<GameArenaProps> = ({
               <button
                 type="button"
                 onClick={handleToggleSueroMode}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
+                className={`inline-flex items-center gap-1 px-2 py-0.5 md:px-3 md:py-1.5 rounded-lg md:rounded-xl text-[10px] md:text-xs font-bold cursor-pointer ${
                   revivingKind === 'suero' ? 'arcade-btn-slate' : 'arcade-btn-emerald'
                 }`}
               >
-                <Droplets className="w-3.5 h-3.5" aria-hidden="true" />
-                {revivingKind === 'suero'
-                  ? 'Cancelar Suero'
-                  : 'Suero Fisiológico (Revivir 1)'}
+                <Droplets className="w-3 h-3 md:w-3.5 md:h-3.5" aria-hidden="true" />
+                <span className="md:hidden">
+                  {revivingKind === 'suero' ? 'Cancelar' : 'Suero (1)'}
+                </span>
+                <span className="hidden md:inline">
+                  {revivingKind === 'suero'
+                    ? 'Cancelar Suero'
+                    : 'Suero Fisiológico (Revivir 1)'}
+                </span>
               </button>
             )}
 
             {displayedExhaustedSet.size > 0 && (
-              <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-300">
-                <Droplets className="w-4 h-4 text-sky-300" aria-hidden="true" />
-                <span>{displayedExhaustedSet.size} agotados</span>
+              <div className="inline-flex items-center gap-1 text-[10px] md:text-xs font-semibold text-amber-300">
+                <Droplets className="w-3 h-3 md:w-4 md:h-4 text-sky-300" aria-hidden="true" />
+                <span>{displayedExhaustedSet.size} agot.</span>
               </div>
             )}
           </div>
         </div>
 
         {/* Bandeja táctil horizontal en móvil (< md) y cuadrícula completa en tablet/escritorio (md+) */}
-        <div className="flex flex-nowrap overflow-x-auto snap-x snap-mandatory gap-2.5 pb-2 no-scrollbar md:grid md:grid-cols-4 lg:grid-cols-6 md:overflow-visible md:pb-0">
+        <div className="flex flex-nowrap overflow-x-auto snap-x snap-mandatory gap-1.5 md:gap-2.5 pb-0.5 no-scrollbar md:grid md:grid-cols-4 lg:grid-cols-6 md:overflow-visible md:pb-0">
           {matchState.squad.map((card) => {
             const isSelected = selectedIdSet.has(card.id);
             const isExhausted = displayedExhaustedSet.has(card.id);
@@ -1663,8 +1635,6 @@ export const GameArena: React.FC<GameArenaProps> = ({
             const isCanterano = card.edition === 'CANTERANO';
             const limitForCard = getMaxCardsAllowedForAttack(matchState, card.id);
             const selectionOrder = selectedIds.indexOf(card.id) + 1;
-            const isHandBeingDragged =
-              dragSession?.source === 'hand' && dragSession.card.id === card.id;
 
             return (
               <button
@@ -1676,51 +1646,57 @@ export const GameArena: React.FC<GameArenaProps> = ({
                     ? !isExhausted
                     : isExhausted || (!isSelected && selectedIds.length >= limitForCard))
                 }
-                onPointerDown={(e) =>
-                  handleStartCardPointerDrag(e, 'hand', card)
-                }
                 onClick={() => handleCardTap(card)}
-                className={`gpu-layer w-[136px] shrink-0 snap-start md:w-auto relative rounded-xl overflow-hidden text-left select-none transition-[transform,opacity] duration-150 flex flex-col justify-between border-2 ${
-                  isHandBeingDragged
-                    ? 'opacity-35 scale-95 border-[#00f0ff]'
-                    : isRevivePicked
-                    ? 'bg-emerald-900/80 border-[#34d399] ring-2 ring-[#34d399] -translate-y-1 cursor-pointer'
+                className={`gpu-layer w-[78px] h-[66px] shrink-0 snap-start md:w-auto md:h-auto relative rounded-xl overflow-hidden text-left select-none transition-[transform,opacity] duration-150 flex flex-col justify-between border-2 ${
+                  isRevivePicked
+                    ? 'bg-emerald-900/80 border-[#34d399] ring-2 ring-[#34d399] md:-translate-y-1 cursor-pointer'
                     : isReviveCandidate
-                    ? 'bg-slate-800/90 border-[#34d399] hover:-translate-y-1 cursor-pointer'
+                    ? 'bg-slate-800/90 border-[#34d399] md:hover:-translate-y-1 cursor-pointer'
                     : isExhausted
                     ? 'bg-slate-800/80 border-slate-600/60 opacity-45 cursor-not-allowed'
                     : isSelected
-                    ? 'bg-emerald-950/80 border-[#ffd700] -translate-y-1 cursor-pointer'
+                    ? 'bg-emerald-950/80 border-[#ffd700] md:-translate-y-1 cursor-pointer'
                     : isMaldito
-                    ? 'edition-maldito border-purple-500/80 hover:-translate-y-1 cursor-grab active:cursor-grabbing disabled:opacity-50'
+                    ? 'edition-maldito border-purple-500/80 md:hover:-translate-y-1 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed'
                     : isHolo
-                    ? 'card-stock border-fuchsia-400 ring-1 ring-[#00f0ff] hover:-translate-y-1 cursor-grab active:cursor-grabbing disabled:opacity-50'
+                    ? 'card-stock border-fuchsia-400 ring-1 ring-[#00f0ff] md:hover:-translate-y-1 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed'
                     : isFoil
-                    ? 'edition-foil border-[#00f0ff] hover:-translate-y-1 cursor-grab active:cursor-grabbing disabled:opacity-50'
+                    ? 'edition-foil border-[#00f0ff] md:hover:-translate-y-1 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed'
                     : isCanterano
-                    ? 'card-stock edition-canterano hover:-translate-y-1 cursor-grab active:cursor-grabbing disabled:opacity-50'
-                    : 'card-stock border-white/60 hover:-translate-y-1 cursor-grab active:cursor-grabbing disabled:opacity-50'
+                    ? 'card-stock edition-canterano md:hover:-translate-y-1 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed'
+                    : 'card-stock border-white/60 md:hover:-translate-y-1 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed'
                 }`}
               >
-                {/* Franja de Posición */}
-                <div
-                  className={`${pos.bg} ${pos.text} px-2.5 py-1 flex items-center justify-between border-b ${pos.border}`}
-                >
-                  <span className="font-display text-sm font-bold tracking-wider leading-none">
-                    {pos.label}
-                  </span>
-                  {isReviveCandidate ? (
-                    <span className="inline-flex items-center gap-0.5 font-mono-tabular text-[9px] font-extrabold bg-emerald-950 text-[#34d399] px-1.5 py-0.5 rounded">
+                {/* Móvil (< md): Variante compact de PitchCollectibleCard + insignia superpuesta compacta */}
+                <div className="md:hidden relative w-full h-full">
+                  <PitchCollectibleCard
+                    card={card}
+                    orderNumber={isSelected ? selectionOrder : 0}
+                    isFinisher={
+                      isSelected &&
+                      selectedIds.length >= 2 &&
+                      selectionOrder === selectedIds.length
+                    }
+                    isFalso9={liveFalso9Id === card.id}
+                    blockedByBossModifier={blockedByBarro}
+                    compact
+                  />
+
+                  {isReviveCandidate && (
+                    <span className="pointer-events-none absolute inset-x-1 bottom-1 z-20 inline-flex items-center justify-center gap-0.5 rounded bg-emerald-950/95 border border-[#34d399] text-[#34d399] font-mono-tabular text-[8px] font-black py-0.2">
                       <Syringe className="w-2.5 h-2.5" aria-hidden="true" />
                       {isRevivePicked ? 'ELEGIDO' : 'REVIVIR'}
                     </span>
-                  ) : isExhausted ? (
-                    <span className="inline-flex items-center gap-0.5 font-mono-tabular text-[9px] font-extrabold bg-slate-950/90 text-sky-200 px-1.5 py-0.5 rounded">
-                      <Droplets className="w-2.5 h-2.5" aria-hidden="true" />
+                  )}
+
+                  {!isReviveCandidate && isExhausted && (
+                    <span className="pointer-events-none absolute inset-x-1 bottom-1 z-20 inline-flex items-center justify-center gap-0.5 rounded bg-slate-950/95 border border-sky-400/50 text-sky-200 font-mono-tabular text-[8px] font-black py-0.2">
                       AGOTADO
                     </span>
-                  ) : isSelected ? (
-                    <span className="font-mono-tabular text-[10px] font-extrabold bg-slate-950 text-[#ffd700] px-1.5 py-0.5 rounded">
+                  )}
+
+                  {!isReviveCandidate && !isExhausted && isSelected && (
+                    <span className="pointer-events-none absolute inset-x-1 bottom-1 z-20 text-center rounded bg-slate-950/95 border border-[#ffd700] text-[#ffd700] font-mono-tabular text-[8px] font-black py-0.2">
                       {selectionOrder === 1
                         ? '1º SALIDA'
                         : selectedIds.length >= 2 &&
@@ -1728,77 +1704,107 @@ export const GameArena: React.FC<GameArenaProps> = ({
                         ? `${selectionOrder}º REMATE`
                         : `${selectionOrder}º PASE`}
                     </span>
-                  ) : (
-                    <span className="font-mono-tabular text-[10px] font-bold opacity-90">
-                      {EDITION_META[card.edition].label.split(' ')[0]}
-                    </span>
                   )}
                 </div>
 
-                {/* Cuerpo compacto de Carta */}
-                <div className="p-2.5 space-y-1.5">
+                {/* Escritorio (md+): Franja de Posición + Cuerpo completo de Carta en mano */}
+                <div className="hidden md:flex md:flex-col md:justify-between md:h-full md:w-full">
                   <div
-                    className={`font-display text-base font-bold leading-tight truncate ${
-                      isExhausted || isSelected
-                        ? 'text-white'
-                        : isMaldito
-                        ? 'text-purple-50'
-                        : 'text-slate-900'
-                    }`}
+                    className={`${pos.bg} ${pos.text} px-2.5 py-1 flex items-center justify-between border-b ${pos.border}`}
                   >
-                    {card.name}
+                    <span className="font-display text-sm font-bold tracking-wider leading-none">
+                      {pos.label}
+                    </span>
+                    {isReviveCandidate ? (
+                      <span className="inline-flex items-center gap-0.5 font-mono-tabular text-[9px] font-extrabold bg-emerald-950 text-[#34d399] px-1.5 py-0.5 rounded">
+                        <Syringe className="w-2.5 h-2.5" aria-hidden="true" />
+                        {isRevivePicked ? 'ELEGIDO' : 'REVIVIR'}
+                      </span>
+                    ) : isExhausted ? (
+                      <span className="inline-flex items-center gap-0.5 font-mono-tabular text-[9px] font-extrabold bg-slate-950/90 text-sky-200 px-1.5 py-0.5 rounded">
+                        <Droplets className="w-2.5 h-2.5" aria-hidden="true" />
+                        AGOTADO
+                      </span>
+                    ) : isSelected ? (
+                      <span className="font-mono-tabular text-[10px] font-extrabold bg-slate-950 text-[#ffd700] px-1.5 py-0.5 rounded">
+                        {selectionOrder === 1
+                          ? '1º SALIDA'
+                          : selectedIds.length >= 2 &&
+                            selectionOrder === selectedIds.length
+                          ? `${selectionOrder}º REMATE`
+                          : `${selectionOrder}º PASE`}
+                      </span>
+                    ) : (
+                      <span className="font-mono-tabular text-[10px] font-bold opacity-90">
+                        {EDITION_META[card.edition].label.split(' ')[0]}
+                      </span>
+                    )}
                   </div>
 
-                  {isExhausted ? (
-                    <div className="text-[10px] font-semibold text-sky-200 leading-tight">
-                      {isReviveCandidate
-                        ? 'Toca para recuperar energía'
-                        : 'Sin energía este partido'}
-                    </div>
-                  ) : (
+                  <div className="p-2.5 space-y-1.5">
                     <div
-                      className={`text-[10px] font-semibold truncate ${
-                        isSelected
-                          ? 'text-emerald-200'
+                      className={`font-display text-base font-bold leading-tight truncate ${
+                        isExhausted || isSelected
+                          ? 'text-white'
                           : isMaldito
-                          ? 'text-[#00f0ff]/90'
-                          : 'text-emerald-800'
+                          ? 'text-purple-50'
+                          : 'text-slate-900'
                       }`}
                     >
-                      {[
-                        card.nationalityCode,
-                        card.tags.length > 0 ? card.tags.join(' · ') : 'Plantilla',
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
+                      {card.name}
                     </div>
-                  )}
 
-                  <div className="flex items-center justify-between pt-1 border-t border-current/15 font-mono-tabular text-[11px]">
-                    <span
-                      className={
-                        blockedByBarro
-                          ? 'line-through text-rose-500 font-bold'
-                          : isExhausted
-                          ? 'text-slate-300'
-                          : isSelected || isMaldito
-                          ? 'text-[#00f0ff] font-extrabold'
-                          : 'text-sky-700 font-extrabold'
-                      }
-                    >
-                      CAL {card.attributes.calidad}
-                    </span>
-                    <span
-                      className={
-                        blockedByBarro
-                          ? 'text-rose-500 font-bold'
-                          : isExhausted || isSelected || isMaldito
-                          ? 'text-slate-300'
-                          : 'text-slate-700'
-                      }
-                    >
-                      FIS {card.attributes.fisico}
-                    </span>
+                    {isExhausted ? (
+                      <div className="text-[10px] font-semibold text-sky-200 leading-tight">
+                        {isReviveCandidate
+                          ? 'Toca para recuperar energía'
+                          : 'Sin energía este partido'}
+                      </div>
+                    ) : (
+                      <div
+                        className={`text-[10px] font-semibold truncate ${
+                          isSelected
+                            ? 'text-emerald-200'
+                            : isMaldito
+                            ? 'text-[#00f0ff]/90'
+                            : 'text-emerald-800'
+                        }`}
+                      >
+                        {[
+                          card.nationalityCode,
+                          card.tags.length > 0 ? card.tags.join(' · ') : 'Plantilla',
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </div>
+                    )}
+
+                    <div className="flex items-center justify-between pt-1 border-t border-current/15 font-mono-tabular text-[11px]">
+                      <span
+                        className={
+                          blockedByBarro
+                            ? 'line-through text-rose-500 font-bold'
+                            : isExhausted
+                            ? 'text-slate-300'
+                            : isSelected || isMaldito
+                            ? 'text-[#00f0ff] font-extrabold'
+                            : 'text-sky-700 font-extrabold'
+                        }
+                      >
+                        CAL {card.attributes.calidad}
+                      </span>
+                      <span
+                        className={
+                          blockedByBarro
+                            ? 'text-rose-500 font-bold'
+                            : isExhausted || isSelected || isMaldito
+                            ? 'text-slate-300'
+                            : 'text-slate-700'
+                        }
+                      >
+                        FIS {card.attributes.fisico}
+                      </span>
+                    </div>
                   </div>
                 </div>
               </button>
@@ -1808,18 +1814,18 @@ export const GameArena: React.FC<GameArenaProps> = ({
       </section>
 
       {/* ZONA DEL PULGAR STICKY EN MÓVIL (< md): ¡DISPARAR A PUERTA! + REVULSIVO */}
-      <div className="md:hidden sticky bottom-2 z-30 rounded-2xl bg-slate-950/95 border-2 border-white/20 p-2 shadow-[0_6px_16px_rgba(0,0,0,0.65)] flex items-center gap-2">
+      <div className="md:hidden sticky bottom-0 z-30 mt-auto rounded-xl bg-slate-950/95 border border-white/20 p-1 shadow-[0_6px_16px_rgba(0,0,0,0.65)] flex items-center gap-1.5">
         <button
           type="button"
           disabled={!canShoot}
           onClick={handleShoot}
-          className={`flex-1 py-3 px-4 rounded-xl font-display text-xl font-bold tracking-wide inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-45 disabled:pointer-events-none ${
+          className={`flex-1 py-2 px-2.5 rounded-lg font-display text-base font-bold tracking-wide inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-45 disabled:pointer-events-none ${
             canShoot
               ? 'arcade-btn-emerald ring-2 ring-[#34d399]'
               : 'arcade-btn-slate'
           }`}
         >
-          <Target className="w-5 h-5 shrink-0" aria-hidden="true" />
+          <Target className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span className="truncate">
             {shotPhase === 'cards'
               ? 'ENCADENANDO...'
@@ -1846,7 +1852,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
               ? `Revulsivo: ${armedRevulsivo.name}`
               : `Jugar Revulsivo (${availableRevulsivos})`
           }
-          className={`px-3 py-3 rounded-xl font-display text-sm font-bold inline-flex items-center justify-center gap-1.5 disabled:opacity-45 disabled:pointer-events-none cursor-pointer shrink-0 ${
+          className={`px-2.5 py-2 rounded-lg font-display text-sm font-bold inline-flex items-center justify-center gap-1 disabled:opacity-45 disabled:pointer-events-none cursor-pointer shrink-0 ${
             armedRevulsivo
               ? 'arcade-btn-gold'
               : 'arcade-btn-slate border border-white/20'
@@ -1857,38 +1863,21 @@ export const GameArena: React.FC<GameArenaProps> = ({
         </button>
       </div>
 
-      {/* CROMO FLOTANTE GPU-ACELERADO DURANTE DRAG & DROP (0 re-renders por movimiento) */}
+      {/* CROMO FLOTANTE GPU-ACELERADO DURANTE REORDENAMIENTO ENTRE HUECOS */}
       {dragSession && (
         <div
           ref={dragGhostRef}
           aria-hidden="true"
-          className="gpu-layer pointer-events-none fixed left-0 top-0 z-50 w-[148px] sm:w-[168px]"
+          className="gpu-layer pointer-events-none fixed left-0 top-0 z-50 w-[86px] md:w-[168px]"
         >
-          <div className="rounded-2xl ring-4 ring-[#ffd700] shadow-[0_14px_28px_rgba(0,0,0,0.75)] overflow-hidden">
+          <div className="rounded-xl md:rounded-2xl ring-4 ring-[#ffd700] shadow-[0_14px_28px_rgba(0,0,0,0.75)] overflow-hidden">
             <PitchCollectibleCard
               card={dragSession.card}
-              orderNumber={
-                dragSession.fromIndex !== undefined
-                  ? dragSession.fromIndex + 1
-                  : liveSelectedCards.length + 1
-              }
+              orderNumber={dragSession.fromIndex + 1}
               isFinisher={false}
+              compact
             />
           </div>
-          {dragSession.source === 'play' && dragSession.hoverTarget?.zone === 'hand' && (
-            <div className="mt-1.5 text-center">
-              <span className="inline-block px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-mono-tabular font-black">
-                ↩ DEVOLVER A PLANTILLA
-              </span>
-            </div>
-          )}
-          {dragSession.source === 'hand' && dragSession.hoverTarget?.zone === 'play' && (
-            <div className="mt-1.5 text-center">
-              <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#00f0ff] text-slate-950 text-[10px] font-mono-tabular font-black">
-                ⬇ ALINEAR EN JUGADA
-              </span>
-            </div>
-          )}
         </div>
       )}
 

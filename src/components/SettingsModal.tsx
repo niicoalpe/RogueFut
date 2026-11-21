@@ -1,13 +1,28 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
+  Check,
+  Copy,
+  Link2,
   RotateCcw,
+  Save,
   Settings,
   ShieldCheck,
+  User,
   Volume2,
   VolumeX,
   X,
 } from 'lucide-react';
+import {
+  AuthAccountStatus,
+  backend,
+  COUNTRY_PRESETS,
+  countryCodeToFlagEmoji,
+  getAuthStatus,
+  hasSupabaseClient,
+  linkAccountWithGoogle,
+  PlayerProfile,
+} from '../services/backend';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -18,6 +33,8 @@ interface SettingsModalProps {
   hasActiveRun?: boolean;
   onAbandonRun?: () => void;
 }
+
+// El botón «Vincular con Google» solo se activa cuando existe cliente de Supabase.
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   isOpen,
@@ -31,29 +48,151 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [confirmingReset, setConfirmingReset] = useState(false);
   const [confirmingAbandon, setConfirmingAbandon] = useState(false);
 
+  const [profile, setProfile] = useState<PlayerProfile | null>(null);
+  const [nickname, setNickname] = useState('');
+  const [countryCode, setCountryCode] = useState('ES');
+  const [loadingProfile, setLoadingProfile] = useState(false);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [profileFeedback, setProfileFeedback] = useState<string | null>(null);
+  const [feedbackSuccess, setFeedbackSuccess] = useState(false);
+  const [copiedGuestId, setCopiedGuestId] = useState(false);
+  const [authStatus, setAuthStatus] = useState<AuthAccountStatus | null>(null);
+  const [linkingGoogle, setLinkingGoogle] = useState(false);
+
+  const supabaseReady = hasSupabaseClient();
+
+  useEffect(() => {
+    if (!isOpen) {
+      setConfirmingReset(false);
+      setConfirmingAbandon(false);
+      setProfileFeedback(null);
+      setFeedbackSuccess(false);
+      setCopiedGuestId(false);
+      setLinkingGoogle(false);
+      return;
+    }
+
+    let cancelled = false;
+    setLoadingProfile(true);
+    Promise.all([backend.getProfile(), getAuthStatus()])
+      .then(([loaded, status]) => {
+        if (cancelled) return;
+        setProfile(loaded);
+        setNickname(loaded.nickname);
+        setCountryCode(loaded.countryCode);
+        setAuthStatus(status);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setFeedbackSuccess(false);
+          setProfileFeedback('No se pudo cargar el perfil local.');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoadingProfile(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen]);
+
   if (!isOpen) return null;
+
+  const trimmedNickname = nickname.replace(/\s+/g, ' ').trim();
+  const isNicknameValid = trimmedNickname.length >= 2;
+  const hasProfileChanges =
+    Boolean(profile) &&
+    (trimmedNickname !== profile!.nickname || countryCode !== profile!.countryCode);
+
+  const presetMatch = COUNTRY_PRESETS.find((c) => c.code === countryCode);
+  const activeFlag = presetMatch?.flag ?? countryCodeToFlagEmoji(countryCode);
+
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isNicknameValid || savingProfile) return;
+
+    setSavingProfile(true);
+    setProfileFeedback(null);
+    try {
+      const updated = await backend.saveProfile({
+        nickname: trimmedNickname,
+        countryCode,
+        countryFlag: activeFlag,
+      });
+      setProfile(updated);
+      setNickname(updated.nickname);
+      setCountryCode(updated.countryCode);
+      setFeedbackSuccess(true);
+      setProfileFeedback('Perfil guardado');
+    } catch {
+      setFeedbackSuccess(false);
+      setProfileFeedback('Error al guardar el perfil.');
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  const handleLinkWithGoogle = async () => {
+    if (!supabaseReady || linkingGoogle || authStatus?.isGoogleLinked) return;
+    setLinkingGoogle(true);
+    setProfileFeedback(null);
+    try {
+      const result = await linkAccountWithGoogle();
+      setFeedbackSuccess(result.ok);
+      setProfileFeedback(result.message);
+      if (result.alreadyLinked) {
+        const [loaded, status] = await Promise.all([
+          backend.getProfile(),
+          getAuthStatus(),
+        ]);
+        setProfile(loaded);
+        setAuthStatus(status);
+      }
+    } catch {
+      setFeedbackSuccess(false);
+      setProfileFeedback('No se pudo vincular con Google.');
+    } finally {
+      setLinkingGoogle(false);
+    }
+  };
+
+  const handleCopyGuestId = async () => {
+    if (!profile?.guestId) return;
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(profile.guestId);
+        setCopiedGuestId(true);
+        window.setTimeout(() => setCopiedGuestId(false), 1800);
+      }
+    } catch {
+      // Ignorar si el portapapeles está restringido en el navegador
+    }
+  };
 
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="settings-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/85 backdrop-blur-md animate-fade-in"
+      className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-5 bg-black/85 backdrop-blur-md animate-fade-in"
     >
-      <div className="relative w-full max-w-md flex flex-col rounded-3xl border-2 border-white/20 bg-gradient-to-b from-[#0b3d22] via-[#072916] to-[#041a0d] shadow-[0_20px_50px_rgba(0,0,0,0.85)] overflow-hidden">
+      <div className="relative w-full max-w-md max-h-[92dvh] flex flex-col rounded-3xl border-2 border-white/20 bg-gradient-to-b from-[#0b3d22] via-[#072916] to-[#041a0d] shadow-[0_20px_50px_rgba(0,0,0,0.85)] overflow-hidden">
         {/* Cabecera */}
-        <div className="px-5 py-4 border-b border-white/15 bg-black/50 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-slate-800 text-slate-200 flex items-center justify-center">
+        <div className="px-4 py-3 sm:px-5 sm:py-4 border-b border-white/15 bg-black/50 flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-slate-800 text-slate-200 flex items-center justify-center shrink-0">
               <Settings className="w-5 h-5" aria-hidden="true" />
             </div>
-            <div>
-              <div className="text-[10px] font-mono-tabular font-extrabold uppercase tracking-widest text-[#ffd700]">
+            <div className="min-w-0">
+              <div className="text-[10px] font-mono-tabular font-extrabold uppercase tracking-widest text-[#ffd700] truncate">
                 Configuración Arcade
               </div>
               <h2
                 id="settings-title"
-                className="font-display text-2xl font-bold text-white leading-tight"
+                className="font-display text-xl sm:text-2xl font-bold text-white leading-tight truncate"
               >
                 AJUSTES DEL SISTEMA
               </h2>
@@ -64,32 +203,223 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Cerrar ajustes"
-            className="w-9 h-9 rounded-xl bg-slate-900/80 border border-white/20 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer transition-colors"
+            className="w-10 h-10 rounded-xl bg-slate-900/80 border border-white/20 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff]"
           >
             <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
 
-        {/* Opciones */}
-        <div className="p-5 space-y-4">
-          {/* Audio / Jukebox */}
-          <div className="p-3.5 rounded-2xl bg-black/40 border border-white/10 flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              {soundEnabled ? (
-                <Volume2 className="w-5 h-5 text-[#00f0ff]" aria-hidden="true" />
-              ) : (
-                <VolumeX className="w-5 h-5 text-slate-500" aria-hidden="true" />
+        {/* Contenido */}
+        <div className="flex-1 min-h-0 p-3.5 sm:p-5 space-y-3 sm:space-y-4 overflow-y-auto overflow-x-hidden">
+          {/* Perfil del Míster */}
+          <form
+            onSubmit={handleSaveProfile}
+            className="p-3 sm:p-3.5 rounded-2xl bg-black/40 border border-white/10 space-y-3 min-w-0"
+          >
+            <div className="flex items-center justify-between gap-2 min-w-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <User className="w-4 h-4 text-[#ffd700] shrink-0" aria-hidden="true" />
+                <h3 className="font-display text-base font-bold text-white truncate">
+                  Perfil del Míster
+                </h3>
+              </div>
+              {profileFeedback && (
+                <span
+                  className={`text-[11px] font-mono-tabular font-bold shrink-0 ${
+                    feedbackSuccess ? 'text-[#34d399]' : 'text-rose-300'
+                  }`}
+                >
+                  {profileFeedback}
+                </span>
               )}
-              <div>
-                <div className="font-display text-base font-bold text-white">Efectos de Audio</div>
-                <div className="text-xs text-slate-400">Sonido de estadios, balones y silbatos</div>
+            </div>
+
+            {loadingProfile && !profile ? (
+              <p className="text-xs text-slate-400">Cargando perfil...</p>
+            ) : (
+              <>
+                {/* Apodo y País */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 min-w-0">
+                  <div className="space-y-1 min-w-0">
+                    <label
+                      htmlFor="settings-nickname"
+                      className="block text-[11px] font-semibold text-slate-300"
+                    >
+                      Apodo del míster
+                    </label>
+                    <input
+                      id="settings-nickname"
+                      type="text"
+                      value={nickname}
+                      onChange={(e) => {
+                        setNickname(e.target.value);
+                        if (profileFeedback) setProfileFeedback(null);
+                      }}
+                      maxLength={24}
+                      placeholder="Míster_Invitado"
+                      className="w-full min-w-0 min-h-[42px] px-3 py-2 rounded-xl bg-slate-950/75 border border-white/15 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-[#00f0ff] focus-visible:ring-2 focus-visible:ring-[#00f0ff]/60 transition-colors"
+                    />
+                  </div>
+
+                  <div className="space-y-1 min-w-0">
+                    <label
+                      htmlFor="settings-country"
+                      className="block text-[11px] font-semibold text-slate-300"
+                    >
+                      País (bandera e ISO)
+                    </label>
+                    <select
+                      id="settings-country"
+                      value={countryCode}
+                      onChange={(e) => {
+                        setCountryCode(e.target.value);
+                        if (profileFeedback) setProfileFeedback(null);
+                      }}
+                      className="w-full min-w-0 min-h-[42px] px-2.5 py-2 rounded-xl bg-slate-950/75 border border-white/15 text-sm text-white focus:outline-none focus:border-[#00f0ff] focus-visible:ring-2 focus-visible:ring-[#00f0ff]/60 transition-colors cursor-pointer"
+                    >
+                      {!presetMatch && (
+                        <option value={countryCode} className="bg-slate-950 text-white">
+                          {activeFlag} {countryCode}
+                        </option>
+                      )}
+                      {COUNTRY_PRESETS.map((country) => (
+                        <option
+                          key={country.code}
+                          value={country.code}
+                          className="bg-slate-950 text-white"
+                        >
+                          {country.flag} {country.code} · {country.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {!isNicknameValid && (
+                  <p className="text-[11px] text-amber-300">
+                    El apodo debe tener al menos 2 caracteres (máx. 24).
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={!isNicknameValid || !hasProfileChanges || savingProfile}
+                  className={`w-full min-h-[42px] px-4 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff] ${
+                    !isNicknameValid || !hasProfileChanges || savingProfile
+                      ? 'bg-white/10 text-slate-400 border border-white/10 cursor-not-allowed'
+                      : 'arcade-btn-emerald cursor-pointer'
+                  }`}
+                >
+                  <Save className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>{savingProfile ? 'Guardando...' : 'Guardar Perfil'}</span>
+                </button>
+
+                {/* ID de invitado / cuenta visible */}
+                <div className="pt-2.5 border-t border-white/10 space-y-1 min-w-0">
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
+                    <span className="font-semibold text-slate-300">
+                      {authStatus?.isGoogleLinked ? 'ID de cuenta' : 'ID de invitado'}
+                    </span>
+                    <span>{activeFlag} {countryCode}</span>
+                  </div>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <code
+                      data-testid="guest-id-value"
+                      className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-slate-950/70 text-[11px] font-mono-tabular text-slate-200 break-all select-all"
+                    >
+                      {profile?.guestId ?? '—'}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={handleCopyGuestId}
+                      disabled={!profile?.guestId}
+                      aria-label="Copiar ID de invitado"
+                      className="min-h-[36px] px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 text-[11px] font-semibold flex items-center gap-1 shrink-0 whitespace-nowrap cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff]"
+                    >
+                      {copiedGuestId ? (
+                        <>
+                          <Check className="w-3.5 h-3.5 text-[#34d399]" aria-hidden="true" />
+                          <span>Copiado</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Copiar</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Vincular con Google */}
+                <div className="pt-2.5 border-t border-white/10 space-y-1.5 min-w-0">
+                  {authStatus?.isGoogleLinked ? (
+                    <div className="w-full min-h-[42px] px-3.5 py-2 rounded-xl bg-emerald-950/50 border border-[#34d399]/40 text-xs font-bold text-[#34d399] flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-2 min-w-0">
+                        <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <span className="truncate">Cuenta vinculada con Google</span>
+                      </span>
+                      {authStatus.email && (
+                        <span className="text-[10px] font-mono-tabular text-emerald-200/80 truncate max-w-[160px]">
+                          {authStatus.email}
+                        </span>
+                      )}
+                    </div>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        disabled={!supabaseReady || linkingGoogle}
+                        onClick={() => void handleLinkWithGoogle()}
+                        className={`w-full min-h-[42px] px-4 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-2 whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff] ${
+                          supabaseReady && !linkingGoogle
+                            ? 'arcade-btn-slate border border-white/20 cursor-pointer'
+                            : 'bg-white/5 text-slate-400 border border-white/15 opacity-65 cursor-not-allowed'
+                        }`}
+                      >
+                        <Link2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <span>
+                          {linkingGoogle ? 'Conectando con Google...' : 'Vincular con Google'}
+                        </span>
+                      </button>
+                      {!supabaseReady ? (
+                        <p className="text-[11px] text-slate-400 leading-snug">
+                          Disponible al configurar la cuenta con las claves de Supabase.
+                        </p>
+                      ) : (
+                        <p className="text-[11px] text-slate-400 leading-snug">
+                          Sesión de invitado activa: vincula Google para hacer permanente tu cuenta y conservar tus runs.
+                        </p>
+                      )}
+                    </>
+                  )}
+                </div>
+              </>
+            )}
+          </form>
+
+          {/* Audio / Jukebox */}
+          <div className="p-3 sm:p-3.5 rounded-2xl bg-black/40 border border-white/10 flex items-center justify-between gap-2 min-w-0">
+            <div className="flex items-center gap-3 min-w-0">
+              {soundEnabled ? (
+                <Volume2 className="w-5 h-5 text-[#00f0ff] shrink-0" aria-hidden="true" />
+              ) : (
+                <VolumeX className="w-5 h-5 text-slate-500 shrink-0" aria-hidden="true" />
+              )}
+              <div className="min-w-0">
+                <div className="font-display text-base font-bold text-white truncate">
+                  Efectos de Audio
+                </div>
+                <div className="text-xs text-slate-400 truncate">
+                  Sonido de estadios, balones y silbatos
+                </div>
               </div>
             </div>
 
             <button
               type="button"
               onClick={onToggleSound}
-              className={`px-3 py-1.5 rounded-xl font-mono-tabular text-xs font-black cursor-pointer transition-colors ${
+              className={`min-h-[38px] px-3 py-1.5 rounded-xl font-mono-tabular text-xs font-black cursor-pointer transition-colors shrink-0 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff] ${
                 soundEnabled
                   ? 'bg-[#00f0ff] text-slate-950'
                   : 'bg-white/10 text-slate-400 hover:bg-white/20'
@@ -102,7 +432,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           {/* Info del Motor */}
           <div className="p-3.5 rounded-2xl bg-black/40 border border-white/10 space-y-1.5 text-xs text-slate-300">
             <div className="flex items-center gap-2 text-white font-bold font-display text-sm">
-              <ShieldCheck className="w-4 h-4 text-[#34d399]" />
+              <ShieldCheck className="w-4 h-4 text-[#34d399] shrink-0" />
               RogueFut Motor Procedural v1.0
             </div>
             <p className="text-slate-400 text-[11px] leading-relaxed">
@@ -110,13 +440,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </p>
           </div>
 
-          {/* Reset Data */}
           {/* Abandonar Run Activa */}
           {hasActiveRun && onAbandonRun && (
             <div className="p-3.5 rounded-2xl bg-amber-950/30 border border-amber-500/30 space-y-2.5">
               <div className="flex items-start gap-2.5">
                 <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" aria-hidden="true" />
-                <div>
+                <div className="min-w-0">
                   <div className="font-display text-base font-bold text-amber-200">
                     Abandonar Run Activa
                   </div>
@@ -130,7 +459,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setConfirmingAbandon(true)}
-                  className="w-full py-2.5 text-xs font-bold rounded-xl cursor-pointer flex items-center justify-center gap-1.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 transition-colors"
+                  className="w-full min-h-[42px] py-2.5 text-xs font-bold rounded-xl cursor-pointer flex items-center justify-center gap-1.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 transition-colors"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   Abandonar Run
@@ -144,7 +473,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setConfirmingAbandon(false)}
-                      className="arcade-btn-slate flex-1 py-2 text-xs font-bold rounded-xl cursor-pointer"
+                      className="arcade-btn-slate flex-1 min-h-[40px] py-2 text-xs font-bold rounded-xl cursor-pointer"
                     >
                       Cancelar
                     </button>
@@ -155,7 +484,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         setConfirmingAbandon(false);
                         onClose();
                       }}
-                      className="flex-1 py-2 text-xs font-bold rounded-xl cursor-pointer bg-amber-600 hover:bg-amber-500 text-slate-950 font-mono-tabular transition-colors"
+                      className="flex-1 min-h-[40px] py-2 text-xs font-bold rounded-xl cursor-pointer bg-amber-600 hover:bg-amber-500 text-slate-950 font-mono-tabular transition-colors"
                     >
                       Confirmar
                     </button>
@@ -165,10 +494,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           )}
 
+          {/* Reset Data */}
           <div className="p-3.5 rounded-2xl bg-rose-950/30 border border-rose-500/30 space-y-2.5">
             <div className="flex items-start gap-2.5">
               <AlertTriangle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" aria-hidden="true" />
-              <div>
+              <div className="min-w-0">
                 <div className="font-display text-base font-bold text-rose-200">
                   Restablecer Datos Locales
                 </div>
@@ -182,7 +512,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <button
                 type="button"
                 onClick={() => setConfirmingReset(true)}
-                className="arcade-btn-crimson w-full py-2.5 text-xs font-bold rounded-xl cursor-pointer flex items-center justify-center gap-1.5"
+                className="arcade-btn-crimson w-full min-h-[42px] py-2.5 text-xs font-bold rounded-xl cursor-pointer flex items-center justify-center gap-1.5"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 Borrar Datos Guardados
@@ -196,7 +526,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setConfirmingReset(false)}
-                    className="arcade-btn-slate flex-1 py-2 text-xs font-bold rounded-xl cursor-pointer"
+                    className="arcade-btn-slate flex-1 min-h-[40px] py-2 text-xs font-bold rounded-xl cursor-pointer"
                   >
                     Cancelar
                   </button>
@@ -207,7 +537,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       setConfirmingReset(false);
                       onClose();
                     }}
-                    className="arcade-btn-crimson flex-1 py-2 text-xs font-bold rounded-xl cursor-pointer"
+                    className="arcade-btn-crimson flex-1 min-h-[40px] py-2 text-xs font-bold rounded-xl cursor-pointer"
                   >
                     Sí, borrar todo
                   </button>
@@ -218,11 +548,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         </div>
 
         {/* Pie */}
-        <div className="p-4 border-t border-white/10 bg-black/40 flex justify-end shrink-0">
+        <div className="p-3 sm:p-4 border-t border-white/10 bg-black/40 flex justify-end shrink-0">
           <button
             type="button"
             onClick={onClose}
-            className="arcade-btn-slate px-5 py-2 text-xs font-bold rounded-xl cursor-pointer"
+            className="arcade-btn-slate min-h-[40px] px-5 py-2 text-xs font-bold rounded-xl cursor-pointer"
           >
             Aceptar
           </button>
@@ -231,3 +561,4 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     </div>
   );
 };
+
