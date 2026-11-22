@@ -41,6 +41,23 @@
   backface-visibility: hidden;
 }
 
+/* Safe-area padding for fixed fullscreen result overlays */
+.overlay-safe-padding {
+  padding-top: max(0.5rem, env(safe-area-inset-top));
+  padding-right: max(0.5rem, env(safe-area-inset-right));
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  padding-left: max(0.5rem, env(safe-area-inset-left));
+}
+
+@media (min-width: 640px) {
+  .overlay-safe-padding {
+    padding-top: max(1rem, env(safe-area-inset-top));
+    padding-right: max(1rem, env(safe-area-inset-right));
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+    padding-left: max(1rem, env(safe-area-inset-left));
+  }
+}
+
 /* Rich Emerald Stadium Felt Pitch Canvas */
 .stadium-felt-bg {
   background-color: #0b3d22;
@@ -728,6 +745,72 @@
 @media (min-width: 1025px) {
   .play-fan-card {
     transform: translate3d(0, var(--fan-y, 0px), 0) rotate(var(--fan-rot, 0deg));
+  }
+}
+
+@media (max-width: 1024px) {
+  .mobile-arena-stack {
+    gap: clamp(5px, 1.1dvh, 10px);
+  }
+  .mobile-slot-card,
+  .mobile-squad-card {
+    height: 92px;
+    min-height: 92px;
+    -webkit-touch-callout: none;
+  }
+  .mobile-play-grid {
+    gap: clamp(4px, 0.7dvh, 8px);
+  }
+}
+
+@media (max-width: 767px) and (max-height: 700px) {
+  .mobile-arena-stack {
+    gap: 2px;
+  }
+  .mobile-slot-card,
+  .mobile-squad-card {
+    height: 82px;
+    min-height: 82px;
+  }
+  .mobile-play-grid {
+    gap: 3px;
+  }
+  .mobile-arena-stack > section[aria-label="Arena del Portero Jefe y Barra de Defensa"] {
+    padding: 0.2rem 0.45rem;
+  }
+  .mobile-arena-stack > section[aria-label="Arena del Portero Jefe y Barra de Defensa"] > div:first-child {
+    margin-bottom: 0.1rem;
+  }
+  .mobile-arena-stack > section[aria-label="Arena del Portero Jefe y Barra de Defensa"] > .hazard-stripes-bg {
+    margin-bottom: 0.125rem;
+    padding: 1px;
+  }
+  .mobile-arena-stack > section[aria-label="Arena del Portero Jefe y Barra de Defensa"] > .hazard-stripes-bg > div {
+    padding-top: 1px;
+    padding-bottom: 1px;
+  }
+  .mobile-arena-stack > section[aria-label="Arena del Portero Jefe y Barra de Defensa"] > div:last-child {
+    padding: 0.125rem 0.35rem;
+  }
+  .mobile-play-section {
+    padding: 0.25rem 0.35rem;
+  }
+  .mobile-play-header {
+    margin-bottom: 0.15rem;
+  }
+  .mobile-squad-section {
+    padding: 0.25rem 0.35rem;
+    min-height: 150px;
+  }
+  .mobile-squad-header {
+    margin-bottom: 0.15rem;
+  }
+  .mobile-shoot-bar {
+    padding: 0.1875rem;
+  }
+  .mobile-shoot-btn {
+    padding-top: 0.3rem;
+    padding-bottom: 0.3rem;
   }
 }
 

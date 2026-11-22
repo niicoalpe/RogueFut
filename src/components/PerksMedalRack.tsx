@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Award,
   ChevronLeft,
@@ -186,9 +187,184 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
     const activePerks = perks.slice(0, maxSlots);
     const canReorder = Boolean(onReorderPerks) && !locked;
     const inspectedPerk =
-      inspectedIdx !== null && inspectedIdx >= 0 && inspectedIdx < activePerks.length
+      !locked &&
+      inspectedIdx !== null &&
+      inspectedIdx >= 0 &&
+      inspectedIdx < activePerks.length
         ? activePerks[inspectedIdx]
         : null;
+    const isInspecting = Boolean(inspectedPerk && inspectedIdx !== null);
+
+    useEffect(() => {
+      if (inspectedIdx === null) return;
+      if (locked || inspectedIdx < 0 || inspectedIdx >= activePerks.length) {
+        setInspectedIdx(null);
+      }
+    }, [inspectedIdx, locked, activePerks.length]);
+
+    useEffect(() => {
+      if (locked) {
+        setDraggedIdx(null);
+        setDragOverIdx(null);
+      }
+    }, [locked]);
+
+    useEffect(() => {
+      if (!isInspecting) return;
+      const handleKeyDown = (e: KeyboardEvent) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          setInspectedIdx(null);
+        }
+      };
+      window.addEventListener('keydown', handleKeyDown);
+      return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [isInspecting]);
+
+    useEffect(() => {
+      if (!isInspecting || typeof document === 'undefined' || typeof window === 'undefined') {
+        return;
+      }
+      const prevOverflow = document.body.style.overflow;
+      const prevPaddingRight = document.body.style.paddingRight;
+      const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
+      document.body.style.overflow = 'hidden';
+      if (scrollbarWidth > 0) {
+        document.body.style.paddingRight = `${scrollbarWidth}px`;
+      }
+      return () => {
+        document.body.style.overflow = prevOverflow;
+        document.body.style.paddingRight = prevPaddingRight;
+      };
+    }, [isInspecting]);
+
+    const modalNode =
+      inspectedPerk && inspectedIdx !== null ? (
+        <div
+          onClick={() => setInspectedIdx(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Detalles de ${inspectedPerk.name}`}
+          className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center overlay-safe-padding overflow-hidden"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="dugout-shelf border-2 border-[#ffd700]/75 rounded-2xl max-w-md w-full max-h-[90dvh] overflow-y-auto overflow-x-hidden p-5 space-y-4 shadow-[0_14px_32px_rgba(0,0,0,0.75)]"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-16 h-16 rounded-2xl bg-slate-950 border-2 border-white/20 flex items-center justify-center p-2 shrink-0">
+                  <PerkIllustration perk={inspectedPerk} className="w-full h-full" />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`px-2 py-0.5 rounded border text-[10px] font-mono-tabular font-bold uppercase ${
+                        RARITY_BADGE_MAP[inspectedPerk.rarity ?? 'COMUN'].className
+                      }`}
+                    >
+                      {RARITY_BADGE_MAP[inspectedPerk.rarity ?? 'COMUN'].label}
+                    </span>
+                    <span className="text-[11px] font-mono-tabular text-slate-400">
+                      Hueco #{inspectedIdx + 1}
+                    </span>
+                  </div>
+                  <h3 className="font-display text-2xl font-bold text-white mt-1 leading-none truncate">
+                    {inspectedPerk.name}
+                  </h3>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setInspectedIdx(null)}
+                aria-label="Cerrar inspector"
+                className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 cursor-pointer shrink-0"
+              >
+                <X className="w-5 h-5" aria-hidden="true" />
+              </button>
+            </div>
+
+            <p className="text-sm text-slate-200 leading-relaxed bg-black/35 border border-white/10 rounded-xl p-3.5">
+              {inspectedPerk.description}
+            </p>
+
+            <div className="flex items-center justify-between gap-2 text-xs font-mono-tabular text-slate-300 bg-black/25 px-3.5 py-2.5 rounded-xl border border-white/10">
+              <span>
+                Coste tienda:{' '}
+                <strong className="text-white">
+                  {getPerkPurchasePrice(inspectedPerk)} MON
+                </strong>
+              </span>
+              <span>
+                Valor de venta:{' '}
+                <strong className="text-[#ffd700]">
+                  +{getPerkSellPrice(inspectedPerk)} MON
+                </strong>
+              </span>
+            </div>
+
+            {!locked && onReorderPerks && activePerks.length > 1 && (
+              <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/10 text-xs">
+                <span className="text-slate-400 font-mono-tabular">Reordenar:</span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={inspectedIdx === 0}
+                    onClick={() => {
+                      onReorderPerks(inspectedIdx, inspectedIdx - 1);
+                      setInspectedIdx(inspectedIdx - 1);
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-white/10 text-slate-200 hover:text-white disabled:opacity-30 cursor-pointer font-bold"
+                  >
+                    ← Izq
+                  </button>
+                  <button
+                    type="button"
+                    disabled={inspectedIdx === activePerks.length - 1}
+                    onClick={() => {
+                      onReorderPerks(inspectedIdx, inspectedIdx + 1);
+                      setInspectedIdx(inspectedIdx + 1);
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-white/10 text-slate-200 hover:text-white disabled:opacity-30 cursor-pointer font-bold"
+                  >
+                    Der →
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div className="text-[11px] text-emerald-200/80">
+              Los perks se ejecutan de izquierda a derecha: coloca +Mult antes de los xMult para maximizar el Peligro.
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setInspectedIdx(null)}
+                className="arcade-btn-slate px-4 py-2 text-xs font-bold rounded-xl cursor-pointer"
+              >
+                Cerrar
+              </button>
+
+              {onSellPerk && !locked && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const idxToSell = inspectedIdx;
+                    setInspectedIdx(null);
+                    onSellPerk(idxToSell);
+                  }}
+                  className="arcade-btn-gold inline-flex items-center gap-1.5 px-4 py-2 text-xs font-extrabold rounded-xl cursor-pointer"
+                >
+                  <Coins className="w-4 h-4" aria-hidden="true" />
+                  Vender (+{getPerkSellPrice(inspectedPerk)} MON)
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      ) : null;
 
     return (
       <>
@@ -400,103 +576,11 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
           })}
         </section>
 
-        {/* Modal de Inspección y Venta de Perk */}
-        {inspectedPerk && inspectedIdx !== null && (
-          <div
-            onClick={() => setInspectedIdx(null)}
-            role="dialog"
-            aria-modal="true"
-            aria-label={`Detalles de ${inspectedPerk.name}`}
-            className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4"
-          >
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="dugout-shelf border-2 border-[#ffd700]/75 rounded-2xl max-w-md w-full p-5 space-y-4 shadow-[0_14px_32px_rgba(0,0,0,0.75)]"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="w-16 h-16 rounded-2xl bg-slate-950 border-2 border-white/20 flex items-center justify-center p-2 shrink-0">
-                    <PerkIllustration perk={inspectedPerk} className="w-full h-full" />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`px-2 py-0.5 rounded border text-[10px] font-mono-tabular font-bold uppercase ${
-                          RARITY_BADGE_MAP[inspectedPerk.rarity ?? 'COMUN'].className
-                        }`}
-                      >
-                        {RARITY_BADGE_MAP[inspectedPerk.rarity ?? 'COMUN'].label}
-                      </span>
-                      <span className="text-[11px] font-mono-tabular text-slate-400">
-                        Hueco #{inspectedIdx + 1}
-                      </span>
-                    </div>
-                    <h3 className="font-display text-2xl font-bold text-white mt-1 leading-none">
-                      {inspectedPerk.name}
-                    </h3>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setInspectedIdx(null)}
-                  aria-label="Cerrar inspector"
-                  className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 cursor-pointer"
-                >
-                  <X className="w-5 h-5" aria-hidden="true" />
-                </button>
-              </div>
-
-              <p className="text-sm text-slate-200 leading-relaxed bg-black/35 border border-white/10 rounded-xl p-3.5">
-                {inspectedPerk.description}
-              </p>
-
-              <div className="flex items-center justify-between text-xs font-mono-tabular text-slate-300 bg-black/25 px-3.5 py-2.5 rounded-xl border border-white/10">
-                <span>
-                  Coste tienda:{' '}
-                  <strong className="text-white">
-                    {getPerkPurchasePrice(inspectedPerk)} MON
-                  </strong>
-                </span>
-                <span>
-                  Valor de venta:{' '}
-                  <strong className="text-[#ffd700]">
-                    +{getPerkSellPrice(inspectedPerk)} MON
-                  </strong>
-                </span>
-              </div>
-
-              <div className="text-[11px] text-emerald-200/80">
-                Los perks se ejecutan de izquierda a derecha: coloca +Mult antes de los xMult para maximizar el Peligro.
-              </div>
-
-              <div className="flex items-center justify-end gap-2.5 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setInspectedIdx(null)}
-                  className="arcade-btn-slate px-4 py-2 text-xs font-bold rounded-xl cursor-pointer"
-                >
-                  Cerrar
-                </button>
-
-                {onSellPerk && !locked && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const idxToSell = inspectedIdx;
-                      setInspectedIdx(null);
-                      onSellPerk(idxToSell);
-                    }}
-                    className="arcade-btn-gold inline-flex items-center gap-1.5 px-4 py-2 text-xs font-extrabold rounded-xl cursor-pointer"
-                  >
-                    <Coins className="w-4 h-4" aria-hidden="true" />
-                    Vender (+{getPerkSellPrice(inspectedPerk)} MON)
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-        )}
+        {/* Modal de Inspección y Venta de Perk (portaled fuera de .gpu-layer y overflow-y-auto) */}
+        {modalNode &&
+          (typeof document !== 'undefined'
+            ? createPortal(modalNode, document.body)
+            : modalNode)}
       </>
     );
   }

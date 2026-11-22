@@ -985,6 +985,7 @@ export default function App() {
               <CompactPerksBar
                 perks={runState.perks}
                 maxSlots={runState.maxPerkSlots}
+                locked={inPostSummary || showingArenaImpact}
                 isHomeGame={runState.opponent?.isHomeGame}
                 inyeccionUsed={Boolean(matchState.inyeccionUsedThisMatch)}
                 sueroUsed={Boolean(matchState.sueroUsedThisMatch)}
@@ -1119,24 +1120,22 @@ export default function App() {
 
         {/* CELEBRACIÓN POST-PARTIDO / ASCENSO / FIN DE PARTIDA */}
         {inPostSummary && (
-          <div className="py-1 pc:py-6">
-            <PostMatchPanel
-              run={runState}
-              soundEnabled={soundEnabled}
-              onProceedPostMatch={handleProceedPostMatch}
-              onEnterShopAfterPromotion={handleEnterShopAfterPromotion}
-              onRestartRun={handleNewCareer}
-              onOpenDailyVerification={
-                runState.isDailyChallenge && dailyVerificationResult
-                  ? () => setDailyVerificationOpen(true)
-                  : undefined
-              }
-              onOpenRankings={(tab) => {
-                setRankingsInitialTab(tab ?? (runState.isDailyChallenge ? 'DAILY' : 'MUNDIAL'));
-                setRankingsOpen(true);
-              }}
-            />
-          </div>
+          <PostMatchPanel
+            run={runState}
+            soundEnabled={soundEnabled}
+            onProceedPostMatch={handleProceedPostMatch}
+            onEnterShopAfterPromotion={handleEnterShopAfterPromotion}
+            onRestartRun={handleNewCareer}
+            onOpenDailyVerification={
+              runState.isDailyChallenge && dailyVerificationResult
+                ? () => setDailyVerificationOpen(true)
+                : undefined
+            }
+            onOpenRankings={(tab) => {
+              setRankingsInitialTab(tab ?? (runState.isDailyChallenge ? 'DAILY' : 'MUNDIAL'));
+              setRankingsOpen(true);
+            }}
+          />
         )}
 
         {/* LA TIENDA DEL MÍSTER */}

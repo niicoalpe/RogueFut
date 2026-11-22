@@ -51,7 +51,7 @@ export const DailyVerificationModal: React.FC<DailyVerificationModalProps> =
         role="dialog"
         aria-modal="true"
         aria-labelledby="daily-verify-title"
-        className="fixed inset-0 z-[70] bg-black/85 flex items-center justify-center p-2 sm:p-4"
+        className="fixed inset-0 z-[70] bg-black/85 flex items-center justify-center overlay-safe-padding overflow-hidden"
       >
         <div
           onClick={(e) => e.stopPropagation()}
@@ -61,7 +61,7 @@ export const DailyVerificationModal: React.FC<DailyVerificationModalProps> =
         >
           {/* Cabecera Verificación */}
           <header
-            className={`px-3 py-2.5 sm:px-5 sm:py-3.5 [@media(max-height:720px)]:py-2.5 border-b-2 flex items-center justify-between gap-2 sm:gap-3 shrink-0 ${
+            className={`px-3 py-2.5 sm:px-5 sm:py-3.5 [@media(max-height:700px)]:py-2 border-b-2 flex items-center justify-between gap-2 sm:gap-3 shrink-0 ${
               verification.valida
                 ? 'bg-gradient-to-r from-[#064e3b] via-[#065f46] to-[#064e3b] border-[#34d399]/60'
                 : 'bg-gradient-to-r from-[#7f1d1d] via-[#991b1b] to-[#7f1d1d] border-[#ef4444]/60'
@@ -106,21 +106,21 @@ export const DailyVerificationModal: React.FC<DailyVerificationModalProps> =
             </button>
           </header>
 
-          <div className="p-3 sm:p-5 [@media(max-height:720px)]:p-3 space-y-2.5 sm:space-y-3.5 [@media(max-height:720px)]:space-y-2.5 overflow-y-auto overflow-x-hidden">
+          <div className="p-3 sm:p-5 [@media(max-height:700px)]:p-2.5 space-y-2.5 sm:space-y-3.5 [@media(max-height:700px)]:space-y-2 overflow-y-auto overflow-x-hidden">
             {verification.valida ? (
-              <div className="rounded-xl bg-emerald-500/15 border border-[#34d399]/50 px-3 py-2 sm:px-4 sm:py-2.5 text-xs sm:text-sm font-semibold text-emerald-100">
+              <div className="rounded-xl bg-emerald-500/15 border border-[#34d399]/50 px-3 py-2 sm:px-4 sm:py-2.5 [@media(max-height:700px)]:py-1.5 text-xs sm:text-sm [@media(max-height:700px)]:text-[11px] font-semibold text-emerald-100">
                 Partida Verificada con Éxito ✅ (Hash criptográfico generado). Se han re-simulado{' '}
                 <strong className="text-white">{verification.decisionesValidadas}</strong>{' '}
                 decisiones del jugador sin discrepancias (v{verification.versionContenido}).
               </div>
             ) : (
-              <div className="rounded-xl bg-rose-500/20 border border-[#ef4444]/60 px-3.5 py-2.5 sm:px-4 sm:py-3 text-xs sm:text-sm font-semibold text-rose-100">
+              <div className="rounded-xl bg-rose-500/20 border border-[#ef4444]/60 px-3.5 py-2.5 sm:px-4 sm:py-3 [@media(max-height:700px)]:py-1.5 text-xs sm:text-sm [@media(max-height:700px)]:text-[11px] font-semibold text-rose-100">
                 Motivo: {verification.motivoInvalidez ?? 'Discrepancia en el replay.'}
               </div>
             )}
 
             {dailyMeta && (
-              <div className="rounded-xl bg-black/40 border border-white/15 px-3 sm:px-3.5 py-2 sm:py-2.5 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 text-xs">
+              <div className="rounded-xl bg-black/40 border border-white/15 px-3 sm:px-3.5 py-2 sm:py-2.5 [@media(max-height:700px)]:py-1.5 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 text-xs [@media(max-height:700px)]:text-[11px]">
                 <span className="font-bold text-[#ffd700]">
                   Modificador: {dailyMeta.modifierTitle}
                 </span>
@@ -129,39 +129,39 @@ export const DailyVerificationModal: React.FC<DailyVerificationModalProps> =
             )}
 
             {/* Puntuación Oficial para Clasificación */}
-            <div className="rounded-2xl border-2 border-[#ffd700]/65 bg-black/45 p-3 sm:p-4 space-y-2.5 sm:space-y-3">
+            <div className="rounded-2xl border-2 border-[#ffd700]/65 bg-black/45 p-3 sm:p-4 [@media(max-height:700px)]:p-2.5 space-y-2.5 sm:space-y-3 [@media(max-height:700px)]:space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-mono-tabular font-black uppercase tracking-wider text-[#ffd700]">
                   <Trophy className="w-4 h-4 shrink-0" aria-hidden="true" />
                   Puntuación Oficial de Clasificación
                 </span>
-                <span className="font-display text-2xl sm:text-3xl font-black text-[#ffd700] tabular-nums">
+                <span className="font-display text-2xl sm:text-3xl [@media(max-height:700px)]:text-xl font-black text-[#ffd700] tabular-nums">
                   {compositeScore} PTS
                 </span>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5">
-                <div className="p-2 sm:p-2.5 rounded-xl bg-slate-950/90 border border-white/10">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5 [@media(max-height:700px)]:gap-1.5">
+                <div className="p-2 sm:p-2.5 [@media(max-height:700px)]:p-1.5 rounded-xl bg-slate-950/90 border border-white/10">
                   <div className="text-[10px] text-slate-400">Partidos Ganados</div>
-                  <div className="font-display text-xl sm:text-2xl font-bold text-[#34d399] tabular-nums">
+                  <div className="font-display text-xl sm:text-2xl [@media(max-height:700px)]:text-lg font-bold text-[#34d399] tabular-nums">
                     {resumenVerificado.partidosGanados}
                   </div>
                 </div>
-                <div className="p-2 sm:p-2.5 rounded-xl bg-slate-950/90 border border-white/10">
+                <div className="p-2 sm:p-2.5 [@media(max-height:700px)]:p-1.5 rounded-xl bg-slate-950/90 border border-white/10">
                   <div className="text-[10px] text-slate-400">Divisiones</div>
-                  <div className="font-display text-xl sm:text-2xl font-bold text-[#ffd700] tabular-nums">
+                  <div className="font-display text-xl sm:text-2xl [@media(max-height:700px)]:text-lg font-bold text-[#ffd700] tabular-nums">
                     {resumenVerificado.divisionesSuperadas}
                   </div>
                 </div>
-                <div className="p-2 sm:p-2.5 rounded-xl bg-slate-950/90 border border-white/10">
+                <div className="p-2 sm:p-2.5 [@media(max-height:700px)]:p-1.5 rounded-xl bg-slate-950/90 border border-white/10">
                   <div className="text-[10px] text-slate-400">Peligro (Desempate)</div>
-                  <div className="font-display text-xl sm:text-2xl font-bold text-[#00f0ff] tabular-nums">
+                  <div className="font-display text-xl sm:text-2xl [@media(max-height:700px)]:text-lg font-bold text-[#00f0ff] tabular-nums">
                     {Math.round(resumenVerificado.peligroAcumulado)}
                   </div>
                 </div>
-                <div className="p-2 sm:p-2.5 rounded-xl bg-slate-950/90 border border-white/10">
+                <div className="p-2 sm:p-2.5 [@media(max-height:700px)]:p-1.5 rounded-xl bg-slate-950/90 border border-white/10">
                   <div className="text-[10px] text-slate-400">Goles Marcados</div>
-                  <div className="font-display text-xl sm:text-2xl font-bold text-white tabular-nums">
+                  <div className="font-display text-xl sm:text-2xl [@media(max-height:700px)]:text-lg font-bold text-white tabular-nums">
                     {resumenVerificado.golesTotales}
                   </div>
                 </div>
@@ -169,7 +169,7 @@ export const DailyVerificationModal: React.FC<DailyVerificationModalProps> =
             </div>
 
             {/* Hash Criptográfico SHA-256 */}
-            <div className="rounded-xl bg-slate-950 border border-white/20 p-2.5 sm:p-3 space-y-1.5">
+            <div className="rounded-xl bg-slate-950 border border-white/20 p-2.5 sm:p-3 [@media(max-height:700px)]:p-2 space-y-1">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[10px] sm:text-[11px] font-mono-tabular font-bold uppercase tracking-wider text-slate-400">
                   Certificado SHA-256 Anti-Trampas
@@ -197,18 +197,18 @@ export const DailyVerificationModal: React.FC<DailyVerificationModalProps> =
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 pt-1">
+            <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 pt-1 [@media(max-height:700px)]:pt-0.5">
               <button
                 type="button"
                 onClick={onClose}
-                className="arcade-btn-slate px-4 py-2.5 text-xs font-bold rounded-xl cursor-pointer"
+                className="arcade-btn-slate px-4 py-2.5 [@media(max-height:700px)]:py-2 text-xs font-bold rounded-xl cursor-pointer"
               >
                 Cerrar
               </button>
               <button
                 type="button"
                 onClick={onStartNormalMode}
-                className="arcade-btn-gold inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 text-xs sm:text-sm font-black rounded-xl cursor-pointer"
+                className="arcade-btn-gold inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 [@media(max-height:700px)]:py-2 text-xs sm:text-sm font-black rounded-xl cursor-pointer"
               >
                 <RotateCcw className="w-4 h-4" aria-hidden="true" />
                 Jugar Modo Normal
