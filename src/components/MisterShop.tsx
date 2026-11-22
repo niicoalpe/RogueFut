@@ -157,33 +157,33 @@ export const MisterShop: React.FC<MisterShopProps> = ({
   );
 
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div className="space-y-3 pc:space-y-6">
       {/* Cabecera de La Tienda del Míster */}
       <section
         aria-label="La Tienda del Míster"
         className="dugout-shelf border-2 border-[#ffd700]/45 rounded-2xl overflow-hidden"
       >
-        <div className="px-3.5 py-3 sm:px-6 sm:py-4 border-b border-white/15 bg-black/35 flex flex-wrap items-center justify-between gap-3 sm:gap-4">
-          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-gradient-to-b from-[#fde047] to-[#eab308] text-slate-950 flex items-center justify-center shadow-[0_4px_14px_rgba(250,204,21,0.4)] shrink-0">
-              <ShoppingBag className="w-5 h-5 sm:w-6 sm:h-6" aria-hidden="true" />
+        <div className="px-3 py-2.5 pc:px-6 pc:py-4 border-b border-white/15 bg-black/35 flex flex-wrap items-center justify-between gap-2.5 pc:gap-4">
+          <div className="flex items-center gap-2.5 pc:gap-3 min-w-0">
+            <div className="w-10 h-10 pc:w-11 pc:h-11 rounded-xl bg-gradient-to-b from-[#fde047] to-[#eab308] text-slate-950 flex items-center justify-center shadow-[0_4px_14px_rgba(250,204,21,0.4)] shrink-0">
+              <ShoppingBag className="w-5 h-5 pc:w-6 pc:h-6" aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <h2 className="font-display text-2xl sm:text-3xl font-bold text-white leading-none">
+              <h2 className="font-display text-2xl pc:text-3xl font-bold text-white leading-none">
                 La Tienda del Míster
               </h2>
-              <p className="text-[11px] sm:text-xs text-emerald-200/85 mt-1 font-mono-tabular">
+              <p className="text-[11px] pc:text-xs text-emerald-200/85 mt-1 font-mono-tabular">
                 Monedero: <strong className="text-[#ffd700]">{coins} MON</strong> · Interés próximo partido: +{interestPreview} MON (máx +5)
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+          <div className="flex flex-wrap items-center gap-1.5 pc:gap-2.5">
             {onChangeFormation && onMoveSquadCard && (
               <button
                 type="button"
                 onClick={() => setShowTacticsModal(true)}
-                className="arcade-btn-slate inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 text-xs font-bold rounded-xl transition-colors cursor-pointer"
+                className="arcade-btn-slate inline-flex items-center gap-1.5 pc:gap-2 px-2.5 pc:px-4 py-2 pc:py-2.5 text-xs font-bold rounded-xl transition-colors cursor-pointer"
               >
                 <Users className="w-4 h-4 text-[#34d399]" aria-hidden="true" />
                 Táctica y Once ({run.formation})
@@ -197,7 +197,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                 playShopCoinFx(soundEnabled);
                 onRerollShop();
               }}
-              className="arcade-btn-slate inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 text-xs font-bold rounded-xl disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer"
+              className="arcade-btn-slate inline-flex items-center gap-1.5 pc:gap-2 px-2.5 pc:px-4 py-2 pc:py-2.5 text-xs font-bold rounded-xl disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer"
             >
               <RefreshCw className="w-4 h-4 text-[#00f0ff]" aria-hidden="true" />
               Refrescar ({shop.rerollCost} MON)
@@ -209,7 +209,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                 setPickingFoilTarget(false);
                 setShowSkipModal(true);
               }}
-              className="arcade-btn-slate inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 text-xs font-bold rounded-xl transition-colors cursor-pointer"
+              className="arcade-btn-slate inline-flex items-center gap-1.5 pc:gap-2 px-2.5 pc:px-4 py-2 pc:py-2.5 text-xs font-bold rounded-xl transition-colors cursor-pointer"
             >
               <FastForward className="w-4 h-4 text-[#ffd700]" aria-hidden="true" />
               Saltar Tienda
@@ -218,7 +218,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
             <button
               type="button"
               onClick={onProceedToNextMatch}
-              className="arcade-btn-emerald inline-flex items-center gap-1.5 sm:gap-2 px-4 sm:px-5 py-2 sm:py-2.5 text-xs sm:text-sm font-bold rounded-xl transition-colors cursor-pointer"
+              className="arcade-btn-emerald inline-flex items-center gap-1.5 pc:gap-2 px-3.5 pc:px-5 py-2 pc:py-2.5 text-xs pc:text-sm font-bold rounded-xl transition-colors cursor-pointer"
             >
               Siguiente Partido
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -227,13 +227,13 @@ export const MisterShop: React.FC<MisterShopProps> = ({
         </div>
 
         {/* Inventario Principal: 2 Cromos, 1 Perk, 1 Sobre */}
-        <div className="p-3.5 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 border-b border-white/15">
+        <div className="p-3 pc:p-6 grid grid-cols-1 pc:grid-cols-12 gap-4 pc:gap-6 border-b border-white/15">
           {/* 2 Cromos Procedurales */}
-          <div className="lg:col-span-6 space-y-3">
+          <div className="pc:col-span-6 space-y-3">
             <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-200">
               Cromos en Mercado (Fichar y Sustituir)
             </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 pc:grid-cols-2 gap-4">
               {shop.cards.map((offer, idx) => (
                 <div key={offer.offerId} className="flex flex-col gap-2.5">
                   <div className="flex items-center justify-between text-xs font-mono-tabular px-1">
@@ -266,7 +266,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
           </div>
 
           {/* 1 Perk + 1 Sobre de Cromos */}
-          <div className="lg:col-span-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="pc:col-span-6 grid grid-cols-1 pc:grid-cols-2 gap-4">
             {/* 1 Perk */}
             <div className="flex flex-col justify-between p-4 rounded-2xl bg-black/35 border border-white/15">
               <div>
@@ -372,9 +372,9 @@ export const MisterShop: React.FC<MisterShopProps> = ({
         </div>
 
         {/* Fila Inferior: Revulsivos + Entrenamiento (+5 Calidad) */}
-        <div className="p-3.5 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 bg-black/20">
+        <div className="p-3 pc:p-6 grid grid-cols-1 pc:grid-cols-12 gap-4 pc:gap-6 bg-black/20">
           {/* Banquillo de Revulsivos */}
-          <div className="lg:col-span-5 space-y-3">
+          <div className="pc:col-span-5 space-y-3">
             <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-200 flex items-center gap-1.5">
               <Zap className="w-4 h-4 text-[#ffd700]" aria-hidden="true" />
               Reponer Revulsivos ({REVULSIVO_RESTOCK_COST} MON c/u)
@@ -383,7 +383,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
               {revulsivos.map((rev, idx) => (
                 <div
                   key={rev.id}
-                  className="p-2.5 sm:p-3 rounded-xl bg-black/35 border border-white/12 flex items-center justify-between gap-2.5 sm:gap-3"
+                  className="p-2.5 pc:p-3 rounded-xl bg-black/35 border border-white/12 flex items-center justify-between gap-2.5 pc:gap-3"
                 >
                   <div className="min-w-0">
                     <div className="font-display text-lg font-bold text-white leading-none">
@@ -408,12 +408,12 @@ export const MisterShop: React.FC<MisterShopProps> = ({
           </div>
 
           {/* Entrenamiento de Cromos (+5 Calidad) */}
-          <div className="lg:col-span-7 space-y-3">
+          <div className="pc:col-span-7 space-y-3">
             <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-200 flex items-center gap-1.5">
               <TrendingUp className="w-4 h-4 text-[#34d399]" aria-hidden="true" />
               Entrenamiento (+5 Calidad · 5 MON base / 8 MON si CAL &ge; 35)
             </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[260px] overflow-y-auto pr-1">
+            <div className="grid grid-cols-1 pc:grid-cols-2 gap-2 max-h-[260px] overflow-y-auto pr-1">
               {squad.map((card, idx) => {
                 const cost = getCardLevelUpCost(card);
                 const maxed = card.attributes.calidad >= 99;

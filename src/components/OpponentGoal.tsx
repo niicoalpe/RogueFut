@@ -151,7 +151,7 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
       }}
       className={`relative rounded-2xl border-2 overflow-hidden shadow-[0_8px_20px_rgba(0,0,0,0.45)] ${
         compact
-          ? 'px-2 md:px-5 py-1 md:py-3.5'
+          ? 'px-2 pc:px-5 py-1 pc:py-3.5'
           : 'px-3 sm:px-5 pt-3 sm:pt-4 pb-3.5 sm:pb-5'
       }`}
     >
@@ -179,14 +179,14 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
       {/* 1. CABECERA DE JEFE / RIVAL + ESCUDO PROCEDURAL */}
       <div
         className={`relative z-10 flex items-center justify-between ${
-          compact ? 'gap-1.5 md:gap-3 mb-1 md:mb-3' : 'flex-wrap gap-2 sm:gap-3 mb-2 sm:mb-3'
+          compact ? 'gap-1.5 pc:gap-3 mb-1 pc:mb-3' : 'flex-wrap gap-2 sm:gap-3 mb-2 sm:mb-3'
         }`}
       >
-        <div className={`flex items-center min-w-0 ${compact ? 'gap-1.5 md:gap-3' : 'gap-2.5 sm:gap-3'}`}>
+        <div className={`flex items-center min-w-0 ${compact ? 'gap-1.5 pc:gap-3' : 'gap-2.5 sm:gap-3'}`}>
           <div
             className={`${
               compact
-                ? 'w-7 h-7 md:w-12 md:h-12 rounded-lg md:rounded-xl'
+                ? 'w-7 h-7 pc:w-12 pc:h-12 rounded-lg pc:rounded-xl'
                 : 'w-10 h-10 sm:w-12 sm:h-12 rounded-xl'
             } flex items-center justify-center shrink-0 border-2 bg-slate-950/90`}
             style={{
@@ -204,14 +204,14 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
           <div className="min-w-0">
             <h2
               className={`font-display font-extrabold leading-none tracking-wide truncate ${
-                compact ? 'text-sm md:text-3xl' : 'text-xl sm:text-3xl'
+                compact ? 'text-sm pc:text-3xl' : 'text-xl sm:text-3xl'
               } ${isBoss ? 'text-[#fde047]' : 'text-white'}`}
             >
               {bossRoleHeading}
             </h2>
             <p
               className={`text-emerald-100/85 flex flex-wrap items-center gap-1 ${
-                compact ? 'text-[9px] md:text-xs mt-0.5 md:mt-1' : 'text-xs mt-1 gap-1.5'
+                compact ? 'text-[9px] pc:text-xs mt-0.5 pc:mt-1' : 'text-xs mt-1 gap-1.5'
               }`}
             >
               <span>
@@ -240,7 +240,7 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
           {shotPeligro > 0 && (
             <span
               className={`inline-flex items-center gap-1 rounded-lg border whitespace-nowrap ${
-                compact ? 'px-1.5 py-0.5 text-[9px] md:text-xs md:px-2.5 md:py-1' : 'gap-1.5 px-2.5 py-1'
+                compact ? 'px-1.5 py-0.5 text-[9px] pc:text-xs pc:px-2.5 pc:py-1' : 'gap-1.5 px-2.5 py-1'
               } ${
                 shotPeligro >= defenseValue
                   ? 'bg-emerald-950/90 border-[#34d399] text-[#34d399]'
@@ -249,7 +249,7 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
                   : 'bg-slate-950/85 border-[#00f0ff]/60 text-[#00f0ff]'
               }`}
             >
-              <Crosshair className={compact ? 'w-2.5 h-2.5 md:w-3.5 md:h-3.5' : 'w-3.5 h-3.5'} aria-hidden="true" />
+              <Crosshair className={compact ? 'w-2.5 h-2.5 pc:w-3.5 pc:h-3.5' : 'w-3.5 h-3.5'} aria-hidden="true" />
               {shotPeligro >= defenseValue
                 ? `ROTURA +${surplus}`
                 : rawRatio >= 90
@@ -262,20 +262,20 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
 
       {/* BANNER AMENAZANTE DE PELIGRO DEL JEFE CON FRANJAS DE PELIGRO */}
       {opponent.bossModifier !== 'NONE' && (
-        <div className={`relative z-10 hazard-stripes-bg p-[2px] sm:p-[3px] rounded-xl ${compact ? 'mb-1 md:mb-3.5' : 'mb-3.5'}`}>
+        <div className={`relative z-10 hazard-stripes-bg p-[2px] pc:p-[3px] rounded-xl ${compact ? 'mb-1 pc:mb-3.5' : 'mb-3.5'}`}>
           <div
-            className={`flex items-center justify-center sm:justify-between gap-2 rounded-[9px] bg-[#140d07] text-amber-200 ${
-              compact ? 'px-2 py-0.5 md:px-3.5 md:py-2' : 'px-2.5 sm:px-3.5 py-1.5 sm:py-2 gap-2.5'
+            className={`flex items-center justify-center pc:justify-between gap-2 rounded-[9px] bg-[#140d07] text-amber-200 ${
+              compact ? 'px-2 py-0.5 pc:px-3.5 pc:py-2' : 'px-2.5 sm:px-3.5 py-1.5 sm:py-2 gap-2.5'
             }`}
           >
-            <div className="flex items-center gap-1.5 md:gap-2.5 min-w-0">
+            <div className="flex items-center gap-1.5 pc:gap-2.5 min-w-0">
               <AlertTriangle
-                className={`${compact ? 'w-3.5 h-3.5 md:w-5 md:h-5' : 'w-5 h-5'} text-[#fbbf24] shrink-0`}
+                className={`${compact ? 'w-3.5 h-3.5 pc:w-5 pc:h-5' : 'w-5 h-5'} text-[#fbbf24] shrink-0`}
                 aria-hidden="true"
               />
               <span
                 className={`font-display font-bold tracking-wide text-[#fde047] leading-tight ${
-                  compact ? 'text-[11px] md:text-lg truncate md:whitespace-normal' : 'text-base sm:text-lg'
+                  compact ? 'text-[11px] pc:text-lg truncate pc:whitespace-normal' : 'text-base sm:text-lg'
                 }`}
               >
                 {opponent.bossModifier === 'BARRO_FISICO_60'
@@ -287,7 +287,7 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
                   : '⚠️ PRESIÓN GALÁCTICA: Defensa +25% en la última ocasión'}
               </span>
             </div>
-            <span className="hidden md:inline font-mono-tabular text-[11px] font-bold text-amber-300/90 whitespace-nowrap">
+            <span className="hidden pc:inline font-mono-tabular text-[11px] font-bold text-amber-300/90 whitespace-nowrap">
               {opponent.bossModifier === 'GALACTICOS_LAST_CHANCE_25' &&
               (currentChanceNumber >= 4 || isExtraTime)
                 ? '¡+25% DEF ACTIVO!'
@@ -302,7 +302,7 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
       )}
 
       {/* 2. PORTERÍA TEMÁTICA EN PERSPECTIVA + AURA ELEMENTAL + PORTERO PERSONALIZADO */}
-      <div className={`relative z-10 max-w-2xl mx-auto ${compact ? 'hidden md:block' : ''}`}>
+      <div className={`relative z-10 max-w-2xl mx-auto ${compact ? 'hidden pc:block' : ''}`}>
         <div
           className={`gpu-layer relative mx-auto w-full h-[146px] sm:h-[202px] rounded-2xl overflow-hidden border bg-gradient-to-b from-[#04110b] via-[#082c1a] to-[#0b3f24] ${
             isPalo ? 'animate-camera-shudder' : ''
@@ -1023,7 +1023,7 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
       {/* 3. MEDIDOR DE DEFENSA TEMÁTICO CON ESCUDO ILUMINADO JUNTO A LA BARRA */}
       <div
         className={`gpu-layer relative z-10 max-w-2xl mx-auto rounded-xl bg-gradient-to-b from-slate-900 via-[#151822] to-slate-950 border-2 shadow-[0_6px_14px_rgba(0,0,0,0.45)] ${
-          compact ? 'mt-0 md:mt-3 p-1 md:p-3' : 'mt-3 p-2.5 sm:p-3'
+          compact ? 'mt-0 pc:mt-3 p-1 pc:p-3' : 'mt-3 p-2.5 sm:p-3'
         } ${
           shotStage === 'impact' ? 'animate-gauge-shake' : ''
         }`}
@@ -1118,11 +1118,11 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
             </div>
           )}
 
-          <div className={`flex items-center ${compact ? 'gap-1.5 md:gap-3' : 'gap-2.5 sm:gap-3'}`}>
+          <div className={`flex items-center ${compact ? 'gap-1.5 pc:gap-3' : 'gap-2.5 sm:gap-3'}`}>
             {/* Escudo iluminado del Club Rival junto a la Barra de Defensa */}
             <div
               className={`${
-                compact ? 'w-7 h-8 md:w-11 md:h-12 rounded-lg md:rounded-xl' : 'w-10 h-11 sm:w-11 sm:h-12 rounded-xl'
+                compact ? 'w-7 h-8 pc:w-11 pc:h-12 rounded-lg pc:rounded-xl' : 'w-10 h-11 sm:w-11 sm:h-12 rounded-xl'
               } bg-slate-950 border flex items-center justify-center shrink-0`}
               style={{
                 borderColor: `${theme.primaryColor}bb`,
@@ -1139,13 +1139,13 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
             <div className="flex-1 min-w-0">
               {/* Lectura numérica superior de la Barra de Defensa */}
               <div
-                className={`flex items-center justify-between gap-1 sm:gap-2 font-mono-tabular px-0.5 ${
-                  compact ? 'flex-nowrap text-[9px] md:text-xs mb-0.5 md:mb-1.5' : 'flex-wrap text-[11px] sm:text-xs mb-1.5'
+                className={`flex items-center justify-between gap-1 pc:gap-2 font-mono-tabular px-0.5 ${
+                  compact ? 'flex-nowrap text-[9px] pc:text-xs mb-0.5 pc:mb-1.5' : 'flex-wrap text-[11px] sm:text-xs mb-1.5'
                 }`}
               >
                 <div className="flex items-center gap-1 min-w-0">
                   <Flame
-                    className="w-3 h-3 sm:w-4 sm:h-4 shrink-0"
+                    className="w-3 h-3 pc:w-4 pc:h-4 shrink-0"
                     style={{ color: isGol ? '#34d399' : theme.primaryColor }}
                     aria-hidden="true"
                   />
@@ -1156,20 +1156,20 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
                   </span>
                 </div>
 
-                <div className="flex items-center gap-1 sm:gap-2 shrink-0 whitespace-nowrap">
+                <div className="flex items-center gap-1 pc:gap-2 shrink-0 whitespace-nowrap">
                   <span className="text-[#00f0ff] font-bold">
-                    <span className={compact ? 'hidden sm:inline' : ''}>Previsto: </span>
+                    <span className={compact ? 'hidden pc:inline' : ''}>Previsto: </span>
                     {Math.round(shotPeligro)}
                   </span>
                   <span className="text-slate-500">/</span>
-                  <span className={`text-[#ffd700] font-extrabold ${compact ? 'text-[10px] md:text-sm' : 'text-xs sm:text-sm'}`}>
+                  <span className={`text-[#ffd700] font-extrabold ${compact ? 'text-[10px] pc:text-sm' : 'text-xs sm:text-sm'}`}>
                     {Math.round(defenseValue)} DEF
                   </span>
                 </div>
               </div>
 
               {/* Trinchera del medidor blindado continuo y limpio (scaleX GPU-only) */}
-              <div className={`relative rounded-lg bg-[#090b10] border-2 border-slate-600/80 overflow-hidden ${compact ? 'h-4 md:h-7' : 'h-6 sm:h-7'}`}>
+              <div className={`relative rounded-lg bg-[#090b10] border-2 border-slate-600/80 overflow-hidden ${compact ? 'h-4 pc:h-7' : 'h-6 sm:h-7'}`}>
                 {/* Núcleo de energía temático continuo en color primario del club rival */}
                 <div
                   className="gpu-layer absolute inset-0 origin-right transition-[transform,opacity] duration-200 ease-out"
@@ -1204,7 +1204,7 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
 
                 {/* Texto de estado continuo sin marcas verticales superpuestas */}
                 <div
-                  className="relative z-10 h-full px-2.5 sm:px-3 flex items-center justify-between gap-2 text-[10px] sm:text-[11px] font-mono-tabular font-black uppercase tracking-wider"
+                  className="relative z-10 h-full px-2 pc:px-3 flex items-center justify-between gap-2 text-[9px] pc:text-[11px] font-mono-tabular font-black uppercase tracking-wider"
                   style={{ textShadow: '0 1px 2px rgba(0,0,0,0.95)' }}
                 >
                   <span className="text-white truncate">

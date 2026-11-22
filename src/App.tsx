@@ -15,6 +15,7 @@ import {
   buyBoosterPackInRun,
   buyShopCardAndReplace,
   buyShopPerk,
+  clearDiscoveredPerks,
   CONTENT_VERSION,
   createDailyRun,
   createInitialRun,
@@ -27,6 +28,8 @@ import {
   getMatchesInDivision,
   levelUpCardInShop,
   loadDailyLockoutRecord,
+  loadDiscoveredPerkIds,
+  markPerksDiscovered,
   pickCardFromBoosterPack,
   proceedAfterPostMatch,
   rerollShopInRun,
@@ -56,6 +59,7 @@ import {
   ChanceRecord,
   DailyAttemptRecord,
   FormationId,
+  Perk,
   RunState,
   SkipRewardType,
   VerificationResult,
@@ -262,6 +266,9 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [hasSavedRun, setHasSavedRun] = useState<boolean>(() => Boolean(loadSavedRun()));
   const [hallOfFame, setHallOfFame] = useState<HallOfFameEntry[]>(() => loadHallOfFame());
+  const [discoveredPerkIds, setDiscoveredPerkIds] = useState<string[]>(() =>
+    loadDiscoveredPerkIds()
+  );
 
   const dailyDateKey = useMemo(() => getDailyDateKeyUtc(), []);
   const dailyMeta = useMemo(
@@ -317,6 +324,16 @@ export default function App() {
     setRunState(next);
   }, []);
 
+  const registerDiscoveredPerks = useCallback((perks: readonly Perk[]) => {
+    if (perks.length === 0) return;
+    const { discoveredIds, newlyDiscovered } = markPerksDiscovered(
+      perks.map((p) => p.id)
+    );
+    if (newlyDiscovered.length > 0) {
+      setDiscoveredPerkIds(discoveredIds);
+    }
+  }, []);
+
   // Auto-guardado y Hall of Fame
   const persistRunState = useCallback((run: RunState) => {
     if (run.phase === 'GAME_OVER') {
@@ -344,7 +361,8 @@ export default function App() {
   useEffect(() => {
     if (appView !== 'game') return;
     persistRunState(runState);
-  }, [runState, appView, persistRunState]);
+    registerDiscoveredPerks(runState.perks);
+  }, [runState, appView, persistRunState, registerDiscoveredPerks]);
 
   useEffect(() => {
     if (showingArenaImpact) return;
@@ -435,6 +453,7 @@ export default function App() {
 
   const handleResetAllData = useCallback(() => {
     clearSavedRun();
+    clearDiscoveredPerks();
     try {
       localStorage.removeItem(HALL_OF_FAME_KEY);
       localStorage.removeItem(`roguefut_daily_lockout_v1_${dailyMeta.dateKey}`);
@@ -444,6 +463,7 @@ export default function App() {
     setHasSavedRun(false);
     setHallOfFame([]);
     setDailyLockoutRecord(null);
+    setDiscoveredPerkIds([]);
   }, [dailyMeta.dateKey]);
 
   const verifyAndSubmitRun = useCallback((finalRun: RunState): VerificationResult => {
@@ -555,17 +575,21 @@ export default function App() {
   const handleActivateInyeccion = useCallback(
     (targetCardIds?: string[]) => {
       recordDecision({ tipo: 'ACTIVAR_INYECCION', targetCardIds });
-      commitRun(runActivateInyeccion(runStateRef.current, targetCardIds));
+      const next = runActivateInyeccion(runStateRef.current, targetCardIds);
+      registerDiscoveredPerks(next.perks);
+      commitRun(next);
     },
-    [commitRun, recordDecision]
+    [commitRun, recordDecision, registerDiscoveredPerks]
   );
 
   const handleActivateSuero = useCallback(
     (targetCardId?: string) => {
       recordDecision({ tipo: 'ACTIVAR_SUERO', targetCardId });
-      commitRun(runActivateSuero(runStateRef.current, targetCardId));
+      const next = runActivateSuero(runStateRef.current, targetCardId);
+      registerDiscoveredPerks(next.perks);
+      commitRun(next);
     },
-    [commitRun, recordDecision]
+    [commitRun, recordDecision, registerDiscoveredPerks]
   );
 
   const handleSellPerk = useCallback(
@@ -620,10 +644,11 @@ export default function App() {
     });
 
     const next = runResolveDuel(cur, matchRngRef.current);
+    registerDiscoveredPerks(cur.perks);
     setShowingArenaImpact(true);
     commitRun(next);
     return next.matchState.history[next.matchState.history.length - 1] ?? null;
-  }, [commitRun, recordDecision]);
+  }, [commitRun, recordDecision, registerDiscoveredPerks]);
 
   const handleAdvanceAfterShot = useCallback(() => {
     setShowingArenaImpact(false);
@@ -685,7 +710,9 @@ export default function App() {
 
   const handleBuyShopPerk = (replaceSlotIndex: number | null) => {
     recordDecision({ tipo: 'COMPRAR_PERK_TIENDA', replaceSlotIndex });
-    commitRun(buyShopPerk(runStateRef.current, replaceSlotIndex));
+    const next = buyShopPerk(runStateRef.current, replaceSlotIndex);
+    registerDiscoveredPerks(next.perks);
+    commitRun(next);
   };
 
   const handleBuyBoosterPack = () => {
@@ -817,6 +844,7 @@ export default function App() {
         <AlbumModal
           isOpen={albumOpen}
           equippedPerks={runState.perks}
+          discoveredPerkIds={discoveredPerkIds}
           activeFormation={runState.formation}
           onClose={() => setAlbumOpen(false)}
         />
@@ -861,7 +889,7 @@ export default function App() {
     runState.phase === 'GAME_OVER';
 
   return (
-    <div className="h-[100dvh] max-h-[100dvh] overflow-hidden md:h-auto md:max-h-none md:min-h-screen md:overflow-visible stadium-felt-bg text-slate-100 flex flex-col relative overflow-x-hidden">
+    <div className="h-[100dvh] max-h-[100dvh] overflow-hidden pc:h-auto pc:max-h-none pc:min-h-screen pc:overflow-visible stadium-felt-bg text-slate-100 flex flex-col relative overflow-x-hidden">
       {/* Viñeta de peligro carmesí al perder una vida */}
       {dangerVignette && (
         <div
@@ -875,16 +903,16 @@ export default function App() {
 
       {/* BARRA SUPERIOR DE JUEGO LIMPIA Y ENFOCADA */}
       <header className="relative z-10 border-b-2 border-white/15 bg-black/85 shrink-0">
-        <div className="max-w-[1280px] mx-auto px-1.5 sm:px-4 py-1 sm:py-2 flex items-center justify-between gap-1 sm:gap-4 flex-nowrap">
+        <div className="max-w-[1280px] mx-auto px-1.5 md:px-4 py-1 md:py-1.5 pc:py-2 flex items-center justify-between gap-1 md:gap-2 pc:gap-4 flex-nowrap">
           {/* Zona 1: Logo Arcade o Vidas */}
-          <div className="flex items-center gap-1 sm:gap-2.5 shrink-0">
-            <div className="hidden sm:block">
+          <div className="flex items-center gap-1 md:gap-2.5 shrink-0">
+            <div className="hidden md:block">
               <ArcadeLogo />
             </div>
 
             {/* 3 Corazones Rojos */}
             <div
-              className="flex items-center gap-0.5 sm:gap-1"
+              className="flex items-center gap-0.5 md:gap-1"
               aria-label={`${runState.lives} de ${runState.maxLives} vidas`}
             >
               {Array.from({ length: runState.maxLives }).map((_, idx) => {
@@ -893,13 +921,13 @@ export default function App() {
                 return (
                   <div
                     key={`heart-${idx}`}
-                    className="relative w-3.5 h-3.5 sm:w-5 sm:h-5 flex items-center justify-center shrink-0"
+                    className="relative w-3.5 h-3.5 md:w-4 md:h-4 pc:w-5 pc:h-5 flex items-center justify-center shrink-0"
                   >
                     {isCracking ? (
-                      <Heart className="w-3.5 h-3.5 sm:w-5 sm:h-5 text-rose-500 animate-heart-crack fill-rose-500" />
+                      <Heart className="w-3.5 h-3.5 md:w-4 md:h-4 pc:w-5 pc:h-5 text-rose-500 animate-heart-crack fill-rose-500" />
                     ) : (
                       <Heart
-                        className={`w-3.5 h-3.5 sm:w-5 sm:h-5 transition-colors ${
+                        className={`w-3.5 h-3.5 md:w-4 md:h-4 pc:w-5 pc:h-5 transition-colors ${
                           alive ? 'fill-[#ef4444] text-rose-300' : 'text-slate-600/80'
                         }`}
                         aria-hidden="true"
@@ -911,26 +939,31 @@ export default function App() {
             </div>
           </div>
 
-          {/* Zona 2: División + Marcador (en partido) + Monedas + Perks */}
-          <div className="flex items-center gap-1 sm:gap-3 min-w-0">
+          {/* Zona 2: División + Marcador (en partido) + Monedas + Perks (solo < 768px) */}
+          <div className="flex items-center gap-1 md:gap-2.5 pc:gap-3 min-w-0">
             {/* División */}
-            <div className="inline-flex items-center gap-0.5 sm:gap-1 text-[10px] sm:text-xs font-bold text-white whitespace-nowrap shrink-0">
+            <div className="inline-flex items-center gap-0.5 md:gap-1.5 text-[10px] md:text-xs font-bold text-white whitespace-nowrap min-w-0">
               <Trophy
-                className={`w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 ${
+                className={`w-3 h-3 md:w-3.5 md:h-3.5 shrink-0 ${
                   runState.hasContinentalTrophy ? 'text-[#00f0ff]' : 'text-[#ffd700]'
                 }`}
                 aria-hidden="true"
               />
-              <span>
+              <span className="md:hidden">
                 {runState.isInfiniteMode
                   ? `ÉT${runState.infiniteSeason}·P${runState.matchNumber}`
                   : `D${runState.division}·P${runState.matchNumber}`}
+              </span>
+              <span className="hidden md:inline truncate">
+                {runState.isInfiniteMode
+                  ? `Élite Infinita T${runState.infiniteSeason} · PARTIDO ${runState.matchNumber}/${getMatchesInDivision(runState.division)}`
+                  : `${divisionInfo.tierLabel}: ${divisionInfo.name} · PARTIDO ${runState.matchNumber}/${getMatchesInDivision(runState.division)}`}
               </span>
             </div>
 
             {/* Marcador compacto en partido */}
             {inGameArena && (
-              <div className="inline-flex items-center gap-0.5 sm:gap-1 px-1 sm:px-1.5 py-0.5 rounded-md sm:rounded-lg bg-black/60 border border-white/20 font-display text-xs sm:text-base font-black tabular-nums whitespace-nowrap shrink-0">
+              <div className="inline-flex items-center gap-0.5 md:gap-1 px-1 md:px-1.5 py-0.5 rounded-md md:rounded-lg bg-black/60 border border-white/20 font-display text-xs md:text-sm pc:text-base font-black tabular-nums whitespace-nowrap shrink-0">
                 <span className="text-[#34d399]">{matchState.golesUsuario}</span>
                 <span className="text-slate-500">-</span>
                 <span className="text-[#ff6b6b]">{matchState.golesRival}</span>
@@ -939,27 +972,29 @@ export default function App() {
 
             {/* Monedero */}
             <div
-              className={`gpu-layer inline-flex items-center gap-0.5 sm:gap-1 px-1.5 sm:px-2 py-0.5 rounded-md sm:rounded-lg bg-gradient-to-b from-[#facc15] to-[#eab308] text-slate-950 font-mono-tabular text-[10px] sm:text-xs font-black whitespace-nowrap shrink-0 ${
+              className={`gpu-layer inline-flex items-center gap-0.5 md:gap-1 px-1.5 md:px-2 py-0.5 rounded-md md:rounded-lg bg-gradient-to-b from-[#facc15] to-[#eab308] text-slate-950 font-mono-tabular text-[10px] md:text-xs font-black whitespace-nowrap shrink-0 ${
                 coinHudPop ? 'animate-coin-pop' : ''
               }`}
             >
-              <Coins className="w-3 h-3 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
+              <Coins className="w-3 h-3 md:w-3.5 md:h-3.5" aria-hidden="true" />
               <span>{runState.coins}</span>
             </div>
 
-            {/* Perks como iconos compactos expandibles */}
-            <CompactPerksBar
-              perks={runState.perks}
-              maxSlots={runState.maxPerkSlots}
-              isHomeGame={runState.opponent?.isHomeGame}
-              inyeccionUsed={Boolean(matchState.inyeccionUsedThisMatch)}
-              sueroUsed={Boolean(matchState.sueroUsedThisMatch)}
-              exhaustedCount={matchState.exhaustedCardIds?.length ?? 0}
-              onTriggerInyeccion={handleActivateInyeccion}
-              onTriggerSuero={handleActivateSuero}
-              onReorderPerks={handleShopMovePerk}
-              onSellPerk={handleSellPerk}
-            />
+            {/* Perks como iconos compactos expandibles (solo móvil < 768px; en tablet/PC se ven en su estante en el campo) */}
+            <div className="md:hidden shrink-0">
+              <CompactPerksBar
+                perks={runState.perks}
+                maxSlots={runState.maxPerkSlots}
+                isHomeGame={runState.opponent?.isHomeGame}
+                inyeccionUsed={Boolean(matchState.inyeccionUsedThisMatch)}
+                sueroUsed={Boolean(matchState.sueroUsedThisMatch)}
+                exhaustedCount={matchState.exhaustedCardIds?.length ?? 0}
+                onTriggerInyeccion={handleActivateInyeccion}
+                onTriggerSuero={handleActivateSuero}
+                onReorderPerks={handleShopMovePerk}
+                onSellPerk={handleSellPerk}
+              />
+            </div>
           </div>
 
           {/* Zona 3: Botón Menú Principal y Sonido */}
@@ -968,7 +1003,7 @@ export default function App() {
               type="button"
               onClick={() => setSoundEnabled((s) => !s)}
               aria-label={soundEnabled ? 'Silenciar audio' : 'Activar audio'}
-              className="p-1 sm:px-2 sm:py-1 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white cursor-pointer"
+              className="p-1 md:px-2 md:py-1 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white cursor-pointer"
             >
               {soundEnabled ? (
                 <Volume2 className="w-3.5 h-3.5 text-[#00f0ff]" aria-hidden="true" />
@@ -981,57 +1016,58 @@ export default function App() {
               type="button"
               onClick={() => setAppView('menu')}
               aria-label="Volver al Menú Principal"
-              className="p-1 sm:px-2.5 sm:py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[#ffd700] font-bold text-xs cursor-pointer flex items-center gap-1"
+              className="p-1 md:px-2.5 md:py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[#ffd700] font-bold text-xs cursor-pointer flex items-center gap-1"
             >
               <Home className="w-3.5 h-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">Menú</span>
+              <span className="hidden md:inline">Menú</span>
             </button>
           </div>
         </div>
       </header>
 
-      {/* CONTENEDOR DEL ESTADIO */}
-      <main className="relative z-10 flex-1 min-h-0 overflow-y-auto md:overflow-visible no-scrollbar max-w-[1200px] w-full mx-auto px-2 sm:px-4 py-1 sm:py-3 space-y-1 sm:space-y-3">
-        {/* BANNER ACTIVO DE RETO DIARIO */}
-        {runState.isDailyChallenge && runState.dailyChallenge && (
-          <section
-            aria-label="Banner de Reto Diario Activo"
-            className="rounded-xl border border-[#00f0ff]/65 bg-gradient-to-r from-[#1e1b4b]/95 via-[#0f172a]/95 to-[#1e1b4b]/95 px-2 sm:px-4 py-0.5 sm:py-1.5 flex items-center justify-between gap-1.5 text-xs"
-          >
-            <div className="flex items-center gap-1.5 min-w-0">
-              <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-[#00f0ff] text-slate-950 font-mono-tabular font-black text-[9px] shrink-0">
-                DIARIO · {runState.dailyChallenge.dateKey}
-              </span>
-              <span className="inline-flex items-center gap-1 font-bold text-[#ffd700] text-[10px] sm:text-[11px] truncate">
-                <Flame className="w-3 h-3 text-[#fb923c] shrink-0" aria-hidden="true" />
-                <span className="truncate">{runState.dailyChallenge.modifierTitle}</span>
-              </span>
-            </div>
+      {/* CONTENEDOR DEL ESTADIO (Consola Arcade Vertical Centrada en Tablet 768-1024px) */}
+      <div className="relative z-10 flex-1 min-h-0 w-full flex flex-col items-center md:justify-center md:px-6 md:py-4 pc:block pc:p-0">
+        <main className="w-full h-full flex-1 min-h-0 overflow-y-auto no-scrollbar px-2 py-1 flex flex-col gap-1 md:max-w-[440px] md:max-h-[840px] md:rounded-3xl md:border-2 md:border-[#ffd700]/45 md:bg-[#072916]/88 md:shadow-[0_0_0_4px_rgba(0,0,0,0.55),0_24px_60px_rgba(0,0,0,0.8)] md:px-2.5 md:py-2 pc:h-auto pc:flex-none pc:overflow-visible pc:max-w-[1200px] pc:max-h-none pc:rounded-none pc:border-0 pc:bg-transparent pc:shadow-none pc:mx-auto pc:px-4 pc:py-3 pc:block pc:space-y-3">
+          {/* BANNER ACTIVO DE RETO DIARIO */}
+          {runState.isDailyChallenge && runState.dailyChallenge && (
+            <section
+              aria-label="Banner de Reto Diario Activo"
+              className="shrink-0 rounded-xl border border-[#00f0ff]/65 bg-gradient-to-r from-[#1e1b4b]/95 via-[#0f172a]/95 to-[#1e1b4b]/95 px-2 pc:px-4 py-0.5 pc:py-1.5 flex items-center justify-between gap-1.5 text-xs"
+            >
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-[#00f0ff] text-slate-950 font-mono-tabular font-black text-[9px] shrink-0">
+                  DIARIO · {runState.dailyChallenge.dateKey}
+                </span>
+                <span className="inline-flex items-center gap-1 font-bold text-[#ffd700] text-[10px] pc:text-[11px] truncate">
+                  <Flame className="w-3 h-3 text-[#fb923c] shrink-0" aria-hidden="true" />
+                  <span className="truncate">{runState.dailyChallenge.modifierTitle}</span>
+                </span>
+              </div>
 
-            <div className="flex items-center gap-1.5 sm:gap-2 font-mono-tabular text-[10px] sm:text-[11px] font-bold shrink-0 whitespace-nowrap">
-              <span className="text-rose-300">1❤️</span>
-              <span className="text-[#00f0ff]">
-                Peligro: {Math.round(runState.totalPeligro ?? 0)}
-              </span>
-            </div>
-          </section>
-        )}
+              <div className="flex items-center gap-1.5 pc:gap-2 font-mono-tabular text-[10px] pc:text-[11px] font-bold shrink-0 whitespace-nowrap">
+                <span className="text-rose-300">1❤️</span>
+                <span className="text-[#00f0ff]">
+                  Peligro: {Math.round(runState.totalPeligro ?? 0)}
+                </span>
+              </div>
+            </section>
+          )}
 
-        {/* MARCADOR DEL ESTADIO (visible en escritorio para mayor detalle) */}
+        {/* MARCADOR DEL ESTADIO (solo PC >= 1025px) */}
         {inGameArena && (
           <section
             aria-label="Marcador del Partido"
-            className="hidden md:flex dugout-shelf border-2 border-white/20 rounded-2xl px-3.5 sm:px-5 py-2 sm:py-2.5 items-center justify-between gap-2 sm:gap-4"
+            className="hidden pc:flex dugout-shelf border-2 border-white/20 rounded-2xl px-5 py-2.5 items-center justify-between gap-4"
           >
             <div className="flex items-center gap-3">
-              <div className="font-display text-2xl sm:text-3xl font-extrabold tracking-wide text-white tabular-nums flex items-center gap-2">
+              <div className="font-display text-3xl font-extrabold tracking-wide text-white tabular-nums flex items-center gap-2">
                 <span className="text-[#34d399]">TÚ {matchState.golesUsuario}</span>
                 <span className="text-slate-400 text-xl">-</span>
                 <span className="text-[#ff6b6b]">{matchState.golesRival} RIVAL</span>
               </div>
             </div>
 
-            <div className="font-display text-base sm:text-xl font-bold text-[#ffd700] tracking-wide">
+            <div className="font-display text-xl font-bold text-[#ffd700] tracking-wide">
               {formatGoalTargetText(matchState.golesUsuario, matchState.golesRival)}
             </div>
           </section>
@@ -1039,7 +1075,7 @@ export default function App() {
 
         {/* PREPARACIÓN PRE-PARTIDO: FORMACIÓN TÁCTICA Y PERKS */}
         {runState.phase === 'PRE_MATCH' && (
-          <div className="md:space-y-4">
+          <div className="space-y-1.5 md:space-y-2 pc:space-y-4">
             <div className="hidden md:block">
               <PerksMedalRack
                 perks={runState.perks}
@@ -1083,7 +1119,7 @@ export default function App() {
 
         {/* CELEBRACIÓN POST-PARTIDO / ASCENSO / FIN DE PARTIDA */}
         {inPostSummary && (
-          <div className="py-1 sm:py-6">
+          <div className="py-1 pc:py-6">
             <PostMatchPanel
               run={runState}
               soundEnabled={soundEnabled}
@@ -1105,7 +1141,7 @@ export default function App() {
 
         {/* LA TIENDA DEL MÍSTER */}
         {runState.phase === 'SHOP' && (
-          <div className="md:space-y-4">
+          <div className="space-y-1.5 md:space-y-2 pc:space-y-4">
             <div className="hidden md:block">
               <PerksMedalRack
                 perks={runState.perks}
@@ -1133,11 +1169,13 @@ export default function App() {
             />
           </div>
         )}
-      </main>
+        </main>
+      </div>
 
       <AlbumModal
         isOpen={albumOpen}
         equippedPerks={runState.perks}
+        discoveredPerkIds={discoveredPerkIds}
         activeFormation={runState.formation}
         onClose={() => setAlbumOpen(false)}
       />

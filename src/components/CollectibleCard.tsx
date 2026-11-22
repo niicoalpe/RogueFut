@@ -432,8 +432,8 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
     if (compact) {
       return (
         <>
-          <div className="md:hidden h-full w-full">{compactCard}</div>
-          <div className="hidden md:block h-full w-full">{fullCard}</div>
+          <div className="pc:hidden h-full w-full">{compactCard}</div>
+          <div className="hidden pc:block h-full w-full">{fullCard}</div>
         </>
       );
     }

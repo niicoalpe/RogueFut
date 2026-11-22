@@ -3,6 +3,7 @@ export * from './rng';
 export * from './formulas';
 export * from './engine';
 export * from './data';
+export * from './perkDiscovery';
 export * from './shop';
 export * from './run';
 export * from './daily';

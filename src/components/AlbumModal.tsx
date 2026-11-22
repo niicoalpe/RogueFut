@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import {
   FORMATIONS,
+  getPerkDiscoveryStats,
   getPerkPurchasePrice,
   getPerkSellPrice,
   PERK_CATALOG,
@@ -30,6 +31,7 @@ import { PerkIllustration } from './PerkIllustration';
 interface AlbumModalProps {
   isOpen: boolean;
   equippedPerks?: readonly Perk[];
+  discoveredPerkIds?: readonly string[];
   activeFormation?: FormationId;
   onClose: () => void;
 }
@@ -244,6 +246,7 @@ const FORMATION_DIAGRAM_LINES: Record<
 export const AlbumModal: React.FC<AlbumModalProps> = ({
   isOpen,
   equippedPerks = [],
+  discoveredPerkIds = [],
   activeFormation,
   onClose,
 }) => {
@@ -264,6 +267,12 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
     [equippedPerks]
   );
 
+  const discoveryStats = useMemo(() => {
+    const merged = new Set<string>(discoveredPerkIds);
+    equippedIdSet.forEach((id) => merged.add(id));
+    return getPerkDiscoveryStats(merged);
+  }, [discoveredPerkIds, equippedIdSet]);
+
   const groupedPerks = useMemo(() => {
     const groups: Record<PerkRarity, { perk: Perk; number: number }[]> = {
       LEGENDARIA: [],
@@ -281,6 +290,7 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
 
   const visibleRarities =
     rarityFilter === 'ALL' ? RARITY_ORDER : [rarityFilter];
+  const totalPerksCount = discoveryStats.totalCount;
 
   return (
     <div
@@ -288,91 +298,138 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="El Álbum del Míster"
-      className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-2.5 sm:p-5"
+      className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-2 sm:p-5"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-5xl max-h-[92dvh] rounded-3xl border-4 border-[#ffd700] bg-[#0b1f16] text-slate-100 flex flex-col overflow-hidden shadow-[0_18px_42px_rgba(0,0,0,0.85)]"
+        className="w-full max-w-5xl max-h-[92dvh] rounded-2xl sm:rounded-3xl border-2 sm:border-4 border-[#ffd700] bg-[#0b1f16] text-slate-100 flex flex-col overflow-hidden shadow-[0_18px_42px_rgba(0,0,0,0.85)]"
       >
-        {/* Cabecera estilo Álbum Panini Táctico */}
-        <header className="px-3.5 sm:px-6 py-3 sm:py-4 bg-gradient-to-r from-[#071911] via-[#0e3222] to-[#071911] border-b-2 border-[#ffd700]/45 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 shrink-0">
-          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-            <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-gradient-to-b from-[#fde047] to-[#ca8a04] text-slate-950 flex items-center justify-center border-2 border-white shrink-0">
-              <BookOpen className="w-5 h-5 sm:w-6 sm:h-6" aria-hidden="true" />
+        {/* Cabecera estilo Álbum Panini Táctico + Barra de Progreso */}
+        <header className="px-3 sm:px-6 py-2.5 sm:py-4 bg-gradient-to-r from-[#071911] via-[#0e3222] to-[#071911] border-b-2 border-[#ffd700]/45 space-y-2.5 shrink-0">
+          <div className="flex items-start sm:items-center justify-between gap-2 sm:gap-3 min-w-0">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+              <div className="w-8 h-8 sm:w-11 sm:h-11 rounded-xl bg-gradient-to-b from-[#fde047] to-[#ca8a04] text-slate-950 flex items-center justify-center border-2 border-white shrink-0">
+                <BookOpen className="w-4 h-4 sm:w-6 sm:h-6" aria-hidden="true" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h2 className="font-display text-lg sm:text-3xl font-black tracking-wide text-[#ffd700] leading-none truncate">
+                  EL ÁLBUM DEL MÍSTER
+                </h2>
+                <p className="text-[10px] sm:text-xs text-emerald-100/85 mt-1 font-mono-tabular leading-tight">
+                  Colección Oficial · {totalPerksCount} Perks · 5 Ediciones · 4 Sistemas
+                </p>
+              </div>
             </div>
-            <div className="min-w-0">
-              <h2 className="font-display text-xl sm:text-3xl font-black tracking-wide text-[#ffd700] leading-none">
-                EL ÁLBUM DEL MÍSTER
-              </h2>
-              <p className="text-[11px] sm:text-xs text-emerald-100/85 mt-1 font-mono-tabular">
-                Colección Oficial · 40 Perks · 5 Ediciones de Cromo · 4 Sistemas Tácticos
-              </p>
-            </div>
+
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Cerrar Álbum"
+              className="arcade-btn-slate inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-bold cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <X className="w-3.5 h-3.5 sm:w-4 sm:h-4" aria-hidden="true" />
+              <span className="hidden xs:inline sm:inline">Cerrar</span>
+              <span className="hidden sm:inline">Álbum</span>
+            </button>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            className="arcade-btn-slate inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer whitespace-nowrap shrink-0"
-          >
-            <X className="w-4 h-4" aria-hidden="true" />
-            <span>Cerrar Álbum</span>
-          </button>
+          {/* Barra de Progreso de Colección */}
+          <div className="rounded-xl bg-black/45 border border-[#ffd700]/30 px-2.5 sm:px-3.5 py-2 space-y-1.5 min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-1.5 min-w-0">
+              <span className="text-[11px] sm:text-xs font-mono-tabular font-bold text-[#ffd700] leading-snug">
+                🏆 Colección del Míster: {discoveryStats.discoveredCount}/{totalPerksCount} Desbloqueados ({discoveryStats.percentage}%)
+              </span>
+              <span className="text-[10px] font-mono-tabular text-emerald-200/75 hidden sm:inline">
+                Progreso permanente entre runs
+              </span>
+            </div>
+            <div
+              role="progressbar"
+              aria-label="Progreso de descubrimiento de perks"
+              aria-valuemin={0}
+              aria-valuemax={totalPerksCount}
+              aria-valuenow={discoveryStats.discoveredCount}
+              className="w-full h-2.5 sm:h-3 rounded-full bg-slate-950 border border-white/15 overflow-hidden"
+            >
+              <svg
+                viewBox="0 0 100 10"
+                preserveAspectRatio="none"
+                className="w-full h-full block"
+                aria-hidden="true"
+              >
+                <defs>
+                  <linearGradient id="albumProgressGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stopColor="#ca8a04" />
+                    <stop offset="55%" stopColor="#ffd700" />
+                    <stop offset="100%" stopColor="#34d399" />
+                  </linearGradient>
+                </defs>
+                <rect
+                  x="0"
+                  y="0"
+                  width={Math.max(0, Math.min(100, discoveryStats.percentage))}
+                  height="10"
+                  rx="4"
+                  fill="url(#albumProgressGrad)"
+                />
+              </svg>
+            </div>
+          </div>
         </header>
 
         {/* Pestañas de Navegación */}
-        <div className="px-3.5 sm:px-6 py-2 sm:py-2.5 bg-black/45 border-b border-white/15 flex flex-wrap items-center justify-between gap-2 sm:gap-2.5 shrink-0">
-          <div className="flex items-center gap-1 bg-slate-950/90 p-1 rounded-xl border border-white/15 max-w-full overflow-x-auto no-scrollbar">
+        <div className="px-3 sm:px-6 py-2 bg-black/45 border-b border-white/15 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2 shrink-0 overflow-x-hidden">
+          <div className="flex items-center gap-1 bg-slate-950/90 p-1 rounded-xl border border-white/15 w-full sm:w-auto overflow-x-auto no-scrollbar">
             <button
               type="button"
               onClick={() => setActiveTab('PERKS')}
-              className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`flex-1 sm:flex-none px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 activeTab === 'PERKS'
                   ? 'bg-[#ffd700] text-slate-950'
                   : 'text-slate-300 hover:text-white'
               }`}
             >
-              40 Perks y Reliquias
+              {totalPerksCount} Perks y Reliquias
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('EDITIONS')}
-              className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`flex-1 sm:flex-none px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 activeTab === 'EDITIONS'
                   ? 'bg-[#00f0ff] text-slate-950'
                   : 'text-slate-300 hover:text-white'
               }`}
             >
-              Ediciones de Cromo
+              Ediciones
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('FORMATIONS')}
-              className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`flex-1 sm:flex-none px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 activeTab === 'FORMATIONS'
                   ? 'bg-[#34d399] text-slate-950'
                   : 'text-slate-300 hover:text-white'
               }`}
             >
-              Formaciones Tácticas
+              Formaciones
             </button>
           </div>
 
           {activeTab === 'PERKS' && (
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5 min-w-0">
               {(
                 [
-                  { id: 'ALL', label: 'Todos (40)' },
-                  { id: 'LEGENDARIA', label: 'Legendario (6)' },
-                  { id: 'RARA', label: 'Raro (14)' },
-                  { id: 'COMUN', label: 'Común (20)' },
+                  { id: 'ALL', label: `Todos (${totalPerksCount})` },
+                  { id: 'LEGENDARIA', label: `Legendario (${groupedPerks.LEGENDARIA.length})` },
+                  { id: 'RARA', label: `Raro (${groupedPerks.RARA.length})` },
+                  { id: 'COMUN', label: `Común (${groupedPerks.COMUN.length})` },
                 ] as const
               ).map((f) => (
                 <button
                   key={f.id}
                   type="button"
                   onClick={() => setRarityFilter(f.id)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-mono-tabular font-bold border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  className={`px-2 sm:px-2.5 py-1 rounded-lg text-[10px] sm:text-[11px] font-mono-tabular font-bold border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     rarityFilter === f.id
                       ? 'bg-emerald-800 border-[#34d399] text-white'
                       : 'bg-slate-950/70 border-white/15 text-slate-300 hover:border-white/40'
@@ -386,17 +443,21 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
         </div>
 
         {/* Contenido Desplazable del Álbum */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
+        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-3 sm:p-6 space-y-5 sm:space-y-6">
           {activeTab === 'PERKS' &&
             visibleRarities.map((rarity) => {
               const meta = RARITY_HEADER_META[rarity];
               const entries = groupedPerks[rarity];
+              const unlockedInSection = entries.filter(({ perk }) =>
+                discoveryStats.discoveredSet.has(perk.id)
+              ).length;
+
               return (
-                <section key={rarity} className="space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/15">
-                    <div className="flex items-center gap-2.5">
+                <section key={rarity} className="space-y-3 min-w-0">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/15 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2 min-w-0">
                       <span
-                        className={`px-2.5 py-0.5 rounded font-mono-tabular text-[11px] font-black uppercase ${meta.badgeClass}`}
+                        className={`px-2 py-0.5 rounded font-mono-tabular text-[10px] sm:text-[11px] font-black uppercase shrink-0 ${meta.badgeClass}`}
                       >
                         {rarity === 'LEGENDARIA'
                           ? 'Legendario'
@@ -404,31 +465,81 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
                           ? 'Raro'
                           : 'Común'}
                       </span>
-                      <h3 className="font-display text-2xl font-bold text-white">
-                        {meta.title} ({entries.length})
+                      <h3 className="font-display text-lg sm:text-2xl font-bold text-white leading-tight">
+                        {meta.title} ({unlockedInSection}/{entries.length})
                       </h3>
                     </div>
-                    <span className="text-xs font-mono-tabular text-[#ffd700] font-bold">
+                    <span className="text-[11px] sm:text-xs font-mono-tabular text-[#ffd700] font-bold">
                       {meta.priceInfo}
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 sm:gap-3 min-w-0">
                     {entries.map(({ perk, number }) => {
+                      const isDiscovered = discoveryStats.discoveredSet.has(perk.id);
                       const isEquipped = equippedIdSet.has(perk.id);
+
+                      if (!isDiscovered) {
+                        return (
+                          <article
+                            key={perk.id}
+                            aria-label={`Reliquia #${String(number).padStart(2, '0')} sin descubrir`}
+                            className="rounded-2xl border-2 border-slate-700/75 bg-[#050c09] p-3 sm:p-3.5 flex items-start gap-2.5 sm:gap-3.5 min-w-0 overflow-hidden"
+                          >
+                            <div className="flex flex-col items-center gap-1 shrink-0">
+                              <div className="relative w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-slate-950 border border-slate-700/80 p-1.5 flex items-center justify-center overflow-hidden">
+                                {/* Silueta oscura del perk real */}
+                                <PerkIllustration
+                                  perk={perk}
+                                  className="w-full h-full brightness-0 opacity-25 contrast-200 select-none pointer-events-none"
+                                />
+                                {/* Cadenas y candado superpuestos */}
+                                <div
+                                  aria-hidden="true"
+                                  className="absolute inset-0 bg-gradient-to-b from-slate-950/35 via-slate-950/55 to-slate-950/85 flex items-center justify-center"
+                                >
+                                  <span className="text-base sm:text-lg leading-none tracking-tighter drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)] select-none">
+                                    ⛓️🔒
+                                  </span>
+                                </div>
+                              </div>
+                              <span className="font-mono-tabular text-[10px] font-bold text-slate-500">
+                                #{String(number).padStart(2, '0')}
+                              </span>
+                            </div>
+
+                            <div className="min-w-0 flex-1 space-y-1.5">
+                              <div className="flex flex-wrap items-center justify-between gap-1.5 min-w-0">
+                                <h4 className="font-display text-lg sm:text-xl font-bold text-slate-400 leading-tight break-words">
+                                  ??? (Sin descubrir)
+                                </h4>
+                                <span className="font-mono-tabular text-[10px] font-bold text-slate-500 shrink-0">
+                                  BLOQUEADO
+                                </span>
+                              </div>
+
+                              <p className="text-[11px] sm:text-xs text-slate-500 leading-snug">
+                                Equipa o usa este perk al menos una vez en cualquier run para revelar su ilustración, estadísticas y sinergias.
+                              </p>
+                            </div>
+                          </article>
+                        );
+                      }
+
                       const buyPrice = getPerkPurchasePrice(perk);
                       const sellPrice = getPerkSellPrice(perk);
+
                       return (
                         <article
                           key={perk.id}
-                          className={`rounded-2xl border-2 p-3.5 bg-[#091510] flex items-start gap-3.5 ${
+                          className={`rounded-2xl border-2 p-3 sm:p-3.5 bg-[#091510] flex items-start gap-2.5 sm:gap-3.5 min-w-0 overflow-hidden ${
                             isEquipped
                               ? 'border-[#34d399] ring-1 ring-[#34d399]/60'
                               : meta.borderClass
                           }`}
                         >
                           <div className="flex flex-col items-center gap-1 shrink-0">
-                            <div className="w-14 h-14 rounded-xl bg-slate-950 border border-white/20 p-1.5 flex items-center justify-center">
+                            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-slate-950 border border-white/20 p-1.5 flex items-center justify-center">
                               <PerkIllustration perk={perk} className="w-full h-full" />
                             </div>
                             <span className="font-mono-tabular text-[10px] font-bold text-slate-400">
@@ -437,18 +548,18 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
                           </div>
 
                           <div className="min-w-0 flex-1 space-y-1.5">
-                            <div className="flex flex-wrap items-center justify-between gap-1.5">
-                              <h4 className="font-display text-xl font-bold text-white leading-tight">
+                            <div className="flex flex-wrap items-center justify-between gap-1.5 min-w-0">
+                              <h4 className="font-display text-lg sm:text-xl font-bold text-white leading-tight break-words">
                                 {perk.name}
                               </h4>
-                              <div className="flex items-center gap-1.5 font-mono-tabular text-[11px] font-bold">
+                              <div className="flex items-center gap-1.5 font-mono-tabular text-[10px] sm:text-[11px] font-bold shrink-0">
                                 {isEquipped && (
                                   <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/20 border border-[#34d399] text-[#34d399] text-[10px]">
                                     <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
                                     EN USO
                                   </span>
                                 )}
-                                <span className="text-[#ffd700]">
+                                <span className="text-[#ffd700] whitespace-nowrap">
                                   {buyPrice} / +{sellPrice} MON
                                 </span>
                               </div>
@@ -471,9 +582,9 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
             })}
 
           {activeTab === 'EDITIONS' && (
-            <section className="space-y-4">
+            <section className="space-y-4 min-w-0">
               <div className="pb-2 border-b border-white/15">
-                <h3 className="font-display text-2xl font-bold text-white">
+                <h3 className="font-display text-xl sm:text-2xl font-bold text-white">
                   Vitrina de Ediciones Especiales de Cromos
                 </h3>
                 <p className="text-xs text-emerald-100/80 mt-0.5">
@@ -487,25 +598,25 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
                   return (
                     <article
                       key={item.edition}
-                      className={`rounded-2xl border-2 p-3 flex flex-col justify-between gap-3 ${item.accentClass}`}
+                      className={`rounded-2xl border-2 p-3 flex flex-col justify-between gap-3 min-w-0 ${item.accentClass}`}
                     >
-                      <div className="flex items-center justify-between gap-2 text-[11px] font-mono-tabular font-black">
-                        <span className="inline-flex items-center gap-1.5 text-white">
+                      <div className="flex items-center justify-between gap-2 text-[11px] font-mono-tabular font-black min-w-0">
+                        <span className="inline-flex items-center gap-1.5 text-white min-w-0">
                           {item.edition === 'FOIL' && (
-                            <Sparkles className="w-3.5 h-3.5 text-[#00f0ff]" aria-hidden="true" />
+                            <Sparkles className="w-3.5 h-3.5 text-[#00f0ff] shrink-0" aria-hidden="true" />
                           )}
                           {item.edition === 'HOLOGRAFICO' && (
-                            <Sparkles className="w-3.5 h-3.5 text-fuchsia-300" aria-hidden="true" />
+                            <Sparkles className="w-3.5 h-3.5 text-fuchsia-300 shrink-0" aria-hidden="true" />
                           )}
                           {item.edition === 'CANTERANO' && (
-                            <Sprout className="w-3.5 h-3.5 text-emerald-300" aria-hidden="true" />
+                            <Sprout className="w-3.5 h-3.5 text-emerald-300 shrink-0" aria-hidden="true" />
                           )}
                           {item.edition === 'MALDITO' && (
-                            <Flame className="w-3.5 h-3.5 text-purple-300" aria-hidden="true" />
+                            <Flame className="w-3.5 h-3.5 text-purple-300 shrink-0" aria-hidden="true" />
                           )}
-                          <span>{item.title}</span>
+                          <span className="truncate">{item.title}</span>
                         </span>
-                        <span className="px-1.5 py-0.5 rounded bg-black/55 border border-white/15 text-[#ffd700]">
+                        <span className="px-1.5 py-0.5 rounded bg-black/55 border border-white/15 text-[#ffd700] shrink-0">
                           {item.rate}
                         </span>
                       </div>
@@ -535,7 +646,7 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
               {/* Resumen compacto de Edición Estándar (75%) */}
               <div className="rounded-2xl border border-white/20 bg-black/40 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 text-xs font-mono-tabular font-bold text-slate-200">
-                  <Shield className="w-4 h-4 text-slate-400" aria-hidden="true" />
+                  <Shield className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
                   <span>CROMO NORMAL (Estándar)</span>
                   <span className="px-1.5 py-0.5 rounded bg-slate-800 border border-white/15 text-[#ffd700]">
                     75%
@@ -549,9 +660,9 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
           )}
 
           {activeTab === 'FORMATIONS' && (
-            <section className="space-y-4">
+            <section className="space-y-4 min-w-0">
               <div className="pb-2 border-b border-white/15">
-                <h3 className="font-display text-2xl font-bold text-white">
+                <h3 className="font-display text-xl sm:text-2xl font-bold text-white">
                   Sistemas Tácticos y Pasivas de Campo
                 </h3>
                 <p className="text-xs text-emerald-100/80 mt-0.5">
@@ -559,7 +670,7 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4">
                 {(['4-4-2', '5-3-2', '4-3-3', '3-5-2'] as FormationId[]).map(
                   (fId) => {
                     const spec = FORMATIONS[fId];
@@ -567,26 +678,26 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
                     const isActive = activeFormation === fId;
                     const icon =
                       fId === '5-3-2' ? (
-                        <Shield className="w-5 h-5 text-sky-400" aria-hidden="true" />
+                        <Shield className="w-5 h-5 text-sky-400 shrink-0" aria-hidden="true" />
                       ) : fId === '4-3-3' ? (
-                        <Swords className="w-5 h-5 text-rose-400" aria-hidden="true" />
+                        <Swords className="w-5 h-5 text-rose-400 shrink-0" aria-hidden="true" />
                       ) : fId === '3-5-2' ? (
-                        <Zap className="w-5 h-5 text-amber-400" aria-hidden="true" />
+                        <Zap className="w-5 h-5 text-amber-400 shrink-0" aria-hidden="true" />
                       ) : (
-                        <Layers className="w-5 h-5 text-emerald-400" aria-hidden="true" />
+                        <Layers className="w-5 h-5 text-emerald-400 shrink-0" aria-hidden="true" />
                       );
 
                     return (
                       <article
                         key={fId}
-                        className={`rounded-2xl border-2 p-4 bg-[#081d13] flex items-center gap-4 ${
+                        className={`rounded-2xl border-2 p-3.5 sm:p-4 bg-[#081d13] flex items-center gap-3 sm:gap-4 min-w-0 ${
                           isActive
                             ? 'border-[#ffd700] ring-1 ring-[#ffd700]/60'
                             : 'border-white/15'
                         }`}
                       >
                         {/* Mini Diagrama Táctico de Puntos */}
-                        <div className="w-20 h-28 rounded-xl bg-[#0c3c24] border border-white/25 p-2 flex flex-col justify-between shrink-0">
+                        <div className="w-16 h-24 sm:w-20 sm:h-28 rounded-xl bg-[#0c3c24] border border-white/25 p-1.5 sm:p-2 flex flex-col justify-between shrink-0">
                           {[...diagram.rows].reverse().map((count, rIdx) => (
                             <div
                               key={rIdx}
@@ -595,7 +706,7 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
                               {Array.from({ length: count }).map((_, dIdx) => (
                                 <span
                                   key={dIdx}
-                                  className={`w-2 h-2 rounded-full ${
+                                  className={`w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full ${
                                     rIdx === 0
                                       ? 'bg-[#ef4444]'
                                       : rIdx === 1
@@ -612,23 +723,23 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
 
                         <div className="min-w-0 flex-1 space-y-1.5">
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex items-center gap-2">
+                            <div className="flex items-center gap-2 min-w-0">
                               {icon}
-                              <h4 className="font-display text-2xl font-bold text-white leading-none">
+                              <h4 className="font-display text-xl sm:text-2xl font-bold text-white leading-none">
                                 {spec.label}
                               </h4>
                             </div>
                             {isActive && (
-                              <span className="font-mono-tabular text-[10px] font-black px-2 py-0.5 rounded bg-[#ffd700] text-slate-950">
+                              <span className="font-mono-tabular text-[10px] font-black px-2 py-0.5 rounded bg-[#ffd700] text-slate-950 shrink-0">
                                 ACTIVA
                               </span>
                             )}
                           </div>
 
-                          <p className="text-sm font-bold text-[#00f0ff]">
+                          <p className="text-xs sm:text-sm font-bold text-[#00f0ff]">
                             {spec.summary}
                           </p>
-                          <p className="text-xs text-slate-300 leading-snug">
+                          <p className="text-[11px] sm:text-xs text-slate-300 leading-snug">
                             {diagram.tip}
                           </p>
                         </div>
@@ -642,14 +753,14 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
         </div>
 
         {/* Pie con Botón Limpio [Cerrar Álbum] */}
-        <footer className="px-4 sm:px-6 py-3 bg-black/55 border-t border-white/15 flex items-center justify-between gap-3 shrink-0">
-          <span className="text-xs font-mono-tabular text-emerald-200/80">
-            Pulsa Esc o el botón para volver al partido
+        <footer className="px-3 sm:px-6 py-2.5 sm:py-3 bg-black/55 border-t border-white/15 flex items-center justify-between gap-2 sm:gap-3 shrink-0">
+          <span className="text-[10px] sm:text-xs font-mono-tabular text-emerald-200/80 min-w-0 truncate">
+            Pulsa Esc o el botón para volver
           </span>
           <button
             type="button"
             onClick={onClose}
-            className="arcade-btn-gold inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-black cursor-pointer"
+            className="arcade-btn-gold inline-flex items-center gap-2 px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-black cursor-pointer whitespace-nowrap shrink-0"
           >
             Cerrar Álbum
           </button>

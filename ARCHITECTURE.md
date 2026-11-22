@@ -83,6 +83,7 @@ RogueFut/
     │   ├── rivalThemes.ts      # Temas visuales de rival (6 arquetipos elementales)
     │   ├── verification.ts     # Motor headless anti-trampa (SHA-256 + replay)
     │   ├── tests.ts            # Suite de tests unitarios ejecutable en cliente
+    │   ├── perkDiscovery.ts    # Registro persistente versionado de perks descubiertos (localStorage)
     │   └── data/
     │       └── perksData.ts    # Catálogo completo de 40 Perks (20C + 14R + 6L)
     │
@@ -99,13 +100,13 @@ RogueFut/
     │   ├── LeaderboardsModal.tsx    # Clasificaciones (Reto Diario, Mundial, Nacional) con escudos RivalCrest
     │   ├── RankingsModal.tsx        # Modal legado (reemplazado en UI por LeaderboardsModal)
     │   ├── SettingsModal.tsx        # Perfil del míster, ajustes de audio y utilidades
-    │   ├── CollectibleCard.tsx # Cromo individual con edición visual (variante compact en móvil)
+    │   ├── CollectibleCard.tsx # Cromo individual con edición visual (variante compact en < pc)
     │   ├── ActivePerksBar.tsx  # Barra de perks activos
-    │   ├── CompactPerksBar.tsx # Perks compactos en cabecera (móvil/escritorio)
-    │   ├── PerksMedalRack.tsx  # Medallero de perks (oculto en móvil < md en prepartido, partido y tienda)
+    │   ├── CompactPerksBar.tsx # Perks compactos en cabecera (solo móvil < 768px)
+    │   ├── PerksMedalRack.tsx  # Medallero de perks (visible en tablet y PC >= 768px; oculto en móvil < 768px)
     │   ├── CardQueueInspector.tsx  # Visualizador de cola circular
     │   ├── MatchSimulator.tsx  # Simulador de partido (modo test/debug)
-    │   ├── OpponentGoal.tsx    # Portería 3D (oculta en < md con compact) + barra de defensa rival
+    │   ├── OpponentGoal.tsx    # Portería 3D (oculta en < pc con compact) + barra de defensa rival
     │   ├── ShotImpactOverlay.tsx   # Overlay animado de impacto tras disparo
     │   ├── PreMatchStrategy.tsx
     │   ├── RivalCrest.tsx      # Escudo del rival procedural
@@ -161,6 +162,7 @@ flowchart TD
 | `daily.ts` | Reto Diario: selección de modificador por fecha UTC, aplicación a cartas, lockout en localStorage |
 | `rivalThemes.ts` | Resolución de tema visual (6 arquetipos) según nombre/modificador del rival |
 | `verification.ts` | Motor headless anti-trampa: replay completo de decisiones + hash SHA-256 |
+| `perkDiscovery.ts` | Registro persistente con versión de formato (`roguefut_discovered_perks_v1`) en `localStorage` para perks equipados/usados en cualquier run |
 | `services/supabaseConfig.ts` | Configuración pública del cliente Supabase (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`) desde `VITE_SUPABASE_*` con valores públicos por defecto |
 | `services/backend.ts` | Interfaz `RogueFutBackend`, `SupabaseBackend` (sesión anónima al primer uso, `linkIdentity`/`signInWithOAuth` con Google, perfiles y rankings en `profiles`/`runs`) y `LocalStorageBackend` como respaldo automático si faltan claves o falla la red |
 
@@ -400,7 +402,11 @@ src/core/data/perksData.ts
 type PerkOperation = '+fichas' | '+mult' | 'x_mult' | 'rival_barra_pct'
 ```
 
-Los perks se evalúan **de izquierda a derecha** (orden importa: `+mult` antes de `x_mult` maximiza el multiplicador). El jugador puede reordenarlos libremente en PRE_MATCH y durante el partido.
+Los perks se evalúan **de izquierda a derecha** (orden importa: `+mult` antes de `x_mult` maximiza el multiplicador). El jugador arranca cada run sin perks equipados (`perks: []`), adquiere reliquias en La Tienda del Míster y puede reordenarlos libremente en PRE_MATCH y durante el partido.
+
+### Descubrimiento en el Álbum del Míster (`perkDiscovery.ts`)
+
+Los perks equipados o usados en cualquier run (Carrera o Reto Diario) quedan desbloqueados permanentemente en `localStorage` bajo la clave `roguefut_discovered_perks_v1` (con campo `version: 1` y migración defensiva). Abandonar una run o comenzar otra conserva el álbum; únicamente «Borrar Datos Guardados» en Ajustes limpia el registro. En `AlbumModal`, los perks no descubiertos muestran su silueta oscura con `⛓️🔒` y el título `??? (Sin descubrir)`, y la cabecera muestra una barra de progreso dinámica `X/N (Y%)` calculada sobre `PERK_CATALOG.length`.
 
 ### Efectos especiales destacados
 
@@ -542,14 +548,14 @@ Todas las funciones del core son **puras** y devuelven nuevo estado; `commitRun`
 
 | Componente | Fase visible | Responsabilidad |
 |-----------|-------------|----------------|
-| `MainMenu` | MENU | Portada arcade, arranque de run, continuación y acceso a Reto Diario, Álbum, Rankings (`LeaderboardsModal`) y Ajustes |
-| `PreMatchStrategy` | PRE_MATCH | Formación (fila única de 4 columnas en móvil), orden de cromos, perks, info del rival |
-| `CompactPerksBar` | Siempre (cabecera) | Perks compactos interactivos en la barra superior (inspector, reordenación y venta) |
-| `PerksMedalRack` | PRE_MATCH / IN_MATCH / SHOP | Medallero expandido de perks (oculto en móvil `< md` en prepartido, partido y tienda) |
-| `GameArena` | IN_MATCH | Toque en plantilla para alinear en el siguiente hueco libre, drag-and-drop exclusivo entre huecos de la jugada para reordenar, peligrometro, duelo y revulsivos (`100dvh` en `< md`) |
+| `MainMenu` | MENU | Portada arcade (`100dvh` en móvil/tablet `< 1024px` sin cambios; a partir de `>= 1024px` (`lg:`) reorganiza en grid de 3 columnas `clamp(280px,24vw,380px) minmax(0,1fr) clamp(280px,24vw,380px)` con `column-gap: clamp(48px,6vw,140px)`, `max-w-[1600px]` y `align-items: center` sin scroll: columna izquierda con paneles traslúcidos `.menu-side-panel` (opacidad `0.87` → `1` en hover, bordes/sombras sutiles) —«Tu carrera» desde `roguefut_active_run_v1` con división/liga en cabecera, «Partido X/Y», rival con escudo `RivalCrest`, fila de progreso por partido y contadores ampliados de vidas/monedas, más «Colección del Míster» desde `perkDiscovery.ts`—; columna central de máximo contraste (`max-w-[440px]`) con margen `clamp(20px,3vh,36px)` entre el subtítulo y el bloque de botones principales y la barra inferior de Álbum/Audio/Ajustes debajo; columna derecha centrada verticalmente con separación `clamp(32px,5vh,64px)` entre «Top del Reto Diario» (`.menu-side-panel`) y el abanico de cromos 3D (escala compacta `28.5cqw`/`14.5vh` y paso horizontal `16.2cqw` para leer todos los nombres sin recorte), focos y 26 partículas CSS `transform`/`opacity` pausados si la pestaña está oculta y respetando `prefers-reduced-motion`) |
+| `PreMatchStrategy` | PRE_MATCH | Formación (fila única de 4 columnas en `< pc`), orden de cromos, perks, info del rival |
+| `CompactPerksBar` | Siempre (cabecera `< 768px`) | Perks compactos interactivos en la barra superior en móvil vertical (inspector, reordenación y venta) |
+| `PerksMedalRack` | PRE_MATCH / IN_MATCH / SHOP | Medallero expandido de perks en el campo (visible en tablet `768–1024px` y PC `>= 1025px`; oculto en móvil `< 768px`) |
+| `GameArena` | IN_MATCH | Toque en plantilla para alinear en el siguiente hueco libre, drag-and-drop exclusivo entre huecos de la jugada para reordenar, peligrometro, duelo y revulsivos (`flex justify-between h-full` en `100dvh` para `< pc`) |
 | `PostMatchPanel` | POST_MATCH / PROMOTED / GAME_OVER | Resumen compacto, recompensas, ascenso, fin de run y acceso directo a `LeaderboardsModal` |
 | `MisterShop` | SHOP | Tienda del míster, mejora/sustitución de cromos, perks y revulsivos |
-| `AlbumModal` | Siempre | Álbum de cromos (modal `max-h-[92dvh]` con pestañas adaptables) |
+| `AlbumModal` | Siempre | Álbum de cromos y perks descubiertos (barra de progreso `X/N`, siluetas `⛓️🔒` para perks sin descubrir, modal `max-h-[92dvh]` sin desborde en móvil vertical) |
 | `DailyChallengeModal` | Siempre | Info y arranque del Reto Diario |
 | `DailyVerificationModal` | Siempre | Verificación criptográfica SHA-256 de runs diarias |
 | `ComboPlaybookModal` | Siempre | Manual de combos futbolísticos con diagramas `flex-wrap` |
@@ -558,15 +564,16 @@ Todas las funciones del core son **puras** y devuelven nuevo estado; `commitRun`
 | `SettingsModal` | Siempre | Perfil del míster (apodo, país con bandera e ISO, ID de invitado/cuenta visible, botón «Vincular con Google» activo solo cuando hay cliente Supabase usando `linkIdentity`/`signInWithOAuth`) persistido vía `src/services/backend.ts`, ajustes de audio y utilidades |
 | `SlotMachinePackModal` | SHOP / Pack activo | Apertura de sobre con slot machine |
 
-### Interacción de cromos y layout móvil (`100dvh` a `360×640` y `390×844`)
+### Interacción de cromos y layout responsivo (`< 768px` móvil, `768–1024px` tablet consola arcade, `>= 1025px` PC)
 
-- **Interacción en `GameArena`:** tocar un cromo en `Tu Plantilla` lo coloca automáticamente en el siguiente hueco libre de la `Zona de Jugada` (o lo retira si ya estaba alineado). El arrastre por puntero (`onPointerDown`) está limitado exclusivamente a los huecos ocupados dentro de la `Zona de Jugada` para reordenar la secuencia táctica (`onSwapSelectedCards`), sin arrastre desde la plantilla ni hacia fuera de los huecos.
-- **Contenedor raíz `100dvh` (`App.tsx`):** en móvil (`< md`), la aplicación queda acotada a `h-[100dvh] max-h-[100dvh] overflow-hidden` con `<main>` interno (`flex-1 min-h-0 overflow-y-auto overflow-x-hidden`) y cabecera compacta de una sola fila, eliminando el scroll global de página en `360×640` y `390×844`.
-- **`PerksMedalRack`:** se oculta en móvil (`hidden md:block`) en `PRE_MATCH`, `IN_MATCH` y `SHOP` porque `CompactPerksBar` ya expone los perks e interacciones en la cabecera.
-- **`PreMatchStrategy`, `MainMenu`, `PostMatchPanel` y `MisterShop`:** compactan espaciados, cabeceras, insignias y filas con `min-w-0`/`truncate` para encajar dentro del viewport móvil sin scroll ni recorte horizontal.
-- **`OpponentGoal` y `CollectibleCard`:** `OpponentGoal` (`compact`) oculta la portería 3D en `< md` (`hidden md:block`) conservando barra de defensa, marcador y banner de jefe; `PitchCollectibleCard` (`compact`) adapta su tamaño en `< md` para la cuadrícula `5-3-2` (hasta 6 huecos) sin desbordar `360px`.
-- **`GameArena` en `< md`:** flujo vertical compacto con `Zona de Jugada` en una sola fila (`grid-cols-5` o `grid-cols-6`), secuencia táctica en línea única (`flex-nowrap overflow-x-auto`), marcador `PEGADA × MULT = PELIGRO`, bandeja de plantilla horizontal, cajón flotante de revulsivos (`fixed inset-x-2 bottom-[58px]`) y barra de disparo `sticky bottom-0`.
-- **Modales (`max-h-[92dvh]`):** todos los modales (`AlbumModal`, `ComboPlaybookModal`, `LeaderboardsModal`, `SettingsModal`, `DailyChallengeModal`, `DailyVerificationModal`, `SlotMachinePackModal`, `ShotImpactOverlay`, modales de `MisterShop` y `CompactPerksBar`) acotan su altura a `92dvh` con scroll interno y protección contra desborde horizontal (`overflow-x-hidden`, `min-w-0`, `flex-wrap`).
+- **Breakpoint `pc` (`@theme --breakpoint-pc: 64.0625rem` / `1025px` en `src/index.css`):** separa el modo consola vertical de móvil y tablet (`< 1025px`) del modo escritorio panorámico (`>= 1025px`).
+- **Cabecera por resolución (`App.tsx`):** en móvil vertical (`< 768px`) mantiene el formato compacto (`D1·P1`) junto a `CompactPerksBar` y oculta `PerksMedalRack` en el campo para ajustar todo a `100dvh`. En tablet (`768–1024px`) y PC (`>= 1025px`), restaura el título completo de división y partido (`"${divisionInfo.tierLabel}: ${divisionInfo.name} · PARTIDO X/Y"` o `"Élite Infinita T{n} · PARTIDO X/Y"`) y oculta `CompactPerksBar` (`md:hidden`) ya que `PerksMedalRack` se muestra directamente en el campo/prepartido/tienda (`hidden md:block`).
+- **Consola arcade vertical en Tablet (`768–1024px`):** tanto en `MainMenu` (`md:max-w-[440px] md:max-h-[820px]`) como en juego (`App.tsx`: `md:max-w-[440px] md:max-h-[840px]`), `<main>` se centra en un marco vertical con borde dorado y proporciones idénticas al diseño móvil (`< pc` en `GameArena`, `OpponentGoal`, `CollectibleCard`, `PreMatchStrategy`, `PostMatchPanel` y `MisterShop`), evitando que la interfaz se estire a lo ancho ni produzca scroll de página.
+- **Contenedor raíz `100dvh` (`App.tsx`):** hasta `1024px` (`< pc`), la aplicación queda acotada a `h-[100dvh] max-h-[100dvh] overflow-hidden` con `<main>` interno (`flex-1 min-h-0 overflow-y-auto overflow-x-hidden flex flex-col`), eliminando el scroll global de página en `360×640`, `390×844` y `820×1180`.
+- **Distribución vertical equilibrada en `GameArena` (`< pc`):** usa `h-full flex-1 min-h-0 flex flex-col justify-between gap-1` y barra de disparo `shrink-0` (sin `mt-auto` ni `sticky bottom-0`), eliminando el hueco vacío entre `Tu Plantilla` y el botón «¡DISPARAR A PUERTA!». Conserva `Zona de Jugada` en una sola fila (`grid-cols-5` / `grid-cols-6`), secuencia táctica en línea única (`flex-nowrap overflow-x-auto`), marcador `PEGADA × MULT = PELIGRO`, bandeja de plantilla horizontal y cajón flotante de revulsivos (`fixed inset-x-2 bottom-[58px]`, centrado a `420px` en tablet).
+- **Interacción en `GameArena`:** tocar un cromo en `Tu Plantilla` lo coloca automáticamente en el siguiente hueco libre de la `Zona de Jugada` (o lo retira si ya estaba alineado). El arrastre por puntero (`onPointerDown`) está limitado exclusivamente a los huecos ocupados dentro de la `Zona de Jugada` para reordenar la secuencia táctica (`onSwapSelectedCards`), sin arrastre desde la plantilla ni hacia fuera de los huecos. Al pulsar «¡DISPARAR A PUERTA!», si la página tiene scroll vertical (`scrollHeight > innerHeight` o `scrollY > 0`), ejecuta `window.scrollTo({ top: 0, behavior: 'smooth' })` y espera `200 ms` en el controlador UI (`ShotPhase = 'prepare'`) antes de iniciar la secuencia visual (cartas, combos, perks y choque), sin afectar a vistas sin scroll como móvil/tablet `100dvh`. Tras el impacto (`ShotPhase = 'impact'`), el controlador espera `320 ms` (`impactOverlayReady`) para que concluya la animación del balón y del portero (`300 ms`) antes de mostrar `ShotImpactOverlay`, y proyecta los destellos de gol (`isGolImpact`) mediante `createPortal(..., document.body)` fuera del contenedor `.gpu-layer`.
+- **Componentes compactos (`OpponentGoal`, `CollectibleCard`, `PerksMedalRack`):** `OpponentGoal` (`compact`) oculta la portería 3D en `< pc` (`hidden pc:block`) conservando barra de defensa, marcador y banner de jefe; `PitchCollectibleCard` (`compact`) adapta su tamaño en `< pc` para la cuadrícula `5-3-2` (hasta 6 huecos) sin desbordar `360px`; `PerksMedalRack` compacta medallas en `md:` para encajar en la consola de `440px` y despliega tamaño completo en `pc:`.
+- **Overlays de resultado y modales (`90dvh` / `92dvh`):** `ShotImpactOverlay` y `DailyVerificationModal` se montan vía `createPortal(..., document.body)` con `fixed inset-0 z-[70]` centrado por `flex`, fondo semitransparente y tarjeta acotada a `max-h-[90dvh] overflow-y-auto overflow-x-hidden` con espaciado compacto en pantallas bajas (`max-height: 720px` y móvil `360×640`, `390×844`, `768×1024`, `820×1180`, PC) para evitar scroll interno y escapar del bloque contenedor `.gpu-layer` de `GameArena`. El resto de modales (`AlbumModal`, `ComboPlaybookModal`, `LeaderboardsModal`, `SettingsModal`, `DailyChallengeModal`, `SlotMachinePackModal`, modales de `MisterShop` y `CompactPerksBar`) acotan su altura a `92dvh` con scroll interno y protección contra desborde horizontal (`overflow-x-hidden`, `min-w-0`, `flex-wrap`).
 
 ### Renderizado del estadio (temas del rival)
 
@@ -692,4 +699,4 @@ Los tests del motor se ejecutan **dentro del propio navegador** desde la UI. Abr
 
 ---
 
-> _Arquitectura actualizada el 2026-11-21 (añadido `src/services/supabaseConfig.ts`, `supabase/schema.sql` con RLS y `GRANT`, y `SupabaseBackend` en `src/services/backend.ts` con sesión anónima, vinculación con Google vía `linkIdentity`/`signInWithOAuth` en `SettingsModal.tsx` y respaldo automático a `LocalStorageBackend`, sin modificar `engine.ts` ni `formulas.ts`)._
+> _Arquitectura actualizada el 2026-11-22 (ajustes de espaciado y abanico PC `>= 1024px` en `MainMenu.tsx`: margen `clamp(20px,3vh,36px)` entre subtítulo y botones en la columna central, gap `clamp(32px,5vh,64px)` entre «Top del Reto Diario» y el abanico en la columna derecha manteniendo el centrado vertical, y separación horizontal `16.2cqw` con escala `28.5cqw`/`14.5vh` en las cartas del abanico para legibilidad de nombres sin recorte ni scroll a `1366×768`; `< 1024px`, motor y fórmulas intactos)._

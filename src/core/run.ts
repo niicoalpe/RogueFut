@@ -468,7 +468,7 @@ export function createInitialRun(runSeed = createRandomRunSeed()): RunState {
   const maxPerkSlots = 3;
   const formation: FormationId = '4-4-2';
   const squad = createProceduralStartingSquad(new RogueFutRng(`${runSeed}-SQUAD`));
-  const perks: Perk[] = [{ ...PERK_CATALOG[1] }, { ...PERK_CATALOG[11] }];
+  const perks: Perk[] = [];
   const revulsivos = createDefaultRevulsivos();
 
   const { config, opponent } = buildMatchConfigForRun(
@@ -542,7 +542,7 @@ export function createDailyRun(
   const squad = baseSquad.map((c) =>
     applyDailyModifierToCard(c, dailyMeta.modifierId)
   );
-  const perks: Perk[] = [{ ...PERK_CATALOG[1] }, { ...PERK_CATALOG[11] }];
+  const perks: Perk[] = [];
   const revulsivos = createDefaultRevulsivos();
 
   const { config, opponent } = buildMatchConfigForRun(

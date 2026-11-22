@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowRight,
   ClipboardList,
@@ -68,7 +69,7 @@ interface GameArenaProps {
   onGoalCoinsBurst?: () => void;
 }
 
-type ShotPhase = 'idle' | 'cards' | 'combo' | 'perks' | 'impact';
+type ShotPhase = 'idle' | 'prepare' | 'cards' | 'combo' | 'perks' | 'impact';
 
 interface DragHoverTarget {
   zone: 'play';
@@ -157,6 +158,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
   const [highlightedPerkIdx, setHighlightedPerkIdx] = useState<number>(-1);
   const [shotSnapshot, setShotSnapshot] = useState<PendingChance | null>(null);
   const [impactRecord, setImpactRecord] = useState<ChanceRecord | null>(null);
+  const [impactOverlayReady, setImpactOverlayReady] = useState(false);
   const [paloFreeze, setPaloFreeze] = useState(false);
   const [revulsivosOpen, setRevulsivosOpen] = useState(false);
   const [revivingKind, setRevivingKind] = useState<'inyeccion' | 'suero' | null>(null);
@@ -217,6 +219,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
     setHighlightedPerkIdx(-1);
     setShotSnapshot(null);
     setImpactRecord(null);
+    setImpactOverlayReady(false);
     setPaloFreeze(false);
     setRevulsivosOpen(false);
     setRevivingKind(null);
@@ -338,6 +341,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
     setHighlightedPerkIdx(-1);
     setShotSnapshot(null);
     setImpactRecord(null);
+    setImpactOverlayReady(false);
     setPaloFreeze(false);
     setRevulsivosOpen(false);
     onAdvanceAfterShot();
@@ -348,7 +352,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
   }, []);
 
   useEffect(() => {
-    if (shotPhase !== 'impact' || !impactRecord || paloFreeze) return;
+    if (shotPhase !== 'impact' || !impactRecord || !impactOverlayReady || paloFreeze) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
@@ -357,7 +361,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [shotPhase, impactRecord, paloFreeze, finishImpactCycle]);
+  }, [shotPhase, impactRecord, impactOverlayReady, paloFreeze, finishImpactCycle]);
 
   const handleToggleInyeccionMode = useCallback(() => {
     if (!canUseInyeccion) return;
@@ -621,7 +625,22 @@ export const GameArena: React.FC<GameArenaProps> = ({
     const snapshot = matchState.pendingChance;
     setShotSnapshot(snapshot);
     setImpactRecord(null);
-    setShotPhase('cards');
+    setImpactOverlayReady(false);
+
+    const hasPageScroll =
+      typeof window !== 'undefined' &&
+      typeof document !== 'undefined' &&
+      (window.scrollY > 0 ||
+        document.documentElement.scrollHeight > window.innerHeight + 1);
+
+    let cursorMs = 0;
+    if (hasPageScroll) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      setShotPhase('prepare');
+      cursorMs = 200;
+    } else {
+      setShotPhase('cards');
+    }
 
     const totalCards = snapshot.chain.length;
     const hasCombos = (snapshot.calculation.pokerCombos?.length ?? 0) > 0;
@@ -630,8 +649,6 @@ export const GameArena: React.FC<GameArenaProps> = ({
     const cardStepMs = 175;
     const comboDurationMs = hasCombos ? 350 : 0;
     const perkStepMs = 190;
-
-    let cursorMs = 0;
 
     // 1. Selected cards ignite in order
     for (let i = 0; i < totalCards; i++) {
@@ -689,7 +706,8 @@ export const GameArena: React.FC<GameArenaProps> = ({
           playDuelOutcomeFx('PALO', soundEnabled);
           const unfreezeTimer = window.setTimeout(() => {
             setPaloFreeze(false);
-          }, 300);
+            setImpactOverlayReady(true);
+          }, 320);
           timersRef.current.push(unfreezeTimer);
         } else {
           setPaloFreeze(false);
@@ -700,6 +718,11 @@ export const GameArena: React.FC<GameArenaProps> = ({
           if ((record.instantCoinsEarned ?? 0) > 0) {
             playShopCoinFx(soundEnabled);
           }
+          // Esperar a que termine la transición de balón y portero (300ms) antes de mostrar el cartel
+          const revealTimer = window.setTimeout(() => {
+            setImpactOverlayReady(true);
+          }, 320);
+          timersRef.current.push(revealTimer);
         }
       } else {
         finishImpactCycle();
@@ -738,7 +761,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
   const goalStage =
     shotPhase === 'impact'
       ? 'impact'
-      : shotPhase === 'idle'
+      : shotPhase === 'idle' || shotPhase === 'prepare'
       ? 'idle'
       : 'buildup';
 
@@ -764,21 +787,25 @@ export const GameArena: React.FC<GameArenaProps> = ({
 
   return (
     <div
-      className={`gpu-layer relative min-h-full md:min-h-0 flex flex-col gap-1 md:block md:space-y-4 ${arenaShakeClass}`}
+      className={`gpu-layer relative h-full flex-1 min-h-0 flex flex-col justify-between gap-1 pc:block pc:h-auto pc:min-h-0 pc:flex-none pc:space-y-4 ${arenaShakeClass}`}
     >
-      {/* Destello Blanco -> Esmeralda a Pantalla Completa en ¡¡GOLAZO!! (Compositor opacity-only) */}
-      {isGolImpact && (
-        <>
-          <div
-            aria-hidden="true"
-            className="gpu-layer pointer-events-none fixed inset-0 z-40 bg-gradient-to-b from-white/85 via-emerald-300/60 to-emerald-500/35 animate-goal-flash"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none fixed inset-0 z-30 bg-[radial-gradient(circle_at_50%_35%,rgba(52,211,153,0.3),rgba(255,215,0,0.14)_45%,transparent_72%)]"
-          />
-        </>
-      )}
+      {/* Destello Blanco -> Esmeralda a Pantalla Completa en ¡¡GOLAZO!! (Portal fuera de .gpu-layer) */}
+      {isGolImpact &&
+        (typeof document !== 'undefined'
+          ? createPortal(
+              <>
+                <div
+                  aria-hidden="true"
+                  className="gpu-layer pointer-events-none fixed inset-0 z-[60] bg-gradient-to-b from-white/85 via-emerald-300/60 to-emerald-500/35 animate-goal-flash"
+                />
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none fixed inset-0 z-[55] bg-[radial-gradient(circle_at_50%_35%,rgba(52,211,153,0.3),rgba(255,215,0,0.14)_45%,transparent_72%)]"
+                />
+              </>,
+              document.body
+            )
+          : null)}
 
       {/* Sutil atmósfera de lluvia/barro en el campo contra el Jefe Barro F.C. */}
       {opponent.bossModifier === 'BARRO_FISICO_60' && (
@@ -790,8 +817,8 @@ export const GameArena: React.FC<GameArenaProps> = ({
         </div>
       )}
 
-      {/* 1. PERKS RACK REORDENABLE + INSPECTOR/VENTA (solo escritorio, en móvil vive en cabecera) */}
-      <div className="hidden md:block">
+      {/* 1. PERKS RACK REORDENABLE + INSPECTOR/VENTA (en tablet y PC; en móvil < 768px vive en cabecera) */}
+      <div className="hidden md:block shrink-0">
         <PerksMedalRack
           perks={perks}
           maxSlots={maxPerkSlots}
@@ -832,17 +859,17 @@ export const GameArena: React.FC<GameArenaProps> = ({
       {/* 3. COMBO BADGE + ZONA DE JUGADA (2 A 5/6 CROMOS) */}
       <section
         aria-label="Zona de Jugada Activa"
-        className="relative rounded-2xl md:rounded-3xl border-2 border-white/20 bg-black/30 px-2 md:px-6 pt-1.5 md:pt-4 pb-1.5 md:pb-6"
+        className="relative rounded-2xl pc:rounded-3xl border-2 border-white/20 bg-black/30 px-2 pc:px-6 pt-1.5 pc:pt-4 pb-1.5 pc:pb-6"
       >
-        <div className="flex flex-wrap items-center justify-between gap-1 md:gap-3 mb-1 md:mb-2.5">
-          <div className="flex flex-wrap items-center gap-1 md:gap-2 min-w-0">
-            <span className="font-display text-sm md:text-2xl font-bold text-white tracking-wide leading-none">
-              <span className="md:hidden">
+        <div className="flex flex-wrap items-center justify-between gap-1 pc:gap-3 mb-1 pc:mb-2.5">
+          <div className="flex flex-wrap items-center gap-1 pc:gap-2 min-w-0">
+            <span className="font-display text-sm pc:text-2xl font-bold text-white tracking-wide leading-none">
+              <span className="pc:hidden">
                 {matchState.status === 'EXTRA_TIME'
                   ? '¡GOL DE ORO!'
                   : `Ocasión ${currentChanceDisplay}/${matchState.chancesRegularTotal}`}
               </span>
-              <span className="hidden md:inline">
+              <span className="hidden pc:inline">
                 {matchState.status === 'EXTRA_TIME'
                   ? '¡PRÓRROGA · GOL DE ORO!'
                   : isClimaxAttack && currentChanceDisplay === 4
@@ -850,12 +877,12 @@ export const GameArena: React.FC<GameArenaProps> = ({
                   : `Zona de Jugada · Ocasión ${currentChanceDisplay} de ${matchState.chancesRegularTotal}`}
               </span>
             </span>
-            <span className="text-[10px] md:text-xs font-mono-tabular text-emerald-200/90">
+            <span className="text-[10px] pc:text-xs font-mono-tabular text-emerald-200/90">
               ({liveSelectedCards.length}/{Math.min(maxSelectable, Math.max(liveSelectedCards.length, availableCount))} · mín. {minRequired})
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1 md:gap-2 text-[10px] md:text-xs text-emerald-200/85">
+          <div className="flex flex-wrap items-center gap-1 pc:gap-2 text-[10px] pc:text-xs text-emerald-200/85">
             {liveSelectedCards.length > 0 && shotPhase === 'idle' && (
               <button
                 type="button"
@@ -863,7 +890,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                   playCardTapFx(false, soundEnabled);
                   onClearSelection();
                 }}
-                className="inline-flex items-center gap-1 px-1.5 py-0.5 md:px-2.5 md:py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 font-semibold cursor-pointer"
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 pc:px-2.5 pc:py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 font-semibold cursor-pointer"
               >
                 <RotateCcw className="w-3 h-3" aria-hidden="true" />
                 <span>Limpiar</span>
@@ -872,11 +899,11 @@ export const GameArena: React.FC<GameArenaProps> = ({
             <button
               type="button"
               onClick={() => setPlaybookOpen(true)}
-              className="inline-flex items-center gap-1 md:gap-1.5 px-2 py-0.5 md:px-3 md:py-1.5 rounded-lg md:rounded-xl bg-emerald-950/90 hover:bg-emerald-900 border border-[#ffd700]/75 hover:border-[#ffd700] text-[#ffd700] font-bold transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#ffd700] whitespace-nowrap"
+              className="inline-flex items-center gap-1 pc:gap-1.5 px-2 py-0.5 pc:px-3 pc:py-1.5 rounded-lg pc:rounded-xl bg-emerald-950/90 hover:bg-emerald-900 border border-[#ffd700]/75 hover:border-[#ffd700] text-[#ffd700] font-bold transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#ffd700] whitespace-nowrap"
             >
-              <ClipboardList className="w-3 h-3 md:w-3.5 md:h-3.5 shrink-0" aria-hidden="true" />
-              <span className="md:hidden">Combos</span>
-              <span className="hidden md:inline">Pizarra de Combos</span>
+              <ClipboardList className="w-3 h-3 pc:w-3.5 pc:h-3.5 shrink-0" aria-hidden="true" />
+              <span className="pc:hidden">Combos</span>
+              <span className="hidden pc:inline">Pizarra de Combos</span>
             </button>
           </div>
         </div>
@@ -892,26 +919,26 @@ export const GameArena: React.FC<GameArenaProps> = ({
             : null;
           return (
             <div
-              className={`mb-1 md:mb-3 px-2 py-0.5 md:px-3 md:py-1.5 rounded-lg md:rounded-xl border text-[10px] md:text-xs flex items-center justify-between gap-2 ${
+              className={`mb-1 pc:mb-3 px-2 py-0.5 pc:px-3 pc:py-1.5 rounded-lg pc:rounded-xl border text-[10px] pc:text-xs flex items-center justify-between gap-2 ${
                 activeFormationBonusLabel
                   ? 'bg-emerald-950/75 border-[#34d399]/60 text-emerald-100'
                   : 'bg-black/35 border-white/10 text-slate-300'
               }`}
             >
-              <div className="flex items-center gap-1.5 md:gap-2 min-w-0">
-                <span className="px-1.5 py-0.2 rounded bg-slate-900 border border-[#00f0ff]/45 font-mono-tabular text-[9px] md:text-[11px] font-extrabold text-[#00f0ff] shrink-0">
+              <div className="flex items-center gap-1.5 pc:gap-2 min-w-0">
+                <span className="px-1.5 py-0.2 rounded bg-slate-900 border border-[#00f0ff]/45 font-mono-tabular text-[9px] pc:text-[11px] font-extrabold text-[#00f0ff] shrink-0">
                   {matchState.config.formation}
                 </span>
                 <span className="font-semibold text-white truncate">
                   {FORMATIONS[matchState.config.formation].label.replace(`${matchState.config.formation} `, '')}
                 </span>
-                <span className="hidden md:inline text-slate-400">·</span>
-                <span className="hidden md:inline text-emerald-200/85 truncate">
+                <span className="hidden pc:inline text-slate-400">·</span>
+                <span className="hidden pc:inline text-emerald-200/85 truncate">
                   {FORMATIONS[matchState.config.formation].summary}
                 </span>
               </div>
               {activeFormationBonusLabel && (
-                <span className="font-mono-tabular text-[9px] md:text-[11px] font-extrabold text-[#34d399] shrink-0">
+                <span className="font-mono-tabular text-[9px] pc:text-[11px] font-extrabold text-[#34d399] shrink-0">
                   {activeFormationBonusLabel}
                 </span>
               )}
@@ -921,7 +948,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
 
         {/* BADGE ÚNICO DE SINERGIA NEÓN SOBRE LOS CROMOS */}
         {liveCombos.length > 0 && (
-          <div className="mb-1 md:mb-3.5 flex justify-center">
+          <div className="mb-1 pc:mb-3.5 flex justify-center">
             {(() => {
               const totalComboPegada = liveCombos.reduce(
                 (acc, c) => acc + c.chipsBonus,
@@ -943,14 +970,14 @@ export const GameArena: React.FC<GameArenaProps> = ({
 
               return (
                 <div
-                  className={`gpu-layer inline-flex flex-nowrap max-w-full items-center justify-center gap-1 md:gap-2.5 px-2 py-0.5 md:px-5 md:py-2 rounded-xl md:rounded-2xl border-2 font-display text-[11px] md:text-xl font-bold tracking-wide transition-transform duration-200 animate-goal-banner ${
+                  className={`gpu-layer inline-flex flex-nowrap max-w-full items-center justify-center gap-1 pc:gap-2.5 px-2 py-0.5 pc:px-5 pc:py-2 rounded-xl pc:rounded-2xl border-2 font-display text-[11px] pc:text-xl font-bold tracking-wide transition-transform duration-200 animate-goal-banner ${
                     shotPhase === 'combo'
                       ? 'scale-110 bg-gradient-to-r from-[#fde047] via-[#facc15] to-[#f59e0b] text-slate-950 border-white'
                       : 'bg-gradient-to-r from-[#042f38] via-emerald-950 to-[#042f38] text-[#00f0ff] border-[#00f0ff]'
                   }`}
                 >
                   <Trophy
-                    className={`w-3 h-3 md:w-5 md:h-5 shrink-0 ${
+                    className={`w-3 h-3 pc:w-5 pc:h-5 shrink-0 ${
                       shotPhase === 'combo' ? 'text-slate-950' : 'text-[#ffd700]'
                     }`}
                     aria-hidden="true"
@@ -964,7 +991,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                   </span>
                   {combinedLabel && (
                     <span
-                      className={`font-mono-tabular text-[9px] md:text-xs font-extrabold px-1.5 py-0.2 md:px-2.5 md:py-0.5 rounded-md md:rounded-lg shrink-0 whitespace-nowrap ${
+                      className={`font-mono-tabular text-[9px] pc:text-xs font-extrabold px-1.5 py-0.2 pc:px-2.5 pc:py-0.5 rounded-md pc:rounded-lg shrink-0 whitespace-nowrap ${
                         shotPhase === 'combo'
                           ? 'bg-slate-950/20 text-slate-950'
                           : 'bg-[#00f0ff]/15 text-[#00f0ff] border border-[#00f0ff]/40'
@@ -981,7 +1008,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
 
         {/* SECUENCIA TÁCTICA EN VIVO: [1º Salida: DEF] -> [2º Pase: MED] -> [3º Remate: DEL] */}
         {displayCards.length > 0 && (
-          <div className="mb-1 md:mb-3.5 rounded-xl md:rounded-2xl border border-white/15 bg-black/40 px-1 py-0.5 md:px-3.5 md:py-2 flex flex-nowrap overflow-x-auto no-scrollbar items-center justify-start md:flex-wrap md:justify-center md:overflow-visible gap-0.5 md:gap-2">
+          <div className="mb-1 pc:mb-3.5 rounded-xl pc:rounded-2xl border border-white/15 bg-black/40 px-1 py-0.5 pc:px-3.5 pc:py-2 flex flex-nowrap overflow-x-auto no-scrollbar items-center justify-start pc:flex-wrap pc:justify-center pc:overflow-visible gap-0.5 pc:gap-2">
             {tacticalSeq.cardRoles.map((node, idx) => {
               const posBanner = POSITION_BANNER[node.position];
               const isNodeLit =
@@ -996,13 +1023,13 @@ export const GameArena: React.FC<GameArenaProps> = ({
                   {idx > 0 && (
                     <div className="flex flex-col items-center px-0.5 shrink-0">
                       {node.paredWithPrevious && (
-                        <span className="hidden md:inline text-[9px] font-mono-tabular font-extrabold text-[#00f0ff] bg-[#042f38] border border-[#00f0ff]/60 px-1.5 py-0.5 rounded mb-0.5 whitespace-nowrap">
+                        <span className="hidden pc:inline text-[9px] font-mono-tabular font-extrabold text-[#00f0ff] bg-[#042f38] border border-[#00f0ff]/60 px-1.5 py-0.5 rounded mb-0.5 whitespace-nowrap">
                           Pared +30 PEGADA
                         </span>
                       )}
                       <ArrowRight
                         aria-hidden="true"
-                        className={`w-2.5 h-2.5 md:w-5 md:h-5 transition-transform duration-150 ${
+                        className={`w-2.5 h-2.5 pc:w-5 pc:h-5 transition-transform duration-150 ${
                           node.paredWithPrevious
                             ? 'text-[#00f0ff]'
                             : arrowLit
@@ -1014,7 +1041,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                   )}
 
                   <div
-                    className={`gpu-layer inline-flex items-center gap-0.5 md:gap-1.5 px-1 py-0.2 md:px-2.5 md:py-1 rounded-md md:rounded-xl border font-mono-tabular text-[8px] md:text-xs font-bold transition-transform duration-150 shrink-0 whitespace-nowrap ${
+                    className={`gpu-layer inline-flex items-center gap-0.5 pc:gap-1.5 px-1 py-0.2 pc:px-2.5 pc:py-1 rounded-md pc:rounded-xl border font-mono-tabular text-[8px] pc:text-xs font-bold transition-transform duration-150 shrink-0 whitespace-nowrap ${
                       isNodeLit
                         ? 'bg-[#ffd700] text-slate-950 border-white scale-105'
                         : wasNodeLit
@@ -1025,7 +1052,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                     }`}
                   >
                     <span
-                      className={`px-1 py-0.2 md:px-1.5 md:py-0.5 rounded text-[8px] md:text-[10px] font-extrabold ${posBanner.bg} ${posBanner.text}`}
+                      className={`px-1 py-0.2 pc:px-1.5 pc:py-0.5 rounded text-[8px] pc:text-[10px] font-extrabold ${posBanner.bg} ${posBanner.text}`}
                     >
                       {node.roleLabel}
                     </span>
@@ -1049,22 +1076,22 @@ export const GameArena: React.FC<GameArenaProps> = ({
           </div>
         )}
 
-        {/* CARTAS SELECCIONADAS EN ZONA DE JUGADA (2 A 5/6 CROMOS EN 1 FILA EN MÓVIL) */}
+        {/* CARTAS SELECCIONADAS EN ZONA DE JUGADA (2 A 5/6 CROMOS EN 1 FILA EN MÓVIL/TABLET) */}
         <div
           ref={playZoneRef}
-          className={`min-h-[64px] md:min-h-[210px] rounded-xl md:rounded-2xl border-2 px-1 md:px-3 py-1 md:py-4 flex items-center justify-center transition-colors duration-150 ${
+          className={`min-h-[64px] pc:min-h-[210px] rounded-xl pc:rounded-2xl border-2 px-1 pc:px-3 py-1 pc:py-4 flex items-center justify-center transition-colors duration-150 ${
             dragSession?.hoverTarget?.zone === 'play'
               ? 'border-[#00f0ff] bg-emerald-900/55 ring-2 ring-[#00f0ff]/60'
               : 'border-white/12 bg-emerald-950/35'
           }`}
         >
           {availableCount === 0 && displayCards.length === 0 ? (
-            <div className="max-w-lg w-full rounded-2xl border-2 border-amber-400/60 bg-black/55 p-3 sm:p-6 text-center space-y-2 sm:space-y-3">
+            <div className="max-w-lg w-full rounded-2xl border-2 border-amber-400/60 bg-black/55 p-3 pc:p-6 text-center space-y-2 pc:space-y-3">
               <HeartPulse
-                className="w-7 h-7 sm:w-9 sm:h-9 text-[#34d399] mx-auto"
+                className="w-7 h-7 pc:w-9 pc:h-9 text-[#34d399] mx-auto"
                 aria-hidden="true"
               />
-              <h3 className="font-display text-xl sm:text-2xl font-bold text-white">
+              <h3 className="font-display text-xl pc:text-2xl font-bold text-white">
                 ¡Toda la plantilla está agotada!
               </h3>
               <p className="text-xs text-emerald-100/85">
@@ -1110,7 +1137,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
             <div
               className={`grid ${
                 targetSlotsCount === 6 ? 'grid-cols-6' : 'grid-cols-5'
-              } gap-1 w-full md:flex md:flex-wrap md:items-center md:justify-center md:gap-3 text-center md:py-3`}
+              } gap-1 w-full pc:flex pc:flex-wrap pc:items-center pc:justify-center pc:gap-3 text-center pc:py-3`}
             >
               {Array.from({
                 length: targetSlotsCount,
@@ -1120,7 +1147,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                 return (
                   <div
                     key={i}
-                    className={`gpu-layer w-full md:w-[140px] h-[58px] md:h-[168px] rounded-xl md:rounded-2xl border-2 border-dashed flex flex-col items-center justify-center p-0.5 md:p-3 transition-transform duration-150 ${
+                    className={`gpu-layer w-full pc:w-[140px] h-[58px] pc:h-[168px] rounded-xl pc:rounded-2xl border-2 border-dashed flex flex-col items-center justify-center p-0.5 pc:p-3 transition-transform duration-150 ${
                       isRequiredSlot
                         ? 'border-[#ffd700]/50 bg-black/30 text-emerald-100/85'
                         : isFiveThreeTwoExtra
@@ -1129,7 +1156,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                     }`}
                   >
                     <Sparkles
-                      className={`w-3 h-3 md:w-5 md:h-5 mb-0.5 md:mb-2 ${
+                      className={`w-3 h-3 pc:w-5 pc:h-5 mb-0.5 pc:mb-2 ${
                         isFiveThreeTwoExtra
                           ? 'text-[#00f0ff]'
                           : isRequiredSlot
@@ -1139,11 +1166,11 @@ export const GameArena: React.FC<GameArenaProps> = ({
                       aria-hidden="true"
                     />
                     <span
-                      className={`font-display text-[10px] md:text-base font-bold leading-none ${
+                      className={`font-display text-[10px] pc:text-base font-bold leading-none ${
                         isRequiredSlot ? 'text-white/95' : 'text-white/60'
                       }`}
                     >
-                      <span className="md:hidden">
+                      <span className="pc:hidden">
                         {isFiveThreeTwoExtra
                           ? '6º DEF'
                           : i === 0
@@ -1152,7 +1179,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                           ? '2º Rem'
                           : `${i + 1}º`}
                       </span>
-                      <span className="hidden md:inline">
+                      <span className="hidden pc:inline">
                         {isFiveThreeTwoExtra
                           ? '6º Muro DEF'
                           : i === 0
@@ -1162,7 +1189,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                           : `${i + 1}º Opcional`}
                       </span>
                     </span>
-                    <span className="hidden md:block text-[11px] mt-1 leading-snug">
+                    <span className="hidden pc:block text-[11px] mt-1 leading-snug">
                       {isFiveThreeTwoExtra
                         ? 'Requiere 1 DEF'
                         : i === 0
@@ -1181,7 +1208,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
             <div
               className={`grid ${
                 activePlayRowCols === 6 ? 'grid-cols-6' : 'grid-cols-5'
-              } gap-1 md:flex md:flex-wrap lg:flex-nowrap md:items-center md:justify-center md:gap-2 w-full`}
+              } gap-1 pc:flex pc:flex-nowrap pc:items-center pc:justify-center pc:gap-2 w-full`}
             >
               {displayCards.map((card, idx) => {
                 const contrib = livePreviewCalc?.cardContributions[idx];
@@ -1216,7 +1243,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                     {idx > 0 && (
                       <div
                         aria-hidden="true"
-                        className="hidden lg:flex flex-col items-center justify-center px-0.5 shrink-0"
+                        className="hidden pc:flex flex-col items-center justify-center px-0.5 shrink-0"
                       >
                         {seqRole?.paredWithPrevious && (
                           <span className="mb-1 px-1.5 py-0.5 rounded bg-[#042f38] border border-[#00f0ff] text-[9px] font-mono-tabular font-extrabold text-[#00f0ff] whitespace-nowrap">
@@ -1252,7 +1279,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                             : `Toca para retirar a ${card.name}`
                           : undefined
                       }
-                      className={`gpu-layer relative text-left w-full h-[58px] md:h-auto md:w-[156px] lg:w-[184px] select-none transition-[transform,opacity] duration-200 ease-out disabled:cursor-default ${
+                      className={`gpu-layer relative text-left w-full h-[58px] pc:h-auto pc:w-[172px] select-none transition-[transform,opacity] duration-200 ease-out disabled:cursor-default ${
                         canDragReorder
                           ? 'touch-none cursor-grab active:cursor-grabbing'
                           : 'cursor-pointer'
@@ -1262,10 +1289,10 @@ export const GameArena: React.FC<GameArenaProps> = ({
                           : isSwapTarget
                           ? 'z-20 scale-[1.04]'
                           : isLit
-                          ? 'z-20 -translate-y-3 md:-translate-y-6 scale-105'
+                          ? 'z-20 -translate-y-3 pc:-translate-y-6 scale-105'
                           : wasLit
-                          ? 'z-10 -translate-y-1 md:-translate-y-2'
-                          : 'play-fan-card md:hover:-translate-y-2'
+                          ? 'z-10 -translate-y-1 pc:-translate-y-2'
+                          : 'play-fan-card pc:hover:-translate-y-2'
                       }`}
                       style={
                         isLit || shotPhase === 'impact' || isBeingDragged || isSwapTarget
@@ -1277,16 +1304,16 @@ export const GameArena: React.FC<GameArenaProps> = ({
                       }
                     >
                       {isSwapTarget && (
-                        <div className="pointer-events-none absolute -top-2.5 left-1/2 -translate-x-1/2 z-30 whitespace-nowrap px-1.5 md:px-2.5 py-0.5 rounded-full bg-[#00f0ff] text-slate-950 text-[9px] md:text-[10px] font-mono-tabular font-black">
-                          <span className="md:hidden">⇄</span>
-                          <span className="hidden md:inline">⇄ INTERCAMBIAR</span>
+                        <div className="pointer-events-none absolute -top-2.5 left-1/2 -translate-x-1/2 z-30 whitespace-nowrap px-1.5 pc:px-2.5 py-0.5 rounded-full bg-[#00f0ff] text-slate-950 text-[9px] pc:text-[10px] font-mono-tabular font-black">
+                          <span className="pc:hidden">⇄</span>
+                          <span className="hidden pc:inline">⇄ INTERCAMBIAR</span>
                         </div>
                       )}
 
                       {(isLit ||
                         (shotPhase === 'impact' &&
                           !contrib?.blockedByBossModifier)) && (
-                        <div className="gpu-layer pointer-events-none absolute -top-6 md:-top-8 left-1/2 -translate-x-1/2 z-30 whitespace-nowrap px-1.5 py-0.5 md:px-2.5 md:py-1 rounded-md md:rounded-lg bg-slate-950 border border-[#ffd700] text-[9px] md:text-xs font-mono-tabular font-extrabold text-[#00f0ff] animate-goal-banner">
+                        <div className="gpu-layer pointer-events-none absolute -top-6 pc:-top-8 left-1/2 -translate-x-1/2 z-30 whitespace-nowrap px-1.5 py-0.5 pc:px-2.5 pc:py-1 rounded-md pc:rounded-lg bg-slate-950 border border-[#ffd700] text-[9px] pc:text-xs font-mono-tabular font-extrabold text-[#00f0ff] animate-goal-banner">
                           {contrib?.blockedByBossModifier
                             ? 'BLOQ'
                             : `+${Math.round(totalCardChips)}${
@@ -1298,11 +1325,11 @@ export const GameArena: React.FC<GameArenaProps> = ({
                       )}
 
                       <div
-                        className={`h-full rounded-xl md:rounded-2xl ${
+                        className={`h-full rounded-xl pc:rounded-2xl ${
                           isSwapTarget
-                            ? 'ring-2 md:ring-4 ring-[#00f0ff]'
+                            ? 'ring-2 pc:ring-4 ring-[#00f0ff]'
                             : isLit
-                            ? 'ring-2 md:ring-4 ring-[#ffd700]'
+                            ? 'ring-2 pc:ring-4 ring-[#ffd700]'
                             : isFalso9
                             ? 'ring-2 ring-rose-400'
                             : seqRole?.bonusActive
@@ -1332,31 +1359,31 @@ export const GameArena: React.FC<GameArenaProps> = ({
               {shotPhase === 'idle' &&
                 displayCards.length < Math.min(maxSelectable, availableCount) && (
                   <div
-                    className={`gpu-layer w-full md:w-[152px] h-[58px] md:h-auto md:min-h-[180px] rounded-xl md:rounded-2xl border-2 border-dashed flex flex-col items-center justify-center p-0.5 md:p-3 text-center transition-transform duration-150 ${
+                    className={`gpu-layer w-full pc:w-[152px] h-[58px] pc:h-auto pc:min-h-[180px] rounded-xl pc:rounded-2xl border-2 border-dashed flex flex-col items-center justify-center p-0.5 pc:p-3 text-center transition-transform duration-150 ${
                       displayCards.length < minRequired
                         ? 'border-[#ffd700]/55 bg-black/30 text-amber-100'
                         : 'border-white/25 bg-black/15 text-emerald-100/75'
                     }`}
                   >
                     <span
-                      className={`font-display text-[10px] md:text-lg font-bold leading-tight ${
+                      className={`font-display text-[10px] pc:text-lg font-bold leading-tight ${
                         displayCards.length < minRequired
                           ? 'text-[#ffd700]'
                           : 'text-white/90'
                       }`}
                     >
-                      <span className="md:hidden">
+                      <span className="pc:hidden">
                         {displayCards.length < minRequired
                           ? `+${minRequired - displayCards.length} Mín`
                           : `+${displayCards.length + 1}º`}
                       </span>
-                      <span className="hidden md:inline">
+                      <span className="hidden pc:inline">
                         {displayCards.length < minRequired
                           ? `+${minRequired - displayCards.length} Cromo Mínimo`
                           : `+${displayCards.length + 1}º Hueco Libre`}
                       </span>
                     </span>
-                    <span className="hidden md:block text-xs mt-1 text-emerald-100/75">
+                    <span className="hidden pc:block text-xs mt-1 text-emerald-100/75">
                       {displayCards.length < minRequired
                         ? `Toca en tu plantilla para añadir hasta ${Math.min(maxSelectable, availableCount) - displayCards.length} más.`
                         : 'Toca un cromo para añadirlo aquí. Arrastra entre huecos para reordenar.'}
@@ -1368,46 +1395,46 @@ export const GameArena: React.FC<GameArenaProps> = ({
         </div>
 
         {/* MARCADOR DE POTENCIA ([PEGADA] × [MULT] = [PELIGRO]) */}
-        <div className="mt-1 md:mt-4 flex flex-nowrap md:flex-wrap items-center justify-center gap-1 md:gap-3">
-          <div className="flex items-center gap-1 md:gap-2 px-1.5 md:px-4 py-0.5 md:py-2 rounded-lg md:rounded-xl bg-[#042f38] border-2 border-[#00f0ff] shrink-0">
-            <PegadaIcon className="w-3 h-3 md:w-6 md:h-6 text-[#00f0ff] shrink-0" />
-            <div className="flex items-baseline gap-0.5 md:gap-1.5">
-              <span className="font-display text-sm md:text-3xl font-extrabold tabular-nums text-[#00f0ff] leading-none">
+        <div className="mt-1 pc:mt-4 flex flex-nowrap pc:flex-wrap items-center justify-center gap-1 pc:gap-3">
+          <div className="flex items-center gap-1 pc:gap-2 px-1.5 pc:px-4 py-0.5 pc:py-2 rounded-lg pc:rounded-xl bg-[#042f38] border-2 border-[#00f0ff] shrink-0">
+            <PegadaIcon className="w-3 h-3 pc:w-6 pc:h-6 text-[#00f0ff] shrink-0" />
+            <div className="flex items-baseline gap-0.5 pc:gap-1.5">
+              <span className="font-display text-sm pc:text-3xl font-extrabold tabular-nums text-[#00f0ff] leading-none">
                 {activeFichas.toFixed(activeFichas % 1 === 0 ? 0 : 1)}
               </span>
-              <span className="font-display text-[9px] md:text-base font-extrabold uppercase tracking-wide md:tracking-wider text-[#00f0ff]/90 leading-none">
+              <span className="font-display text-[9px] pc:text-base font-extrabold uppercase tracking-wide pc:tracking-wider text-[#00f0ff]/90 leading-none">
                 PEGADA
               </span>
             </div>
           </div>
 
-          <span className="font-display text-sm md:text-2xl font-bold text-white shrink-0">×</span>
+          <span className="font-display text-sm pc:text-2xl font-bold text-white shrink-0">×</span>
 
-          <div className="flex items-center gap-1 md:gap-2 px-1.5 md:px-4 py-0.5 md:py-2 rounded-lg md:rounded-xl bg-[#3b0a0a] border-2 border-[#ff3838] shrink-0">
-            <Flame className="w-3 h-3 md:w-5 md:h-5 text-[#ff3838] shrink-0" aria-hidden="true" />
-            <div className="flex items-baseline gap-0.5 md:gap-1.5">
-              <span className="font-display text-sm md:text-3xl font-extrabold tabular-nums text-[#ff6b6b] leading-none">
+          <div className="flex items-center gap-1 pc:gap-2 px-1.5 pc:px-4 py-0.5 pc:py-2 rounded-lg pc:rounded-xl bg-[#3b0a0a] border-2 border-[#ff3838] shrink-0">
+            <Flame className="w-3 h-3 pc:w-5 pc:h-5 text-[#ff3838] shrink-0" aria-hidden="true" />
+            <div className="flex items-baseline gap-0.5 pc:gap-1.5">
+              <span className="font-display text-sm pc:text-3xl font-extrabold tabular-nums text-[#ff6b6b] leading-none">
                 {activeMult.toFixed(2)}
               </span>
-              <span className="font-display text-[9px] md:text-base font-extrabold uppercase tracking-wide md:tracking-wider text-rose-200/90 leading-none">
+              <span className="font-display text-[9px] pc:text-base font-extrabold uppercase tracking-wide pc:tracking-wider text-rose-200/90 leading-none">
                 MULT
               </span>
             </div>
           </div>
 
-          <span className="font-display text-sm md:text-2xl font-bold text-white shrink-0">=</span>
+          <span className="font-display text-sm pc:text-2xl font-bold text-white shrink-0">=</span>
 
-          <div className="flex items-center gap-1 md:gap-2 px-1.5 md:px-5 py-0.5 md:py-2 rounded-lg md:rounded-xl bg-gradient-to-b from-[#422006] to-[#1e1003] border-2 border-[#ffd700] shrink-0">
-            <Trophy className="w-3 h-3 md:w-5 md:h-5 text-[#ffd700] shrink-0" aria-hidden="true" />
-            <div className="flex items-baseline gap-0.5 md:gap-1.5">
-              <span className="font-display text-sm md:text-3xl font-extrabold tabular-nums text-[#ffd700] leading-none">
+          <div className="flex items-center gap-1 pc:gap-2 px-1.5 pc:px-5 py-0.5 pc:py-2 rounded-lg pc:rounded-xl bg-gradient-to-b from-[#422006] to-[#1e1003] border-2 border-[#ffd700] shrink-0">
+            <Trophy className="w-3 h-3 pc:w-5 pc:h-5 text-[#ffd700] shrink-0" aria-hidden="true" />
+            <div className="flex items-baseline gap-0.5 pc:gap-1.5">
+              <span className="font-display text-sm pc:text-3xl font-extrabold tabular-nums text-[#ffd700] leading-none">
                 {Math.round(activePeligro)}
               </span>
-              <span className="font-display text-[9px] md:text-base font-extrabold uppercase tracking-wide md:tracking-wider text-amber-200/95 leading-none">
+              <span className="font-display text-[9px] pc:text-base font-extrabold uppercase tracking-wide pc:tracking-wider text-amber-200/95 leading-none">
                 PELIGRO
               </span>
               {livePreviewCalc?.softCapApplied && (
-                <span className="ml-0.5 md:ml-1 px-1 py-0.5 md:px-1.5 rounded bg-[#00f0ff]/20 border border-[#00f0ff]/60 font-mono-tabular text-[8px] md:text-[10px] font-bold text-[#00f0ff]">
+                <span className="ml-0.5 pc:ml-1 px-1 py-0.5 pc:px-1.5 rounded bg-[#00f0ff]/20 border border-[#00f0ff]/60 font-mono-tabular text-[8px] pc:text-[10px] font-bold text-[#00f0ff]">
                   CAP
                 </span>
               )}
@@ -1415,11 +1442,11 @@ export const GameArena: React.FC<GameArenaProps> = ({
           </div>
         </div>
 
-        {/* BANDEJA DE REVULSIVOS (flotante sobre el fondo en móvil para no causar scroll) */}
+        {/* BANDEJA DE REVULSIVOS (flotante sobre el fondo en móvil/tablet para no causar scroll) */}
         {revulsivosOpen && shotPhase === 'idle' && (
-          <div className="fixed inset-x-2 bottom-[58px] z-40 max-h-[55dvh] overflow-y-auto p-3 rounded-2xl bg-slate-950/95 border-2 border-[#ffd700]/75 shadow-[0_12px_30px_rgba(0,0,0,0.85)] md:static md:mt-4 md:max-h-none md:overflow-visible md:p-4 md:bg-black/75 md:border-[#ffd700]/45">
-            <div className="flex items-center justify-between gap-2 mb-2 md:mb-3">
-              <span className="font-display text-base sm:text-xl font-bold text-[#ffd700]">
+          <div className="fixed inset-x-2 bottom-[58px] z-40 max-h-[55dvh] overflow-y-auto md:inset-x-auto md:left-1/2 md:-translate-x-1/2 md:w-[420px] pc:translate-x-0 pc:w-auto pc:static pc:mt-4 pc:max-h-none pc:overflow-visible p-3 pc:p-4 rounded-2xl bg-slate-950/95 pc:bg-black/75 border-2 border-[#ffd700]/75 pc:border-[#ffd700]/45 shadow-[0_12px_30px_rgba(0,0,0,0.85)]">
+            <div className="flex items-center justify-between gap-2 mb-2 pc:mb-3">
+              <span className="font-display text-base pc:text-xl font-bold text-[#ffd700]">
                 Banquillo de Revulsivos (1 uso por carta)
               </span>
               <button
@@ -1430,7 +1457,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                 Cerrar
               </button>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 md:gap-3">
+            <div className="grid grid-cols-1 pc:grid-cols-3 gap-2 pc:gap-3">
               {matchState.revulsivos.map((rev, idx) => {
                 const isSelected =
                   matchState.pendingChance?.revulsivoSlotIndex === idx;
@@ -1440,21 +1467,21 @@ export const GameArena: React.FC<GameArenaProps> = ({
                     type="button"
                     disabled={rev.used}
                     onClick={() => handleToggleRevulsivoSlot(idx)}
-                    className={`p-2.5 md:p-3.5 rounded-xl border-2 text-left transition-colors cursor-pointer disabled:opacity-35 disabled:pointer-events-none ${
+                    className={`p-2.5 pc:p-3.5 rounded-xl border-2 text-left transition-colors cursor-pointer disabled:opacity-35 disabled:pointer-events-none ${
                       isSelected
                         ? 'bg-[#ffd700]/20 border-[#ffd700]'
                         : 'bg-slate-900/90 border-white/15 hover:border-[#00f0ff]'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-display text-base md:text-lg font-bold text-white">
+                      <span className="font-display text-base pc:text-lg font-bold text-white">
                         {rev.name}
                       </span>
-                      <span className="text-[10px] md:text-[11px] font-mono-tabular font-bold text-[#ffd700]">
+                      <span className="text-[10px] pc:text-[11px] font-mono-tabular font-bold text-[#ffd700]">
                         {rev.used ? 'AGOTADO' : isSelected ? 'ACTIVO' : 'ACTIVAR'}
                       </span>
                     </div>
-                    <p className="text-[11px] md:text-xs text-slate-300 mt-0.5 md:mt-1">{rev.description}</p>
+                    <p className="text-[11px] pc:text-xs text-slate-300 mt-0.5 pc:mt-1">{rev.description}</p>
                   </button>
                 );
               })}
@@ -1462,8 +1489,8 @@ export const GameArena: React.FC<GameArenaProps> = ({
           </div>
         )}
 
-        {/* BOTONES DE ACCIÓN EN ESCRITORIO (md+) */}
-        <div className="hidden md:flex mt-5 items-center justify-center gap-4">
+        {/* BOTONES DE ACCIÓN EN ESCRITORIO (pc >= 1025px) */}
+        <div className="hidden pc:flex mt-5 items-center justify-center gap-4">
           <button
             type="button"
             disabled={!canShoot}
@@ -1511,8 +1538,8 @@ export const GameArena: React.FC<GameArenaProps> = ({
           </button>
         </div>
 
-        {/* Overlay Persistente Aislado (React.memo) de Impacto */}
-        {shotPhase === 'impact' && impactRecord && !paloFreeze && (
+        {/* Overlay Persistente Aislado (React.memo + Portal) de Impacto tras completar secuencia */}
+        {shotPhase === 'impact' && impactRecord && impactOverlayReady && !paloFreeze && (
           <ShotImpactOverlay
             impactRecord={impactRecord}
             scorerCard={
@@ -1525,31 +1552,30 @@ export const GameArena: React.FC<GameArenaProps> = ({
         )}
       </section>
 
-      {/* 5. ZONA DEL PULGAR: PLANTILLA DESLIZABLE EN MÓVIL + DISPARO STICKY */}
+      {/* 5. ZONA DEL PULGAR: PLANTILLA DESLIZABLE EN MÓVIL/TABLET + DISPARO */}
       <section
         aria-label="Tu Plantilla Disponible"
-        className="dugout-shelf border-2 border-white/15 rounded-2xl md:rounded-3xl p-1.5 md:p-5 transition-colors duration-150"
+        className="dugout-shelf border-2 border-white/15 rounded-2xl pc:rounded-3xl p-1.5 pc:p-5 transition-colors duration-150"
       >
-        <div className="flex flex-wrap items-center justify-between gap-1 md:gap-2.5 mb-1 md:mb-3">
+        <div className="flex flex-wrap items-center justify-between gap-1 pc:gap-2.5 mb-1 pc:mb-3">
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-1.5 md:gap-2">
-              <h2 className="font-display text-sm md:text-2xl font-bold text-white leading-none">
-                <span className="md:hidden">Tu Plantilla · Toca para Alinear</span>
-                <span className="hidden md:inline">Tu Plantilla · Toca para Alinear</span>
+            <div className="flex flex-wrap items-center gap-1.5 pc:gap-2">
+              <h2 className="font-display text-sm pc:text-2xl font-bold text-white leading-none">
+                <span>Tu Plantilla · Toca para Alinear</span>
               </h2>
               <span
-                className={`inline-flex items-center gap-1 font-mono-tabular text-[10px] md:text-xs font-extrabold ${
+                className={`inline-flex items-center gap-1 font-mono-tabular text-[10px] pc:text-xs font-extrabold ${
                   availableCount <= 3 ? 'text-amber-300' : 'text-[#34d399]'
                 }`}
               >
-                <Users className="w-3 h-3 md:w-4 md:h-4" aria-hidden="true" />
+                <Users className="w-3 h-3 pc:w-4 pc:h-4" aria-hidden="true" />
                 {availableCount}/{matchState.squad.length}
-                <span className="hidden md:inline">Disponibles</span>
+                <span className="hidden pc:inline">Disponibles</span>
               </span>
             </div>
             <p
-              className={`text-[10px] md:text-xs text-emerald-200/80 mt-0.5 md:mt-1 ${
-                revivingKind !== null ? 'block' : 'hidden md:block'
+              className={`text-[10px] pc:text-xs text-emerald-200/80 mt-0.5 pc:mt-1 ${
+                revivingKind !== null ? 'block' : 'hidden pc:block'
               }`}
             >
               {revivingKind === 'inyeccion'
@@ -1568,20 +1594,20 @@ export const GameArena: React.FC<GameArenaProps> = ({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1 md:gap-2">
+          <div className="flex flex-wrap items-center gap-1 pc:gap-2">
             {canUseInyeccion && (
               <button
                 type="button"
                 onClick={handleToggleInyeccionMode}
-                className={`inline-flex items-center gap-1 px-2 py-0.5 md:px-3 md:py-1.5 rounded-lg md:rounded-xl text-[10px] md:text-xs font-bold cursor-pointer ${
+                className={`inline-flex items-center gap-1 px-2 py-0.5 pc:px-3 pc:py-1.5 rounded-lg pc:rounded-xl text-[10px] pc:text-xs font-bold cursor-pointer ${
                   revivingKind === 'inyeccion' ? 'arcade-btn-slate' : 'arcade-btn-emerald'
                 }`}
               >
-                <Syringe className="w-3 h-3 md:w-3.5 md:h-3.5" aria-hidden="true" />
-                <span className="md:hidden">
+                <Syringe className="w-3 h-3 pc:w-3.5 pc:h-3.5" aria-hidden="true" />
+                <span className="pc:hidden">
                   {revivingKind === 'inyeccion' ? 'Cancelar' : 'Inyección (2)'}
                 </span>
-                <span className="hidden md:inline">
+                <span className="hidden pc:inline">
                   {revivingKind === 'inyeccion'
                     ? 'Cancelar Inyección'
                     : 'Inyección Milagrosa (Revivir 2)'}
@@ -1593,15 +1619,15 @@ export const GameArena: React.FC<GameArenaProps> = ({
               <button
                 type="button"
                 onClick={handleToggleSueroMode}
-                className={`inline-flex items-center gap-1 px-2 py-0.5 md:px-3 md:py-1.5 rounded-lg md:rounded-xl text-[10px] md:text-xs font-bold cursor-pointer ${
+                className={`inline-flex items-center gap-1 px-2 py-0.5 pc:px-3 pc:py-1.5 rounded-lg pc:rounded-xl text-[10px] pc:text-xs font-bold cursor-pointer ${
                   revivingKind === 'suero' ? 'arcade-btn-slate' : 'arcade-btn-emerald'
                 }`}
               >
-                <Droplets className="w-3 h-3 md:w-3.5 md:h-3.5" aria-hidden="true" />
-                <span className="md:hidden">
+                <Droplets className="w-3 h-3 pc:w-3.5 pc:h-3.5" aria-hidden="true" />
+                <span className="pc:hidden">
                   {revivingKind === 'suero' ? 'Cancelar' : 'Suero (1)'}
                 </span>
-                <span className="hidden md:inline">
+                <span className="hidden pc:inline">
                   {revivingKind === 'suero'
                     ? 'Cancelar Suero'
                     : 'Suero Fisiológico (Revivir 1)'}
@@ -1610,16 +1636,16 @@ export const GameArena: React.FC<GameArenaProps> = ({
             )}
 
             {displayedExhaustedSet.size > 0 && (
-              <div className="inline-flex items-center gap-1 text-[10px] md:text-xs font-semibold text-amber-300">
-                <Droplets className="w-3 h-3 md:w-4 md:h-4 text-sky-300" aria-hidden="true" />
+              <div className="inline-flex items-center gap-1 text-[10px] pc:text-xs font-semibold text-amber-300">
+                <Droplets className="w-3 h-3 pc:w-4 pc:h-4 text-sky-300" aria-hidden="true" />
                 <span>{displayedExhaustedSet.size} agot.</span>
               </div>
             )}
           </div>
         </div>
 
-        {/* Bandeja táctil horizontal en móvil (< md) y cuadrícula completa en tablet/escritorio (md+) */}
-        <div className="flex flex-nowrap overflow-x-auto snap-x snap-mandatory gap-1.5 md:gap-2.5 pb-0.5 no-scrollbar md:grid md:grid-cols-4 lg:grid-cols-6 md:overflow-visible md:pb-0">
+        {/* Bandeja táctil horizontal en móvil/tablet (< pc) y cuadrícula completa en PC (pc+) */}
+        <div className="flex flex-nowrap overflow-x-auto snap-x snap-mandatory gap-1.5 pc:gap-2.5 pb-0.5 no-scrollbar pc:grid pc:grid-cols-6 pc:overflow-visible pc:pb-0">
           {matchState.squad.map((card) => {
             const isSelected = selectedIdSet.has(card.id);
             const isExhausted = displayedExhaustedSet.has(card.id);
@@ -1647,28 +1673,28 @@ export const GameArena: React.FC<GameArenaProps> = ({
                     : isExhausted || (!isSelected && selectedIds.length >= limitForCard))
                 }
                 onClick={() => handleCardTap(card)}
-                className={`gpu-layer w-[78px] h-[66px] shrink-0 snap-start md:w-auto md:h-auto relative rounded-xl overflow-hidden text-left select-none transition-[transform,opacity] duration-150 flex flex-col justify-between border-2 ${
+                className={`gpu-layer w-[78px] h-[66px] shrink-0 snap-start pc:w-auto pc:h-auto relative rounded-xl overflow-hidden text-left select-none transition-[transform,opacity] duration-150 flex flex-col justify-between border-2 ${
                   isRevivePicked
-                    ? 'bg-emerald-900/80 border-[#34d399] ring-2 ring-[#34d399] md:-translate-y-1 cursor-pointer'
+                    ? 'bg-emerald-900/80 border-[#34d399] ring-2 ring-[#34d399] pc:-translate-y-1 cursor-pointer'
                     : isReviveCandidate
-                    ? 'bg-slate-800/90 border-[#34d399] md:hover:-translate-y-1 cursor-pointer'
+                    ? 'bg-slate-800/90 border-[#34d399] pc:hover:-translate-y-1 cursor-pointer'
                     : isExhausted
                     ? 'bg-slate-800/80 border-slate-600/60 opacity-45 cursor-not-allowed'
                     : isSelected
-                    ? 'bg-emerald-950/80 border-[#ffd700] md:-translate-y-1 cursor-pointer'
+                    ? 'bg-emerald-950/80 border-[#ffd700] pc:-translate-y-1 cursor-pointer'
                     : isMaldito
-                    ? 'edition-maldito border-purple-500/80 md:hover:-translate-y-1 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed'
+                    ? 'edition-maldito border-purple-500/80 pc:hover:-translate-y-1 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed'
                     : isHolo
-                    ? 'card-stock border-fuchsia-400 ring-1 ring-[#00f0ff] md:hover:-translate-y-1 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed'
+                    ? 'card-stock border-fuchsia-400 ring-1 ring-[#00f0ff] pc:hover:-translate-y-1 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed'
                     : isFoil
-                    ? 'edition-foil border-[#00f0ff] md:hover:-translate-y-1 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed'
+                    ? 'edition-foil border-[#00f0ff] pc:hover:-translate-y-1 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed'
                     : isCanterano
-                    ? 'card-stock edition-canterano md:hover:-translate-y-1 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed'
-                    : 'card-stock border-white/60 md:hover:-translate-y-1 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed'
+                    ? 'card-stock edition-canterano pc:hover:-translate-y-1 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed'
+                    : 'card-stock border-white/60 pc:hover:-translate-y-1 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed'
                 }`}
               >
-                {/* Móvil (< md): Variante compact de PitchCollectibleCard + insignia superpuesta compacta */}
-                <div className="md:hidden relative w-full h-full">
+                {/* Móvil y Tablet (< pc): Variante compact de PitchCollectibleCard + insignia superpuesta compacta */}
+                <div className="pc:hidden relative w-full h-full">
                   <PitchCollectibleCard
                     card={card}
                     orderNumber={isSelected ? selectionOrder : 0}
@@ -1707,8 +1733,8 @@ export const GameArena: React.FC<GameArenaProps> = ({
                   )}
                 </div>
 
-                {/* Escritorio (md+): Franja de Posición + Cuerpo completo de Carta en mano */}
-                <div className="hidden md:flex md:flex-col md:justify-between md:h-full md:w-full">
+                {/* Escritorio (pc >= 1025px): Franja de Posición + Cuerpo completo de Carta en mano */}
+                <div className="hidden pc:flex pc:flex-col pc:justify-between pc:h-full pc:w-full">
                   <div
                     className={`${pos.bg} ${pos.text} px-2.5 py-1 flex items-center justify-between border-b ${pos.border}`}
                   >
@@ -1813,8 +1839,8 @@ export const GameArena: React.FC<GameArenaProps> = ({
         </div>
       </section>
 
-      {/* ZONA DEL PULGAR STICKY EN MÓVIL (< md): ¡DISPARAR A PUERTA! + REVULSIVO */}
-      <div className="md:hidden sticky bottom-0 z-30 mt-auto rounded-xl bg-slate-950/95 border border-white/20 p-1 shadow-[0_6px_16px_rgba(0,0,0,0.65)] flex items-center gap-1.5">
+      {/* ZONA DEL PULGAR EN MÓVIL Y TABLET (< pc): ¡DISPARAR A PUERTA! + REVULSIVO */}
+      <div className="pc:hidden shrink-0 z-30 rounded-xl bg-slate-950/95 border border-white/20 p-1 shadow-[0_6px_16px_rgba(0,0,0,0.65)] flex items-center gap-1.5">
         <button
           type="button"
           disabled={!canShoot}
@@ -1868,9 +1894,9 @@ export const GameArena: React.FC<GameArenaProps> = ({
         <div
           ref={dragGhostRef}
           aria-hidden="true"
-          className="gpu-layer pointer-events-none fixed left-0 top-0 z-50 w-[86px] md:w-[168px]"
+          className="gpu-layer pointer-events-none fixed left-0 top-0 z-50 w-[86px] pc:w-[168px]"
         >
-          <div className="rounded-xl md:rounded-2xl ring-4 ring-[#ffd700] shadow-[0_14px_28px_rgba(0,0,0,0.75)] overflow-hidden">
+          <div className="rounded-xl pc:rounded-2xl ring-4 ring-[#ffd700] shadow-[0_14px_28px_rgba(0,0,0,0.75)] overflow-hidden">
             <PitchCollectibleCard
               card={dragSession.card}
               orderNumber={dragSession.fromIndex + 1}

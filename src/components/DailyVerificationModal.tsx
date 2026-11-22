@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Check,
   Copy,
@@ -44,40 +45,40 @@ export const DailyVerificationModal: React.FC<DailyVerificationModalProps> =
       }
     };
 
-    return (
+    const modalNode = (
       <div
         onClick={onClose}
         role="dialog"
         aria-modal="true"
         aria-labelledby="daily-verify-title"
-        className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-2.5 sm:p-5"
+        className="fixed inset-0 z-[70] bg-black/85 flex items-center justify-center p-2 sm:p-4"
       >
         <div
           onClick={(e) => e.stopPropagation()}
-          className={`gpu-layer w-full max-w-xl max-h-[92dvh] flex flex-col rounded-3xl border-4 bg-[#071912] text-slate-100 overflow-hidden shadow-[0_18px_40px_rgba(0,0,0,0.85)] animate-elastic-drop ${
+          className={`gpu-layer w-full max-w-xl max-h-[90dvh] flex flex-col rounded-3xl border-4 bg-[#071912] text-slate-100 overflow-hidden shadow-[0_18px_40px_rgba(0,0,0,0.85)] animate-elastic-drop ${
             verification.valida ? 'border-[#34d399]' : 'border-[#ef4444]'
           }`}
         >
           {/* Cabecera Verificación */}
           <header
-            className={`px-3.5 py-3 sm:px-5 sm:py-4 border-b-2 flex items-center justify-between gap-2.5 sm:gap-3 shrink-0 ${
+            className={`px-3 py-2.5 sm:px-5 sm:py-3.5 [@media(max-height:720px)]:py-2.5 border-b-2 flex items-center justify-between gap-2 sm:gap-3 shrink-0 ${
               verification.valida
                 ? 'bg-gradient-to-r from-[#064e3b] via-[#065f46] to-[#064e3b] border-[#34d399]/60'
                 : 'bg-gradient-to-r from-[#7f1d1d] via-[#991b1b] to-[#7f1d1d] border-[#ef4444]/60'
             }`}
           >
-            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0">
               <div
-                className={`w-9 h-9 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center border-2 border-white shrink-0 ${
+                className={`w-8 h-8 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center border-2 border-white shrink-0 ${
                   verification.valida
                     ? 'bg-[#34d399] text-slate-950'
                     : 'bg-[#ef4444] text-white'
                 }`}
               >
                 {verification.valida ? (
-                  <ShieldCheck className="w-5 h-5 sm:w-6 sm:h-6" aria-hidden="true" />
+                  <ShieldCheck className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
                 ) : (
-                  <ShieldAlert className="w-5 h-5 sm:w-6 sm:h-6" aria-hidden="true" />
+                  <ShieldAlert className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
                 )}
               </div>
               <div className="min-w-0">
@@ -86,7 +87,7 @@ export const DailyVerificationModal: React.FC<DailyVerificationModalProps> =
                 </div>
                 <h2
                   id="daily-verify-title"
-                  className="font-display text-xl sm:text-3xl font-black text-white leading-tight"
+                  className="font-display text-lg sm:text-2xl font-black text-white leading-tight"
                 >
                   {verification.valida
                     ? 'Partida Verificada con Éxito ✅'
@@ -105,9 +106,9 @@ export const DailyVerificationModal: React.FC<DailyVerificationModalProps> =
             </button>
           </header>
 
-          <div className="p-3.5 sm:p-6 space-y-3 sm:space-y-4 overflow-y-auto">
+          <div className="p-3 sm:p-5 [@media(max-height:720px)]:p-3 space-y-2.5 sm:space-y-3.5 [@media(max-height:720px)]:space-y-2.5 overflow-y-auto overflow-x-hidden">
             {verification.valida ? (
-              <div className="rounded-xl bg-emerald-500/15 border border-[#34d399]/50 px-3.5 py-2.5 sm:px-4 sm:py-3 text-xs sm:text-sm font-semibold text-emerald-100">
+              <div className="rounded-xl bg-emerald-500/15 border border-[#34d399]/50 px-3 py-2 sm:px-4 sm:py-2.5 text-xs sm:text-sm font-semibold text-emerald-100">
                 Partida Verificada con Éxito ✅ (Hash criptográfico generado). Se han re-simulado{' '}
                 <strong className="text-white">{verification.decisionesValidadas}</strong>{' '}
                 decisiones del jugador sin discrepancias (v{verification.versionContenido}).
@@ -217,5 +218,11 @@ export const DailyVerificationModal: React.FC<DailyVerificationModalProps> =
         </div>
       </div>
     );
+
+    if (typeof document === 'undefined') {
+      return modalNode;
+    }
+
+    return createPortal(modalNode, document.body);
   });
 DailyVerificationModal.displayName = 'DailyVerificationModal';

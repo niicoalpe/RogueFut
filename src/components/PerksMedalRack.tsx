@@ -194,10 +194,10 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
       <>
         <section
           aria-label="Medallas de Perks Activos"
-          className="flex flex-wrap items-center justify-center gap-3 px-4 py-2.5 rounded-2xl bg-slate-950/85 border border-white/15"
+          className="flex flex-wrap items-center justify-center gap-1.5 pc:gap-3 px-2 pc:px-4 py-1.5 pc:py-2.5 rounded-xl pc:rounded-2xl bg-slate-950/85 border border-white/15"
         >
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-200/90 mr-1 whitespace-nowrap">
-            <Award className="w-4 h-4 text-[#ffd700]" aria-hidden="true" />
+          <div className="flex items-center gap-1 pc:gap-1.5 text-[11px] pc:text-xs font-semibold text-amber-200/90 mr-0.5 pc:mr-1 whitespace-nowrap">
+            <Award className="w-3.5 h-3.5 pc:w-4 pc:h-4 text-[#ffd700]" aria-hidden="true" />
             <span>
               Perks ({activePerks.length}/{maxSlots})
             </span>
@@ -210,9 +210,9 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
                 <div
                   key={`empty-medal-${idx}`}
                   title="Hueco libre — consigue más medallas en La Tienda del Míster"
-                  className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-dashed border-white/20 bg-black/35 text-slate-400/80 text-xs"
+                  className="flex items-center gap-1.5 pc:gap-2 px-2 py-1 pc:px-3 pc:py-1.5 rounded-lg pc:rounded-xl border border-dashed border-white/20 bg-black/35 text-slate-400/80 text-[10px] pc:text-xs"
                 >
-                  <span className="w-8 h-8 rounded-full border border-dashed border-white/25 flex items-center justify-center text-[10px] font-mono-tabular">
+                  <span className="w-6 h-6 pc:w-8 pc:h-8 rounded-full border border-dashed border-white/25 flex items-center justify-center text-[9px] pc:text-[10px] font-mono-tabular">
                     {idx + 1}
                   </span>
                   <span className="whitespace-nowrap">Hueco Libre</span>
@@ -282,7 +282,7 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
                   if (!locked) setInspectedIdx(idx);
                 }}
                 title={`${perk.description} (Toca para inspeccionar o vender)`}
-                className={`gpu-layer group relative flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-gradient-to-b from-slate-900 to-slate-950 border transition-[transform,opacity,border-color] duration-150 ${
+                className={`gpu-layer group relative flex items-center gap-1.5 pc:gap-2 px-1.5 py-1 pc:px-2.5 pc:py-1.5 rounded-lg pc:rounded-xl bg-gradient-to-b from-slate-900 to-slate-950 border transition-[transform,opacity,border-color] duration-150 ${
                   !locked ? 'cursor-pointer' : ''
                 } ${
                   isLit
@@ -304,7 +304,7 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
                 {canReorder && (
                   <span
                     onClick={(e) => e.stopPropagation()}
-                    className="cursor-grab text-slate-400 hover:text-white shrink-0"
+                    className="hidden pc:inline-block cursor-grab text-slate-400 hover:text-white shrink-0"
                     title="Arrastra para reordenar"
                   >
                     <GripVertical className="w-3.5 h-3.5" aria-hidden="true" />
@@ -312,16 +312,16 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
                 )}
 
                 {/* Ilustración Vectorial del Perk */}
-                <div className="w-10 h-10 rounded-xl bg-slate-950 border border-white/15 flex items-center justify-center shrink-0 p-1">
+                <div className="w-7 h-7 pc:w-10 pc:h-10 rounded-lg pc:rounded-xl bg-slate-950 border border-white/15 flex items-center justify-center shrink-0 p-0.5 pc:p-1">
                   <PerkIllustration perk={perk} className="w-full h-full" />
                 </div>
 
-                <div className="min-w-0 pr-1">
-                  <div className="font-display text-base font-bold text-white leading-none truncate max-w-[140px]">
+                <div className="min-w-0 pr-0.5 pc:pr-1">
+                  <div className="font-display text-xs pc:text-base font-bold text-white leading-none truncate max-w-[92px] pc:max-w-[140px]">
                     {perk.name}
                   </div>
                   <div
-                    className={`font-mono-tabular text-[11px] font-bold mt-0.5 ${
+                    className={`font-mono-tabular text-[9.5px] pc:text-[11px] font-bold mt-0.5 ${
                       isBlockedByPetrodolares
                         ? 'line-through text-rose-400'
                         : effect.colorClass
@@ -362,7 +362,7 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
                 {!locked && (
                   <span
                     aria-hidden="true"
-                    className="hidden sm:inline-flex items-center justify-center w-5 h-5 rounded-full bg-white/5 text-slate-400 group-hover:text-[#ffd700]"
+                    className="hidden pc:inline-flex items-center justify-center w-5 h-5 rounded-full bg-white/5 text-slate-400 group-hover:text-[#ffd700]"
                   >
                     <Info className="w-3 h-3" />
                   </span>
