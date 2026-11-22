@@ -1672,7 +1672,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
           ) : (
             <>
               {/* MÓVIL Y TABLET (< pc): CUADRÍCULA FIJA DE 3 COLUMNAS CON CARTAS COMPLETAS SIN SALTOS */}
-              <div className="pc:hidden grid grid-cols-3 mobile-play-grid gap-1.5 w-full">
+              <div className="pc:hidden grid grid-cols-3 mobile-play-grid gap-1.5 w-full items-stretch">
                 {Array.from({ length: mobilePlayCols }).map((_, i) => {
                   const placedCard = displayCards[i];
                   if (placedCard) {
@@ -1724,7 +1724,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                               : `Toca para retirar a ${placedCard.name}`
                             : undefined
                         }
-                        className={`gpu-layer relative text-left w-full mobile-slot-card select-none transition-[transform,opacity] duration-200 ease-out disabled:cursor-default ${
+                        className={`gpu-layer relative text-left w-full mobile-slot-card select-none flex flex-col items-stretch transition-[transform,opacity] duration-200 ease-out disabled:cursor-default ${
                           canDragReorder
                             ? 'touch-none cursor-grab active:cursor-grabbing'
                             : 'cursor-pointer'
@@ -1765,7 +1765,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                         )}
 
                         <div
-                          className={`h-full rounded-xl ${
+                          className={`h-full w-full rounded-xl flex flex-col flex-1 ${
                             isSquadInsertTarget
                               ? 'ring-2 ring-[#34d399]'
                               : isSwapTarget
@@ -2391,7 +2391,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
               updateSquadScrollFade();
               captureSquadRects();
             }}
-            className={`flex-1 min-h-0 overflow-x-hidden overscroll-contain grid grid-cols-3 content-start gap-1.5 min-[390px]:gap-2 pb-2 pr-0.5 pc:flex-none pc:grid-cols-6 pc:gap-2.5 pc:overflow-visible pc:pb-0 ${
+            className={`flex-1 min-h-0 overflow-x-hidden overscroll-contain grid grid-cols-2 min-[360px]:grid-cols-3 items-stretch content-start gap-1.5 min-[390px]:gap-2 pb-2 pr-0.5 pc:flex-none pc:grid-cols-6 pc:gap-2.5 pc:overflow-visible pc:pb-0 ${
               dragSession?.source === 'squad'
                 ? 'overflow-y-hidden touch-none'
                 : 'overflow-y-auto touch-pan-y pc:touch-auto'
@@ -2476,7 +2476,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                   }`}
                 >
                 {/* Móvil y Tablet (< pc): Variante compact unificada de PitchCollectibleCard */}
-                <div className="pc:hidden relative w-full h-full">
+                <div className="pc:hidden relative w-full h-full flex flex-col flex-1">
                   <PitchCollectibleCard
                     card={card}
                     orderNumber={isSelected ? selectionOrder : 0}
@@ -2498,9 +2498,12 @@ export const GameArena: React.FC<GameArenaProps> = ({
                   <div
                     className={`${pos.bg} ${pos.text} px-2.5 py-1 flex items-center justify-between border-b ${pos.border}`}
                   >
-                    <span className="font-display text-sm font-bold tracking-wider leading-none">
-                      {pos.label}
-                    </span>
+                    <div className="font-display text-sm font-bold tracking-wider leading-none inline-flex items-center gap-1.5">
+                      <span>{pos.label}</span>
+                      {card.nationalityCode && (
+                        <span className="opacity-90">{card.nationalityCode}</span>
+                      )}
+                    </div>
                     {isReviveCandidate ? (
                       <span className="inline-flex items-center gap-0.5 font-mono-tabular text-[9px] font-extrabold bg-emerald-950 text-[#34d399] px-1.5 py-0.5 rounded">
                         <Syringe className="w-2.5 h-2.5" aria-hidden="true" />
@@ -2548,7 +2551,6 @@ export const GameArena: React.FC<GameArenaProps> = ({
                       </div>
                     ) : (
                       <CardMetaLine
-                        nationalityCode={card.nationalityCode}
                         tags={filteredTags}
                         trait={card.trait}
                         className={`text-[10px] font-semibold leading-snug ${
@@ -2659,7 +2661,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
         <div
           ref={dragGhostRef}
           aria-hidden="true"
-          className="gpu-layer pointer-events-none fixed left-0 top-0 z-50 w-[104px] h-[92px] pc:w-[168px] pc:h-auto"
+          className="gpu-layer pointer-events-none fixed left-0 top-0 z-50 w-[104px] h-auto min-h-[80px] pc:w-[168px] pc:h-auto"
         >
           <div className="h-full rounded-xl pc:rounded-2xl ring-4 ring-[#ffd700] shadow-[0_14px_28px_rgba(0,0,0,0.75)] overflow-hidden">
             <PitchCollectibleCard

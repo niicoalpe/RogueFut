@@ -1076,7 +1076,7 @@ export default function App() {
 
         {/* PREPARACIÓN PRE-PARTIDO: FORMACIÓN TÁCTICA Y PERKS */}
         {runState.phase === 'PRE_MATCH' && (
-          <div className="space-y-1.5 md:space-y-2 pc:space-y-4">
+          <div className="flex-1 min-h-0 flex flex-col md:block md:space-y-2 pc:space-y-4">
             <div className="hidden md:block">
               <PerksMedalRack
                 perks={runState.perks}

@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import React from 'react';
 import { Crown, Flame, Shield, Sparkles, Sprout } from 'lucide-react';
 import { CardEdition, PlayerCard, Position, SynergyTag } from '../core/types';
 
@@ -137,62 +137,51 @@ interface CardMetaLineProps {
   tags: readonly string[];
   trait?: string;
   className?: string;
+  isMaldito?: boolean;
+  blockedByBossModifier?: boolean;
 }
 
 export const CardMetaLine: React.FC<CardMetaLineProps> = ({
-  nationalityCode,
   tags,
   trait,
   className = '',
+  isMaldito = false,
+  blockedByBossModifier = false,
 }) => {
-  const [useShortTrait, setUseShortTrait] = useState(false);
-  const elRef = useRef<HTMLDivElement | null>(null);
+  const hasTags = tags && tags.length > 0;
+  const hasTrait = Boolean(trait && trait.trim());
 
-  const fullText = [nationalityCode, ...tags, trait].filter(Boolean).join(' · ');
-  const shortTrait = trait ? abbreviateTrait(trait) : undefined;
-  const shortText = [nationalityCode, ...tags, shortTrait]
-    .filter(Boolean)
-    .join(' · ');
+  if (!hasTags && !hasTrait) return null;
 
-  const prevWidthRef = useRef<number>(0);
+  const tagChipClass = blockedByBossModifier
+    ? 'bg-rose-950/20 text-rose-600 border border-rose-500/30'
+    : isMaldito
+    ? 'bg-purple-900/60 text-[#00f0ff] border border-purple-400/30'
+    : 'bg-emerald-950/10 text-emerald-900 border border-emerald-800/20';
 
-  useLayoutEffect(() => {
-    setUseShortTrait(false);
-  }, [fullText]);
-
-  useLayoutEffect(() => {
-    const el = elRef.current;
-    if (!el || !trait || shortText === fullText) return;
-
-    const checkOverflow = () => {
-      const width = el.clientWidth;
-      if (useShortTrait && width > prevWidthRef.current + 2) {
-        prevWidthRef.current = width;
-        setUseShortTrait(false);
-        return;
-      }
-      prevWidthRef.current = width;
-      if (!useShortTrait && el.scrollHeight > el.clientHeight + 1) {
-        setUseShortTrait(true);
-      }
-    };
-
-    checkOverflow();
-
-    if (typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => {
-      checkOverflow();
-    });
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [fullText, shortText, trait, useShortTrait]);
-
-  const text = useShortTrait ? shortText : fullText;
-  if (!text) return null;
+  const traitChipClass = blockedByBossModifier
+    ? 'bg-rose-950/20 text-rose-600 border border-rose-500/30'
+    : isMaldito
+    ? 'bg-purple-900/60 text-purple-200 border border-purple-400/30'
+    : 'bg-amber-500/15 text-amber-950 border border-amber-600/25';
 
   return (
-    <div ref={elRef} title={fullText} className={`line-clamp-2 break-words ${className}`}>
-      {text}
+    <div className={`flex flex-wrap items-center gap-1 ${className}`}>
+      {tags.map((tag) => (
+        <span
+          key={tag}
+          className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold leading-tight whitespace-normal ${tagChipClass}`}
+        >
+          {tag}
+        </span>
+      ))}
+      {hasTrait && (
+        <span
+          className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium leading-tight whitespace-normal ${traitChipClass}`}
+        >
+          {trait}
+        </span>
+      )}
     </div>
   );
 };
@@ -273,11 +262,14 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
       >
         {/* Cabecera miniatura unificada (huecos y plantilla) */}
         <div
-          className={`relative z-10 ${pos.bg} ${pos.text} px-1.5 py-[1.5px] min-[380px]:py-[2px] flex items-center justify-between gap-0.5 border-b ${pos.border} leading-none shrink-0`}
+          className={`relative z-10 ${pos.bg} ${pos.text} px-1.5 py-[1.5px] min-[380px]:py-[2px] flex items-center justify-between gap-1 border-b ${pos.border} leading-none shrink-0`}
         >
-          <span className="font-display text-[11px] font-extrabold tracking-wide truncate leading-none">
-            {pos.label}
-          </span>
+          <div className="font-display text-[11px] font-extrabold tracking-wide leading-none inline-flex items-center gap-1.5 shrink-0">
+            <span>{pos.label}</span>
+            {card.nationalityCode && (
+              <span className="opacity-90">{card.nationalityCode}</span>
+            )}
+          </div>
 
           <span className="shrink-0 leading-none inline-flex items-center gap-0.5">
             {compactStatusBadge ? (
@@ -312,8 +304,8 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
         </div>
 
         {/* Cuerpo completo unificado (< pc: móvil y tablet) */}
-        <div className="relative z-10 px-1.5 py-[3px] min-[380px]:py-1 flex-1 flex flex-col justify-between gap-0.5 min-w-0 overflow-hidden">
-          <div className="flex flex-col gap-[1.5px] min-w-0">
+        <div className="relative z-10 px-1.5 py-[3px] min-[380px]:py-1 flex-1 flex flex-col justify-between gap-1 min-w-0">
+          <div className="flex flex-col gap-1 min-w-0">
             {editionLabel && (
               <span
                 className={`font-display text-[10px] min-[380px]:text-[10.5px] font-bold leading-none whitespace-nowrap truncate ${editionColorClass}`}
@@ -333,16 +325,10 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
             </div>
 
             <CardMetaLine
-              nationalityCode={card.nationalityCode}
               tags={filteredTags}
               trait={card.trait}
-              className={`text-[9.5px] min-[380px]:text-[10px] font-semibold leading-[1.12] ${
-                blockedByBossModifier
-                  ? 'text-rose-600'
-                  : isMaldito
-                  ? 'text-purple-200/85'
-                  : 'text-slate-600'
-              }`}
+              isMaldito={isMaldito}
+              blockedByBossModifier={blockedByBossModifier}
             />
           </div>
 
@@ -433,9 +419,12 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
           title={`${pos.label} (${pos.fullName})`}
           className={`relative z-10 ${pos.bg} ${pos.text} px-3 py-1.5 flex items-center justify-between border-b-2 ${pos.border}`}
         >
-          <span className="font-display text-lg font-bold tracking-wider leading-none">
-            {pos.label} · {pos.fullName}
-          </span>
+          <div className="font-display text-lg font-bold tracking-wider leading-none inline-flex items-center gap-2">
+            <span>{pos.label} · {pos.fullName}</span>
+            {card.nationalityCode && (
+              <span className="opacity-90">{card.nationalityCode}</span>
+            )}
+          </div>
           <span className="font-mono-tabular text-[11px] font-bold opacity-90">
             #{orderNumber}
           </span>
@@ -485,26 +474,13 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
                 SIN PEGADA (FIS &lt; 60)
               </div>
             ) : (
-              <div className="mt-1 space-y-0.5">
-                {(filteredTags.length > 0 || card.edition === 'NORMAL') && (
-                  <div
-                    className={`text-[11px] font-bold leading-snug ${
-                      isMaldito ? 'text-[#00f0ff]' : 'text-emerald-800'
-                    }`}
-                  >
-                    {filteredTags.length > 0 ? filteredTags.join(' · ') : 'Plantilla Base'}
-                  </div>
-                )}
-                {(card.nationalityCode || card.trait) && (
-                  <CardMetaLine
-                    nationalityCode={card.nationalityCode}
-                    tags={[]}
-                    trait={card.trait}
-                    className={`text-[10px] font-mono-tabular leading-tight ${
-                      isMaldito ? 'text-purple-200/75' : 'text-slate-500'
-                    }`}
-                  />
-                )}
+              <div className="mt-1 space-y-1">
+                <CardMetaLine
+                  tags={filteredTags}
+                  trait={card.trait}
+                  isMaldito={isMaldito}
+                  blockedByBossModifier={blockedByBossModifier}
+                />
               </div>
             )}
           </div>

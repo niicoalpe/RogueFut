@@ -34,6 +34,17 @@ const MATCH_TYPE_SPANISH = {
 
 const FORMATION_ORDER: FormationId[] = ['4-4-2', '5-3-2', '4-3-3', '3-5-2'];
 
+const parseGolesHint = (hint: string) => {
+  const m = hint.match(/^([0-9]+\s*-\s*[0-9]+)\s*(.*)$/);
+  if (m) {
+    return {
+      score: m[1],
+      label: m[2]?.trim() || 'goles',
+    };
+  }
+  return { score: hint, label: '' };
+};
+
 export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
   run,
   onSelectFormation,
@@ -44,6 +55,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
   const divisionInfo = getDivisionInfo(run.division);
   const aptosFisico = squad.filter((c) => c.attributes.fisico >= 60).length;
   const rivalTheme = resolveRivalTheme(opponent);
+  const golesData = parseGolesHint(opponent.golesRivalHint);
 
   const countByPos = {
     POR: squad.filter((c) => c.position === 'POR').length,
@@ -52,228 +64,472 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
     DEL: squad.filter((c) => c.position === 'DEL').length,
   };
 
+  const divisionTag = run.isInfiniteMode
+    ? `ÉLITE T${run.infiniteSeason}`
+    : divisionInfo.tierLabel.toUpperCase();
+  const matchTag = `P${run.matchNumber}/${getMatchesInDivision(run.division)}`;
+  const previaHeaderLabel = `PREVIA · ${divisionTag} · ${matchTag}`;
+
   return (
     <section
       aria-label="Estrategia Pre-Partido"
-      className="relative rounded-2xl border-2 border-white/25 bg-[#0b3d22]/90 shadow-[0_14px_32px_rgba(0,0,0,0.5)] overflow-hidden"
+      className="relative flex-1 min-h-0 flex flex-col justify-between rounded-2xl border-2 border-white/25 bg-[#0b3d22]/90 shadow-[0_14px_32px_rgba(0,0,0,0.5)] overflow-hidden md:flex-initial md:block"
     >
-      {/* Cabecera Rival y Botón de Salto al Césped */}
-      <div className="px-2.5 pc:px-6 py-2 pc:py-4 border-b border-white/20 bg-black/40 flex flex-wrap items-center justify-between gap-2 pc:gap-4">
-        <div className="flex items-center gap-2 pc:gap-3.5 min-w-0 max-w-full">
-          <div
-            className="w-9 h-9 pc:w-14 pc:h-14 rounded-xl pc:rounded-2xl bg-slate-950 border-2 flex items-center justify-center shrink-0"
-            style={{
-              borderColor: rivalTheme.primaryColor,
-            }}
-          >
-            <RivalCrest
-              theme={rivalTheme}
-              isBoss={opponent.matchType === 'jefe'}
-              size={26}
-              idPrefix="prematch-crest"
-            />
+      {/* ============================================================== */}
+      {/* VISTA MÓVIL VERTICAL (Elástica, 100% altura bajo cabecera)     */}
+      {/* ============================================================== */}
+      <div className="flex-1 min-h-0 flex flex-col justify-between md:hidden">
+        {/* ZONA 1: RIVAL (Arriba) */}
+        <div className="shrink-0 pt-2 px-2.5 flex flex-col items-center text-center">
+          {/* Etiqueta superior */}
+          <div className="text-xs font-mono-tabular font-bold uppercase tracking-wider text-[#ffd700]">
+            {previaHeaderLabel}
           </div>
-          <div className="min-w-0">
-            <div className="text-[9px] pc:text-xs font-mono-tabular font-bold uppercase tracking-wider text-[#ffd700] truncate">
-              Previa ·{' '}
-              {run.isInfiniteMode
-                ? `Élite T${run.infiniteSeason}`
-                : `${divisionInfo.tierLabel}`}{' '}
-              · P{run.matchNumber}/{getMatchesInDivision(run.division)}
+
+          {/* Escudo grande con aura */}
+          <div className="my-[clamp(4px,1dvh,10px)]">
+            <div
+              className="relative rounded-2xl bg-slate-950/85 border-2 flex items-center justify-center shrink-0 transition-transform"
+              style={{
+                width: 'clamp(72px, 14dvh, 120px)',
+                height: 'clamp(72px, 14dvh, 120px)',
+                borderColor: rivalTheme.primaryColor,
+                boxShadow: `0 0 clamp(16px, 3dvh, 28px) ${rivalTheme.primaryColor}55, inset 0 0 clamp(8px, 1.5dvh, 14px) ${rivalTheme.primaryColor}33`,
+              }}
+            >
+              <RivalCrest
+                theme={rivalTheme}
+                isBoss={opponent.matchType === 'jefe'}
+                size={80}
+                className="w-[72%] h-[72%] object-contain"
+                idPrefix="prematch-crest-mobile"
+              />
             </div>
-            <h2 className="font-display text-lg pc:text-3xl font-bold text-white leading-tight truncate">
-              {opponent.rivalName}
-            </h2>
-            <p className="text-[10px] pc:text-xs text-emerald-100/85 font-mono-tabular flex items-center gap-1 pc:gap-1.5 leading-tight truncate">
-              <span>{MATCH_TYPE_SPANISH[opponent.matchType]}</span>
-              <span aria-hidden="true">·</span>
-              <span style={{ color: rivalTheme.primaryColor }} className="font-bold">
-                {rivalTheme.elementLabel}
-              </span>
-              <span aria-hidden="true">·</span>
-              <span>{opponent.isHomeGame ? 'Local' : 'Visitante'}</span>
-            </p>
+          </div>
+
+          {/* Nombre del rival */}
+          <h2 className="font-display text-xl sm:text-2xl font-black text-white leading-tight break-words max-w-full px-2">
+            {opponent.rivalName}
+          </h2>
+
+          {/* Aura y tipo de partido */}
+          <p className="text-xs text-emerald-100/90 font-mono-tabular flex flex-wrap items-center justify-center gap-1.5 mt-0.5 leading-tight">
+            <span>{MATCH_TYPE_SPANISH[opponent.matchType]}</span>
+            <span aria-hidden="true">·</span>
+            <span style={{ color: rivalTheme.primaryColor }} className="font-bold flex items-center gap-1">
+              <span
+                className="inline-block w-1.5 h-1.5 rounded-full"
+                style={{
+                  backgroundColor: rivalTheme.primaryColor,
+                  boxShadow: `0 0 6px ${rivalTheme.primaryColor}`,
+                }}
+              />
+              {rivalTheme.elementLabel}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>{opponent.isHomeGame ? 'Local' : 'Visitante'}</span>
+          </p>
+
+          {/* Alerta de Modificador de Jefe en móvil si existe */}
+          {opponent.bossModifier !== 'NONE' && (
+            <div className="w-full mt-1.5 px-2.5 py-1 rounded-xl bg-gradient-to-r from-[#4c1d95]/75 via-[#7c2d12]/65 to-[#4c1d95]/75 border border-amber-400/50 flex items-center gap-2 shrink-0 text-left">
+              <div className="w-5 h-5 rounded-md bg-[#ffd700] text-slate-950 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="font-display text-xs font-bold text-[#ffd700] break-words">
+                    {opponent.bossModifierTitle}
+                  </span>
+                  {opponent.bossModifier === 'BARRO_FISICO_60' && (
+                    <span className="font-mono-tabular text-xs text-emerald-200 shrink-0">
+                      Aptos: <strong className={aptosFisico >= 9 ? 'text-[#34d399]' : 'text-[#ffd700]'}>{aptosFisico}/11</strong>
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-white/90 leading-snug break-words">
+                  {opponent.bossModifierDescription}
+                </p>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* ZONA 2: CENTRO (Datos, Perks si hay, y Formación 2x2) */}
+        <div className="flex-1 min-h-0 flex flex-col justify-start py-1.5 px-2.5 gap-2.5 sm:gap-3 overflow-y-auto overscroll-contain no-scrollbar">
+          {/* DATOS: 3 tarjetas altas con números grandes */}
+          <div className="grid grid-cols-3 gap-2 shrink-0 items-stretch">
+            {/* Barra Rival */}
+            <div className="p-2 rounded-xl bg-black/40 border border-white/15 flex flex-col justify-between gap-1 h-full min-w-0">
+              <div className="text-xs font-semibold text-emerald-200 flex items-center gap-1 leading-tight">
+                <Swords className="w-3.5 h-3.5 text-[#ffd700] shrink-0" aria-hidden="true" />
+                <span>Barra Rival</span>
+              </div>
+              <div
+                className="font-display font-black tabular-nums text-[#ffd700] leading-tight my-auto whitespace-nowrap"
+                style={{ fontSize: 'clamp(24px, 4.5dvh, 36px)' }}
+              >
+                {Math.round(matchState.barraRivalBase)}
+              </div>
+              <div className="text-xs text-emerald-100/75 font-mono-tabular leading-tight break-words">
+                {matchState.maletinApplied ? 'Maletín aplicado' : 'Variación: ±10%'}
+              </div>
+            </div>
+
+            {/* Goles Rival */}
+            <div className="p-2 rounded-xl bg-black/40 border border-white/15 flex flex-col justify-between gap-1 h-full min-w-0">
+              <div className="text-xs font-semibold text-emerald-200 flex items-center gap-1 leading-tight">
+                <Shield className="w-3.5 h-3.5 text-[#ff6b6b] shrink-0" aria-hidden="true" />
+                <span>Goles Rival</span>
+              </div>
+              <div className="flex flex-col gap-1 my-auto min-w-0">
+                <div
+                  className="font-display font-black tabular-nums text-[#ff6b6b] leading-tight whitespace-nowrap"
+                  style={{ fontSize: 'clamp(24px, 4.5dvh, 36px)' }}
+                >
+                  {golesData.score}
+                </div>
+                {golesData.label && (
+                  <div className="text-[12px] sm:text-[13px] text-emerald-100/90 font-mono-tabular leading-tight break-words">
+                    {golesData.label}
+                  </div>
+                )}
+              </div>
+              <div className="text-xs text-emerald-100/75 font-mono-tabular leading-tight">
+                4 ocasiones
+              </div>
+            </div>
+
+            {/* Tu Once */}
+            <div className="p-2 rounded-xl bg-black/40 border border-white/15 flex flex-col justify-between gap-1 h-full min-w-0">
+              <div className="text-xs font-semibold text-emerald-200 flex items-center gap-1 leading-tight">
+                <Layers className="w-3.5 h-3.5 text-[#00f0ff] shrink-0" aria-hidden="true" />
+                <span>Tu Once</span>
+              </div>
+              <div className="grid grid-cols-2 gap-1 my-auto font-mono-tabular text-xs font-extrabold">
+                <span className="px-1 py-0.5 rounded bg-yellow-400 text-slate-950 text-center leading-none">
+                  {countByPos.POR} POR
+                </span>
+                <span className="px-1 py-0.5 rounded bg-blue-500 text-white text-center leading-none">
+                  {countByPos.DEF} DEF
+                </span>
+                <span className="px-1 py-0.5 rounded bg-amber-500 text-slate-950 text-center leading-none">
+                  {countByPos.MED} MED
+                </span>
+                <span className="px-1 py-0.5 rounded bg-red-500 text-white text-center leading-none">
+                  {countByPos.DEL} DEL
+                </span>
+              </div>
+              <div className="text-xs text-emerald-100/75 font-mono-tabular leading-tight">
+                11 titulares
+              </div>
+            </div>
+          </div>
+
+          {/* PERKS EQUIPADOS (solo si hay al menos uno) */}
+          {run.perks && run.perks.length > 0 && (
+            <div className="shrink-0">
+              <div className="text-xs font-semibold text-emerald-200 flex items-center gap-1.5 mb-1">
+                <Zap className="w-3.5 h-3.5 text-[#ffd700] shrink-0" aria-hidden="true" />
+                <span>Tus perks ({run.perks.length}/{run.maxPerkSlots}):</span>
+              </div>
+              <div className="flex flex-wrap gap-1.5 items-center">
+                {run.perks.map((perk, idx) => (
+                  <span
+                    key={perk.id ?? `perk-${idx}`}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-black/60 border border-[#ffd700]/40 text-xs text-[#fde047] font-semibold"
+                  >
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#ffd700] shrink-0" />
+                    <span className="break-words">{perk.name}</span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* FORMACIÓN TÁCTICA: Cuadrícula 2×2 con nombres completos */}
+          <div className="shrink-0 flex flex-col gap-1.5">
+            <div className="flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-[#ffd700] shrink-0" aria-hidden="true" />
+              <h3 className="font-display text-sm sm:text-base font-bold text-white leading-none">
+                Formación Táctica
+              </h3>
+            </div>
+
+            <div className="grid grid-cols-2 grid-rows-2 gap-2 auto-rows-fr items-stretch">
+              {FORMATION_ORDER.map((fId) => {
+                const spec = FORMATIONS[fId];
+                const isSelected = formation === fId;
+                const icon =
+                  fId === '5-3-2' ? (
+                    <Shield className="w-4 h-4 text-sky-400 shrink-0" aria-hidden="true" />
+                  ) : fId === '4-3-3' ? (
+                    <Swords className="w-4 h-4 text-rose-400 shrink-0" aria-hidden="true" />
+                  ) : fId === '3-5-2' ? (
+                    <Zap className="w-4 h-4 text-amber-400 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <Layers className="w-4 h-4 text-emerald-400 shrink-0" aria-hidden="true" />
+                  );
+
+                return (
+                  <button
+                    key={fId}
+                    type="button"
+                    onClick={() => onSelectFormation(fId)}
+                    className={`gpu-layer text-left px-2.5 py-2 rounded-xl border-2 transition-[transform,border-color,background-color] duration-150 cursor-pointer flex flex-col justify-start h-full min-h-[clamp(76px,10dvh,92px)] min-w-0 ${
+                      isSelected
+                        ? 'bg-emerald-950/95 border-[#ffd700] ring-1 ring-[#ffd700]/70 shadow-[0_0_12px_rgba(255,215,0,0.2)]'
+                        : 'bg-slate-950/75 border-white/15 hover:border-white/40'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-1 w-full">
+                      <span className="inline-flex items-center gap-1.5 font-display text-xs sm:text-sm font-bold text-white leading-tight">
+                        {icon}
+                        <span>{spec.label}</span>
+                      </span>
+                      {isSelected && (
+                        <CheckCircle2 className="w-4 h-4 text-[#ffd700] shrink-0" aria-hidden="true" />
+                      )}
+                    </div>
+                    <div className="text-[12px] sm:text-[13px] font-medium text-emerald-100/90 mt-1 leading-snug break-words">
+                      {spec.summary}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 pc:gap-2 w-full pc:w-auto">
+        {/* ZONA 3: ABAJO (Botones fijos con safe-area) */}
+        <div className="shrink-0 pt-2 pb-[max(0.6rem,env(safe-area-inset-bottom))] px-2.5 flex items-center gap-2 border-t border-white/15 bg-black/50">
           {onOpenAlbum && (
             <button
               type="button"
               onClick={onOpenAlbum}
-              className="gpu-layer relative overflow-hidden inline-flex items-center justify-center gap-1.5 px-3 py-1.5 pc:px-4 pc:py-3 text-xs pc:text-sm font-extrabold rounded-xl border-2 border-[#ffd700] bg-gradient-to-b from-[#422006] via-[#2b1806] to-[#1a0f04] text-[#fde047] shadow-[0_3px_10px_rgba(0,0,0,0.45)] cursor-pointer whitespace-nowrap shrink-0 hover:opacity-95"
+              aria-label="Álbum del Míster"
+              className="w-14 h-14 min-w-[56px] min-h-[56px] rounded-xl border-2 border-[#ffd700] bg-gradient-to-b from-[#422006] via-[#2b1806] to-[#1a0f04] text-[#fde047] flex items-center justify-center shrink-0 cursor-pointer shadow-[0_3px_10px_rgba(0,0,0,0.45)] hover:opacity-95 active:scale-95 transition-transform"
             >
-              <BookOpen className="w-3.5 h-3.5 pc:w-4 pc:h-4 text-[#ffd700] shrink-0" aria-hidden="true" />
-              <span className="hidden pc:inline">Álbum del Míster</span>
-              <span className="pc:hidden">Álbum</span>
+              <BookOpen className="w-6 h-6 text-[#ffd700]" aria-hidden="true" />
             </button>
           )}
           <button
             type="button"
             onClick={onStartMatch}
-            className="arcade-btn-emerald inline-flex items-center justify-center gap-2 px-3.5 py-1.5 pc:px-6 pc:py-3 text-sm pc:text-base font-bold rounded-xl cursor-pointer flex-1 pc:flex-initial whitespace-nowrap shrink-0"
+            className="arcade-btn-emerald flex-1 h-14 min-h-[56px] rounded-xl text-base font-bold flex items-center justify-center gap-2.5 cursor-pointer shadow-[0_4px_16px_rgba(16,185,129,0.35)] active:scale-[0.98] transition-transform whitespace-nowrap"
           >
-            <Play className="w-4 h-4 pc:w-5 pc:h-5 fill-current" aria-hidden="true" />
+            <Play className="w-5 h-5 fill-current" aria-hidden="true" />
             <span>Jugar Partido</span>
           </button>
         </div>
       </div>
 
-      {/* Informe del Rival + Plantilla (3 columnas compactas en móvil/tablet) */}
-      <div className="p-2 pc:p-5 grid grid-cols-3 gap-1.5 pc:gap-3.5 border-b border-white/15 bg-black/20">
-        <div className="px-2 py-1.5 pc:p-3 rounded-xl bg-black/35 border border-white/15">
-          <div className="text-[10px] pc:text-xs font-semibold text-emerald-200 flex items-center gap-1 leading-tight whitespace-nowrap">
-            <Swords className="w-3 h-3 pc:w-4 pc:h-4 text-[#ffd700] shrink-0" aria-hidden="true" />
-            <span>Barra Rival</span>
-          </div>
-          <div className="font-display text-lg pc:text-3xl font-bold tabular-nums text-[#ffd700] leading-tight mt-0.5">
-            {Math.round(matchState.barraRivalBase)}
-          </div>
-          <div className="hidden pc:block text-[11px] text-emerald-100/80 mt-0.5 font-mono-tabular">
-            {matchState.maletinApplied ? 'Maletín aplicado' : 'Variación: ±10%'}
-          </div>
-        </div>
-
-        <div className="px-2 py-1.5 pc:p-3 rounded-xl bg-black/35 border border-white/15">
-          <div className="text-[10px] pc:text-xs font-semibold text-emerald-200 flex items-center gap-1 leading-tight whitespace-nowrap">
-            <Shield className="w-3 h-3 pc:w-4 pc:h-4 text-[#ff6b6b] shrink-0" aria-hidden="true" />
-            <span>Goles Rival</span>
-          </div>
-          <div className="font-display text-lg pc:text-3xl font-bold tabular-nums text-[#ff6b6b] leading-tight mt-0.5">
-            {opponent.golesRivalHint}
-          </div>
-          <div className="hidden pc:block text-[11px] text-emerald-100/80 mt-0.5 font-mono-tabular">
-            4 ocasiones + prórroga
-          </div>
-        </div>
-
-        <div className="px-1.5 py-1.5 pc:p-3 rounded-xl bg-black/35 border border-white/15 min-w-0">
-          <div className="text-[10px] pc:text-xs font-semibold text-emerald-200 flex items-center gap-1 leading-tight whitespace-nowrap">
-            <Layers className="w-3 h-3 pc:w-4 pc:h-4 text-[#00f0ff] shrink-0" aria-hidden="true" />
-            <span>Tu Once</span>
-          </div>
-          <div className="flex flex-nowrap items-center justify-between pc:justify-start gap-0.5 pc:gap-1 mt-1 font-mono-tabular text-[8px] pc:text-xs font-extrabold">
-            <span className="px-0.5 pc:px-1 py-0.5 rounded bg-yellow-400 text-slate-950 leading-none">
-              {countByPos.POR}P
-            </span>
-            <span className="px-0.5 pc:px-1 py-0.5 rounded bg-blue-500 text-white leading-none">
-              {countByPos.DEF}D
-            </span>
-            <span className="px-0.5 pc:px-1 py-0.5 rounded bg-amber-500 text-slate-950 leading-none">
-              {countByPos.MED}M
-            </span>
-            <span className="px-0.5 pc:px-1 py-0.5 rounded bg-red-500 text-white leading-none">
-              {countByPos.DEL}A
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* Selector de Formación Táctica (1 fila de 4 en móvil/tablet para evitar 2x2 alto) */}
-      <div className="p-2 pc:p-5 bg-black/30 space-y-1.5 pc:space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <Sparkles className="w-3.5 h-3.5 text-[#ffd700] shrink-0" aria-hidden="true" />
-            <h3 className="font-display text-base pc:text-2xl font-bold text-white leading-none">
-              Formación Táctica
-            </h3>
-          </div>
-          <span className="text-[10px] pc:text-xs font-mono-tabular text-emerald-200/85 truncate">
-            Activa: <strong className="text-[#00f0ff]">{FORMATIONS[formation].label}</strong>
-          </span>
-        </div>
-
-        <div className="grid grid-cols-4 gap-1 pc:gap-3">
-          {FORMATION_ORDER.map((fId) => {
-            const spec = FORMATIONS[fId];
-            const isSelected = formation === fId;
-            const icon =
-              fId === '5-3-2' ? (
-                <Shield className="w-3 h-3 pc:w-3.5 pc:h-3.5 text-sky-400 shrink-0" aria-hidden="true" />
-              ) : fId === '4-3-3' ? (
-                <Swords className="w-3 h-3 pc:w-3.5 pc:h-3.5 text-rose-400 shrink-0" aria-hidden="true" />
-              ) : fId === '3-5-2' ? (
-                <Zap className="w-3 h-3 pc:w-3.5 pc:h-3.5 text-amber-400 shrink-0" aria-hidden="true" />
-              ) : (
-                <Layers className="w-3 h-3 pc:w-3.5 pc:h-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
-              );
-
-            return (
-              <button
-                key={fId}
-                type="button"
-                onClick={() => onSelectFormation(fId)}
-                className={`gpu-layer text-center pc:text-left px-1.5 py-1.5 pc:p-3 rounded-xl border-2 transition-[transform,border-color,background-color] duration-150 cursor-pointer flex flex-col justify-between gap-0.5 pc:gap-2 min-w-0 ${
-                  isSelected
-                    ? 'bg-emerald-950/90 border-[#ffd700] ring-1 pc:ring-2 ring-[#ffd700]/70'
-                    : 'bg-slate-950/75 border-white/15 hover:border-white/40'
-                }`}
-              >
-                <div className="min-w-0">
-                  <div className="flex items-center justify-center pc:justify-between gap-1">
-                    <span className="inline-flex items-center gap-1 font-display text-sm pc:text-2xl font-extrabold text-white leading-none whitespace-nowrap">
-                      {icon}
-                      {fId}
-                    </span>
-                    {isSelected && (
-                      <span className="hidden pc:inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded bg-[#ffd700] text-slate-950 text-[9px] font-mono-tabular font-black">
-                        <CheckCircle2 className="w-2.5 h-2.5" aria-hidden="true" />
-                        OK
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-[9px] pc:text-xs font-bold text-[#00f0ff] mt-0.5 truncate">
-                    {spec.label.replace(`${fId} `, '').replace(/[()]/g, '')}
-                  </div>
-                  <p className="hidden pc:block text-xs text-slate-300 mt-1 leading-snug">
-                    {spec.summary}
-                  </p>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-
-        <p className="pc:hidden text-[11px] text-emerald-100/90 leading-snug bg-black/30 border border-white/10 rounded-lg px-2 py-1">
-          <strong className="text-[#00f0ff]">{FORMATIONS[formation].label}:</strong>{' '}
-          {FORMATIONS[formation].summary}
-        </p>
-      </div>
-
-      {/* Anuncio de Modificador de Jefe */}
-      {opponent.bossModifier !== 'NONE' && (
-        <div className="px-2.5 py-2 pc:p-4 bg-gradient-to-r from-[#4c1d95]/65 via-[#7c2d12]/55 to-[#4c1d95]/65 border-t border-amber-400/50 flex items-start pc:items-center justify-between gap-2 pc:gap-4">
-          <div className="flex items-start gap-2 pc:gap-3 min-w-0 flex-1">
-            <div className="w-7 h-7 pc:w-10 pc:h-10 rounded-lg pc:rounded-xl bg-[#ffd700] text-slate-950 flex items-center justify-center shrink-0 mt-0.5 pc:mt-0">
-              <AlertTriangle className="w-4 h-4 pc:w-6 pc:h-6" aria-hidden="true" />
+      {/* ============================================================== */}
+      {/* VISTA TABLET Y PC (Conserva exactamente el diseño existente)    */}
+      {/* ============================================================== */}
+      <div className="hidden md:block">
+        {/* Cabecera Rival y Botón de Salto al Césped */}
+        <div className="px-4 pc:px-6 py-3 pc:py-4 border-b border-white/20 bg-black/40 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5 min-w-0 max-w-full">
+            <div
+              className="w-12 h-12 pc:w-14 pc:h-14 rounded-2xl bg-slate-950 border-2 flex items-center justify-center shrink-0"
+              style={{
+                borderColor: rivalTheme.primaryColor,
+              }}
+            >
+              <RivalCrest
+                theme={rivalTheme}
+                isBoss={opponent.matchType === 'jefe'}
+                size={34}
+                idPrefix="prematch-crest-desktop"
+              />
             </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center justify-between gap-2">
-                <div className="font-display text-base pc:text-2xl font-bold text-[#ffd700] leading-tight truncate">
-                  {opponent.bossModifierTitle}
-                </div>
-                {opponent.bossModifier === 'BARRO_FISICO_60' && (
-                  <div className="pc:hidden px-2 py-0.5 rounded-lg bg-black/45 border border-white/20 font-mono-tabular text-[10px] shrink-0">
-                    Aptos:{' '}
-                    <strong className={aptosFisico >= 9 ? 'text-[#34d399]' : 'text-[#ffd700]'}>
-                      {aptosFisico}/11
-                    </strong>
-                  </div>
-                )}
+            <div className="min-w-0">
+              <div className="text-xs font-mono-tabular font-bold uppercase tracking-wider text-[#ffd700] truncate">
+                Previa ·{' '}
+                {run.isInfiniteMode
+                  ? `Élite T${run.infiniteSeason}`
+                  : `${divisionInfo.tierLabel}`}{' '}
+                · P{run.matchNumber}/{getMatchesInDivision(run.division)}
               </div>
-              <p className="text-[11px] pc:text-sm font-semibold text-white leading-tight mt-0.5">
-                {opponent.bossModifierDescription}
+              <h2 className="font-display text-2xl pc:text-3xl font-bold text-white leading-tight truncate">
+                {opponent.rivalName}
+              </h2>
+              <p className="text-xs text-emerald-100/85 font-mono-tabular flex items-center gap-1.5 leading-tight truncate">
+                <span>{MATCH_TYPE_SPANISH[opponent.matchType]}</span>
+                <span aria-hidden="true">·</span>
+                <span style={{ color: rivalTheme.primaryColor }} className="font-bold">
+                  {rivalTheme.elementLabel}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>{opponent.isHomeGame ? 'Local' : 'Visitante'}</span>
               </p>
             </div>
           </div>
 
-          {opponent.bossModifier === 'BARRO_FISICO_60' && (
-            <div className="hidden pc:block px-3 py-1.5 rounded-xl bg-black/45 border border-white/20 font-mono-tabular text-xs shrink-0">
-              Aptos: <strong className={aptosFisico >= 9 ? 'text-[#34d399]' : 'text-[#ffd700]'}>{aptosFisico}/11</strong>
-            </div>
-          )}
+          <div className="flex items-center gap-2 shrink-0">
+            {onOpenAlbum && (
+              <button
+                type="button"
+                onClick={onOpenAlbum}
+                className="gpu-layer relative overflow-hidden inline-flex items-center justify-center gap-1.5 px-4 py-3 text-sm font-extrabold rounded-xl border-2 border-[#ffd700] bg-gradient-to-b from-[#422006] via-[#2b1806] to-[#1a0f04] text-[#fde047] shadow-[0_3px_10px_rgba(0,0,0,0.45)] cursor-pointer whitespace-nowrap shrink-0 hover:opacity-95"
+              >
+                <BookOpen className="w-4 h-4 text-[#ffd700]" aria-hidden="true" />
+                <span>Álbum del Míster</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onStartMatch}
+              className="arcade-btn-emerald inline-flex items-center justify-center gap-2 px-6 py-3 text-base font-bold rounded-xl cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Play className="w-5 h-5 fill-current" aria-hidden="true" />
+              <span>Jugar Partido</span>
+            </button>
+          </div>
         </div>
-      )}
+
+        {/* Informe del Rival + Plantilla (3 columnas) */}
+        <div className="p-4 pc:p-5 grid grid-cols-3 gap-3.5 border-b border-white/15 bg-black/20">
+          <div className="p-3 rounded-xl bg-black/35 border border-white/15">
+            <div className="text-xs font-semibold text-emerald-200 flex items-center gap-1 leading-tight whitespace-nowrap">
+              <Swords className="w-4 h-4 text-[#ffd700] shrink-0" aria-hidden="true" />
+              <span>Barra Rival</span>
+            </div>
+            <div className="font-display text-2xl pc:text-3xl font-bold tabular-nums text-[#ffd700] leading-tight mt-0.5">
+              {Math.round(matchState.barraRivalBase)}
+            </div>
+            <div className="text-[11px] text-emerald-100/80 mt-0.5 font-mono-tabular">
+              {matchState.maletinApplied ? 'Maletín aplicado' : 'Variación: ±10%'}
+            </div>
+          </div>
+
+          <div className="p-3 rounded-xl bg-black/35 border border-white/15">
+            <div className="text-xs font-semibold text-emerald-200 flex items-center gap-1 leading-tight whitespace-nowrap">
+              <Shield className="w-4 h-4 text-[#ff6b6b] shrink-0" aria-hidden="true" />
+              <span>Goles Rival</span>
+            </div>
+            <div className="font-display text-2xl pc:text-3xl font-bold tabular-nums text-[#ff6b6b] leading-tight mt-0.5">
+              {opponent.golesRivalHint}
+            </div>
+            <div className="text-[11px] text-emerald-100/80 mt-0.5 font-mono-tabular">
+              4 ocasiones + prórroga
+            </div>
+          </div>
+
+          <div className="p-3 rounded-xl bg-black/35 border border-white/15 min-w-0">
+            <div className="text-xs font-semibold text-emerald-200 flex items-center gap-1 leading-tight whitespace-nowrap">
+              <Layers className="w-4 h-4 text-[#00f0ff] shrink-0" aria-hidden="true" />
+              <span>Tu Once</span>
+            </div>
+            <div className="flex flex-nowrap items-center justify-start gap-1 mt-1 font-mono-tabular text-xs font-extrabold">
+              <span className="px-1 py-0.5 rounded bg-yellow-400 text-slate-950 leading-none">
+                {countByPos.POR}P
+              </span>
+              <span className="px-1 py-0.5 rounded bg-blue-500 text-white leading-none">
+                {countByPos.DEF}D
+              </span>
+              <span className="px-1 py-0.5 rounded bg-amber-500 text-slate-950 leading-none">
+                {countByPos.MED}M
+              </span>
+              <span className="px-1 py-0.5 rounded bg-red-500 text-white leading-none">
+                {countByPos.DEL}A
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Selector de Formación Táctica (4 columnas) */}
+        <div className="p-4 pc:p-5 bg-black/30 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Sparkles className="w-3.5 h-3.5 text-[#ffd700] shrink-0" aria-hidden="true" />
+              <h3 className="font-display text-xl pc:text-2xl font-bold text-white leading-none">
+                Formación Táctica
+              </h3>
+            </div>
+            <span className="text-xs font-mono-tabular text-emerald-200/85 truncate">
+              Activa: <strong className="text-[#00f0ff]">{FORMATIONS[formation].label}</strong>
+            </span>
+          </div>
+
+          <div className="grid grid-cols-4 gap-3">
+            {FORMATION_ORDER.map((fId) => {
+              const spec = FORMATIONS[fId];
+              const isSelected = formation === fId;
+              const icon =
+                fId === '5-3-2' ? (
+                  <Shield className="w-3.5 h-3.5 text-sky-400 shrink-0" aria-hidden="true" />
+                ) : fId === '4-3-3' ? (
+                  <Swords className="w-3.5 h-3.5 text-rose-400 shrink-0" aria-hidden="true" />
+                ) : fId === '3-5-2' ? (
+                  <Zap className="w-3.5 h-3.5 text-amber-400 shrink-0" aria-hidden="true" />
+                ) : (
+                  <Layers className="w-3.5 h-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                );
+
+              return (
+                <button
+                  key={fId}
+                  type="button"
+                  onClick={() => onSelectFormation(fId)}
+                  className={`gpu-layer text-left p-3 rounded-xl border-2 transition-[transform,border-color,background-color] duration-150 cursor-pointer flex flex-col justify-between gap-2 min-w-0 ${
+                    isSelected
+                      ? 'bg-emerald-950/90 border-[#ffd700] ring-2 ring-[#ffd700]/70'
+                      : 'bg-slate-950/75 border-white/15 hover:border-white/40'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="inline-flex items-center gap-1 font-display text-lg pc:text-2xl font-extrabold text-white leading-none whitespace-nowrap">
+                        {icon}
+                        {fId}
+                      </span>
+                      {isSelected && (
+                        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded bg-[#ffd700] text-slate-950 text-[9px] font-mono-tabular font-black">
+                          <CheckCircle2 className="w-2.5 h-2.5" aria-hidden="true" />
+                          OK
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-xs font-bold text-[#00f0ff] mt-0.5 truncate">
+                      {spec.label.replace(`${fId} `, '').replace(/[()]/g, '')}
+                    </div>
+                    <p className="text-xs text-slate-300 mt-1 leading-snug">
+                      {spec.summary}
+                    </p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Anuncio de Modificador de Jefe */}
+        {opponent.bossModifier !== 'NONE' && (
+          <div className="p-4 bg-gradient-to-r from-[#4c1d95]/65 via-[#7c2d12]/55 to-[#4c1d95]/65 border-t border-amber-400/50 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3 min-w-0 flex-1">
+              <div className="w-10 h-10 rounded-xl bg-[#ffd700] text-slate-950 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-6 h-6" aria-hidden="true" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="font-display text-xl pc:text-2xl font-bold text-[#ffd700] leading-tight truncate">
+                  {opponent.bossModifierTitle}
+                </div>
+                <p className="text-sm font-semibold text-white leading-tight mt-0.5">
+                  {opponent.bossModifierDescription}
+                </p>
+              </div>
+            </div>
+
+            {opponent.bossModifier === 'BARRO_FISICO_60' && (
+              <div className="px-3 py-1.5 rounded-xl bg-black/45 border border-white/20 font-mono-tabular text-xs shrink-0">
+                Aptos: <strong className={aptosFisico >= 9 ? 'text-[#34d399]' : 'text-[#ffd700]'}>{aptosFisico}/11</strong>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
     </section>
   );
 };
