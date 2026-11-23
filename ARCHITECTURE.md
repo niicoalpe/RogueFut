@@ -291,6 +291,14 @@ PALO   si 0.90 × BarraEfectiva ≤ Peligro < BarraEfectiva
 PARADA en otro caso
 ```
 
+### Goles del Rival (`rollGolesRival` en `src/core/engine.ts`)
+
+Cada partido muestrea una única extracción del stream `'partido'` (`r ∈ [0, 1)`) antes de aplicar modificadores diarios:
+- **División 1:** `normal` `0–1`; `mini-jefe` `1–2`; `jefe` `1–3`.
+- **División 2+ (normal / mini-jefe):** `0–3`.
+- **División 2+ (jefe, incluido `REGIMEN_PENALTIES_2`):** `golesRival = max(BOSS_MIN_GOALS, golesRival - BOSS_GOALS_REDUCTION)` con `BOSS_GOALS_REDUCTION = 1` y `BOSS_MIN_GOALS = 1` → rango `1–2` goles.
+- **Orden con `FIEBRE_DE_GOLES`:** `createMatchState` aplica el `+1` (tope `4`) **después** de `rollGolesRival`, resultando en `2–3` goles para jefes de División 2+.
+
 ### Combos Futbolísticos (Poker Combos) — 14 combos
 
 Inspirados en combinaciones de naipes poker, se activan según la composición posicional de la cadena:
@@ -533,7 +541,7 @@ Al finalizar una run (`phase === 'GAME_OVER'` en Carrera o Reto Diario, o `phase
 
 > **Nota de seguridad (Edge Function):** `verifyRun` se ejecuta actualmente en el cliente para prevalidación inmediata, pero **debe repetirse en el servidor** (por ejemplo, en una Supabase Edge Function sobre el log de decisiones) antes de aceptar una run en producción.
 
-Versión del contenido (`CONTENT_VERSION = '1.0.0'`) garantiza que replays de versiones distintas se detecten.
+Versión del contenido (`CONTENT_VERSION = '1.0.0'`) y versión de reglas (`RULES_VERSION = '1.2.0'`) garantizan que replays de versiones o reglas distintas se detecten e invaliden.
 
 ---
 

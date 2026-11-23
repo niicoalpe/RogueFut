@@ -368,8 +368,8 @@ export const UnitTestsConsole: React.FC<UnitTestsConsoleProps> = ({ onClose }) =
               {isSimulatingBalance
                 ? `Paso ${balanceProgress}`
                 : balanceReport
-                  ? `${balanceReport.runsPerStrategy} runs/estrategia · 1 vida · ${balanceReport.durationMs.toFixed(0)} ms`
-                  : 'Simulación determinista (Experto vs Medio, 1 vida, prórroga, ±10%, 2 DEL vs sin DEL, 4-4-2/4-3-3/3-5-2).'}
+                  ? `${balanceReport.runsPerStrategy} runs base · ${balanceReport.variantSweepRuns} runs/variante · 1 vida · ${balanceReport.durationMs.toFixed(0)} ms`
+                  : 'Simulación determinista (P50/P90/P95, %Ratio>3 y barrido V1-V4 jefes D2-D4, 1 vida, prórroga, ±10%).'}
             </div>
 
             {balanceReport && (

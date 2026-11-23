@@ -75,12 +75,17 @@ export function extractFromCircularQueue(
   return { chain, nextCursor };
 }
 
+export const BOSS_GOALS_REDUCTION = 1;
+export const BOSS_MIN_GOALS = 1;
+
 /**
- * Samples GolesRival (0..3) deterministically from the 'partido' stream
+ * Samples GolesRival deterministically from the 'partido' stream
  * if no explicit override is provided:
  * - Division 1 Match 1 (normal): 0-1
  * - Division 1 Match 2 (mini-jefe): 1-2
  * - Division 1 Match 3 (jefe): base (0-2) + 1 -> 1-3
+ * - Division 2+ (normal / mini-jefe): 0-3
+ * - Division 2+ (jefe, incluido REGIMEN_PENALTIES_2): max(BOSS_MIN_GOALS, golesRival - BOSS_GOALS_REDUCTION) -> 1-2
  */
 export function rollGolesRival(
   rng: RogueFutRng,
@@ -90,31 +95,39 @@ export function rollGolesRival(
 ): number {
   const r = rng.stream('partido').next();
 
-  // Equipo del Régimen: +2 goles de penalti desde el inicio (2-3 goles)
+  let golesRival: number;
+  // Equipo del Régimen: +2 goles de penalti desde el inicio (2-3 goles antes de reducción de jefe)
   if (bossModifier === 'REGIMEN_PENALTIES_2') {
     const base = r < 0.5 ? 0 : 1;
-    return base + 2;
+    golesRival = base + 2;
+  } else if (division <= 1) {
+    if (matchType === 'normal') {
+      golesRival = r < 0.45 ? 0 : 1;
+    } else if (matchType === 'mini-jefe') {
+      golesRival = r < 0.5 ? 1 : 2;
+    } else {
+      // Jefe D1: GolesRival + 1 (1..3)
+      const base = r < 0.35 ? 0 : r < 0.85 ? 1 : 2;
+      golesRival = Math.min(3, base + 1);
+    }
+  } else if (matchType === 'jefe') {
+    const base = r < 0.35 ? 1 : 2;
+    golesRival = Math.min(3, base + 1);
+  } else if (r < 0.15) {
+    golesRival = 0;
+  } else if (r < 0.55) {
+    golesRival = 1;
+  } else if (r < 0.9) {
+    golesRival = 2;
+  } else {
+    golesRival = 3;
   }
 
-  if (division <= 1) {
-    if (matchType === 'normal') {
-      return r < 0.45 ? 0 : 1;
-    }
-    if (matchType === 'mini-jefe') {
-      return r < 0.5 ? 1 : 2;
-    }
-    // Jefe: GolesRival + 1 (1..3)
-    const base = r < 0.35 ? 0 : r < 0.85 ? 1 : 2;
-    return Math.min(3, base + 1);
+  if (matchType === 'jefe' && division >= 2) {
+    golesRival = Math.max(BOSS_MIN_GOALS, golesRival - BOSS_GOALS_REDUCTION);
   }
-  if (matchType === 'jefe') {
-    const base = r < 0.35 ? 1 : 2;
-    return Math.min(3, base + 1);
-  }
-  if (r < 0.15) return 0;
-  if (r < 0.55) return 1;
-  if (r < 0.9) return 2;
-  return 3;
+
+  return golesRival;
 }
 
 export function createMatchState(

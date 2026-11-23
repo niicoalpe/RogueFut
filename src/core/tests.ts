@@ -12,6 +12,8 @@ import {
   activateInyeccionMilagrosa,
   activateSueroFisiologico,
   applyCanteranoMatchGrowth,
+  BOSS_GOALS_REDUCTION,
+  BOSS_MIN_GOALS,
   createMatchState,
   extractFromCircularQueue,
   generateNextChance,
@@ -32,12 +34,17 @@ import {
   B0,
   BOSS_FACTOR_BY_DIVISION,
   calculateChance,
+  CalculateChanceInput,
+  clampAttribute,
   COMBO_SOFTCAP_K,
   computeBarraRival,
   computePeligro,
   computeSoftCapThreshold,
   evaluatePerksLeftToRight,
   evaluatePokerCombos,
+  evaluateSynergies,
+  evaluateTacticalSequence,
+  findFalso9CardId,
   getDivisionInfo,
   getMatchesInDivision,
   getMatchFactor,
@@ -88,7 +95,9 @@ import {
 } from './shop';
 import {
   AccionJugador,
+  CardContribution,
   CardEdition,
+  ChanceCalculation,
   FormationId,
   MatchConfig,
   MatchState,
@@ -1472,15 +1481,15 @@ export function getUnitTestCases(): UnitTestCase[] {
   cases.push(
     defineTest(
       'boss-regimen-and-galacticos',
-      'Jefe Régimen suma +2 penalties y Galácticos sube defensa +25% solo en la última ocasión/prórroga',
+      'Jefe Régimen suma +2 penalties (reducido -1 en D3 -> 1-2) y Galácticos sube defensa +25% solo en la última ocasión/prórroga',
       'Partido',
       () => {
         const rng = new RogueFutRng('REGIMEN-PENALTIES');
         for (let i = 0; i < 20; i++) {
           const goles = rollGolesRival(rng, 3, 'jefe', 'REGIMEN_PENALTIES_2');
           assert(
-            goles === 2 || goles === 3,
-            `Equipo del Régimen debe empezar con 2 o 3 goles (+2 pen.), obtenido ${goles}`
+            goles === 1 || goles === 2,
+            `Equipo del Régimen (D3 jefe) debe empezar con 1 o 2 goles tras reducción de jefe, obtenido ${goles}`
           );
         }
 
@@ -1524,7 +1533,122 @@ export function getUnitTestCases(): UnitTestCase[] {
         assertClose(calcAttack4.adjustedBarraRival, 1250, 0.01, 'Ataque 4 con +25% defensa');
         assertClose(calcExtraTime.adjustedBarraRival, 1250, 0.01, 'Prórroga con +25% defensa');
 
-        return `Régimen 2-3 goles (+2 pen.); Galácticos Ataque3=${calcAttack3.adjustedBarraRival} -> Ataque4=${calcAttack4.adjustedBarraRival}`;
+        return `Régimen 1-2 goles; Galácticos Ataque3=${calcAttack3.adjustedBarraRival} -> Ataque4=${calcAttack4.adjustedBarraRival}`;
+      }
+    )
+  );
+
+  cases.push(
+    defineTest(
+      'boss-goals-d2-plus-reduction',
+      'Jefes D2+ marcan 1-2 goles (2-3 con Fiebre de Goles) y jefes D1 mantienen 1-3 goles',
+      'Partido',
+      () => {
+        assert(
+          BOSS_GOALS_REDUCTION === 1 && BOSS_MIN_GOALS === 1,
+          `Se esperaban constantes BOSS_GOALS_REDUCTION=1 y BOSS_MIN_GOALS=1`
+        );
+
+        // D1 Jefe no cambia (1..3)
+        const rngD1 = new RogueFutRng('BOSS-GOALS-D1');
+        let minD1 = Infinity;
+        let maxD1 = -Infinity;
+        for (let i = 0; i < 80; i++) {
+          const g = rollGolesRival(rngD1, 1, 'jefe', 'BARRO_FISICO_60');
+          assert(g >= 1 && g <= 3, `Jefe D1 fuera de rango 1..3: ${g}`);
+          minD1 = Math.min(minD1, g);
+          maxD1 = Math.max(maxD1, g);
+        }
+        assert(minD1 === 1 && maxD1 === 3, `Jefe D1 debe cubrir [1,3], obtuvo [${minD1},${maxD1}]`);
+
+        // D2, D3 (Régimen), D4 y D5+ Jefes: mínimo 1, máximo 2
+        const bossConfigs: Array<{ div: number; mod: MatchConfig['bossModifier'] }> = [
+          { div: 2, mod: 'PETRODOLARES_MIN_X2' },
+          { div: 3, mod: 'REGIMEN_PENALTIES_2' },
+          { div: 4, mod: 'GALACTICOS_LAST_CHANCE_25' },
+          { div: 5, mod: 'NONE' },
+        ];
+        for (const cfg of bossConfigs) {
+          const rng = new RogueFutRng(`BOSS-GOALS-D${cfg.div}`);
+          let minG = Infinity;
+          let maxG = -Infinity;
+          for (let i = 0; i < 80; i++) {
+            const g = rollGolesRival(rng, cfg.div, 'jefe', cfg.mod);
+            assert(g >= 1 && g <= 2, `Jefe D${cfg.div} fuera de rango 1..2: ${g}`);
+            minG = Math.min(minG, g);
+            maxG = Math.max(maxG, g);
+          }
+          assert(
+            minG === 1 && maxG === 2,
+            `Jefe D${cfg.div} debe cubrir [1,2], obtuvo [${minG},${maxG}]`
+          );
+        }
+
+        // Con FIEBRE_DE_GOLES en jefe D2+: reducción primero y luego +1 -> [2, 3]
+        const squad = createDefaultSquad();
+        const perks = createDefaultPerks();
+        const revs = createDefaultRevulsivos();
+        let minFiebre = Infinity;
+        let maxFiebre = -Infinity;
+        for (let i = 0; i < 60; i++) {
+          const seed = `BOSS-FIEBRE-${i}`;
+          const baseMatch = createMatchState(
+            {
+              seed,
+              division: 2,
+              matchNumber: 4,
+              matchType: 'jefe',
+              bossModifier: 'PETRODOLARES_MIN_X2',
+              formation: '4-4-2',
+              maxPerkSlots: 3,
+            },
+            squad,
+            perks,
+            revs,
+            new RogueFutRng(seed)
+          );
+          const fiebreMatch = createMatchState(
+            {
+              seed,
+              division: 2,
+              matchNumber: 4,
+              matchType: 'jefe',
+              bossModifier: 'PETRODOLARES_MIN_X2',
+              dailyModifierId: 'FIEBRE_DE_GOLES',
+              formation: '4-4-2',
+              maxPerkSlots: 3,
+            },
+            squad,
+            perks,
+            revs,
+            new RogueFutRng(seed)
+          );
+          assert(
+            fiebreMatch.golesRival === Math.min(4, baseMatch.golesRival + 1),
+            `Fiebre de Goles debe aplicarse tras la reducción de jefe (${baseMatch.golesRival} -> ${fiebreMatch.golesRival})`
+          );
+          assert(
+            fiebreMatch.golesRival >= 2 && fiebreMatch.golesRival <= 3,
+            `Jefe D2 con Fiebre de Goles debe estar en 2..3, obtuvo ${fiebreMatch.golesRival}`
+          );
+          minFiebre = Math.min(minFiebre, fiebreMatch.golesRival);
+          maxFiebre = Math.max(maxFiebre, fiebreMatch.golesRival);
+        }
+        assert(
+          minFiebre === 2 && maxFiebre === 3,
+          `Jefe D2 con Fiebre de Goles debe cubrir [2,3], obtuvo [${minFiebre},${maxFiebre}]`
+        );
+
+        // Consistencia de extracciones RNG (exactamente 1 extracción de 'partido')
+        const rngRef = new RogueFutRng('RNG-STEP-CHECK');
+        rngRef.stream('partido').next();
+        const expectedNext = rngRef.stream('partido').next();
+        const rngBoss = new RogueFutRng('RNG-STEP-CHECK');
+        rollGolesRival(rngBoss, 2, 'jefe', 'PETRODOLARES_MIN_X2');
+        const actualNext = rngBoss.stream('partido').next();
+        assert(actualNext === expectedNext, 'rollGolesRival debe consumir exactamente 1 valor del stream partido');
+
+        return `D1 jefe [1..3] intacto · D2+ jefe [1..2] · con Fiebre de Goles [2..3] · 1 extracción RNG`;
       }
     )
   );
@@ -2433,6 +2557,7 @@ export interface BalanceBucketStats {
   chancesCount: number;
   ratioSum: number;
   ratios: number[];
+  ratioGt3Count: number;
   peligroSum: number;
   barraEfSum: number;
   gols: number;
@@ -2555,8 +2680,41 @@ export interface BalanceFormationComparisonRow {
   aliveDiv5Pct: number;
 }
 
+export type SimBossVariantId = 'BASE' | 'V1' | 'V2' | 'V3' | 'V4';
+
+export interface SimBossVariantConfig {
+  id: SimBossVariantId;
+  label: string;
+  description: string;
+  reduceBossGoalsBy1?: boolean;
+  reduceBossFactorPct?: number;
+  softPetrodolaresFactor?: number;
+}
+
+export interface BalanceVariantBossRow {
+  division: number;
+  bossName: string;
+  expert1LifeWins: number;
+  expert1LifeReached: number;
+  expertProbeWins: number;
+  expertProbeMatches: number;
+  medio1LifeWins: number;
+  medio1LifeReached: number;
+  medioProbeWins: number;
+  medioProbeMatches: number;
+}
+
+export interface BalanceVariantSweepResult {
+  variant: SimBossVariantConfig;
+  runsCount: number;
+  expertSurvivalPct: { d2: number; d3: number; d4: number; d5: number };
+  medioSurvivalPct: { d2: number; d3: number; d4: number; d5: number };
+  bosses: BalanceVariantBossRow[];
+}
+
 export interface BalanceSimulationReport {
   runsPerStrategy: number;
+  variantSweepRuns: number;
   maxSimulatedDivision: number;
   durationMs: number;
   strategies: BalanceStrategySummary[];
@@ -2565,19 +2723,71 @@ export interface BalanceSimulationReport {
   expertEconomyByDivision: BalanceDivisionEconomyRow[];
   forwardComparison: BalanceForwardComparisonRow[];
   formationComparison: BalanceFormationComparisonRow[];
+  variantSweep: BalanceVariantSweepResult[];
   textTable: string;
 }
 
 const BALANCE_MAX_DIVISION = 5; // Simula Div 1..4 + Div 5 (Modo Infinito T1)
+const VARIANT_SWEEP_RUNS = 50;
 const BALANCE_FORMATIONS: readonly FormationId[] = ['4-4-2', '4-3-3', '3-5-2'];
 const ALL_FORMATIONS: readonly FormationId[] = ['4-4-2', '4-3-3', '3-5-2', '5-3-2'];
 
-function computeMedian(values: readonly number[]): number {
+const SIM_BOSS_VARIANTS: readonly SimBossVariantConfig[] = [
+  {
+    id: 'BASE',
+    label: 'Actual (Base)',
+    description: 'Reglas actuales sin cambios (referencia 50 runs).',
+  },
+  {
+    id: 'V1',
+    label: 'V1: Goles Jefe -1',
+    description: 'Jefes D2..D4: golesRival = max(1, golesRival - 1).',
+    reduceBossGoalsBy1: true,
+  },
+  {
+    id: 'V2',
+    label: 'V2: xJefe -20%',
+    description: 'Jefes D2..D4: xJefe reducido un 20% (1.7->1.36, 2.0->1.60, 2.5->2.00).',
+    reduceBossFactorPct: 0.2,
+  },
+  {
+    id: 'V3',
+    label: 'V3: Petrodolares 50%',
+    description: 'Jefe D2 (PETRODOLARES_MIN_X2): mult <2.0 reduce exceso al 50% (1+(m-1)*0.5) en vez de anular a x1.0.',
+    softPetrodolaresFactor: 0.5,
+  },
+  {
+    id: 'V4',
+    label: 'V4: V1 + V2',
+    description: 'Jefes D2..D4: golesRival -1 (min 1) y xJefe -20% combinados.',
+    reduceBossGoalsBy1: true,
+    reduceBossFactorPct: 0.2,
+  },
+];
+
+function computePercentile(values: readonly number[], percentile: number): number {
   if (values.length === 0) return 0;
   const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  if (sorted.length % 2 === 1) return sorted[mid];
-  return (sorted[mid - 1] + sorted[mid]) / 2;
+  if (sorted.length === 1) return sorted[0];
+  const clamped = Math.max(0, Math.min(100, percentile));
+  const idx = (clamped / 100) * (sorted.length - 1);
+  const lo = Math.floor(idx);
+  const hi = Math.ceil(idx);
+  if (lo === hi) return sorted[lo];
+  return sorted[lo] + (sorted[hi] - sorted[lo]) * (idx - lo);
+}
+
+function computeMedian(values: readonly number[]): number {
+  return computePercentile(values, 50);
+}
+
+function computePctGt3(values: readonly number[]): number {
+  if (values.length === 0) return 0;
+  let count = 0;
+  for (const v of values) {
+    if (v > 3) count += 1;
+  }
+  return (count / values.length) * 100;
 }
 
 function makeSimSeeds(count: number): string[] {
@@ -2726,12 +2936,327 @@ function generateSubsets<T>(items: readonly T[], minLen: number, maxLen: number)
   return out;
 }
 
+function calculateChanceWithSoftPetrodolares(
+  input: CalculateChanceInput,
+  softFactor: number
+): ChanceCalculation {
+  const {
+    chain,
+    formation,
+    formationChainBonusApplied,
+    perks,
+    revulsivo,
+    barraRivalBase,
+    isExtraTime,
+    bossModifier = 'NONE',
+    dailyModifierId = null,
+    enablePokerCombos = false,
+    enableTacticalOrder = false,
+    isHomeGame = true,
+    chanceNumber = 1,
+    infiniteSeason = 0,
+  } = input;
+
+  if (bossModifier !== 'PETRODOLARES_MIN_X2') {
+    return calculateChance(input);
+  }
+
+  const softenMult = (factor: number): number =>
+    factor > 1 && factor < 2.0 ? round2(1 + (factor - 1) * softFactor) : factor;
+
+  const finisherCard = chain[chain.length - 1];
+  const falso9CardId = findFalso9CardId(chain, perks);
+  const tacticalSequence = enableTacticalOrder
+    ? evaluateTacticalSequence(chain, { falso9CardId, bossModifier })
+    : undefined;
+  const cardContributions: CardContribution[] = [];
+
+  let fichas = 0;
+  let mult = 1.0;
+  let malditoRivalPct = 0;
+
+  for (let i = 0; i < chain.length; i++) {
+    const card = chain[i];
+    const isFinisher = i === chain.length - 1;
+    const isFalso9 = falso9CardId === card.id;
+    const baseCalidad = clampAttribute(card.attributes.calidad);
+    const finisherBonusChips = enableTacticalOrder
+      ? isFinisher
+        ? tacticalSequence?.definicionChips ?? 0
+        : isFalso9
+        ? round2(baseCalidad * 0.25)
+        : 0
+      : isFinisher || isFalso9
+      ? round2(baseCalidad * 0.25)
+      : 0;
+
+    let editionChips = 0;
+    let editionMultFactor = 1;
+    let editionRivalBarraPct = 0;
+
+    switch (card.edition) {
+      case 'FOIL':
+        editionChips = 20;
+        break;
+      case 'HOLOGRAFICO':
+        editionMultFactor = softenMult(1.5);
+        break;
+      case 'MALDITO':
+        editionMultFactor = 2.0;
+        editionRivalBarraPct = 0.15;
+        break;
+      case 'CANTERANO':
+      case 'NORMAL':
+        break;
+    }
+
+    fichas = round2(fichas + baseCalidad + finisherBonusChips + editionChips);
+    mult = round2(mult * editionMultFactor);
+    malditoRivalPct = round2(malditoRivalPct + editionRivalBarraPct);
+
+    cardContributions.push({
+      cardId: card.id,
+      cardName: card.name,
+      position: card.position,
+      edition: card.edition,
+      isFinisher,
+      isFalso9,
+      baseCalidad,
+      finisherBonusChips,
+      editionChips,
+      editionMultFactor,
+      editionRivalBarraPct,
+      blockedByBossModifier: false,
+      blockedMultByBossModifier: false,
+    });
+  }
+
+  if (tacticalSequence) {
+    fichas = round2(
+      fichas + tacticalSequence.salidaLimpiaChips + tacticalSequence.paredRapidaChips
+    );
+    mult = round2(mult + tacticalSequence.middleMedMultBonus);
+  }
+
+  let formationChipsBonus = 0;
+  let formationMultBonus = 0;
+  if (formation === '5-3-2') {
+    if (chain.some((c) => c.position === 'DEF')) {
+      formationChipsBonus = 20;
+      fichas = round2(fichas + formationChipsBonus);
+    }
+  } else if (formation === '4-3-3') {
+    const delCount = chain.filter(
+      (c) => c.position === 'DEL' || c.id === falso9CardId
+    ).length;
+    formationChipsBonus = delCount * 15;
+    fichas = round2(fichas + formationChipsBonus);
+  } else if (formation === '3-5-2') {
+    const medCount = chain.filter((c) => c.position === 'MED').length;
+    formationMultBonus = round2(medCount * 0.2);
+    mult = round2(mult + formationMultBonus);
+  }
+
+  const synergies = evaluateSynergies(chain);
+  let synergyRivalPct = 0;
+  for (const syn of synergies) {
+    fichas = round2(fichas + syn.chipsBonus);
+    mult = round2(mult + syn.multBonus);
+    synergyRivalPct = round2(synergyRivalPct + syn.rivalBarraPctBonus);
+  }
+
+  const pokerCombos = enablePokerCombos
+    ? evaluatePokerCombos(chain, { falso9CardId })
+    : [];
+  let rawComboMult = 1;
+  for (const combo of pokerCombos) {
+    fichas = round2(fichas + combo.chipsBonus);
+    rawComboMult *= softenMult(combo.multFactor);
+  }
+  const compressedComboMult = applyComboSoftCap(rawComboMult);
+  mult = round2(mult * compressedComboMult);
+
+  const avgFisico =
+    chain.reduce((sum, c) => sum + c.attributes.fisico, 0) / chain.length;
+  const physicalChipsBonus = avgFisico >= 70 ? 6 : 0;
+  fichas = round2(fichas + physicalChipsBonus);
+
+  const finisherMentalidad = finisherCard.attributes.mentalidad;
+  const pressureMultBonus =
+    isExtraTime && finisherMentalidad >= 70
+      ? 0.15
+      : finisherMentalidad >= 75
+      ? 0.05
+      : 0;
+  mult = round2(mult + pressureMultBonus);
+
+  if (dailyModifierId === 'CESPED_RAPIDO') {
+    fichas = round2(fichas + 25);
+  } else if (dailyModifierId === 'FIEBRE_DE_GOLES') {
+    mult = round2(mult * 1.3);
+  } else if (dailyModifierId === 'ESTADIO_CALDERA') {
+    mult = round2(mult + 0.35);
+  }
+
+  const baseFichasBeforePerks = fichas;
+  const baseMultBeforePerks = mult;
+  const baseRivalPctBeforePerks = round2(malditoRivalPct + synergyRivalPct);
+
+  const softPerks = perks.map((p) => {
+    const sp = p.specialEffect ?? 'NONE';
+    if (
+      (sp === 'NONE' && p.operation === 'x_mult' && p.value < 2.0) ||
+      ((sp === 'CATENACCIO_ROTO_2DEF_X2' || sp === 'CRACK_DUO_X2') &&
+        p.value > 0 &&
+        p.value < 2.0)
+    ) {
+      return { ...p, value: softenMult(p.value) };
+    }
+    return p;
+  });
+
+  const perkEval = evaluatePerksLeftToRight(
+    softPerks,
+    baseFichasBeforePerks,
+    baseMultBeforePerks,
+    baseRivalPctBeforePerks,
+    {
+      isHomeGame,
+      bossModifier: 'NONE',
+      chain,
+      chanceNumber,
+      isExtraTime,
+      falso9CardId,
+    }
+  );
+
+  let finalFichas = perkEval.fichas;
+  let finalMult = perkEval.mult;
+  let totalRivalBarraPctModifier = perkEval.rivalBarraPct;
+
+  if (revulsivo) {
+    switch (revulsivo.operation) {
+      case '+fichas':
+        finalFichas = round2(finalFichas + revulsivo.value);
+        break;
+      case '+mult':
+        finalMult = round2(finalMult + revulsivo.value);
+        break;
+      case 'x_mult':
+        finalMult = round2(finalMult * softenMult(revulsivo.value));
+        break;
+      case 'rival_barra_pct':
+        totalRivalBarraPctModifier = round2(
+          totalRivalBarraPctModifier + revulsivo.value
+        );
+        break;
+    }
+  }
+
+  const adjustedBarraRival = round2(
+    barraRivalBase * Math.max(0.25, 1 + totalRivalBarraPctModifier)
+  );
+  const rawPeligroBeforeSoftCap = round2(
+    Math.max(0, finalFichas) * Math.max(0.1, finalMult)
+  );
+  const softCapThreshold =
+    infiniteSeason >= 1 ? computeSoftCapThreshold(infiniteSeason) : null;
+  const peligro = computePeligro(finalFichas, finalMult, infiniteSeason);
+  const softCapApplied =
+    softCapThreshold !== null && rawPeligroBeforeSoftCap > softCapThreshold;
+
+  return {
+    chain: [...chain],
+    finisherCardId: finisherCard.id,
+    falso9CardId,
+    cardContributions,
+    formationId: formation,
+    formationChipsBonus,
+    formationMultBonus,
+    formationChainBonusApplied,
+    synergies,
+    pokerCombos,
+    tacticalSequence,
+    pressureMultBonus,
+    physicalChipsBonus,
+    baseFichasBeforePerks,
+    baseMultBeforePerks,
+    malditoRivalPct,
+    perkSteps: perkEval.steps,
+    revulsivoApplied: revulsivo ? { ...revulsivo } : null,
+    finalFichas,
+    finalMult,
+    peligro,
+    rawPeligroBeforeSoftCap,
+    softCapThreshold,
+    softCapApplied,
+    totalRivalBarraPctModifier,
+    adjustedBarraRival,
+    bossModifier,
+    dailyModifierId,
+    chanceNumber,
+  };
+}
+
+function applySimMatchVariant(
+  run: RunState,
+  variant?: SimBossVariantConfig
+): RunState {
+  if (!variant) return run;
+  const ms = run.matchState;
+  if (ms.config.matchType !== 'jefe' || run.division < 2 || run.division > 4) {
+    return run;
+  }
+
+  let nextGolesRival = ms.golesRival;
+  if (variant.reduceBossGoalsBy1) {
+    nextGolesRival = Math.max(1, nextGolesRival - 1);
+  }
+
+  let nextKickoff = ms.kickoffBarraOriginal ?? ms.barraRivalBase;
+  let nextBarraRivalBase = ms.barraRivalBase;
+  if (variant.reduceBossFactorPct && variant.reduceBossFactorPct > 0) {
+    const scale = 1 - variant.reduceBossFactorPct;
+    nextKickoff = round2(nextKickoff * scale);
+    const activePerks = ms.perks.slice(0, ms.config.maxPerkSlots);
+    const maletin25 = activePerks.some(
+      (p) => p.specialEffect === 'MALETIN_KICKOFF_25'
+    );
+    const maletin15 = activePerks.some(
+      (p) => p.specialEffect === 'MALETIN_KICKOFF_15'
+    );
+    nextBarraRivalBase = maletin25
+      ? round2(nextKickoff * 0.75)
+      : maletin15
+      ? round2(nextKickoff * 0.85)
+      : nextKickoff;
+  }
+
+  if (
+    nextGolesRival === ms.golesRival &&
+    nextBarraRivalBase === ms.barraRivalBase
+  ) {
+    return run;
+  }
+
+  return {
+    ...run,
+    matchState: {
+      ...ms,
+      golesRival: nextGolesRival,
+      barraRivalBase: nextBarraRivalBase,
+      kickoffBarraOriginal: nextKickoff,
+    },
+  };
+}
+
 function evalChainForMatch(
   matchState: MatchState,
   chain: readonly PlayerCard[],
-  revulsivo: Revulsivo | null = null
+  revulsivo: Revulsivo | null = null,
+  variant?: SimBossVariantConfig
 ) {
-  return calculateChance({
+  const input: CalculateChanceInput = {
     chain,
     formation: matchState.config.formation,
     formationChainBonusApplied: false,
@@ -2746,13 +3271,21 @@ function evalChainForMatch(
     isHomeGame: matchState.config.isHomeGame ?? matchState.config.matchNumber % 2 === 1,
     chanceNumber: matchState.history.length + 1,
     infiniteSeason: matchState.config.infiniteSeason ?? 0,
-  });
+  };
+  if (
+    variant?.softPetrodolaresFactor !== undefined &&
+    input.bossModifier === 'PETRODOLARES_MIN_X2'
+  ) {
+    return calculateChanceWithSoftPetrodolares(input, variant.softPetrodolaresFactor);
+  }
+  return calculateChance(input);
 }
 
 function selectChainExpert(
   matchState: MatchState,
   available: readonly PlayerCard[],
-  filterFn?: (chain: readonly PlayerCard[], available: readonly PlayerCard[]) => boolean
+  filterFn?: (chain: readonly PlayerCard[], available: readonly PlayerCard[]) => boolean,
+  variant?: SimBossVariantConfig
 ): PlayerCard[] {
   if (available.length <= 1) return [...available];
 
@@ -2786,7 +3319,7 @@ function selectChainExpert(
     const orderings = orderChainTacticalOptimal(sub, falso9Active);
     for (const ordered of orderings) {
       if (filterFn && !filterFn(ordered, available)) continue;
-      const calc = evalChainForMatch(matchState, ordered, null);
+      const calc = evalChainForMatch(matchState, ordered, null, variant);
       if (!bestOverall || calc.peligro > bestOverall.peligro) {
         bestOverall = {
           chain: ordered,
@@ -2863,7 +3396,10 @@ function selectChainMedio(
   return picked.chain;
 }
 
-function pickBestFormationForExpert(run: RunState): FormationId {
+function pickBestFormationForExpert(
+  run: RunState,
+  variant?: SimBossVariantConfig
+): FormationId {
   let bestFormation: FormationId = '4-4-2';
   let bestScore = -1;
 
@@ -2876,8 +3412,8 @@ function pickBestFormationForExpert(run: RunState): FormationId {
       history: [],
       exhaustedCardIds: [],
     };
-    const bestChain = selectChainExpert(tempMatch, run.squad);
-    const calc = evalChainForMatch(tempMatch, bestChain);
+    const bestChain = selectChainExpert(tempMatch, run.squad, undefined, variant);
+    const calc = evalChainForMatch(tempMatch, bestChain, null, variant);
     if (calc.peligro > bestScore) {
       bestScore = calc.peligro;
       bestFormation = f;
@@ -2889,7 +3425,8 @@ function pickBestFormationForExpert(run: RunState): FormationId {
 function runExpertShopAndPreMatch(
   initialRun: RunState,
   runRng: RogueFutRng,
-  lockedFormation: FormationId | null
+  lockedFormation: FormationId | null,
+  variant?: SimBossVariantConfig
 ): { run: RunState; coinsSpentInShop: number } {
   let run = initialRun;
   let coinsSpentInShop = 0;
@@ -3005,7 +3542,7 @@ function runExpertShopAndPreMatch(
 
   if (run.phase === 'PRE_MATCH') {
     const sortedPerks = sortPerksOptimalOrder(run.perks);
-    const formation = lockedFormation ?? pickBestFormationForExpert(run);
+    const formation = lockedFormation ?? pickBestFormationForExpert(run, variant);
     run = syncPreMatchEdits(run, run.squad, sortedPerks, formation);
   }
 
@@ -3094,7 +3631,10 @@ function playSingleMatchInRun(
   runInput: RunState,
   strategy: BalanceStrategyId,
   simRng: RogueFutRng,
-  options?: { filterFn?: (chain: readonly PlayerCard[], available: readonly PlayerCard[]) => boolean }
+  options?: {
+    filterFn?: (chain: readonly PlayerCard[], available: readonly PlayerCard[]) => boolean;
+    variant?: SimBossVariantConfig;
+  }
 ): {
   runAfterMatch: RunState;
   matchWon: boolean;
@@ -3105,9 +3645,11 @@ function playSingleMatchInRun(
   if (run.phase === 'PRE_MATCH') {
     run = startRunMatch(run);
   }
+  run = applySimMatchVariant(run, options?.variant);
   const matchRng = new RogueFutRng(run.matchState.config.seed);
   const division = run.division;
   const matchType = run.matchState.config.matchType;
+  const variant = options?.variant;
 
   let guard = 0;
   while (run.phase === 'IN_MATCH' && guard < 12) {
@@ -3136,11 +3678,30 @@ function playSingleMatchInRun(
 
     const chosenChain =
       strategy === 'EXPERT'
-        ? selectChainExpert(run.matchState, available, options?.filterFn)
+        ? selectChainExpert(run.matchState, available, options?.filterFn, variant)
         : selectChainMedio(run.matchState, available, simRng);
 
     for (const card of chosenChain) {
       run = runInsertCardAt(run, card.id);
+    }
+
+    const needSoftPetroOverride =
+      variant?.softPetrodolaresFactor !== undefined &&
+      run.matchState.config.bossModifier === 'PETRODOLARES_MIN_X2' &&
+      run.matchState.pendingChance !== null;
+
+    if (needSoftPetroOverride && run.matchState.pendingChance) {
+      const overrideCalc = evalChainForMatch(run.matchState, chosenChain, null, variant);
+      run = {
+        ...run,
+        matchState: {
+          ...run.matchState,
+          pendingChance: {
+            ...run.matchState.pendingChance,
+            calculation: overrideCalc,
+          },
+        },
+      };
     }
 
     // Revulsivo táctico
@@ -3155,7 +3716,7 @@ function playSingleMatchInRun(
         let bestRevRatio = calc.peligro / Math.max(1, calc.adjustedBarraRival);
         run.matchState.revulsivos.forEach((rev, slotIdx) => {
           if (rev.used) return;
-          const withRev = evalChainForMatch(run.matchState, chosenChain, rev);
+          const withRev = evalChainForMatch(run.matchState, chosenChain, rev, variant);
           const ratio = withRev.peligro / Math.max(1, withRev.adjustedBarraRival);
           if (ratio > bestRevRatio) {
             bestRevRatio = ratio;
@@ -3173,6 +3734,27 @@ function playSingleMatchInRun(
         if (unusedIdx >= 0) {
           run = runSelectRevulsivo(run, unusedIdx);
         }
+      }
+
+      if (needSoftPetroOverride && run.matchState.pendingChance) {
+        const revSlot = run.matchState.pendingChance.revulsivoSlotIndex;
+        const chosenRev =
+          revSlot !== null &&
+          run.matchState.revulsivos[revSlot] &&
+          !run.matchState.revulsivos[revSlot].used
+            ? run.matchState.revulsivos[revSlot]
+            : null;
+        const overrideCalc = evalChainForMatch(run.matchState, chosenChain, chosenRev, variant);
+        run = {
+          ...run,
+          matchState: {
+            ...run.matchState,
+            pendingChance: {
+              ...run.matchState.pendingChance,
+              calculation: overrideCalc,
+            },
+          },
+        };
       }
     }
 
@@ -3425,7 +4007,8 @@ function simulateStrategySweep(
   strategy: BalanceStrategyId,
   label: string,
   lockedFormation: FormationId | null,
-  collectDeepStats = false
+  collectDeepStats = false,
+  variant?: SimBossVariantConfig
 ): SimRunSweepResult {
   const bucketMap = new Map<string, BalanceBucketStats>();
   const factorMap = new Map<string, FactorAccumulator>();
@@ -3459,6 +4042,7 @@ function simulateStrategySweep(
         chancesCount: 0,
         ratioSum: 0,
         ratios: [],
+        ratioGt3Count: 0,
         peligroSum: 0,
         barraEfSum: 0,
         gols: 0,
@@ -3561,7 +4145,7 @@ function simulateStrategySweep(
 
       if (run.phase === 'SHOP' || run.phase === 'PROMOTED' || run.phase === 'PRE_MATCH') {
         if (strategy === 'EXPERT') {
-          const shopRes = runExpertShopAndPreMatch(run, runRng, lockedFormation);
+          const shopRes = runExpertShopAndPreMatch(run, runRng, lockedFormation, variant);
           run = shopRes.run;
           coinsSpentCumulative += shopRes.coinsSpentInShop;
         } else {
@@ -3587,13 +4171,14 @@ function simulateStrategySweep(
       const { runAfterMatch, matchWon, division, matchType } = playSingleMatchInRun(
         run,
         strategy,
-        simRng
+        simRng,
+        { variant }
       );
       run = runAfterMatch;
       totalMatchesPlayed += 1;
       if (matchWon) totalMatchesWon += 1;
 
-      if (collectDeepStats && matchType === 'jefe' && division >= 1 && division <= 4) {
+      if (matchType === 'jefe' && division >= 1 && division <= 4) {
         bossWins1Life[division].reached += 1;
         if (matchWon) bossWins1Life[division].wins += 1;
       }
@@ -3607,6 +4192,7 @@ function simulateStrategySweep(
         const ratio = rec.duel.peligro / barraEf;
         bucket.ratioSum += ratio;
         bucket.ratios.push(ratio);
+        if (ratio > 3) bucket.ratioGt3Count += 1;
         bucket.peligroSum += rec.duel.peligro;
         bucket.barraEfSum += barraEf;
         if (rec.duel.outcome === 'GOL') bucket.gols += 1;
@@ -3896,6 +4482,146 @@ function simulateBossWallProbe(
   return rows;
 }
 
+function simulateVariantBossProbe(
+  seeds: readonly string[],
+  strategy: BalanceStrategyId,
+  variant: SimBossVariantConfig
+): Record<number, { matches: number; wins: number }> {
+  const byDiv: Record<number, { matches: number; wins: number }> = {
+    2: { matches: 0, wins: 0 },
+    3: { matches: 0, wins: 0 },
+    4: { matches: 0, wins: 0 },
+  };
+
+  for (const seed of seeds) {
+    let run = createInitialRun(seed);
+    run = {
+      ...run,
+      lives: 99,
+      maxLives: 99,
+      matchState: { ...run.matchState, lives: 99 },
+    };
+    const runRng = new RogueFutRng(run.runSeed);
+    const simRng = new RogueFutRng(`${seed}-VARPROBE-${variant.id}-${strategy}`);
+
+    let guard = 0;
+    while (run.division <= 4 && guard < 40) {
+      guard += 1;
+
+      if (run.phase === 'SHOP' || run.phase === 'PROMOTED' || run.phase === 'PRE_MATCH') {
+        if (strategy === 'EXPERT') {
+          run = runExpertShopAndPreMatch(run, runRng, null, variant).run;
+        } else {
+          run = runMedioShopAndPreMatch(run, runRng, null, simRng);
+        }
+      }
+      if (run.division > 4) break;
+
+      const { runAfterMatch, matchWon, division, matchType } = playSingleMatchInRun(
+        run,
+        strategy,
+        simRng,
+        { variant }
+      );
+      run = runAfterMatch;
+
+      if (matchType === 'jefe' && division >= 2 && division <= 4) {
+        byDiv[division].matches += 1;
+        if (matchWon) byDiv[division].wins += 1;
+      }
+
+      if (run.phase === 'POST_MATCH') {
+        if (run.matchState.status === 'DERROTA') {
+          const isBoss = run.matchState.config.matchNumber >= getMatchesInDivision(run.division);
+          const forcedWinRun: RunState = {
+            ...run,
+            matchState: { ...run.matchState, status: 'VICTORIA' },
+            lastRewards: {
+              victory: true,
+              baseCoins: 4,
+              goalAdvantageBonus: 0,
+              interestBonus: 0,
+              bossBonus: isBoss ? (run.division >= 4 ? 15 : 10) : 0,
+              totalCoinsEarned: 4,
+              isDivisionBossWin: isBoss,
+            },
+          };
+          run = proceedAfterPostMatch(forcedWinRun, runRng);
+        } else {
+          run = proceedAfterPostMatch(run, runRng);
+        }
+      }
+
+      if (run.phase === 'PROMOTED') {
+        run = enterShopAfterPromotion(run, runRng);
+      }
+    }
+  }
+
+  return byDiv;
+}
+
+function runSingleBossVariantSweep(
+  seeds: readonly string[],
+  variant: SimBossVariantConfig
+): BalanceVariantSweepResult {
+  const expert1Life = simulateStrategySweep(
+    seeds,
+    'EXPERT',
+    `Experto ${variant.id}`,
+    null,
+    false,
+    variant
+  );
+  const medio1Life = simulateStrategySweep(
+    seeds,
+    'MEDIO',
+    `Medio ${variant.id}`,
+    null,
+    false,
+    variant
+  );
+  const expertProbe = simulateVariantBossProbe(seeds, 'EXPERT', variant);
+  const medioProbe = simulateVariantBossProbe(seeds, 'MEDIO', variant);
+
+  const n = Math.max(1, seeds.length);
+  const surv = (sweep: SimRunSweepResult) => ({
+    d2: ((sweep.summary.aliveEnteringDivision[2] ?? 0) / n) * 100,
+    d3: ((sweep.summary.aliveEnteringDivision[3] ?? 0) / n) * 100,
+    d4: ((sweep.summary.aliveEnteringDivision[4] ?? 0) / n) * 100,
+    d5: ((sweep.summary.aliveEnteringDivision[5] ?? 0) / n) * 100,
+  });
+
+  const bosses: BalanceVariantBossRow[] = [2, 3, 4].map((d) => {
+    const k = getMatchesInDivision(d);
+    const meta = getOpponentMeta(d, k);
+    const e1 = expert1Life.bossWins1Life[d] ?? { reached: 0, wins: 0 };
+    const m1 = medio1Life.bossWins1Life[d] ?? { reached: 0, wins: 0 };
+    const ep = expertProbe[d] ?? { matches: 0, wins: 0 };
+    const mp = medioProbe[d] ?? { matches: 0, wins: 0 };
+    return {
+      division: d,
+      bossName: meta.rivalName,
+      expert1LifeWins: e1.wins,
+      expert1LifeReached: e1.reached,
+      expertProbeWins: ep.wins,
+      expertProbeMatches: ep.matches,
+      medio1LifeWins: m1.wins,
+      medio1LifeReached: m1.reached,
+      medioProbeWins: mp.wins,
+      medioProbeMatches: mp.matches,
+    };
+  });
+
+  return {
+    variant,
+    runsCount: seeds.length,
+    expertSurvivalPct: surv(expert1Life),
+    medioSurvivalPct: surv(medio1Life),
+    bosses,
+  };
+}
+
 function simulateForwardComparison(
   seeds: readonly string[],
   expertSnapshots: Map<number, RunState[]>
@@ -4083,21 +4809,23 @@ function formatBalanceTextTable(report: Omit<BalanceSimulationReport, 'textTable
   }
   lines.push('');
 
-  // Sección 2 (A): Detalle por división y tipo de partido con Media y Mediana
-  lines.push('2) DETALLE POR DIVISIÓN Y TIPO DE PARTIDO [A: Media y Mediana P/Be]');
-  lines.push('Estrategia | Div | Tipo      | Part | Media P/Be | Mediana P/Be |  %GOL | %PALO | %PARADA |  %Vic');
-  lines.push('-----------+-----+-----------+------+------------+--------------+-------+-------+---------+------');
+  // Sección 2 (A): Detalle por división y tipo de partido con P50, P90, P95 y %Ratio>3 (sustituye a la media)
+  lines.push('2) DETALLE POR DIVISIÓN Y TIPO DE PARTIDO [A: Percentiles P50/P90/P95 de P/Be y %Ratio>3]');
+  lines.push('Estrategia | Div | Tipo      | Part | P50 P/Be | P90 P/Be | P95 P/Be | %Ratio>3 |  %GOL | %PALO | %PARADA |  %Vic');
+  lines.push('-----------+-----+-----------+------+----------+----------+----------+----------+-------+-------+---------+------');
   for (const st of report.strategies) {
     const shortName = st.strategy === 'EXPERT' ? 'Experto' : 'Medio';
     for (const b of st.buckets) {
-      const ratioMean = b.chancesCount > 0 ? (b.ratioSum / b.chancesCount).toFixed(2) : '0.00';
-      const ratioMed = computeMedian(b.ratios).toFixed(2);
+      const p50 = computePercentile(b.ratios, 50).toFixed(2);
+      const p90 = computePercentile(b.ratios, 90).toFixed(2);
+      const p95 = computePercentile(b.ratios, 95).toFixed(2);
+      const pctGt3 = b.chancesCount > 0 ? `${computePctGt3(b.ratios).toFixed(1)}%` : '0.0%';
       const pctGol = b.chancesCount > 0 ? `${((b.gols / b.chancesCount) * 100).toFixed(1)}%` : '0.0%';
       const pctPalo = b.chancesCount > 0 ? `${((b.palos / b.chancesCount) * 100).toFixed(1)}%` : '0.0%';
       const pctPar = b.chancesCount > 0 ? `${((b.paradas / b.chancesCount) * 100).toFixed(1)}%` : '0.0%';
       const pctVic = b.matchesPlayed > 0 ? `${((b.matchesWon / b.matchesPlayed) * 100).toFixed(1)}%` : '0.0%';
       lines.push(
-        `${padRight(shortName, 10)} | D${b.division}  | ${padRight(b.matchType, 9)} | ${padLeft(String(b.matchesPlayed), 4)} | ${padLeft(ratioMean, 10)} | ${padLeft(ratioMed, 12)} | ${padLeft(pctGol, 5)} | ${padLeft(pctPalo, 5)} | ${padLeft(pctPar, 7)} | ${padLeft(pctVic, 5)}`
+        `${padRight(shortName, 10)} | D${b.division}  | ${padRight(b.matchType, 9)} | ${padLeft(String(b.matchesPlayed), 4)} | ${padLeft(p50, 8)} | ${padLeft(p90, 8)} | ${padLeft(p95, 8)} | ${padLeft(pctGt3, 8)} | ${padLeft(pctGol, 5)} | ${padLeft(pctPalo, 5)} | ${padLeft(pctPar, 7)} | ${padLeft(pctVic, 5)}`
       );
     }
   }
@@ -4154,8 +4882,8 @@ function formatBalanceTextTable(report: Omit<BalanceSimulationReport, 'textTable
 
   // Sección D: Brecha de habilidad Experto / Medio
   lines.push('D) BRECHA DE HABILIDAD (PELIGRO MEDIO EXPERTO / PELIGRO MEDIO MEDIO)');
-  lines.push('Div | Tipo      | PeligroMed Exp | PeligroMed Med | Brecha Peligro (Exp/Med) | RatioMed Exp | RatioMed Med | Mediana Exp | Mediana Med');
-  lines.push('----+-----------+----------------+----------------+--------------------------+--------------+--------------+-------------+------------');
+  lines.push('Div | Tipo      | PeligroMed Exp | PeligroMed Med | Brecha Peligro (Exp/Med) | P50 Exp | P50 Med | P90 Exp | P90 Med');
+  lines.push('----+-----------+----------------+----------------+--------------------------+---------+---------+---------+--------');
   const expertSummary = report.strategies.find((s) => s.strategy === 'EXPERT');
   const medioSummary = report.strategies.find((s) => s.strategy === 'MEDIO');
   if (expertSummary && medioSummary) {
@@ -4167,12 +4895,12 @@ function formatBalanceTextTable(report: Omit<BalanceSimulationReport, 'textTable
       const ePel = eb.peligroSum / eb.chancesCount;
       const mPel = mb.peligroSum / mb.chancesCount;
       const gap = mPel > 0 ? ePel / mPel : 0;
-      const eRat = eb.ratioSum / eb.chancesCount;
-      const mRat = mb.ratioSum / mb.chancesCount;
-      const eMed = computeMedian(eb.ratios);
-      const mMed = computeMedian(mb.ratios);
+      const eP50 = computePercentile(eb.ratios, 50);
+      const mP50 = computePercentile(mb.ratios, 50);
+      const eP90 = computePercentile(eb.ratios, 90);
+      const mP90 = computePercentile(mb.ratios, 90);
       lines.push(
-        `D${eb.division}  | ${padRight(eb.matchType, 9)} | ${padLeft(ePel.toFixed(1), 14)} | ${padLeft(mPel.toFixed(1), 14)} | ${padLeft(`${gap.toFixed(2)}x`, 24)} | ${padLeft(eRat.toFixed(2), 12)} | ${padLeft(mRat.toFixed(2), 12)} | ${padLeft(eMed.toFixed(2), 11)} | ${padLeft(mMed.toFixed(2), 10)}`
+        `D${eb.division}  | ${padRight(eb.matchType, 9)} | ${padLeft(ePel.toFixed(1), 14)} | ${padLeft(mPel.toFixed(1), 14)} | ${padLeft(`${gap.toFixed(2)}x`, 24)} | ${padLeft(eP50.toFixed(2), 7)} | ${padLeft(mP50.toFixed(2), 7)} | ${padLeft(eP90.toFixed(2), 7)} | ${padLeft(mP90.toFixed(2), 7)}`
       );
     }
   }
@@ -4209,6 +4937,33 @@ function formatBalanceTextTable(report: Omit<BalanceSimulationReport, 'textTable
       `${padRight(row.strategyLabel, 10)} | ${row.formation} | ${padLeft(row.avgMatchesPerRun.toFixed(2), 8)} | ${padLeft(row.avgRatio.toFixed(2), 10)} | ${padLeft(row.medRatio.toFixed(2), 12)} | ${padLeft(`${row.pctGol.toFixed(1)}%`, 5)} | ${padLeft(`${row.pctPalo.toFixed(1)}%`, 5)} | ${padLeft(`${row.pctParada.toFixed(1)}%`, 7)} | ${padLeft(`${row.pctVictory.toFixed(1)}%`, 5)} | ${padLeft(`${row.aliveDiv2Pct.toFixed(1)}%`, 5)} | ${padLeft(`${row.aliveDiv3Pct.toFixed(1)}%`, 5)} | ${padLeft(`${row.aliveDiv4Pct.toFixed(1)}%`, 5)} | ${padLeft(`${row.aliveDiv5Pct.toFixed(1)}%`, 5)}`
     );
   }
+  lines.push('');
+
+  // Sección 5 (B): Barrido de variantes para muro de jefes D2..D4 (solo simulación, 50 runs/estrategia)
+  lines.push(`5) BARRIDO DE VARIANTES EN JEFES D2..D4 [B: SOLO SIMULACIÓN · ${report.variantSweepRuns} runs/estrategia · 1 vida + Sonda N=${report.variantSweepRuns}]`);
+  lines.push('   Objetivo orientativo D2 Jefe: Experto 50-65% · Medio 20-35%');
+  lines.push('');
+  for (const v of report.variantSweep) {
+    lines.push(`[${v.variant.id}] ${v.variant.label} — ${v.variant.description}`);
+    lines.push(
+      `  Supervivencia 1 vida -> Experto: D2 ${v.expertSurvivalPct.d2.toFixed(1)}% | D3 ${v.expertSurvivalPct.d3.toFixed(1)}% | D4 ${v.expertSurvivalPct.d4.toFixed(1)}% | D5+ ${v.expertSurvivalPct.d5.toFixed(1)}%`
+    );
+    lines.push(
+      `  Supervivencia 1 vida -> Medio:   D2 ${v.medioSurvivalPct.d2.toFixed(1)}% | D3 ${v.medioSurvivalPct.d3.toFixed(1)}% | D4 ${v.medioSurvivalPct.d4.toFixed(1)}% | D5+ ${v.medioSurvivalPct.d5.toFixed(1)}%`
+    );
+    lines.push('  Jefe | Rival                    | Exp %Vic(Sonda) | Exp 1Vida(V/A) | Med %Vic(Sonda) | Med 1Vida(V/A)');
+    lines.push('  -----+--------------------------+-----------------+----------------+-----------------+---------------');
+    for (const b of v.bosses) {
+      const expProbePct = b.expertProbeMatches > 0 ? `${((b.expertProbeWins / b.expertProbeMatches) * 100).toFixed(1)}%` : '—';
+      const medProbePct = b.medioProbeMatches > 0 ? `${((b.medioProbeWins / b.medioProbeMatches) * 100).toFixed(1)}%` : '—';
+      const exp1vPct = b.expert1LifeReached > 0 ? `${((b.expert1LifeWins / b.expert1LifeReached) * 100).toFixed(1)}% (${b.expert1LifeWins}/${b.expert1LifeReached})` : `— (0/0)`;
+      const med1vPct = b.medio1LifeReached > 0 ? `${((b.medio1LifeWins / b.medio1LifeReached) * 100).toFixed(1)}% (${b.medio1LifeWins}/${b.medio1LifeReached})` : `— (0/0)`;
+      lines.push(
+        `  D${b.division}   | ${padRight(b.bossName, 24)} | ${padLeft(`${expProbePct} (${b.expertProbeWins}/${b.expertProbeMatches})`, 15)} | ${padLeft(exp1vPct, 14)} | ${padLeft(`${medProbePct} (${b.medioProbeWins}/${b.medioProbeMatches})`, 15)} | ${padLeft(med1vPct, 14)}`
+      );
+    }
+    lines.push('');
+  }
 
   return lines.join('\n');
 }
@@ -4223,6 +4978,7 @@ export interface BalanceSimulationStepRunner {
 
 export function createBalanceSimulationRunner(numRuns = 100): BalanceSimulationStepRunner {
   const seeds = makeSimSeeds(numRuns);
+  const variantSeeds = makeSimSeeds(Math.min(numRuns, VARIANT_SWEEP_RUNS));
   const startTime = performance.now();
 
   let expertSweep: SimRunSweepResult | null = null;
@@ -4230,6 +4986,7 @@ export function createBalanceSimulationRunner(numRuns = 100): BalanceSimulationS
   let bossWallAnalysis: BalanceBossWallRow[] = [];
   let forwardComparison: BalanceForwardComparisonRow[] = [];
   const formationComparison: BalanceFormationComparisonRow[] = [];
+  const variantSweep: BalanceVariantSweepResult[] = [];
 
   const steps: { label: string; fn: () => void }[] = [
     {
@@ -4284,6 +5041,15 @@ export function createBalanceSimulationRunner(numRuns = 100): BalanceSimulationS
     });
   }
 
+  for (const variant of SIM_BOSS_VARIANTS) {
+    steps.push({
+      label: `Barrido jefe D2-D4 · ${variant.label} (${variantSeeds.length} runs)...`,
+      fn: () => {
+        variantSweep.push(runSingleBossVariantSweep(variantSeeds, variant));
+      },
+    });
+  }
+
   let currentStep = 0;
 
   return {
@@ -4304,6 +5070,7 @@ export function createBalanceSimulationRunner(numRuns = 100): BalanceSimulationS
       ];
       const baseReport = {
         runsPerStrategy: numRuns,
+        variantSweepRuns: variantSeeds.length,
         maxSimulatedDivision: BALANCE_MAX_DIVISION,
         durationMs,
         strategies: [
@@ -4315,6 +5082,7 @@ export function createBalanceSimulationRunner(numRuns = 100): BalanceSimulationS
         expertEconomyByDivision: expertSweep?.economyByDivision ?? [],
         forwardComparison,
         formationComparison,
+        variantSweep,
       };
       return {
         ...baseReport,
