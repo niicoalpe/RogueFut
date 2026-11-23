@@ -446,12 +446,18 @@ Aparece después de cada victoria (o al ascender de división).
 | Reposición Revulsivo | 3 MON |
 | Entrenamiento (Calidad < 35: +X Calidad) | 5 / 8 MON |
 
+### Regla de sustitución por misma posición
+
+Al fichar un jugador (en el mercado de cromos o al elegir un cromo de un sobre), solo puede intercambiarse por un jugador de la plantilla que ocupe su **misma posición** (`POR`, `DEF`, `MED` o `DEL`). Si no existe ningún jugador en esa posición dentro del once titular, se muestra un aviso explicativo y la compra/elección queda bloqueada.
+
 ### Recompensas por saltar tienda
 
-El jugador puede no comprar nada y elegir una recompensa:
+El jugador solo puede saltar la tienda si **no ha comprado nada** en ella (ni cromos, ni perk, ni sobre, ni entrenamiento, ni reposición de revulsivo; este bloqueo se mantiene aunque refresque la tienda):
 - **Sobre Gratis** (3 cromos, gratis)
 - **+8 MON** directos
 - **Mejora FOIL** (convierte 1 cromo del XI a edición FOIL, +20 fichas base)
+
+Si ya se ha realizado alguna compra en la tienda actual, el botón **Saltar Tienda** deja de ofrecerse y la acción `SALTAR_TIENDA` no otorga recompensa ni avanza fase.
 
 ### Sistema de intereses
 

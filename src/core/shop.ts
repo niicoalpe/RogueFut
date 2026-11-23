@@ -287,6 +287,7 @@ export function generateShopState(
     perk,
     packPrice: BOOSTER_PACK_COST,
     packBought: false,
+    hasPurchased: false,
     rerollCount,
     rerollCost: BASE_REROLL_COST + rerollCount,
     skipChoices: generateSkipShopChoices(),
@@ -300,4 +301,35 @@ export function restockRevulsivoSlot(
   return revulsivos.map((rev, idx) =>
     idx === slotIndex ? { ...rev, used: false } : { ...rev }
   );
+}
+
+export function getEligibleSquadIndicesForPosition(
+  squad: readonly PlayerCard[],
+  position: Position
+): number[] {
+  const indices: number[] = [];
+  for (let i = 0; i < squad.length; i++) {
+    if (squad[i].position === position) {
+      indices.push(i);
+    }
+  }
+  return indices;
+}
+
+export function canReplaceSquadCardWithPosition(
+  squad: readonly PlayerCard[],
+  replaceSquadIndex: number,
+  incomingPosition: Position
+): boolean {
+  const target = squad[replaceSquadIndex];
+  return Boolean(target && target.position === incomingPosition);
+}
+
+export function canSkipShop(shop: ShopState | null): boolean {
+  if (!shop) return false;
+  if (shop.hasPurchased) return false;
+  if (shop.packBought) return false;
+  if (shop.cards.some((c) => c.sold)) return false;
+  if (shop.perk?.sold) return false;
+  return true;
 }

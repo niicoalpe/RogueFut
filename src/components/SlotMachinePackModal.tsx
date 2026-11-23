@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Sparkles } from 'lucide-react';
-import { BoosterPackState } from '../core/types';
+import { BoosterPackState, PlayerCard } from '../core/types';
 import { playSlotLockFx, playSlotTickFx } from '../utils/audio';
 import { PitchCollectibleCard } from './CollectibleCard';
 
 interface SlotMachinePackModalProps {
   activePack: BoosterPackState;
+  squad?: readonly PlayerCard[];
   soundEnabled: boolean;
   alreadyRevealed: boolean;
   onFinishReveal: () => void;
@@ -25,6 +26,7 @@ export const SlotMachinePackModal: React.FC<SlotMachinePackModalProps> =
   React.memo(
     ({
       activePack,
+      squad,
       soundEnabled,
       alreadyRevealed,
       onFinishReveal,
@@ -181,6 +183,8 @@ export const SlotMachinePackModal: React.FC<SlotMachinePackModalProps> =
                 const isLocked = lockedReels[idx];
                 const isFlashing = flashReels[idx];
                 const stripCards = [...SILHOUETTE_SLOTS, ...SILHOUETTE_SLOTS];
+                const hasMatchingPosition =
+                  !squad || squad.some((c) => c.position === card.position);
 
                 return (
                   <div key={card.id} className="flex flex-col gap-2.5 sm:gap-3">
@@ -249,13 +253,26 @@ export const SlotMachinePackModal: React.FC<SlotMachinePackModalProps> =
                       </div>
                     )}
 
+                    {isLocked && !hasMatchingPosition && (
+                      <p
+                        role="status"
+                        className="text-[11px] text-amber-200 bg-amber-500/15 border border-amber-400/40 rounded-lg px-2.5 py-1.5 leading-snug"
+                      >
+                        No tienes ningún <strong>{card.position}</strong> en tu plantilla para intercambiar.
+                      </p>
+                    )}
+
                     <button
                       type="button"
-                      disabled={!isLocked || !allLocked}
+                      disabled={!isLocked || !allLocked || !hasMatchingPosition}
                       onClick={() => onSelectCard(idx)}
                       className="arcade-btn-gold py-2.5 px-4 text-xs font-bold rounded-xl disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
                     >
-                      {isLocked ? 'Fichar este Cromo' : `Rodillo ${idx + 1}...`}
+                      {!isLocked
+                        ? `Rodillo ${idx + 1}...`
+                        : !hasMatchingPosition
+                        ? `Sin ${card.position} en tu plantilla`
+                        : 'Fichar este Cromo'}
                     </button>
                   </div>
                 );

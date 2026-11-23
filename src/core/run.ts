@@ -35,6 +35,8 @@ import { JerseyPattern, RivalElementalArchetype } from './rivalThemes';
 import { RogueFutRng } from './rng';
 import {
   BOOSTER_PACK_COST,
+  canReplaceSquadCardWithPosition,
+  canSkipShop,
   computePostMatchRewards,
   generateBoosterPack,
   generateShopState,
@@ -962,11 +964,14 @@ export function advanceFromShopToNextMatch(run: RunState): RunState {
 export function rerollShopInRun(run: RunState, runRng: RogueFutRng): RunState {
   if (!run.shop || run.coins < run.shop.rerollCost) return run;
   const nextRerollCount = run.shop.rerollCount + 1;
-  const nextShop = generateShopState(
-    runRng,
-    run.perks.map((p) => p.id),
-    nextRerollCount
-  );
+  const nextShop = {
+    ...generateShopState(
+      runRng,
+      run.perks.map((p) => p.id),
+      nextRerollCount
+    ),
+    hasPurchased: Boolean(run.shop.hasPurchased),
+  };
   return {
     ...run,
     coins: run.coins - run.shop.rerollCost,
@@ -982,7 +987,15 @@ export function buyShopCardAndReplace(
   if (!run.shop) return run;
   const offer = run.shop.cards.find((c) => c.offerId === offerId);
   if (!offer || offer.sold || run.coins < offer.price) return run;
-  if (replaceSquadIndex < 0 || replaceSquadIndex >= run.squad.length) return run;
+  if (
+    !canReplaceSquadCardWithPosition(
+      run.squad,
+      replaceSquadIndex,
+      offer.card.position
+    )
+  ) {
+    return run;
+  }
 
   const draftedCard = applyDailyModifierToCard(
     { ...offer.card },
@@ -999,7 +1012,7 @@ export function buyShopCardAndReplace(
     ...run,
     coins: run.coins - offer.price,
     squad: nextSquad,
-    shop: { ...run.shop, cards: nextCards },
+    shop: { ...run.shop, cards: nextCards, hasPurchased: true },
   };
 }
 
@@ -1033,6 +1046,7 @@ export function buyShopPerk(
     shop: {
       ...run.shop,
       perk: { ...perkOffer, sold: true },
+      hasPurchased: true,
     },
   };
 }
@@ -1056,6 +1070,7 @@ export function buyBoosterPackInRun(
     shop: {
       ...run.shop,
       packBought: true,
+      hasPurchased: true,
     },
   };
 }
@@ -1068,7 +1083,15 @@ export function pickCardFromBoosterPack(
   if (!run.activePack) return run;
   const chosen = run.activePack.cards[packCardIndex];
   if (!chosen) return run;
-  if (replaceSquadIndex < 0 || replaceSquadIndex >= run.squad.length) return run;
+  if (
+    !canReplaceSquadCardWithPosition(
+      run.squad,
+      replaceSquadIndex,
+      chosen.position
+    )
+  ) {
+    return run;
+  }
 
   const draftedCard = applyDailyModifierToCard(
     { ...chosen },
@@ -1110,6 +1133,10 @@ export function restockRevulsivoInShop(
     ...run,
     coins: run.coins - REVULSIVO_RESTOCK_COST,
     revulsivos: restockRevulsivoSlot(run.revulsivos, slotIndex),
+    shop: {
+      ...run.shop,
+      hasPurchased: true,
+    },
   };
 }
 
@@ -1137,6 +1164,10 @@ export function levelUpCardInShop(run: RunState, squadIndex: number): RunState {
     ...run,
     coins: run.coins - cost,
     squad: nextSquad,
+    shop: {
+      ...run.shop,
+      hasPurchased: true,
+    },
   };
 }
 
@@ -1146,7 +1177,7 @@ export function applySkipShopReward(
   runRng: RogueFutRng,
   foilTargetSquadIndex?: number
 ): RunState {
-  if (run.phase !== 'SHOP') return run;
+  if (run.phase !== 'SHOP' || !canSkipShop(run.shop)) return run;
 
   if (rewardType === 'BONUS_COINS') {
     const rewarded: RunState = {

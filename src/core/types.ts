@@ -392,6 +392,7 @@ export interface ShopState {
   perk: ShopPerkOffer | null;
   packPrice: number;
   packBought: boolean;
+  hasPurchased?: boolean;
   rerollCount: number;
   rerollCost: number;
   skipChoices: SkipShopReward[];

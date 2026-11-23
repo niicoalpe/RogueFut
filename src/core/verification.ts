@@ -27,7 +27,12 @@ import {
   startRunMatch,
   syncPreMatchEdits,
 } from './run';
-import { getCardLevelUpCost, REVULSIVO_RESTOCK_COST } from './shop';
+import {
+  canReplaceSquadCardWithPosition,
+  canSkipShop,
+  getCardLevelUpCost,
+  REVULSIVO_RESTOCK_COST,
+} from './shop';
 import {
   AccionJugador,
   RunClientSummary,
@@ -522,6 +527,19 @@ export function verifyRun(
             run
           );
         }
+        if (
+          !canReplaceSquadCardWithPosition(
+            run.squad,
+            accion.replaceSquadIndex,
+            offer.card.position
+          )
+        ) {
+          return buildInvalid(
+            `Decisión #${i + 1}: solo se puede sustituir por un jugador de su misma posición (${offer.card.position}).`,
+            i,
+            run
+          );
+        }
         run = buyShopCardAndReplace(
           run,
           accion.offerId,
@@ -573,6 +591,20 @@ export function verifyRun(
         ) {
           return buildInvalid(
             `Decisión #${i + 1}: selección de cromo de sobre inválida.`,
+            i,
+            run
+          );
+        }
+        const chosenPackCard = run.activePack.cards[accion.packCardIndex];
+        if (
+          !canReplaceSquadCardWithPosition(
+            run.squad,
+            accion.replaceSquadIndex,
+            chosenPackCard.position
+          )
+        ) {
+          return buildInvalid(
+            `Decisión #${i + 1}: solo se puede sustituir un cromo del sobre por otro de su misma posición (${chosenPackCard.position}).`,
             i,
             run
           );
@@ -644,9 +676,9 @@ export function verifyRun(
       }
 
       case 'SALTAR_TIENDA': {
-        if (run.phase !== 'SHOP') {
+        if (run.phase !== 'SHOP' || !canSkipShop(run.shop)) {
           return buildInvalid(
-            `Decisión #${i + 1}: no se puede saltar tienda en fase ${run.phase}.`,
+            `Decisión #${i + 1}: no se puede saltar la tienda en fase ${run.phase} o tras realizar compras.`,
             i,
             run
           );

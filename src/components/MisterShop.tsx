@@ -17,13 +17,16 @@ import {
 } from 'lucide-react';
 import { FORMATIONS } from '../core';
 import {
+  canSkipShop,
   getCardLevelUpCost,
+  getEligibleSquadIndicesForPosition,
   REVULSIVO_RESTOCK_COST,
 } from '../core/shop';
 import {
   FormationId,
   PerkRarity,
   PlayerCard,
+  Position,
   RunState,
   SkipRewardType,
 } from '../core/types';
@@ -94,67 +97,97 @@ export const MisterShop: React.FC<MisterShopProps> = ({
   const activePackKey = activePack ? activePack.cards.map((c) => c.id).join('-') : null;
 
   const interestPreview = Math.min(5, Math.floor(coins / 5));
+  const skipAllowed = canSkipShop(shop);
+  const pendingCardOffer = pendingCardOfferId
+    ? shop.cards.find((c) => c.offerId === pendingCardOfferId) ?? null
+    : null;
+  const pendingPackCard =
+    activePack && pendingPackCardIdx !== null
+      ? activePack.cards[pendingPackCardIdx] ?? null
+      : null;
 
   const renderSquadSwapList = (
     title: string,
     subtitle: string,
     onSelectIndex: (idx: number) => void,
-    onCancel: () => void
-  ) => (
-    <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-2.5 sm:p-4">
-      <div className="dugout-shelf border-2 border-[#ffd700]/70 rounded-2xl max-w-2xl w-full max-h-[92dvh] flex flex-col overflow-hidden shadow-[0_12px_28px_rgba(0,0,0,0.75)]">
-        <div className="px-3.5 py-3 sm:px-5 sm:py-4 border-b border-white/15 flex items-center justify-between gap-3 bg-black/35 shrink-0">
-          <div className="min-w-0">
-            <h3 className="font-display text-xl sm:text-2xl font-bold text-white leading-tight">
-              {title}
-            </h3>
-            <p className="text-xs text-emerald-200/85 mt-0.5">{subtitle}</p>
-          </div>
-          <button
-            type="button"
-            onClick={onCancel}
-            aria-label="Cerrar selector"
-            className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/15 cursor-pointer shrink-0"
-          >
-            <X className="w-5 h-5" aria-hidden="true" />
-          </button>
-        </div>
+    onCancel: () => void,
+    requiredPosition?: Position
+  ) => {
+    const candidates = squad
+      .map((card, idx) => ({ card, idx }))
+      .filter(({ card }) => !requiredPosition || card.position === requiredPosition);
 
-        <div className="p-3 sm:p-4 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          {squad.map((c: PlayerCard, idx: number) => {
-            const pos = POSITION_BANNER[c.position];
-            return (
+    return (
+      <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-2.5 sm:p-4">
+        <div className="dugout-shelf border-2 border-[#ffd700]/70 rounded-2xl max-w-2xl w-full max-h-[92dvh] flex flex-col overflow-hidden shadow-[0_12px_28px_rgba(0,0,0,0.75)]">
+          <div className="px-3.5 py-3 sm:px-5 sm:py-4 border-b border-white/15 flex items-center justify-between gap-3 bg-black/35 shrink-0">
+            <div className="min-w-0">
+              <h3 className="font-display text-xl sm:text-2xl font-bold text-white leading-tight">
+                {title}
+              </h3>
+              <p className="text-xs text-emerald-200/85 mt-0.5">{subtitle}</p>
+            </div>
+            <button
+              type="button"
+              onClick={onCancel}
+              aria-label="Cerrar selector"
+              className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/15 cursor-pointer shrink-0"
+            >
+              <X className="w-5 h-5" aria-hidden="true" />
+            </button>
+          </div>
+
+          {candidates.length === 0 ? (
+            <div className="p-5 text-center space-y-3">
+              <p className="text-sm text-amber-300 font-semibold">
+                No tienes ningún jugador en posición {requiredPosition} en tu plantilla para intercambiar.
+              </p>
               <button
-                key={c.id}
                 type="button"
-                onClick={() => onSelectIndex(idx)}
-                className="p-3 rounded-xl bg-black/40 hover:bg-emerald-500/20 border border-white/15 hover:border-[#ffd700] text-left transition-colors cursor-pointer"
+                onClick={onCancel}
+                className="arcade-btn-slate px-4 py-2 text-xs font-bold rounded-xl cursor-pointer"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span
-                    className={`px-1.5 py-0.5 rounded text-[10px] font-mono-tabular font-bold ${pos.bg} ${pos.text}`}
-                  >
-                    {pos.label}
-                  </span>
-                  <span className="font-mono-tabular text-[11px] text-slate-300">
-                    {EDITION_META[c.edition].label}
-                  </span>
-                </div>
-                <div className="font-display text-lg font-bold text-white mt-1">
-                  {c.name}
-                </div>
-                <div className="text-xs font-mono-tabular text-slate-300 mt-1">
-                  CAL <strong className="text-[#00f0ff]">{c.attributes.calidad}</strong> · FIS{' '}
-                  <strong>{c.attributes.fisico}</strong> · MEN{' '}
-                  <strong>{c.attributes.mentalidad}</strong>
-                </div>
+                Volver a la tienda
               </button>
-            );
-          })}
+            </div>
+          ) : (
+            <div className="p-3 sm:p-4 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {candidates.map(({ card: c, idx }) => {
+                const pos = POSITION_BANNER[c.position];
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => onSelectIndex(idx)}
+                    className="p-3 rounded-xl bg-black/40 hover:bg-emerald-500/20 border border-white/15 hover:border-[#ffd700] text-left transition-colors cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={`px-1.5 py-0.5 rounded text-[10px] font-mono-tabular font-bold ${pos.bg} ${pos.text}`}
+                      >
+                        {pos.label}
+                      </span>
+                      <span className="font-mono-tabular text-[11px] text-slate-300">
+                        {EDITION_META[c.edition].label}
+                      </span>
+                    </div>
+                    <div className="font-display text-lg font-bold text-white mt-1">
+                      {c.name}
+                    </div>
+                    <div className="text-xs font-mono-tabular text-slate-300 mt-1">
+                      CAL <strong className="text-[#00f0ff]">{c.attributes.calidad}</strong> · FIS{' '}
+                      <strong>{c.attributes.fisico}</strong> · MEN{' '}
+                      <strong>{c.attributes.mentalidad}</strong>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   return (
     <div className="space-y-3 pc:space-y-6">
@@ -203,17 +236,19 @@ export const MisterShop: React.FC<MisterShopProps> = ({
               Refrescar ({shop.rerollCost} MON)
             </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                setPickingFoilTarget(false);
-                setShowSkipModal(true);
-              }}
-              className="arcade-btn-slate inline-flex items-center gap-1.5 pc:gap-2 px-2.5 pc:px-4 py-2 pc:py-2.5 text-xs font-bold rounded-xl transition-colors cursor-pointer"
-            >
-              <FastForward className="w-4 h-4 text-[#ffd700]" aria-hidden="true" />
-              Saltar Tienda
-            </button>
+            {skipAllowed && (
+              <button
+                type="button"
+                onClick={() => {
+                  setPickingFoilTarget(false);
+                  setShowSkipModal(true);
+                }}
+                className="arcade-btn-slate inline-flex items-center gap-1.5 pc:gap-2 px-2.5 pc:px-4 py-2 pc:py-2.5 text-xs font-bold rounded-xl transition-colors cursor-pointer"
+              >
+                <FastForward className="w-4 h-4 text-[#ffd700]" aria-hidden="true" />
+                Saltar Tienda
+              </button>
+            )}
 
             <button
               type="button"
@@ -234,34 +269,50 @@ export const MisterShop: React.FC<MisterShopProps> = ({
               Cromos en Mercado (Fichar y Sustituir)
             </h3>
             <div className="grid grid-cols-1 pc:grid-cols-2 gap-4">
-              {shop.cards.map((offer, idx) => (
-                <div key={offer.offerId} className="flex flex-col gap-2.5">
-                  <div className="flex items-center justify-between text-xs font-mono-tabular px-1">
-                    <span className="text-slate-300 font-semibold">
-                      {offer.rarity === 'RARA' ? 'Cromo Raro' : 'Cromo Común'}
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-[#ffd700] font-bold">
-                      <Coins className="w-3.5 h-3.5" aria-hidden="true" />
-                      {offer.price} MON
-                    </span>
+              {shop.cards.map((offer, idx) => {
+                const hasMatchingPosition =
+                  getEligibleSquadIndicesForPosition(squad, offer.card.position).length > 0;
+                return (
+                  <div key={offer.offerId} className="flex flex-col gap-2.5">
+                    <div className="flex items-center justify-between text-xs font-mono-tabular px-1">
+                      <span className="text-slate-300 font-semibold">
+                        {offer.rarity === 'RARA' ? 'Cromo Raro' : 'Cromo Común'}
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-[#ffd700] font-bold">
+                        <Coins className="w-3.5 h-3.5" aria-hidden="true" />
+                        {offer.price} MON
+                      </span>
+                    </div>
+                    <div className={offer.sold ? 'opacity-35 pointer-events-none' : ''}>
+                      <PitchCollectibleCard
+                        card={offer.card}
+                        orderNumber={idx + 1}
+                        isFinisher={false}
+                      />
+                    </div>
+                    {!offer.sold && !hasMatchingPosition && (
+                      <p
+                        role="status"
+                        className="text-[11px] text-amber-200 bg-amber-500/15 border border-amber-400/40 rounded-lg px-2.5 py-1.5 leading-snug"
+                      >
+                        No tienes ningún jugador <strong>{offer.card.position}</strong> en tu plantilla para intercambiar. Compra bloqueada.
+                      </p>
+                    )}
+                    <button
+                      type="button"
+                      disabled={offer.sold || coins < offer.price || !hasMatchingPosition}
+                      onClick={() => setPendingCardOfferId(offer.offerId)}
+                      className="arcade-btn-gold py-2.5 px-4 text-xs font-bold rounded-xl disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer"
+                    >
+                      {offer.sold
+                        ? 'FICHADO'
+                        : !hasMatchingPosition
+                        ? `Sin ${offer.card.position} en tu plantilla`
+                        : `Fichar por ${offer.price} MON`}
+                    </button>
                   </div>
-                  <div className={offer.sold ? 'opacity-35 pointer-events-none' : ''}>
-                    <PitchCollectibleCard
-                      card={offer.card}
-                      orderNumber={idx + 1}
-                      isFinisher={false}
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    disabled={offer.sold || coins < offer.price}
-                    onClick={() => setPendingCardOfferId(offer.offerId)}
-                    className="arcade-btn-gold py-2.5 px-4 text-xs font-bold rounded-xl disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer"
-                  >
-                    {offer.sold ? 'FICHADO' : `Fichar por ${offer.price} MON`}
-                  </button>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
 
@@ -454,16 +505,17 @@ export const MisterShop: React.FC<MisterShopProps> = ({
       </section>
 
       {/* Modal: Sustituir Cromo al Comprar en Tienda */}
-      {pendingCardOfferId &&
+      {pendingCardOffer &&
         renderSquadSwapList(
-          'Elige a quién sustituir en tu Once Titular',
-          'Tu plantilla circular mantiene exactamente 11 cromos.',
+          `Intercambiar por ${pendingCardOffer.card.name} (${pendingCardOffer.card.position})`,
+          `Solo puedes sustituirlo por un jugador de su misma posición (${pendingCardOffer.card.position}).`,
           (squadIdx) => {
             playShopCoinFx(soundEnabled);
-            onBuyCardAndReplace(pendingCardOfferId, squadIdx);
+            onBuyCardAndReplace(pendingCardOffer.offerId, squadIdx);
             setPendingCardOfferId(null);
           },
-          () => setPendingCardOfferId(null)
+          () => setPendingCardOfferId(null),
+          pendingCardOffer.card.position
         )}
 
       {/* Modal: Sustituir Perk si los Huecos están Llenos */}
@@ -520,6 +572,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
       {activePack && pendingPackCardIdx === null && (
         <SlotMachinePackModal
           activePack={activePack}
+          squad={squad}
           soundEnabled={soundEnabled}
           alreadyRevealed={Boolean(activePackKey && revealedPackKey === activePackKey)}
           onFinishReveal={() => {
@@ -535,20 +588,22 @@ export const MisterShop: React.FC<MisterShopProps> = ({
 
       {/* Modal: Sustituir Cromo tras Elegir del Sobre */}
       {activePack &&
+        pendingPackCard &&
         pendingPackCardIdx !== null &&
         renderSquadSwapList(
-          `Sustituir por ${activePack.cards[pendingPackCardIdx]?.name}`,
-          'Selecciona qué jugador sale de tu Once Titular.',
+          `Sustituir por ${pendingPackCard.name} (${pendingPackCard.position})`,
+          `Solo puedes sustituirlo por un jugador de su misma posición (${pendingPackCard.position}).`,
           (squadIdx) => {
             onPickPackCard(pendingPackCardIdx, squadIdx);
             setPendingPackCardIdx(null);
             setRevealedPackKey(null);
           },
-          () => setPendingPackCardIdx(null)
+          () => setPendingPackCardIdx(null),
+          pendingPackCard.position
         )}
 
       {/* Modal: Saltar Tienda (1 de 3 Etiquetas de Recompensa) */}
-      {showSkipModal && !pickingFoilTarget && (
+      {showSkipModal && skipAllowed && !pickingFoilTarget && (
         <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-2.5 sm:p-4">
           <div className="dugout-shelf border-2 border-[#ffd700] rounded-2xl max-w-2xl w-full max-h-[92dvh] overflow-y-auto p-4 sm:p-6 space-y-3.5 sm:space-y-5 shadow-[0_12px_28px_rgba(0,0,0,0.75)]">
             <div className="flex items-start justify-between gap-3">
@@ -616,6 +671,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
 
       {/* Modal: Elegir Cromo para Mejora Foil / Brillante */}
       {showSkipModal &&
+        skipAllowed &&
         pickingFoilTarget &&
         renderSquadSwapList(
           'Mejora Foil / Brillante (+20 PEGADA)',

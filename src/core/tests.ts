@@ -48,11 +48,19 @@ import {
 import { RogueFutRng } from './rng';
 import {
   advanceFromShopToNextMatch,
+  applySkipShopReward,
+  buyBoosterPackInRun,
+  buyShopCardAndReplace,
+  buyShopPerk,
   createDailyRun,
   createInitialRun,
   enterShopAfterPromotion,
   getOpponentMeta,
+  levelUpCardInShop,
+  pickCardFromBoosterPack,
   proceedAfterPostMatch,
+  rerollShopInRun,
+  restockRevulsivoInShop,
   runEmergencyLastBreath,
   runInsertCardAt,
   runResolveDuel,
@@ -61,9 +69,12 @@ import {
   syncPreMatchEdits,
 } from './run';
 import {
+  canReplaceSquadCardWithPosition,
+  canSkipShop,
   computePostMatchRewards,
   generateBoosterPack,
   generateShopState,
+  getEligibleSquadIndicesForPosition,
   rollCardEdition,
 } from './shop';
 import {
@@ -569,7 +580,163 @@ export function runAllUnitTests(): UnitTestResult[] {
         assert(shop0.perk !== null, 'Tienda debe ofrecer 1 perk');
         assert(shop0.rerollCost === 2 && shop1.rerollCost === 3, 'Refresco debe escalar 2 -> 3');
         assert(pack.cards.length === 3, 'El sobre debe revelar 3 cromos');
+        assert(shop0.hasPurchased === false && canSkipShop(shop0) === true, 'Tienda recién abierta debe permitir saltar');
         return `2 cromos (4/7m), 1 perk (${shop0.perk!.price}m), sobre 3 cromos, refresco ${shop0.rerollCost}->${shop1.rerollCost}m`;
+      }
+    )
+  );
+
+  results.push(
+    runTest(
+      'shop-same-position-swap',
+      'Comprar cromo solo permite sustituir por otro de su misma posición y bloquea si no hay ninguno',
+      'Cola',
+      () => {
+        const rng = new RogueFutRng('SHOP-POSITION-RULE');
+        let run = createInitialRun('SHOP-POSITION-RULE');
+        const shop = generateShopState(rng, [], 0);
+        const offer = shop.cards[0];
+        const offerPos = offer.card.position;
+        run = {
+          ...run,
+          phase: 'SHOP',
+          coins: 30,
+          shop,
+        };
+
+        const sameIdx = run.squad.findIndex((c) => c.position === offerPos);
+        const diffIdx = run.squad.findIndex((c) => c.position !== offerPos);
+        assert(sameIdx >= 0 && diffIdx >= 0, 'El once inicial debe tener misma y distinta posición');
+
+        assert(
+          canReplaceSquadCardWithPosition(run.squad, diffIdx, offerPos) === false,
+          'No debe permitir sustituir por distinta posición'
+        );
+        const rejectedRun = buyShopCardAndReplace(run, offer.offerId, diffIdx);
+        assert(
+          rejectedRun.coins === 30 && rejectedRun.shop!.cards[0].sold === false,
+          'Compra con distinta posición debe ignorarse sin gastar monedas'
+        );
+
+        const acceptedRun = buyShopCardAndReplace(run, offer.offerId, sameIdx);
+        assert(
+          acceptedRun.coins === 30 - offer.price &&
+            acceptedRun.shop!.cards[0].sold === true &&
+            acceptedRun.squad[sameIdx].id === offer.card.id,
+          'Compra con misma posición debe completar el fichaje'
+        );
+
+        // Si no hay ningún jugador de esa posición en la plantilla, la compra queda bloqueada
+        const squadWithoutPos = run.squad.map((c) =>
+          c.position === offerPos
+            ? { ...c, position: offerPos === 'POR' ? ('DEF' as const) : ('POR' as const) }
+            : c
+        );
+        assert(
+          getEligibleSquadIndicesForPosition(squadWithoutPos, offerPos).length === 0,
+          'Debe detectar 0 candidatos cuando falta la posición'
+        );
+        const blockedNoPos = buyShopCardAndReplace(
+          { ...run, squad: squadWithoutPos },
+          offer.offerId,
+          0
+        );
+        assert(
+          blockedNoPos.coins === 30 && blockedNoPos.shop!.cards[0].sold === false,
+          'Sin jugador de la misma posición no se debe permitir la compra'
+        );
+
+        // Sobre también respeta misma posición
+        const pack = generateBoosterPack(rng, 'SHOP', 'pos-pack');
+        const packCard = pack.cards[0];
+        const packSameIdx = run.squad.findIndex((c) => c.position === packCard.position);
+        const packDiffIdx = run.squad.findIndex((c) => c.position !== packCard.position);
+        const runWithPack = { ...run, activePack: pack };
+        assert(
+          pickCardFromBoosterPack(runWithPack, 0, packDiffIdx).activePack !== null,
+          'Sobre tampoco debe sustituir por distinta posición'
+        );
+        assert(
+          pickCardFromBoosterPack(runWithPack, 0, packSameIdx).squad[packSameIdx].id ===
+            packCard.id,
+          'Sobre debe fichar cuando coincide la posición'
+        );
+
+        return `Misma pos (${offerPos} idx ${sameIdx}) OK · Distinta pos bloqueada · Sin ${offerPos} bloqueado`;
+      }
+    )
+  );
+
+  results.push(
+    runTest(
+      'shop-skip-blocked-after-purchase',
+      'Solo se puede saltar la tienda si no has comprado nada; cualquier compra bloquea saltar y su recompensa',
+      'Partido',
+      () => {
+        const rng = new RogueFutRng('SHOP-SKIP-RULE');
+        const baseShop = generateShopState(rng, [], 0);
+        const baseRun = {
+          ...createInitialRun('SHOP-SKIP-RULE'),
+          phase: 'SHOP' as const,
+          coins: 30,
+          shop: baseShop,
+        };
+
+        // Sin compras -> se puede saltar y da +8 MON
+        assert(canSkipShop(baseRun.shop) === true, 'Sin compras se debe poder saltar');
+        const skippedClean = applySkipShopReward(baseRun, 'BONUS_COINS', rng);
+        assert(
+          skippedClean.phase === 'PRE_MATCH' && skippedClean.coins === 38,
+          'Saltar sin compras debe dar +8 MON y avanzar'
+        );
+
+        // Tras comprar un cromo
+        const offer = baseShop.cards[0];
+        const sameIdx = baseRun.squad.findIndex((c) => c.position === offer.card.position);
+        const afterCardBuy = buyShopCardAndReplace(baseRun, offer.offerId, sameIdx);
+        assert(canSkipShop(afterCardBuy.shop) === false, 'Tras comprar cromo no se puede saltar');
+        const blockedSkipCard = applySkipShopReward(afterCardBuy, 'BONUS_COINS', rng);
+        assert(
+          blockedSkipCard.phase === 'SHOP' && blockedSkipCard.coins === afterCardBuy.coins,
+          'Intentar saltar tras comprar cromo no debe dar recompensa'
+        );
+
+        // Tras comprar perk, sobre, entrenar o reponer revulsivo -> también bloqueado incluso tras refrescar
+        const afterPerk = buyShopPerk(baseRun, null);
+        const afterPack = buyBoosterPackInRun(baseRun, rng);
+        const afterTrain = levelUpCardInShop(baseRun, 0);
+        const usedRevRun = {
+          ...baseRun,
+          revulsivos: baseRun.revulsivos.map((r, idx) =>
+            idx === 0 ? { ...r, used: true } : r
+          ),
+        };
+        const afterRev = restockRevulsivoInShop(usedRevRun, 0);
+        const afterTrainThenReroll = rerollShopInRun(afterTrain, rng);
+
+        assert(
+          !canSkipShop(afterPerk.shop) &&
+            !canSkipShop(afterPack.shop) &&
+            !canSkipShop(afterTrain.shop) &&
+            !canSkipShop(afterRev.shop) &&
+            !canSkipShop(afterTrainThenReroll.shop),
+          'Perk, sobre, entrenamiento, revulsivo y refresco posterior deben bloquear Saltar Tienda'
+        );
+
+        // verifyRun rechaza SALTAR_TIENDA tras compra
+        const forgedSkip = verifyRun({
+          versionContenido: CONTENT_VERSION,
+          semilla: 'SHOP-SKIP-VERIFY',
+          esRetoDiario: false,
+          decisiones: [
+            { tipo: 'INICIAR_PARTIDO' },
+            { tipo: 'ENTRENAR_CROMO', squadIndex: 0 },
+            { tipo: 'SALTAR_TIENDA', rewardType: 'BONUS_COINS' },
+          ],
+        });
+        assert(forgedSkip.valida === false, 'verifyRun debe rechazar acciones ilegales de tienda');
+
+        return `Sin compra: +8 MON OK · Tras cromo/perk/sobre/entreno/revulsivo (+refresco): salto bloqueado`;
       }
     )
   );
