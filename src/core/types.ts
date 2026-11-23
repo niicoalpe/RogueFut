@@ -496,6 +496,7 @@ export interface RunClientSummary {
 
 export interface RunReplayPayload {
   versionContenido: string;
+  versionReglas?: string;
   semilla: string;
   esRetoDiario?: boolean;
   decisiones: AccionJugador[];
@@ -507,6 +508,7 @@ export interface VerificationResult {
   motivoInvalidez: string | null;
   hashCriptografico: string;
   versionContenido: string;
+  versionReglas: string;
   semilla: string;
   esRetoDiario: boolean;
   decisionesValidadas: number;

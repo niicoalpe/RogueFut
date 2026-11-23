@@ -42,6 +42,7 @@ import {
 } from './types';
 
 export const CONTENT_VERSION = '1.0.0';
+export const RULES_VERSION = '1.1.0';
 
 const SHA256_K = new Uint32Array([
   0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1,
@@ -180,6 +181,7 @@ export function verifyRun(
   }
 ): VerificationResult {
   const versionContenido = payload.versionContenido ?? CONTENT_VERSION;
+  const versionReglas = payload.versionReglas ?? RULES_VERSION;
   const semilla = (payload.semilla ?? '').trim();
   const decisiones: readonly AccionJugador[] = Array.isArray(payload.decisiones)
     ? payload.decisiones
@@ -203,6 +205,7 @@ export function verifyRun(
         };
     const digestInput = JSON.stringify({
       versionContenido,
+      versionReglas,
       semilla,
       esRetoDiario,
       valida: false,
@@ -215,6 +218,7 @@ export function verifyRun(
       motivoInvalidez: reason,
       hashCriptografico: sha256Hex(digestInput),
       versionContenido,
+      versionReglas,
       semilla,
       esRetoDiario,
       decisionesValidadas: validatedCount,
@@ -230,6 +234,14 @@ export function verifyRun(
   if (versionContenido !== CONTENT_VERSION) {
     return buildInvalid(
       `Versión de contenido incompatible (${versionContenido} !== ${CONTENT_VERSION}).`,
+      0,
+      null
+    );
+  }
+
+  if (versionReglas !== RULES_VERSION) {
+    return buildInvalid(
+      `Versión de reglas incompatible (${versionReglas} !== ${RULES_VERSION}).`,
       0,
       null
     );
@@ -738,6 +750,7 @@ export function verifyRun(
 
   const digestInput = JSON.stringify({
     versionContenido,
+    versionReglas,
     semilla,
     esRetoDiario,
     valida: true,
@@ -750,6 +763,7 @@ export function verifyRun(
     motivoInvalidez: null,
     hashCriptografico: sha256Hex(digestInput),
     versionContenido,
+    versionReglas,
     semilla,
     esRetoDiario,
     decisionesValidadas: decisiones.length,

@@ -24,6 +24,7 @@ import {
 
 export const B0 = 121.5;
 export const GROWTH_FACTOR_G = 2.2;
+export const COMBO_SOFTCAP_K = 3;
 
 export const FACTOR_TIPO: Record<MatchType, number> = {
   normal: 1.0,
@@ -130,6 +131,18 @@ export function applyInfiniteSoftCap(value: number, infiniteSeason: number): num
   const ratio = value / threshold;
   const logFactor = Number.isFinite(ratio) ? Math.log10(ratio) : 300;
   return round2(threshold * (1 + logFactor));
+}
+
+/**
+ * Soft-cap compression for total poker combo multiplier m >= 1:
+ * m_efectivo = 1 + (m - 1) / (1 + (m - 1) / COMBO_SOFTCAP_K)
+ */
+export function applyComboSoftCap(rawComboMult: number): number {
+  if (!Number.isFinite(rawComboMult) || rawComboMult <= 1) {
+    return rawComboMult <= 0 ? 0 : round2(Math.max(1, rawComboMult));
+  }
+  const excess = rawComboMult - 1;
+  return round2(1 + excess / (1 + excess / COMBO_SOFTCAP_K));
 }
 
 /**
@@ -1143,6 +1156,7 @@ export function calculateChance(input: CalculateChanceInput): ChanceCalculation 
   const pokerCombos = enablePokerCombos
     ? evaluatePokerCombos(chain, { falso9CardId })
     : [];
+  let rawComboMult = 1;
   for (const combo of pokerCombos) {
     fichas = round2(fichas + combo.chipsBonus);
     const effectiveComboMult =
@@ -1151,8 +1165,10 @@ export function calculateChance(input: CalculateChanceInput): ChanceCalculation 
       combo.multFactor < 2.0
         ? 1
         : combo.multFactor;
-    mult = round2(mult * effectiveComboMult);
+    rawComboMult *= effectiveComboMult;
   }
+  const compressedComboMult = applyComboSoftCap(rawComboMult);
+  mult = round2(mult * compressedComboMult);
 
   // Attribute resilience bonuses (Físico & Mentalidad)
   const avgFisico =

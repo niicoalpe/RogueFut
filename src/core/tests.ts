@@ -27,10 +27,12 @@ import {
   toggleActiveHandCard,
 } from './engine';
 import {
+  applyComboSoftCap,
   applyInfiniteSoftCap,
   B0,
   BOSS_FACTOR_BY_DIVISION,
   calculateChance,
+  COMBO_SOFTCAP_K,
   computeBarraRival,
   computePeligro,
   computeSoftCapThreshold,
@@ -97,7 +99,7 @@ import {
   RNG_STREAMS,
   RunState,
 } from './types';
-import { CONTENT_VERSION, verifyRun } from './verification';
+import { CONTENT_VERSION, RULES_VERSION, verifyRun } from './verification';
 
 export interface UnitTestResult {
   id: string;
@@ -852,7 +854,13 @@ export function getUnitTestCases(): UnitTestCase[] {
           '3 DEL debe otorgar Tridente Ofensivo +50 Fichas'
         );
 
-        return `Combos verificados: ${combos.map((c) => c.name).join(', ')}`;
+        // Compresión suave del multiplicador total de combos (K = 3)
+        assert(COMBO_SOFTCAP_K === 3, `Se esperaba COMBO_SOFTCAP_K = 3, obtenido ${COMBO_SOFTCAP_K}`);
+        assertClose(applyComboSoftCap(1.4), 1.35, 0.01, 'Soft-cap combo m=1.4 -> ~1.35');
+        assertClose(applyComboSoftCap(3.0), 2.2, 0.01, 'Soft-cap combo m=3.0 -> 2.2');
+        assertClose(applyComboSoftCap(5.0), 2.71, 0.01, 'Soft-cap combo m=5.0 -> ~2.71');
+
+        return `Combos verificados: ${combos.map((c) => c.name).join(', ')} · Soft-cap K=${COMBO_SOFTCAP_K}`;
       }
     )
   );
@@ -1433,10 +1441,11 @@ export function getUnitTestCases(): UnitTestCase[] {
             calc.perkSteps[2].blockedByBossModifier === false,
           'Perk x1.5 debe bloquearse y Perk x2.0 debe aplicarse'
         );
-        // Cálculo de mult esperado con PETRODOLARES_MIN_X2:
-        // Base 1.0 * Maldito 2.0 = 2.0; +0.35 MED medio = 2.35; Jugada Pizarra x2.0 = 4.70 (Transición x1.5 bloqueada);
-        // +0.05 mentalidad >= 75 = 4.75; Perk +1.0 = 5.75; Perk x1.5 bloqueado; Perk x2.0 = 11.50; Revulsivo x1.5 bloqueado -> 11.50
-        assertClose(calc.finalMult, 11.5, 0.01, 'Multiplicador final tras filtro < x2.0');
+        // Cálculo de mult esperado con PETRODOLARES_MIN_X2 y compresión de combos (K=3):
+        // Base 1.0 * Maldito 2.0 = 2.0; +0.35 MED medio = 2.35;
+        // Jugada Pizarra x2.0 (Transición x1.5 bloqueada) -> m_efectivo = 1 + 1/(1+1/3) = 1.75 -> 2.35 * 1.75 = 4.11;
+        // +0.05 mentalidad >= 75 = 4.16; Perk +1.0 = 5.16; Perk x1.5 bloqueado; Perk x2.0 = 10.32; Revulsivo x1.5 bloqueado -> 10.32
+        assertClose(calc.finalMult, 10.32, 0.01, 'Multiplicador final tras filtro < x2.0');
 
         const calcUnfiltered = calculateChance({
           chain: [defHolo, medNorm, delMaldito],
@@ -2187,6 +2196,7 @@ export function getUnitTestCases(): UnitTestCase[] {
 
         const verifA = verifyRun({
           versionContenido: CONTENT_VERSION,
+          versionReglas: RULES_VERSION,
           semilla: seed,
           esRetoDiario: true,
           decisiones,
@@ -2194,11 +2204,25 @@ export function getUnitTestCases(): UnitTestCase[] {
         });
         const verifB = verifyRun({
           versionContenido: CONTENT_VERSION,
+          versionReglas: RULES_VERSION,
           semilla: seed,
           esRetoDiario: true,
           decisiones,
           resumenCliente,
         });
+        const outdatedRules = verifyRun({
+          versionContenido: CONTENT_VERSION,
+          versionReglas: '1.0.0',
+          semilla: seed,
+          esRetoDiario: true,
+          decisiones,
+          resumenCliente,
+        });
+        assert(
+          outdatedRules.valida === false &&
+            Boolean(outdatedRules.motivoInvalidez?.includes('reglas')),
+          'verifyRun debe rechazar versiones de reglas antiguas en el reto diario'
+        );
 
         assert(
           verifA.valida === true,
@@ -3248,7 +3272,7 @@ function accumulateFactorBreakdown(
 
   const seqMult = calc.tacticalSequence?.middleMedMultBonus ?? 0;
 
-  let comboMult = 1;
+  let rawComboMult = 1;
   let comboChips = 0;
   for (const combo of calc.pokerCombos ?? []) {
     comboChips += combo.chipsBonus;
@@ -3256,8 +3280,9 @@ function accumulateFactorBreakdown(
       bossModifier === 'PETRODOLARES_MIN_X2' && combo.multFactor > 1 && combo.multFactor < 2.0
         ? 1
         : combo.multFactor;
-    comboMult = round2(comboMult * effM);
+    rawComboMult *= effM;
   }
+  const comboMult = applyComboSoftCap(rawComboMult);
 
   let perkXMult = 1;
   let perkOtherFichas = 0;

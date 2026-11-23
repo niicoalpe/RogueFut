@@ -312,6 +312,14 @@ Inspirados en combinaciones de naipes poker, se activan según la composición p
 | Muro Infranqueable | 3+ DEF | −20% barra rival |
 | Tanque Rompedor | 2+ Tanque + DEL | +35 fichas |
 
+**Compresión suave del multiplicador total de combos (`COMBO_SOFTCAP_K = 3`):** antes de multiplicar `mult`, el producto bruto `m` de los `multFactor` de combos activos (`m ≥ 1`, tras filtros de jefe como `PETRODOLARES_MIN_X2`) se comprime con:
+
+```
+m_efectivo = 1 + (m - 1) / (1 + (m - 1) / K)   // K = COMBO_SOFTCAP_K = 3
+```
+
+Esto preserva casi intactos los multiplicadores bajos (`m = 1.4 → 1.35`) y aplasta las acumulaciones extremas (`m = 3 → 2.20`, `m = 5 → 2.71`, límite asintótico `4.0`).
+
 ### Secuencia Táctica
 
 Cada cromo en la cadena recibe un **rol** según su posición:

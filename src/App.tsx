@@ -16,6 +16,7 @@ import {
   buyShopPerk,
   clearDiscoveredPerks,
   CONTENT_VERSION,
+  RULES_VERSION,
   createDailyRun,
   createInitialRun,
   createRandomRunSeed,
@@ -488,6 +489,7 @@ export default function App() {
   const verifyAndSubmitRun = useCallback((finalRun: RunState): VerificationResult => {
     const verification = verifyRun({
       versionContenido: CONTENT_VERSION,
+      versionReglas: RULES_VERSION,
       semilla: finalRun.runSeed,
       esRetoDiario: Boolean(finalRun.isDailyChallenge),
       decisiones: [...decisionLogRef.current],

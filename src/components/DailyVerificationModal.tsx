@@ -111,7 +111,7 @@ export const DailyVerificationModal: React.FC<DailyVerificationModalProps> =
               <div className="rounded-xl bg-emerald-500/15 border border-[#34d399]/50 px-3 py-2 sm:px-4 sm:py-2.5 [@media(max-height:700px)]:py-1.5 text-xs sm:text-sm [@media(max-height:700px)]:text-[11px] font-semibold text-emerald-100">
                 Partida Verificada con Éxito ✅ (Hash criptográfico generado). Se han re-simulado{' '}
                 <strong className="text-white">{verification.decisionesValidadas}</strong>{' '}
-                decisiones del jugador sin discrepancias (v{verification.versionContenido}).
+                decisiones del jugador sin discrepancias (v{verification.versionContenido} · reglas v{verification.versionReglas}).
               </div>
             ) : (
               <div className="rounded-xl bg-rose-500/20 border border-[#ef4444]/60 px-3.5 py-2.5 sm:px-4 sm:py-3 [@media(max-height:700px)]:py-1.5 text-xs sm:text-sm [@media(max-height:700px)]:text-[11px] font-semibold text-rose-100">
