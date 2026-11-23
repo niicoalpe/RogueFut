@@ -137,11 +137,32 @@ function runTest(
   }
 }
 
-export function runAllUnitTests(): UnitTestResult[] {
-  const results: UnitTestResult[] = [];
+export interface UnitTestCase {
+  id: string;
+  name: string;
+  category: UnitTestResult['category'];
+  run: () => UnitTestResult;
+}
 
-  results.push(
-    runTest(
+function defineTest(
+  id: string,
+  name: string,
+  category: UnitTestResult['category'],
+  fn: () => string
+): UnitTestCase {
+  return {
+    id,
+    name,
+    category,
+    run: () => runTest(id, name, category, fn),
+  };
+}
+
+export function getUnitTestCases(): UnitTestCase[] {
+  const cases: UnitTestCase[] = [];
+
+  cases.push(
+    defineTest(
       'rng-determinism',
       'Mulberry32 genera secuencias idénticas para semillas iguales',
       'RNG',
@@ -161,8 +182,8 @@ export function runAllUnitTests(): UnitTestResult[] {
     )
   );
 
-  results.push(
-    runTest(
+  cases.push(
+    defineTest(
       'rng-stream-isolation',
       'Los 5 flujos RNG aislados no se contaminan entre sí',
       'RNG',
@@ -198,8 +219,8 @@ export function runAllUnitTests(): UnitTestResult[] {
     )
   );
 
-  results.push(
-    runTest(
+  cases.push(
+    defineTest(
       'perk-left-to-right-order',
       'Los perks se evalúan estrictamente de izquierda a derecha (+mult antes de x_mult)',
       'Perks',
@@ -221,8 +242,8 @@ export function runAllUnitTests(): UnitTestResult[] {
     )
   );
 
-  results.push(
-    runTest(
+  cases.push(
+    defineTest(
       'queue-circularity',
       'La cola circular de 11 cromos envuelve del índice 10 al 0 sin pérdida',
       'Cola',
@@ -252,8 +273,8 @@ export function runAllUnitTests(): UnitTestResult[] {
     )
   );
 
-  results.push(
-    runTest(
+  cases.push(
+    defineTest(
       'chance-length-distribution',
       'La longitud L de ocasión sigue la distribución 30% (L=2), 45% (L=3), 25% (L=4)',
       'Cola',
@@ -276,8 +297,8 @@ export function runAllUnitTests(): UnitTestResult[] {
     )
   );
 
-  results.push(
-    runTest(
+  cases.push(
+    defineTest(
       'barra-rival-scaling',
       'BarraRival(d, k) escala con B0=121.5 (+35%), G=2.2, +15% por partido y Factor Jefe por división',
       'Fórmulas',
@@ -320,8 +341,8 @@ export function runAllUnitTests(): UnitTestResult[] {
     )
   );
 
-  results.push(
-    runTest(
+  cases.push(
+    defineTest(
       'duel-thresholds',
       'El duelo clasifica GOL (>=100%), PALO (90%-99.9%) y PARADA (<90%)',
       'Fórmulas',
@@ -338,8 +359,8 @@ export function runAllUnitTests(): UnitTestResult[] {
     )
   );
 
-  results.push(
-    runTest(
+  cases.push(
+    defineTest(
       'editions-and-finisher',
       'Rematador (+25% fichas base) y ediciones FOIL/HOLOGRAFICO/MALDITO/CANTERANO aplican correctamente',
       'Fórmulas',
@@ -388,8 +409,8 @@ export function runAllUnitTests(): UnitTestResult[] {
     )
   );
 
-  results.push(
-    runTest(
+  cases.push(
+    defineTest(
       'formation-532-bonus',
       'La formación 5-3-2 otorga +1 de longitud de cadena con >=3 DEF en el once',
       'Partido',
@@ -427,8 +448,8 @@ export function runAllUnitTests(): UnitTestResult[] {
     )
   );
 
-  results.push(
-    runTest(
+  cases.push(
+    defineTest(
       'hybrid-extra-time-golden-goal',
       'Un empate tras 4 ocasiones activa PRÓRROGA y se decide en la 5ª ocasión de Gol de Oro',
       'Partido',
@@ -481,8 +502,8 @@ export function runAllUnitTests(): UnitTestResult[] {
     )
   );
 
-  results.push(
-    runTest(
+  cases.push(
+    defineTest(
       'boss-barro-fisico-60',
       'Jefe Barro F.C. bloquea fichas de cromos con Físico < 60',
       'Partido',
@@ -525,8 +546,8 @@ export function runAllUnitTests(): UnitTestResult[] {
     )
   );
 
-  results.push(
-    runTest(
+  cases.push(
+    defineTest(
       'shop-income-and-interest',
       'Ingresos post-partido calculan 4 base + ventaja de goles + interés (+1/5, máx +5)',
       'Fórmulas',
@@ -564,8 +585,8 @@ export function runAllUnitTests(): UnitTestResult[] {
     )
   );
 
-  results.push(
-    runTest(
+  cases.push(
+    defineTest(
       'shop-pack-and-reroll',
       'La Tienda genera 2 cromos, 1 perk, sobre de 3 cromos y escala el coste de refresco',
       'Cola',
@@ -586,8 +607,8 @@ export function runAllUnitTests(): UnitTestResult[] {
     )
   );
 
-  results.push(
-    runTest(
+  cases.push(
+    defineTest(
       'shop-same-position-swap',
       'Comprar cromo solo permite sustituir por otro de su misma posición y bloquea si no hay ninguno',
       'Cola',
@@ -667,8 +688,8 @@ export function runAllUnitTests(): UnitTestResult[] {
     )
   );
 
-  results.push(
-    runTest(
+  cases.push(
+    defineTest(
       'shop-skip-blocked-after-purchase',
       'Solo se puede saltar la tienda si no has comprado nada; cualquier compra bloquea saltar y su recompensa',
       'Partido',
@@ -741,8 +762,8 @@ export function runAllUnitTests(): UnitTestResult[] {
     )
   );
 
-  results.push(
-    runTest(
+  cases.push(
+    defineTest(
       'boss-victory-unlocks-slot-4',
       'Vencer a Barro F.C. en Barrio 3/3 desbloquea el Hueco 4 de Perk y asciende a Regional',
       'Partido',
@@ -783,8 +804,8 @@ export function runAllUnitTests(): UnitTestResult[] {
     )
   );
 
-  results.push(
-    runTest(
+  cases.push(
+    defineTest(
       'poker-combos-and-perk-stacking',
       'Los combos futbolísticos (Transición Perfecta, Contragolpe, Tridente, Control, Cantera, Galáctica) se apilan con perks',
       'Fórmulas',
@@ -824,8 +845,8 @@ export function runAllUnitTests(): UnitTestResult[] {
     )
   );
 
-  results.push(
-    runTest(
+  cases.push(
+    defineTest(
       'active-hand-exhaustion-and-inyeccion',
       'Selección flexible (2-5 cromos en cualquier ataque), combos de 2 cromos e Inyección Milagrosa',
       'Partido',
@@ -925,8 +946,8 @@ export function runAllUnitTests(): UnitTestResult[] {
     )
   );
 
-  results.push(
-    runTest(
+  cases.push(
+    defineTest(
       'high-tier-combos-and-rule-breaking-perks',
       'Combos de 4-5 cromos (Pizarra, Tiki-Taka, Asedio) y Perks rompedores (Maletín, Falso 9, Hooligans, Ruleta, Prima)',
       'Fórmulas',
@@ -1053,8 +1074,8 @@ export function runAllUnitTests(): UnitTestResult[] {
     )
   );
 
-  results.push(
-    runTest(
+  cases.push(
+    defineTest(
       'tactical-selection-order-and-pizarra',
       'Orden Táctico: Salida Limpia (+25F), Constructores MED (+0.35 Mult), Pared Rápida (+30F), Definición DEL (+50%) y ¡JUGADA DE PIZARRA!',
       'Fórmulas',
@@ -1150,8 +1171,8 @@ export function runAllUnitTests(): UnitTestResult[] {
     )
   );
 
-  results.push(
-    runTest(
+  cases.push(
+    defineTest(
       'drag-drop-insert-swap-remove',
       'Arrastrar e intercambiar cromos entre mano y huecos de jugada recalcula Salida Limpia, Remate DEL y Peligro',
       'Partido',
@@ -1220,8 +1241,8 @@ export function runAllUnitTests(): UnitTestResult[] {
     )
   );
 
-  results.push(
-    runTest(
+  cases.push(
+    defineTest(
       'four-division-progression-slots-and-trophy',
       'Progresión Div 1->4 (3+4+4+4 partidos), Huecos 4 y 5, Trofeo Continental y Modo Infinito',
       'Partido',
@@ -1348,8 +1369,8 @@ export function runAllUnitTests(): UnitTestResult[] {
     )
   );
 
-  results.push(
-    runTest(
+  cases.push(
+    defineTest(
       'boss-petrodolares-min-x2',
       'Jefe Petrodólares anula multiplicadores < x2.0 (Holográfico x1.5, Doble Punta x1.5, combos/revulsivos < x2.0) pero mantiene >= x2.0',
       'Fórmulas',
@@ -1427,8 +1448,8 @@ export function runAllUnitTests(): UnitTestResult[] {
     )
   );
 
-  results.push(
-    runTest(
+  cases.push(
+    defineTest(
       'boss-regimen-and-galacticos',
       'Jefe Régimen suma +2 penalties y Galácticos sube defensa +25% solo en la última ocasión/prórroga',
       'Partido',
@@ -1487,8 +1508,8 @@ export function runAllUnitTests(): UnitTestResult[] {
     )
   );
 
-  results.push(
-    runTest(
+  cases.push(
+    defineTest(
       'infinite-mode-scaling-and-soft-cap',
       'Modo Infinito escala BarraRival = BarraÉlite * 2.5^(s-1) y aplica Soft-Cap C = 100000 * 3^(s-1)',
       'Fórmulas',
@@ -1552,8 +1573,8 @@ export function runAllUnitTests(): UnitTestResult[] {
     )
   );
 
-  results.push(
-    runTest(
+  cases.push(
+    defineTest(
       '40-perk-catalog-counts-and-sell',
       'Catálogo completo de 40 Perks (20 Comunes 6m, 14 Raros 9m, 6 Legendarios 14m) y venta al 50%',
       'Perks',
@@ -1589,8 +1610,8 @@ export function runAllUnitTests(): UnitTestResult[] {
     )
   );
 
-  results.push(
-    runTest(
+  cases.push(
+    defineTest(
       'new-special-perks-mechanics',
       'Perks nuevos: Suero (revive 1), Aspersor (2 cartas x2 PG), Barrilete (4ª x3), Láser Verde (0% azar) y Mano de Dios (Palo->Gol)',
       'Perks',
@@ -1729,8 +1750,8 @@ export function runAllUnitTests(): UnitTestResult[] {
     )
   );
 
-  results.push(
-    runTest(
+  cases.push(
+    defineTest(
       'formations-prematch-capacity',
       'Formaciones Tácticas: 5-3-2 (+1 hueco hasta 6 y +20 PEGADA con DEF), 4-3-3 (+15/DEL) y 3-5-2 (+0.20 Mult/MED)',
       'Fórmulas',
@@ -1817,8 +1838,8 @@ export function runAllUnitTests(): UnitTestResult[] {
     )
   );
 
-  results.push(
-    runTest(
+  cases.push(
+    defineTest(
       'edition-probabilities-and-canterano-win-only',
       'Probabilidades de Edición en Tienda/Sobres (75/15/6/3/1) y Canterano +5 CAL solo al ganar',
       'Perks',
@@ -1862,8 +1883,8 @@ export function runAllUnitTests(): UnitTestResult[] {
     )
   );
 
-  results.push(
-    runTest(
+  cases.push(
+    defineTest(
       'procedural-squad-rivals-and-tiering',
       'Plantilla inicial procedural (11 cromos variados), rivales aleatorios por semilla y divisiones invertidas (3ª a Élite)',
       'Partido',
@@ -1917,8 +1938,8 @@ export function runAllUnitTests(): UnitTestResult[] {
     )
   );
 
-  results.push(
-    runTest(
+  cases.push(
+    defineTest(
       'tag-synergy-combos-and-procedural-tags',
       'Etiquetas nativas (Canterano, Veterano, Crack, Muro, Tanque) y combos Muro Infranqueable (+30) y Tanque Rompedor (+40)',
       'Fórmulas',
@@ -1968,8 +1989,8 @@ export function runAllUnitTests(): UnitTestResult[] {
     )
   );
 
-  results.push(
-    runTest(
+  cases.push(
+    defineTest(
       'daily-challenge-setup-and-modifiers',
       'Reto Diario: semilla global UTC, 1 vida hardcore, plantilla idéntica y modificadores Día del Barro / Fiebre de Goles',
       'Partido',
@@ -2078,8 +2099,8 @@ export function runAllUnitTests(): UnitTestResult[] {
     )
   );
 
-  results.push(
-    runTest(
+  cases.push(
+    defineTest(
       'verify-run-replay-and-anticheat',
       'Motor verifyRun: re-simulación determinista, SHA-256 consistente y rechazo de manipulaciones o acciones ilegales',
       'RNG',
@@ -2099,12 +2120,28 @@ export function runAllUnitTests(): UnitTestResult[] {
 
         // Paso 3: jugar todas las ocasiones disponibles en el primer partido seleccionando cromos disponibles
         let attackIdx = 1;
+        let matchGuard = 0;
+        const MAX_MATCH_ITERS = 20;
         while (simRun.phase === 'IN_MATCH') {
-          const exhausted = new Set(simRun.matchState.exhaustedCardIds);
-          const available = simRun.squad.filter((c) => !exhausted.has(c.id));
+          matchGuard += 1;
+          let exhausted = new Set(simRun.matchState.exhaustedCardIds);
+          let available = simRun.squad.filter((c) => !exhausted.has(c.id));
+          if (available.length === 0) {
+            decisiones.push({ tipo: 'ULTIMO_ALIENTO' });
+            simRun = runEmergencyLastBreath(simRun);
+            exhausted = new Set(simRun.matchState.exhaustedCardIds);
+            available = simRun.squad.filter((c) => !exhausted.has(c.id));
+          }
           const maxAllowed = getMaxCardsAllowedForAttack(simRun.matchState);
+          const minAllowed = 2;
           const picked = available.slice(0, Math.min(maxAllowed, available.length));
           const cardIds = picked.map((c) => c.id);
+
+          if (matchGuard > MAX_MATCH_ITERS) {
+            throw new Error(
+              `bucle interrumpido: superó ${MAX_MATCH_ITERS} iteraciones en IN_MATCH (disponibles=${available.length}, min=${minAllowed}, max=${maxAllowed}, elegidas=[${cardIds.join(',')}], fase=${simRun.phase})`
+            );
+          }
 
           for (const cid of cardIds) {
             simRun = runInsertCardAt(simRun, cid);
@@ -2216,8 +2253,8 @@ export function runAllUnitTests(): UnitTestResult[] {
     )
   );
 
-  results.push(
-    runTest(
+  cases.push(
+    defineTest(
       'verify-career-run-completion',
       'Motor verifyRun: valida una carrera completa hasta GAME_OVER y rechaza resúmenes con fase final falsificada',
       'RNG',
@@ -2228,20 +2265,31 @@ export function runAllUnitTests(): UnitTestResult[] {
         const runRng = new RogueFutRng(simRun.runSeed);
 
         let guard = 0;
-        while (simRun.phase !== 'GAME_OVER' && guard < 12) {
+        const MAX_CAREER_ITERS = 12;
+        let matchRng = new RogueFutRng(simRun.matchState.config.seed);
+
+        while (simRun.phase !== 'GAME_OVER') {
           guard += 1;
+          if (guard > MAX_CAREER_ITERS) {
+            throw new Error(
+              `bucle interrumpido: superó ${MAX_CAREER_ITERS} iteraciones de carrera`
+            );
+          }
           if (simRun.phase === 'PRE_MATCH') {
             decisiones.push({ tipo: 'INICIAR_PARTIDO' });
             simRun = startRunMatch(simRun);
-            const matchRng = new RogueFutRng(simRun.matchState.config.seed);
+            matchRng = new RogueFutRng(simRun.matchState.config.seed);
+          }
 
+          if (simRun.phase === 'IN_MATCH') {
             let attackIdx = 1;
             let innerGuard = 0;
-            while (simRun.phase === 'IN_MATCH' && innerGuard < 10) {
+            const MAX_INNER_MATCH_ITERS = 10;
+            while (simRun.phase === 'IN_MATCH') {
               innerGuard += 1;
               let exhausted = new Set(simRun.matchState.exhaustedCardIds);
               let available = simRun.squad.filter((c) => !exhausted.has(c.id));
-              if (available.length < 2) {
+              if (available.length === 0) {
                 decisiones.push({ tipo: 'ULTIMO_ALIENTO' });
                 simRun = runEmergencyLastBreath(simRun);
                 exhausted = new Set(simRun.matchState.exhaustedCardIds);
@@ -2249,6 +2297,11 @@ export function runAllUnitTests(): UnitTestResult[] {
               }
               const picked = available.slice(0, 2);
               const cardIds = picked.map((c) => c.id);
+              if (innerGuard > MAX_INNER_MATCH_ITERS) {
+                throw new Error(
+                  `bucle interrumpido: superó ${MAX_INNER_MATCH_ITERS} iteraciones en IN_MATCH (disponibles=${available.length}, min=2, max=${getMaxCardsAllowedForAttack(simRun.matchState)}, elegidas=[${cardIds.join(',')}], fase=${simRun.phase})`
+                );
+              }
               for (const cid of cardIds) {
                 simRun = runInsertCardAt(simRun, cid);
               }
@@ -2266,12 +2319,20 @@ export function runAllUnitTests(): UnitTestResult[] {
           if (simRun.phase === 'POST_MATCH') {
             decisiones.push({ tipo: 'AVANZAR_POST_PARTIDO' });
             simRun = proceedAfterPostMatch(simRun, runRng);
+            if (simRun.phase === 'PRE_MATCH') {
+              simRun = startRunMatch(simRun);
+              matchRng = new RogueFutRng(simRun.matchState.config.seed);
+            }
           } else if (simRun.phase === 'PROMOTED') {
             decisiones.push({ tipo: 'ENTRAR_TIENDA_ASCENSO' });
             simRun = enterShopAfterPromotion(simRun, runRng);
           } else if (simRun.phase === 'SHOP') {
             decisiones.push({ tipo: 'SIGUIENTE_PARTIDO' });
             simRun = advanceFromShopToNextMatch(simRun);
+            if (simRun.phase === 'PRE_MATCH') {
+              simRun = startRunMatch(simRun);
+              matchRng = new RogueFutRng(simRun.matchState.config.seed);
+            }
           }
         }
 
@@ -2315,5 +2376,9 @@ export function runAllUnitTests(): UnitTestResult[] {
     )
   );
 
-  return results;
+  return cases;
+}
+
+export function runAllUnitTests(): UnitTestResult[] {
+  return getUnitTestCases().map((testCase) => testCase.run());
 }

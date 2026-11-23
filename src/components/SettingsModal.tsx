@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Check,
@@ -23,6 +23,7 @@ import {
   linkAccountWithGoogle,
   PlayerProfile,
 } from '../services/backend';
+import { UnitTestsConsole } from './UnitTestsConsole';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -58,6 +59,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [copiedGuestId, setCopiedGuestId] = useState(false);
   const [authStatus, setAuthStatus] = useState<AuthAccountStatus | null>(null);
   const [linkingGoogle, setLinkingGoogle] = useState(false);
+  const [testsConsoleOpen, setTestsConsoleOpen] = useState(false);
+  const secretTapRef = useRef<{ count: number; lastAt: number }>({
+    count: 0,
+    lastAt: 0,
+  });
 
   const supabaseReady = hasSupabaseClient();
 
@@ -69,6 +75,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       setFeedbackSuccess(false);
       setCopiedGuestId(false);
       setLinkingGoogle(false);
+      setTestsConsoleOpen(false);
+      secretTapRef.current = { count: 0, lastAt: 0 };
       return;
     }
 
@@ -172,6 +180,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     }
   };
 
+  const handleSecretTap = () => {
+    const now = Date.now();
+    const prev = secretTapRef.current;
+    const nextCount = now - prev.lastAt <= 2000 ? prev.count + 1 : 1;
+    if (nextCount >= 7) {
+      secretTapRef.current = { count: 0, lastAt: 0 };
+      setTestsConsoleOpen(true);
+    } else {
+      secretTapRef.current = { count: nextCount, lastAt: now };
+    }
+  };
+
   return (
     <div
       role="dialog"
@@ -192,7 +212,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
               <h2
                 id="settings-title"
-                className="font-display text-xl sm:text-2xl font-bold text-white leading-tight truncate"
+                onClick={handleSecretTap}
+                className="font-display text-xl sm:text-2xl font-bold text-white leading-tight truncate select-none"
               >
                 AJUSTES DEL SISTEMA
               </h2>
@@ -548,7 +569,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         </div>
 
         {/* Pie */}
-        <div className="p-3 sm:p-4 border-t border-white/10 bg-black/40 flex justify-end shrink-0">
+        <div className="p-3 sm:p-4 border-t border-white/10 bg-black/40 flex items-center justify-between gap-2 shrink-0">
+          <span
+            onClick={handleSecretTap}
+            className="text-[11px] font-mono-tabular text-slate-500/80 select-none"
+          >
+            v0.1
+          </span>
           <button
             type="button"
             onClick={onClose}
@@ -558,6 +585,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </button>
         </div>
       </div>
+
+      {testsConsoleOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Consola de Tests Unitarios"
+          className="fixed inset-0 z-[60] flex items-center justify-center p-2 sm:p-5 bg-black/90 backdrop-blur-md"
+        >
+          <div className="w-full max-w-3xl h-[92dvh] max-h-[92dvh] flex flex-col min-h-0">
+            <UnitTestsConsole onClose={() => setTestsConsoleOpen(false)} />
+          </div>
+        </div>
+      )}
     </div>
   );
 };
