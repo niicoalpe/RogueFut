@@ -5,9 +5,8 @@ import {
   Heart,
   Home,
   RotateCcw,
+  Settings,
   Trophy,
-  Volume2,
-  VolumeX,
 } from 'lucide-react';
 import {
   advanceFromShopToNextMatch,
@@ -91,6 +90,18 @@ const HEART_SHARDS = [
 const CURRENT_STORAGE_VERSION = 1;
 const SAVED_RUN_KEY = 'roguefut_active_run_v1';
 const HALL_OF_FAME_KEY = 'roguefut_hall_of_fame_v1';
+const SOUND_ENABLED_KEY = 'roguefut_sound_enabled_v1';
+
+function loadSoundEnabled(): boolean {
+  try {
+    const raw = localStorage.getItem(SOUND_ENABLED_KEY);
+    if (raw === 'false') return false;
+    if (raw === 'true') return true;
+    return true;
+  } catch {
+    return true;
+  }
+}
 
 interface SavedRunData {
   version: number;
@@ -255,7 +266,15 @@ function formatGoalTargetText(golesUsuario: number, golesRival: number): string 
 
 export default function App() {
   const [appView, setAppView] = useState<'menu' | 'game'>('menu');
-  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(() => loadSoundEnabled());
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(SOUND_ENABLED_KEY, String(soundEnabled));
+    } catch {
+      // ignore
+    }
+  }, [soundEnabled]);
   const [albumOpen, setAlbumOpen] = useState(false);
   const [dailyModalOpen, setDailyModalOpen] = useState(false);
   const [dailyVerificationOpen, setDailyVerificationOpen] = useState(false);
@@ -998,19 +1017,16 @@ export default function App() {
             </div>
           </div>
 
-          {/* Zona 3: Botón Menú Principal y Sonido */}
+          {/* Zona 3: Botón Ajustes y Menú Principal */}
           <div className="flex items-center justify-end gap-1 shrink-0">
             <button
               type="button"
-              onClick={() => setSoundEnabled((s) => !s)}
-              aria-label={soundEnabled ? 'Silenciar audio' : 'Activar audio'}
+              onClick={() => setSettingsOpen(true)}
+              aria-label="Abrir ajustes"
+              title="Ajustes"
               className="p-1 md:px-2 md:py-1 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white cursor-pointer"
             >
-              {soundEnabled ? (
-                <Volume2 className="w-3.5 h-3.5 text-[#00f0ff]" aria-hidden="true" />
-              ) : (
-                <VolumeX className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
-              )}
+              <Settings className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
 
             <button

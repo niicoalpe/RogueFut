@@ -303,9 +303,6 @@ export const CompactPerksBar: React.FC<CompactPerksBarProps> = React.memo(
                 }`}
               >
                 <PerkIllustration perk={perk} className="w-full h-full" />
-                {perk.rarity === 'LEGENDARIA' && (
-                  <span className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-[#ffd700]" />
-                )}
               </button>
             );
           })}
