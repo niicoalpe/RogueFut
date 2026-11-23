@@ -38,7 +38,10 @@ import {
   evaluatePokerCombos,
   getDivisionInfo,
   getMatchesInDivision,
+  getMatchFactor,
+  GROWTH_FACTOR_G,
   resolveDuel,
+  round2,
 } from './formulas';
 import {
   applyDailyModifierToCard,
@@ -54,6 +57,7 @@ import {
   buyShopPerk,
   createDailyRun,
   createInitialRun,
+  dismissBoosterPack,
   enterShopAfterPromotion,
   getOpponentMeta,
   levelUpCardInShop,
@@ -61,9 +65,12 @@ import {
   proceedAfterPostMatch,
   rerollShopInRun,
   restockRevulsivoInShop,
+  runActivateInyeccion,
+  runActivateSuero,
   runEmergencyLastBreath,
   runInsertCardAt,
   runResolveDuel,
+  runSelectRevulsivo,
   runSellPerk,
   startRunMatch,
   syncPreMatchEdits,
@@ -80,10 +87,15 @@ import {
 import {
   AccionJugador,
   CardEdition,
+  FormationId,
   MatchConfig,
+  MatchState,
+  MatchType,
   Perk,
+  PlayerCard,
   Revulsivo,
   RNG_STREAMS,
+  RunState,
 } from './types';
 import { CONTENT_VERSION, verifyRun } from './verification';
 
@@ -2381,4 +2393,1916 @@ export function getUnitTestCases(): UnitTestCase[] {
 
 export function runAllUnitTests(): UnitTestResult[] {
   return getUnitTestCases().map((testCase) => testCase.run());
+}
+
+// ============================================================================
+// SIMULACIÓN DETERMINISTA DE EQUILIBRIO (SOLO MEDICIÓN — NO ALTERA FÓRMULAS)
+// ============================================================================
+
+export type BalanceStrategyId = 'EXPERT' | 'MEDIO';
+
+export interface BalanceBucketStats {
+  division: number;
+  matchType: MatchType;
+  matchesPlayed: number;
+  matchesWon: number;
+  chancesCount: number;
+  ratioSum: number;
+  ratios: number[];
+  peligroSum: number;
+  barraEfSum: number;
+  gols: number;
+  palos: number;
+  paradas: number;
+}
+
+export interface BalanceFactorBreakdownRow {
+  strategy: BalanceStrategyId;
+  strategyLabel: string;
+  division: number;
+  matchType: MatchType;
+  chancesCount: number;
+  avgPeligro: number;
+  cartasBaseAvgVal: number;
+  cartasBasePct: number;
+  bonosPlanosAvgVal: number;
+  bonosPlanosSecAvg: number;
+  bonosPlanosRemAvg: number;
+  bonosPlanosFormAvg: number;
+  bonosPlanosPct: number;
+  seqMultAvgVal: number;
+  seqMultPct: number;
+  comboMultAvgVal: number;
+  comboMultPct: number;
+  perkXMultAvgVal: number;
+  perkXMultPct: number;
+  otrosChipsAvgVal: number;
+  otrosMultAvgVal: number;
+  otrosPct: number;
+}
+
+export interface BalanceBossWallRow {
+  division: number;
+  bossName: string;
+  bossModifier: string;
+  theoreticalBarraBase: number;
+  growthDiv: number;
+  factorMatchK: number;
+  factorBoss: number;
+  // Medición real 1-vida
+  runsReached1Life: number;
+  wins1Life: number;
+  // Sonda continua N=100 (sin muerte) para tener muestra completa D1..D4
+  probeMatches: number;
+  probeWins: number;
+  probeLossesNoGoalsIn4: number;
+  probeLossesFailedExtraTime: number;
+  probeExtraTimeMatches: number;
+  probeExtraTimeWins: number;
+  avgBarraBaseAfterMaletin: number;
+  avgDefModPct: number;
+  avgBarraEf: number;
+  avgGolesRival: number;
+  avgGolesNecesariosSinProrroga: number;
+  avgGolesUsuario: number;
+  avgPeligro: number;
+  avgRatio: number;
+  medRatio: number;
+}
+
+export interface BalanceDivisionEconomyRow {
+  division: number;
+  runsEntering: number;
+  avgCoinsSpent: number;
+  avgCoinsOnHand: number;
+  avgMaxSlots: number;
+  avgPerksCount: number;
+  avgPerksPlusFichas: number;
+  avgPerksPlusMult: number;
+  avgPerksXMult: number;
+  avgPerksRivalPct: number;
+  avgPerksComun: number;
+  avgPerksRara: number;
+  avgPerksLegendaria: number;
+}
+
+export interface BalanceStrategySummary {
+  strategy: BalanceStrategyId;
+  label: string;
+  runsCount: number;
+  totalMatchesPlayed: number;
+  totalMatchesWon: number;
+  aliveEnteringDivision: Record<number, number>; // Div 1..5 (5 = campeón Div 4)
+  buckets: BalanceBucketStats[];
+}
+
+export interface BalanceForwardComparisonRow {
+  variant: 'CON_2_DEL' | 'SIN_DEL';
+  variantLabel: string;
+  division: number;
+  duelsCount: number;
+  avgPeligro: number;
+  avgBarraEf: number;
+  avgRatio: number;
+  medRatio: number;
+  pctGol: number;
+  pctPalo: number;
+  pctParada: number;
+  matchesPlayed: number;
+  matchesWon: number;
+  pctVictory: number;
+}
+
+export interface BalanceFormationComparisonRow {
+  strategy: BalanceStrategyId;
+  strategyLabel: string;
+  formation: FormationId;
+  runsCount: number;
+  avgMatchesPerRun: number;
+  avgRatio: number;
+  medRatio: number;
+  pctGol: number;
+  pctPalo: number;
+  pctParada: number;
+  pctVictory: number;
+  aliveDiv2Pct: number;
+  aliveDiv3Pct: number;
+  aliveDiv4Pct: number;
+  aliveDiv5Pct: number;
+}
+
+export interface BalanceSimulationReport {
+  runsPerStrategy: number;
+  maxSimulatedDivision: number;
+  durationMs: number;
+  strategies: BalanceStrategySummary[];
+  factorBreakdown: BalanceFactorBreakdownRow[];
+  bossWallAnalysis: BalanceBossWallRow[];
+  expertEconomyByDivision: BalanceDivisionEconomyRow[];
+  forwardComparison: BalanceForwardComparisonRow[];
+  formationComparison: BalanceFormationComparisonRow[];
+  textTable: string;
+}
+
+const BALANCE_MAX_DIVISION = 5; // Simula Div 1..4 + Div 5 (Modo Infinito T1)
+const BALANCE_FORMATIONS: readonly FormationId[] = ['4-4-2', '4-3-3', '3-5-2'];
+const ALL_FORMATIONS: readonly FormationId[] = ['4-4-2', '4-3-3', '3-5-2', '5-3-2'];
+
+function computeMedian(values: readonly number[]): number {
+  if (values.length === 0) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  if (sorted.length % 2 === 1) return sorted[mid];
+  return (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+function makeSimSeeds(count: number): string[] {
+  return Array.from({ length: count }, (_, idx) => {
+    const n = String(idx + 1).padStart(3, '0');
+    return `BAL-SIM-${n}`;
+  });
+}
+
+function estimateCardValue(card: PlayerCard): number {
+  let ed = 0;
+  if (card.edition === 'FOIL') ed = 20;
+  else if (card.edition === 'HOLOGRAFICO') ed = 45;
+  else if (card.edition === 'MALDITO') ed = 65;
+  else if (card.edition === 'CANTERANO') ed = 12;
+  const fisBonus = card.attributes.fisico >= 70 ? 4 : 0;
+  const crackBonus = card.tags.includes('Crack') ? 8 : 0;
+  return card.attributes.calidad + ed + fisBonus + crackBonus;
+}
+
+function estimatePerkScore(perk: Perk): number {
+  const eff = perk.specialEffect ?? 'NONE';
+  if (eff === 'RULETA_X3_OR_PALO') return 28;
+  if (eff === 'FALSO_9') return 48;
+  if (eff === 'BARRILETE_CHANCE4_X3_PEGADA') return 42;
+  if (eff === 'MANO_DE_DIOS_PALO_GOL') return 45;
+  if (eff === 'REMATE_DEL_CHIPS_55') return 32;
+  if (eff === 'NUEVE_TANQUE_50') return 30;
+  if (eff === 'INYECCION_REVIVE_2') return 26;
+  if (eff === 'SUERO_REVIVE_1') return 18;
+  if (eff === 'PRIMA_POR_GOL_2') return 24;
+  if (eff === 'ASPERSOR_2CARDS_X2_PEGADA') return 22;
+  if (eff === 'LASER_VERDE_MULT3') return 20;
+
+  switch (perk.operation) {
+    case 'x_mult':
+      return perk.value * 40;
+    case '+mult':
+      return perk.value * 35;
+    case 'rival_barra_pct':
+      return Math.abs(perk.value) * 140;
+    case '+fichas':
+    default:
+      return perk.value * 0.65;
+  }
+}
+
+function sortPerksOptimalOrder(perks: readonly Perk[]): Perk[] {
+  const rank = (op: Perk['operation']): number => {
+    if (op === '+fichas') return 0;
+    if (op === '+mult') return 1;
+    if (op === 'x_mult') return 2;
+    return 3;
+  };
+  return [...perks].sort((a, b) => rank(a.operation) - rank(b.operation));
+}
+
+function getEditionPriority(ed: CardEdition): number {
+  if (ed === 'MALDITO') return 4;
+  if (ed === 'HOLOGRAFICO') return 3;
+  if (ed === 'FOIL') return 2;
+  if (ed === 'CANTERANO') return 1;
+  return 0;
+}
+
+function orderChainTacticalOptimal(
+  subset: readonly PlayerCard[],
+  falso9Active: boolean
+): PlayerCard[][] {
+  const pors = subset.filter((c) => c.position === 'POR');
+  const defs = subset.filter((c) => c.position === 'DEF');
+  const meds = subset.filter((c) => c.position === 'MED');
+  const dels = subset.filter((c) => c.position === 'DEL');
+
+  if (dels.length <= 1) {
+    // Si no hay DEL y Falso 9 está activo, poner el mejor MED al final
+    if (dels.length === 0 && falso9Active && meds.length >= 2) {
+      const sortedMeds = [...meds].sort((a, b) => a.attributes.calidad - b.attributes.calidad);
+      return [[...pors, ...defs, ...sortedMeds]];
+    }
+    return [[...pors, ...defs, ...meds, ...dels]];
+  }
+
+  // Con 2+ DEL, probar el de mayor Calidad al final y también un Tanque al final (si existe)
+  const byCalidadAsc = [...dels].sort((a, b) => a.attributes.calidad - b.attributes.calidad);
+  const primary = [...pors, ...defs, ...meds, ...byCalidadAsc];
+
+  const tanqueDel = dels.find((d) => d.tags.includes('Tanque'));
+  if (tanqueDel && tanqueDel.id !== byCalidadAsc[byCalidadAsc.length - 1].id) {
+    const restDels = dels.filter((d) => d.id !== tanqueDel.id);
+    return [primary, [...pors, ...defs, ...meds, ...restDels, tanqueDel]];
+  }
+  return [primary];
+}
+
+function pruneCandidatePoolForExpert(available: readonly PlayerCard[]): PlayerCard[] {
+  if (available.length <= 8) return [...available];
+
+  const picked = new Set<string>();
+  const addTop = (cards: readonly PlayerCard[], limit: number) => {
+    const sorted = [...cards].sort((a, b) => estimateCardValue(b) - estimateCardValue(a));
+    for (const c of sorted.slice(0, limit)) {
+      picked.add(c.id);
+    }
+  };
+
+  addTop(available.filter((c) => c.position === 'POR'), 1);
+  addTop(available.filter((c) => c.position === 'DEF'), 3);
+  addTop(available.filter((c) => c.position === 'MED'), 3);
+  addTop(available.filter((c) => c.position === 'DEL'), 2);
+
+  // Asegurar cartas especiales (HOLO/MALDITO/FOIL)
+  for (const c of available) {
+    if (picked.size >= 9) break;
+    if (getEditionPriority(c.edition) >= 2) {
+      picked.add(c.id);
+    }
+  }
+
+  const pool = available.filter((c) => picked.has(c.id));
+  if (pool.length <= 8) return pool;
+  return pool
+    .sort((a, b) => estimateCardValue(b) - estimateCardValue(a))
+    .slice(0, 8);
+}
+
+function generateSubsets<T>(items: readonly T[], minLen: number, maxLen: number): T[][] {
+  const out: T[][] = [];
+  const current: T[] = [];
+  const clampedMax = Math.min(maxLen, items.length);
+  const clampedMin = Math.min(minLen, clampedMax);
+
+  function backtrack(start: number) {
+    if (current.length >= clampedMin) {
+      out.push([...current]);
+    }
+    if (current.length === clampedMax) return;
+    for (let i = start; i < items.length; i++) {
+      current.push(items[i]);
+      backtrack(i + 1);
+      current.pop();
+    }
+  }
+
+  backtrack(0);
+  return out;
+}
+
+function evalChainForMatch(
+  matchState: MatchState,
+  chain: readonly PlayerCard[],
+  revulsivo: Revulsivo | null = null
+) {
+  return calculateChance({
+    chain,
+    formation: matchState.config.formation,
+    formationChainBonusApplied: false,
+    perks: matchState.perks.slice(0, matchState.config.maxPerkSlots),
+    revulsivo,
+    barraRivalBase: matchState.barraRivalBase,
+    isExtraTime: matchState.status === 'EXTRA_TIME',
+    bossModifier: matchState.config.bossModifier ?? 'NONE',
+    dailyModifierId: matchState.config.dailyModifierId ?? null,
+    enablePokerCombos: true,
+    enableTacticalOrder: true,
+    isHomeGame: matchState.config.isHomeGame ?? matchState.config.matchNumber % 2 === 1,
+    chanceNumber: matchState.history.length + 1,
+    infiniteSeason: matchState.config.infiniteSeason ?? 0,
+  });
+}
+
+function selectChainExpert(
+  matchState: MatchState,
+  available: readonly PlayerCard[],
+  filterFn?: (chain: readonly PlayerCard[], available: readonly PlayerCard[]) => boolean
+): PlayerCard[] {
+  if (available.length <= 1) return [...available];
+
+  const isExtraTime = matchState.status === 'EXTRA_TIME';
+  const regularRemainingAfter = isExtraTime
+    ? 0
+    : Math.max(0, 4 - (matchState.history.length + 1));
+
+  // Presupuestar al menos 2 cartas por cada ocasión regular restante cuando sea posible
+  const budgetMaxLen =
+    regularRemainingAfter > 0 && available.length >= 2 * (1 + regularRemainingAfter)
+      ? available.length - 2 * regularRemainingAfter
+      : available.length;
+
+  const maxAllowedFormation = matchState.config.formation === '5-3-2' ? 6 : 5;
+  const maxLen = Math.min(maxAllowedFormation, Math.max(2, budgetMaxLen), available.length);
+  const pool = pruneCandidatePoolForExpert(available);
+  const falso9Active = matchState.perks.some((p) => p.specialEffect === 'FALSO_9');
+
+  const subsets = generateSubsets(pool, Math.min(2, pool.length), maxLen);
+  let bestOverall: { chain: PlayerCard[]; peligro: number; adjustedBarra: number } | null = null;
+  let bestSafeShortest: { chain: PlayerCard[]; peligro: number; len: number } | null = null;
+
+  const goalsNeeded = Math.max(0, matchState.golesRival + 1 - matchState.golesUsuario);
+  const conserveCards = !isExtraTime && regularRemainingAfter > 0 && goalsNeeded >= 2;
+
+  for (const sub of subsets) {
+    if (sub.length === 6 && matchState.config.formation === '5-3-2') {
+      if (!sub.some((c) => c.position === 'DEF')) continue;
+    }
+    const orderings = orderChainTacticalOptimal(sub, falso9Active);
+    for (const ordered of orderings) {
+      if (filterFn && !filterFn(ordered, available)) continue;
+      const calc = evalChainForMatch(matchState, ordered, null);
+      if (!bestOverall || calc.peligro > bestOverall.peligro) {
+        bestOverall = {
+          chain: ordered,
+          peligro: calc.peligro,
+          adjustedBarra: calc.adjustedBarraRival,
+        };
+      }
+      if (conserveCards && ordered.length <= 3 && calc.peligro >= calc.adjustedBarraRival * 1.15) {
+        if (
+          !bestSafeShortest ||
+          ordered.length < bestSafeShortest.len ||
+          (ordered.length === bestSafeShortest.len && calc.peligro > bestSafeShortest.peligro)
+        ) {
+          bestSafeShortest = { chain: ordered, peligro: calc.peligro, len: ordered.length };
+        }
+      }
+    }
+  }
+
+  // Si aún faltan varios goles y una jugada <=3 ya asegura gol (>=115% barra), conservar cartas para las siguientes
+  if (bestSafeShortest && conserveCards) {
+    return bestSafeShortest.chain;
+  }
+  if (bestOverall) return bestOverall.chain;
+
+  // Fallback si filterFn filtró todo
+  return available.slice(0, Math.min(2, available.length));
+}
+
+function selectChainMedio(
+  matchState: MatchState,
+  available: readonly PlayerCard[],
+  simRng: RogueFutRng
+): PlayerCard[] {
+  if (available.length <= 1) return [...available];
+
+  const isExtraTime = matchState.status === 'EXTRA_TIME';
+  const regularRemainingAfter = isExtraTime
+    ? 0
+    : Math.max(0, 4 - (matchState.history.length + 1));
+
+  const budgetMaxLen =
+    regularRemainingAfter > 0 && available.length >= 2 * (1 + regularRemainingAfter)
+      ? available.length - 2 * regularRemainingAfter
+      : available.length;
+
+  const maxLen = Math.min(4, Math.max(2, budgetMaxLen), available.length);
+  const minLen = Math.min(2, maxLen);
+  const stream = simRng.stream('cosmetico');
+
+  // Muestrear 14 cadenas válidas aleatorias SIN optimizar orden táctico ni buscar combos
+  const candidates: { chain: PlayerCard[]; rawScore: number }[] = [];
+  const sampleCount = 14;
+
+  for (let s = 0; s < sampleCount; s++) {
+    const len = minLen === maxLen ? minLen : stream.nextInt(minLen, maxLen);
+    const pool = [...available];
+    // Barajar deterministamente para no heredar orden DEF->MED->DEL del XI inicial
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = stream.nextInt(0, i);
+      const tmp = pool[i];
+      pool[i] = pool[j];
+      pool[j] = tmp;
+    }
+    const chosen = pool.slice(0, len);
+    // Calidad simple percibida por un jugador medio (suma calidad + edición, sin calcular combos)
+    const rawScore = chosen.reduce((acc, c) => acc + estimateCardValue(c), 0);
+    candidates.push({ chain: chosen, rawScore });
+  }
+
+  candidates.sort((a, b) => b.rawScore - a.rawScore);
+  const topThree = candidates.slice(0, Math.min(3, candidates.length));
+  const picked = topThree[stream.nextInt(0, topThree.length - 1)];
+  return picked.chain;
+}
+
+function pickBestFormationForExpert(run: RunState): FormationId {
+  let bestFormation: FormationId = '4-4-2';
+  let bestScore = -1;
+
+  for (const f of ALL_FORMATIONS) {
+    const tempMatch: MatchState = {
+      ...run.matchState,
+      config: { ...run.matchState.config, formation: f },
+      perks: sortPerksOptimalOrder(run.perks),
+      status: 'IN_PROGRESS',
+      history: [],
+      exhaustedCardIds: [],
+    };
+    const bestChain = selectChainExpert(tempMatch, run.squad);
+    const calc = evalChainForMatch(tempMatch, bestChain);
+    if (calc.peligro > bestScore) {
+      bestScore = calc.peligro;
+      bestFormation = f;
+    }
+  }
+  return bestFormation;
+}
+
+function runExpertShopAndPreMatch(
+  initialRun: RunState,
+  runRng: RogueFutRng,
+  lockedFormation: FormationId | null
+): { run: RunState; coinsSpentInShop: number } {
+  let run = initialRun;
+  let coinsSpentInShop = 0;
+
+  if (run.phase === 'PROMOTED') {
+    run = enterShopAfterPromotion(run, runRng);
+  }
+
+  if (run.phase === 'SHOP' && run.shop) {
+    // 1. Evaluar Perk en tienda
+    const perkOffer = run.shop.perk;
+    if (perkOffer && !perkOffer.sold && run.coins >= perkOffer.price) {
+      const offerScore = estimatePerkScore(perkOffer.perk);
+      if (run.perks.length < run.maxPerkSlots) {
+        if (offerScore >= 14 || run.division >= 2) {
+          const before = run.coins;
+          run = buyShopPerk(run, null);
+          coinsSpentInShop += Math.max(0, before - run.coins);
+        }
+      } else {
+        let worstIdx = 0;
+        let worstScore = Infinity;
+        run.perks.forEach((p, idx) => {
+          const sc = estimatePerkScore(p);
+          if (sc < worstScore) {
+            worstScore = sc;
+            worstIdx = idx;
+          }
+        });
+        if (offerScore > worstScore + 12) {
+          const before = run.coins;
+          run = buyShopPerk(run, worstIdx);
+          coinsSpentInShop += Math.max(0, before - run.coins);
+        }
+      }
+    }
+
+    // 2. Comprar cromo mejorador (misma posición)
+    if (run.shop) {
+      const sortedOffers = [...run.shop.cards].sort((a, b) => b.price - a.price);
+      for (const offer of sortedOffers) {
+        if (offer.sold || run.coins < offer.price) continue;
+        let bestReplaceIdx = -1;
+        let bestGain = 0;
+        run.squad.forEach((c, idx) => {
+          if (c.position !== offer.card.position) return;
+          const gain = estimateCardValue(offer.card) - estimateCardValue(c);
+          if (gain > bestGain) {
+            bestGain = gain;
+            bestReplaceIdx = idx;
+          }
+        });
+        if (bestReplaceIdx >= 0 && bestGain >= 8) {
+          const before = run.coins;
+          run = buyShopCardAndReplace(run, offer.offerId, bestReplaceIdx);
+          coinsSpentInShop += Math.max(0, before - run.coins);
+        }
+      }
+    }
+
+    // 3. Reponer revulsivos clave si están gastados y vamos a un partido duro
+    if (run.shop) {
+      const priorityRevOrder = [1, 2, 0]; // Chilena x1.5, Marcaje -15%, Sprint +35
+      for (const slot of priorityRevOrder) {
+        if (run.revulsivos[slot]?.used && run.coins >= 8) {
+          const before = run.coins;
+          run = restockRevulsivoInShop(run, slot);
+          coinsSpentInShop += Math.max(0, before - run.coins);
+        }
+      }
+    }
+
+    // 4. Entrenar mejor DEL / MED si sobra dinero (conservando algo para intereses si no es urgente)
+    let trainGuard = 0;
+    while (run.shop && run.coins >= 12 && trainGuard < 2) {
+      trainGuard += 1;
+      let targetIdx = -1;
+      let bestScore = -1;
+      run.squad.forEach((c, idx) => {
+        if ((c.position === 'DEL' || c.position === 'MED') && c.attributes.calidad < 85) {
+          const sc = estimateCardValue(c) + (c.position === 'DEL' ? 15 : 0);
+          if (sc > bestScore) {
+            bestScore = sc;
+            targetIdx = idx;
+          }
+        }
+      });
+      if (targetIdx < 0) break;
+      const before = run.coins;
+      run = levelUpCardInShop(run, targetIdx);
+      const spent = Math.max(0, before - run.coins);
+      coinsSpentInShop += spent;
+      if (spent === 0) break;
+    }
+
+    // 5. Si no se compró nada, saltar tienda con mejor recompensa
+    if (run.shop && canSkipShop(run.shop)) {
+      const nonFoilIdx = run.squad.findIndex(
+        (c) => (c.position === 'DEL' || c.position === 'MED') && c.edition === 'NORMAL'
+      );
+      if (nonFoilIdx >= 0 && run.coins >= 8) {
+        run = applySkipShopReward(run, 'FOIL_UPGRADE', runRng, nonFoilIdx);
+      } else {
+        run = applySkipShopReward(run, 'BONUS_COINS', runRng);
+      }
+    } else if (run.phase === 'SHOP') {
+      if (run.activePack) {
+        run = dismissBoosterPack(run);
+      }
+      run = advanceFromShopToNextMatch(run);
+    }
+  }
+
+  if (run.phase === 'PRE_MATCH') {
+    const sortedPerks = sortPerksOptimalOrder(run.perks);
+    const formation = lockedFormation ?? pickBestFormationForExpert(run);
+    run = syncPreMatchEdits(run, run.squad, sortedPerks, formation);
+  }
+
+  return { run, coinsSpentInShop };
+}
+
+function runMedioShopAndPreMatch(
+  initialRun: RunState,
+  runRng: RogueFutRng,
+  lockedFormation: FormationId | null,
+  simRng: RogueFutRng
+): RunState {
+  let run = initialRun;
+
+  if (run.phase === 'PROMOTED') {
+    run = enterShopAfterPromotion(run, runRng);
+  }
+
+  if (run.phase === 'SHOP' && run.shop) {
+    // Jugador medio: compra perk si tiene hueco libre, o cromo si mejora calidad base, sin optimizar orden
+    const perkOffer = run.shop.perk;
+    if (
+      perkOffer &&
+      !perkOffer.sold &&
+      run.perks.length < run.maxPerkSlots &&
+      run.coins >= perkOffer.price
+    ) {
+      run = buyShopPerk(run, null);
+    }
+
+    if (run.shop) {
+      for (const offer of run.shop.cards) {
+        if (offer.sold || run.coins < offer.price) continue;
+        const idx = run.squad.findIndex(
+          (c) =>
+            c.position === offer.card.position &&
+            offer.card.attributes.calidad >= c.attributes.calidad + 6
+        );
+        if (idx >= 0) {
+          run = buyShopCardAndReplace(run, offer.offerId, idx);
+          break;
+        }
+      }
+    }
+
+    if (run.shop && !run.shop.packBought && run.coins >= 8 && simRng.stream('cosmetico').next() < 0.5) {
+      run = buyBoosterPackInRun(run, runRng);
+      if (run.activePack) {
+        let pickedUpgrade = false;
+        for (let i = 0; i < run.activePack.cards.length; i++) {
+          const pc = run.activePack.cards[i];
+          const replaceIdx = run.squad.findIndex(
+            (c) => c.position === pc.position && pc.attributes.calidad > c.attributes.calidad
+          );
+          if (replaceIdx >= 0) {
+            run = pickCardFromBoosterPack(run, i, replaceIdx);
+            pickedUpgrade = true;
+            break;
+          }
+        }
+        if (!pickedUpgrade && run.activePack) {
+          run = dismissBoosterPack(run);
+        }
+      }
+    }
+
+    if (run.shop && canSkipShop(run.shop)) {
+      run = applySkipShopReward(run, 'BONUS_COINS', runRng);
+    } else if (run.phase === 'SHOP') {
+      if (run.activePack) {
+        run = dismissBoosterPack(run);
+      }
+      run = advanceFromShopToNextMatch(run);
+    }
+  }
+
+  if (run.phase === 'PRE_MATCH') {
+    const formation = lockedFormation ?? '4-4-2';
+    run = syncPreMatchEdits(run, run.squad, run.perks, formation);
+  }
+
+  return run;
+}
+
+function playSingleMatchInRun(
+  runInput: RunState,
+  strategy: BalanceStrategyId,
+  simRng: RogueFutRng,
+  options?: { filterFn?: (chain: readonly PlayerCard[], available: readonly PlayerCard[]) => boolean }
+): {
+  runAfterMatch: RunState;
+  matchWon: boolean;
+  division: number;
+  matchType: MatchType;
+} {
+  let run = runInput;
+  if (run.phase === 'PRE_MATCH') {
+    run = startRunMatch(run);
+  }
+  const matchRng = new RogueFutRng(run.matchState.config.seed);
+  const division = run.division;
+  const matchType = run.matchState.config.matchType;
+
+  let guard = 0;
+  while (run.phase === 'IN_MATCH' && guard < 12) {
+    guard += 1;
+    let exhausted = new Set(run.matchState.exhaustedCardIds ?? []);
+    let available = run.squad.filter((c) => !exhausted.has(c.id));
+
+    if (strategy === 'EXPERT' && available.length <= 4) {
+      if (!run.matchState.inyeccionUsedThisMatch) {
+        run = runActivateInyeccion(run);
+      }
+      exhausted = new Set(run.matchState.exhaustedCardIds ?? []);
+      available = run.squad.filter((c) => !exhausted.has(c.id));
+      if (available.length <= 4 && !run.matchState.sueroUsedThisMatch) {
+        run = runActivateSuero(run);
+      }
+      exhausted = new Set(run.matchState.exhaustedCardIds ?? []);
+      available = run.squad.filter((c) => !exhausted.has(c.id));
+    }
+
+    if (available.length === 0) {
+      run = runEmergencyLastBreath(run);
+      exhausted = new Set(run.matchState.exhaustedCardIds ?? []);
+      available = run.squad.filter((c) => !exhausted.has(c.id));
+    }
+
+    const chosenChain =
+      strategy === 'EXPERT'
+        ? selectChainExpert(run.matchState, available, options?.filterFn)
+        : selectChainMedio(run.matchState, available, simRng);
+
+    for (const card of chosenChain) {
+      run = runInsertCardAt(run, card.id);
+    }
+
+    // Revulsivo táctico
+    if (run.matchState.pendingChance) {
+      const calc = run.matchState.pendingChance.calculation;
+      const isExtraTime = run.matchState.status === 'EXTRA_TIME';
+      const isRisky = calc.peligro < calc.adjustedBarraRival * 1.1;
+      const stillNeedsGoals = run.matchState.golesUsuario <= run.matchState.golesRival;
+
+      if (strategy === 'EXPERT' && (isExtraTime || (isRisky && stillNeedsGoals))) {
+        let bestRevSlot: number | null = null;
+        let bestRevRatio = calc.peligro / Math.max(1, calc.adjustedBarraRival);
+        run.matchState.revulsivos.forEach((rev, slotIdx) => {
+          if (rev.used) return;
+          const withRev = evalChainForMatch(run.matchState, chosenChain, rev);
+          const ratio = withRev.peligro / Math.max(1, withRev.adjustedBarraRival);
+          if (ratio > bestRevRatio) {
+            bestRevRatio = ratio;
+            bestRevSlot = slotIdx;
+          }
+        });
+        if (bestRevSlot !== null) {
+          run = runSelectRevulsivo(run, bestRevSlot);
+        }
+      } else if (
+        strategy === 'MEDIO' &&
+        (isExtraTime || (run.matchState.history.length === 3 && stillNeedsGoals))
+      ) {
+        const unusedIdx = run.matchState.revulsivos.findIndex((r) => !r.used);
+        if (unusedIdx >= 0) {
+          run = runSelectRevulsivo(run, unusedIdx);
+        }
+      }
+    }
+
+    run = runResolveDuel(run, matchRng);
+  }
+
+  const matchWon = run.matchState.status === 'VICTORIA';
+  return { runAfterMatch: run, matchWon, division, matchType };
+}
+
+function isXMultPerk(perk: Perk): boolean {
+  const eff = perk.specialEffect ?? 'NONE';
+  if (eff === 'CATENACCIO_ROTO_2DEF_X2' || eff === 'CRACK_DUO_X2') return true;
+  if (eff === 'NONE' && perk.operation === 'x_mult') return true;
+  return false;
+}
+
+interface FactorAccumulator {
+  strategy: BalanceStrategyId;
+  strategyLabel: string;
+  division: number;
+  matchType: MatchType;
+  chancesCount: number;
+  peligroSum: number;
+  cartasBaseValSum: number;
+  cartasBaseDeltaSum: number;
+  bonosPlanosValSum: number;
+  bonosPlanosSecSum: number;
+  bonosPlanosRemSum: number;
+  bonosPlanosFormSum: number;
+  bonosPlanosDeltaSum: number;
+  seqMultValSum: number;
+  seqMultDeltaSum: number;
+  comboMultValSum: number;
+  comboMultDeltaSum: number;
+  perkXMultValSum: number;
+  perkXMultDeltaSum: number;
+  otrosChipsValSum: number;
+  otrosMultValSum: number;
+  otrosDeltaSum: number;
+}
+
+function applyRevulsivoForAblation(
+  fichasIn: number,
+  multIn: number,
+  revulsivo: Revulsivo | null,
+  bossModifier: MatchConfig['bossModifier']
+): { fichas: number; mult: number } {
+  let fichas = fichasIn;
+  let mult = multIn;
+  if (revulsivo) {
+    switch (revulsivo.operation) {
+      case '+fichas':
+        fichas = round2(fichas + revulsivo.value);
+        break;
+      case '+mult':
+        mult = round2(mult + revulsivo.value);
+        break;
+      case 'x_mult':
+        if (!(bossModifier === 'PETRODOLARES_MIN_X2' && revulsivo.value < 2.0)) {
+          mult = round2(mult * revulsivo.value);
+        }
+        break;
+      case 'rival_barra_pct':
+        break;
+    }
+  }
+  return { fichas, mult };
+}
+
+function accumulateFactorBreakdown(
+  acc: FactorAccumulator,
+  rec: MatchState['history'][number],
+  matchState: MatchState
+): void {
+  const calc = rec.calculation;
+  const P = calc.peligro;
+  const perks = matchState.perks.slice(0, matchState.config.maxPerkSlots);
+  const bossModifier = calc.bossModifier ?? 'NONE';
+  const perkCtx = {
+    isHomeGame: matchState.config.isHomeGame ?? matchState.config.matchNumber % 2 === 1,
+    bossModifier,
+    chain: calc.chain,
+    chanceNumber: calc.chanceNumber ?? rec.chanceNumber,
+    isExtraTime: rec.isExtraTime,
+    falso9CardId: calc.falso9CardId ?? null,
+  };
+
+  // Valores individuales del cálculo
+  const cartasBase = calc.cardContributions.reduce((s, c) => s + c.baseCalidad, 0);
+  const secChips =
+    (calc.tacticalSequence?.salidaLimpiaChips ?? 0) +
+    (calc.tacticalSequence?.paredRapidaChips ?? 0);
+  const remateChips = calc.cardContributions.reduce((s, c) => s + c.finisherBonusChips, 0);
+  const formChips = calc.formationChipsBonus;
+  const bonosPlanos = secChips + remateChips + formChips;
+
+  const seqMult = calc.tacticalSequence?.middleMedMultBonus ?? 0;
+
+  let comboMult = 1;
+  let comboChips = 0;
+  for (const combo of calc.pokerCombos ?? []) {
+    comboChips += combo.chipsBonus;
+    const effM =
+      bossModifier === 'PETRODOLARES_MIN_X2' && combo.multFactor > 1 && combo.multFactor < 2.0
+        ? 1
+        : combo.multFactor;
+    comboMult = round2(comboMult * effM);
+  }
+
+  let perkXMult = 1;
+  let perkOtherFichas = 0;
+  let perkOtherMult = 0;
+  for (const step of calc.perkSteps) {
+    if (step.blockedByBossModifier) continue;
+    const matchedPerk = perks[step.slotIndex];
+    if (matchedPerk && isXMultPerk(matchedPerk)) {
+      if (step.multBefore > 0) {
+        perkXMult = round2(perkXMult * (step.multAfter / step.multBefore));
+      }
+    } else {
+      perkOtherFichas += step.fichasAfter - step.fichasBefore;
+      perkOtherMult += step.multAfter - step.multBefore;
+    }
+  }
+
+  const editionChips = calc.cardContributions.reduce((s, c) => s + c.editionChips, 0);
+  let editionMult = 1;
+  for (const c of calc.cardContributions) {
+    editionMult = round2(editionMult * c.editionMultFactor);
+  }
+  const synChips = calc.synergies.reduce((s, syn) => s + syn.chipsBonus, 0);
+  const synMult = calc.synergies.reduce((s, syn) => s + syn.multBonus, 0);
+  const preComboMult = round2(
+    editionMult + seqMult + calc.formationMultBonus + synMult
+  );
+  const rev = calc.revulsivoApplied;
+  const revChips = rev && rev.operation === '+fichas' ? rev.value : 0;
+  const otrosChips =
+    editionChips + synChips + comboChips + calc.physicalChipsBonus + perkOtherFichas + revChips;
+  const otrosMultFactor =
+    (calc.finalMult / Math.max(0.1, (1 + seqMult) * comboMult * perkXMult));
+
+  const evalWithCustomBase = (
+    baseFichas: number,
+    baseMult: number,
+    perksSubset: readonly Perk[],
+    revOverride: Revulsivo | null
+  ): number => {
+    const pEval = evaluatePerksLeftToRight(perksSubset, baseFichas, baseMult, 0, perkCtx);
+    const afterRev = applyRevulsivoForAblation(
+      pEval.fichas,
+      pEval.mult,
+      revOverride,
+      bossModifier
+    );
+    return computePeligro(afterRev.fichas, afterRev.mult, 0);
+  };
+
+  // Ablaciones (P - P_sin_factor)
+  const pSinCartas = evalWithCustomBase(
+    Math.max(0, calc.baseFichasBeforePerks - cartasBase),
+    calc.baseMultBeforePerks,
+    perks,
+    rev
+  );
+  const pSinPlanos = evalWithCustomBase(
+    Math.max(0, calc.baseFichasBeforePerks - bonosPlanos),
+    calc.baseMultBeforePerks,
+    perks,
+    rev
+  );
+  const baseMultSinSeq = round2(
+    round2(Math.max(0.1, preComboMult - seqMult) * comboMult) + calc.pressureMultBonus
+  );
+  const pSinSeq = evalWithCustomBase(calc.baseFichasBeforePerks, baseMultSinSeq, perks, rev);
+
+  const baseMultSinCombos = round2(preComboMult + calc.pressureMultBonus);
+  const pSinCombos = evalWithCustomBase(
+    calc.baseFichasBeforePerks,
+    baseMultSinCombos,
+    perks,
+    rev
+  );
+
+  const perksSinXMult = perks.filter((p) => !isXMultPerk(p));
+  const pSinPerkXMult = evalWithCustomBase(
+    calc.baseFichasBeforePerks,
+    calc.baseMultBeforePerks,
+    perksSinXMult,
+    rev
+  );
+
+  // Sin Otros: solo cartasBase + bonosPlanos + (1 + seqMult)*comboMult + perks x_mult
+  const onlyXMultPerks = perks.filter((p) => isXMultPerk(p));
+  const pSoloCore = evalWithCustomBase(
+    round2(cartasBase + bonosPlanos),
+    round2((1 + seqMult) * comboMult),
+    onlyXMultPerks,
+    null
+  );
+
+  acc.chancesCount += 1;
+  acc.peligroSum += P;
+  acc.cartasBaseValSum += cartasBase;
+  acc.cartasBaseDeltaSum += Math.max(0, P - pSinCartas);
+  acc.bonosPlanosValSum += bonosPlanos;
+  acc.bonosPlanosSecSum += secChips;
+  acc.bonosPlanosRemSum += remateChips;
+  acc.bonosPlanosFormSum += formChips;
+  acc.bonosPlanosDeltaSum += Math.max(0, P - pSinPlanos);
+  acc.seqMultValSum += seqMult;
+  acc.seqMultDeltaSum += Math.max(0, P - pSinSeq);
+  acc.comboMultValSum += comboMult;
+  acc.comboMultDeltaSum += Math.max(0, P - pSinCombos);
+  acc.perkXMultValSum += perkXMult;
+  acc.perkXMultDeltaSum += Math.max(0, P - pSinPerkXMult);
+  acc.otrosChipsValSum += otrosChips;
+  acc.otrosMultValSum += otrosMultFactor + perkOtherMult * 0;
+  acc.otrosDeltaSum += P - pSoloCore;
+}
+
+interface EconomyAccumulator {
+  division: number;
+  runsEntering: number;
+  coinsSpentSum: number;
+  coinsOnHandSum: number;
+  maxSlotsSum: number;
+  perksCountSum: number;
+  perksPlusFichasSum: number;
+  perksPlusMultSum: number;
+  perksXMultSum: number;
+  perksRivalPctSum: number;
+  perksComunSum: number;
+  perksRaraSum: number;
+  perksLegendariaSum: number;
+}
+
+interface SimRunSweepResult {
+  summary: BalanceStrategySummary;
+  snapshotsByDivision: Map<number, RunState[]>;
+  factorBreakdown: BalanceFactorBreakdownRow[];
+  economyByDivision: BalanceDivisionEconomyRow[];
+  bossWins1Life: Record<number, { reached: number; wins: number }>;
+}
+
+function simulateStrategySweep(
+  seeds: readonly string[],
+  strategy: BalanceStrategyId,
+  label: string,
+  lockedFormation: FormationId | null,
+  collectDeepStats = false
+): SimRunSweepResult {
+  const bucketMap = new Map<string, BalanceBucketStats>();
+  const factorMap = new Map<string, FactorAccumulator>();
+  const economyMap = new Map<number, EconomyAccumulator>();
+  const bossWins1Life: Record<number, { reached: number; wins: number }> = {
+    1: { reached: 0, wins: 0 },
+    2: { reached: 0, wins: 0 },
+    3: { reached: 0, wins: 0 },
+    4: { reached: 0, wins: 0 },
+  };
+  const aliveEnteringDivision: Record<number, number> = {
+    1: 0,
+    2: 0,
+    3: 0,
+    4: 0,
+    5: 0,
+  };
+  const snapshotsByDivision = new Map<number, RunState[]>();
+  let totalMatchesPlayed = 0;
+  let totalMatchesWon = 0;
+
+  const getBucket = (div: number, matchType: MatchType): BalanceBucketStats => {
+    const key = `${div}::${matchType}`;
+    let b = bucketMap.get(key);
+    if (!b) {
+      b = {
+        division: div,
+        matchType,
+        matchesPlayed: 0,
+        matchesWon: 0,
+        chancesCount: 0,
+        ratioSum: 0,
+        ratios: [],
+        peligroSum: 0,
+        barraEfSum: 0,
+        gols: 0,
+        palos: 0,
+        paradas: 0,
+      };
+      bucketMap.set(key, b);
+    }
+    return b;
+  };
+
+  const getFactorAcc = (div: number, matchType: MatchType): FactorAccumulator => {
+    const key = `${div}::${matchType}`;
+    let f = factorMap.get(key);
+    if (!f) {
+      f = {
+        strategy,
+        strategyLabel: strategy === 'EXPERT' ? 'Experto' : 'Medio',
+        division: div,
+        matchType,
+        chancesCount: 0,
+        peligroSum: 0,
+        cartasBaseValSum: 0,
+        cartasBaseDeltaSum: 0,
+        bonosPlanosValSum: 0,
+        bonosPlanosSecSum: 0,
+        bonosPlanosRemSum: 0,
+        bonosPlanosFormSum: 0,
+        bonosPlanosDeltaSum: 0,
+        seqMultValSum: 0,
+        seqMultDeltaSum: 0,
+        comboMultValSum: 0,
+        comboMultDeltaSum: 0,
+        perkXMultValSum: 0,
+        perkXMultDeltaSum: 0,
+        otrosChipsValSum: 0,
+        otrosMultValSum: 0,
+        otrosDeltaSum: 0,
+      };
+      factorMap.set(key, f);
+    }
+    return f;
+  };
+
+  const recordEconomyEntry = (div: number, runState: RunState, coinsSpentCumulative: number) => {
+    let e = economyMap.get(div);
+    if (!e) {
+      e = {
+        division: div,
+        runsEntering: 0,
+        coinsSpentSum: 0,
+        coinsOnHandSum: 0,
+        maxSlotsSum: 0,
+        perksCountSum: 0,
+        perksPlusFichasSum: 0,
+        perksPlusMultSum: 0,
+        perksXMultSum: 0,
+        perksRivalPctSum: 0,
+        perksComunSum: 0,
+        perksRaraSum: 0,
+        perksLegendariaSum: 0,
+      };
+      economyMap.set(div, e);
+    }
+    e.runsEntering += 1;
+    e.coinsSpentSum += coinsSpentCumulative;
+    e.coinsOnHandSum += runState.coins;
+    e.maxSlotsSum += runState.maxPerkSlots;
+    e.perksCountSum += runState.perks.length;
+    for (const p of runState.perks) {
+      if (p.operation === '+fichas') e.perksPlusFichasSum += 1;
+      else if (p.operation === '+mult') e.perksPlusMultSum += 1;
+      else if (p.operation === 'x_mult') e.perksXMultSum += 1;
+      else if (p.operation === 'rival_barra_pct') e.perksRivalPctSum += 1;
+
+      if (p.rarity === 'LEGENDARIA') e.perksLegendariaSum += 1;
+      else if (p.rarity === 'RARA') e.perksRaraSum += 1;
+      else e.perksComunSum += 1;
+    }
+  };
+
+  for (const seed of seeds) {
+    let run = createInitialRun(seed);
+    // Modo Carrera con 1 sola vida
+    run = {
+      ...run,
+      lives: 1,
+      maxLives: 1,
+      matchState: { ...run.matchState, lives: 1 },
+    };
+
+    const runRng = new RogueFutRng(run.runSeed);
+    const simRng = new RogueFutRng(`${seed}-SIM-${strategy}-${lockedFormation ?? 'AUTO'}`);
+    const recordedDivs = new Set<number>();
+    let coinsSpentCumulative = 0;
+
+    let loopGuard = 0;
+    while (run.phase !== 'GAME_OVER' && loopGuard < 40) {
+      loopGuard += 1;
+
+      if (run.phase === 'SHOP' || run.phase === 'PROMOTED' || run.phase === 'PRE_MATCH') {
+        if (strategy === 'EXPERT') {
+          const shopRes = runExpertShopAndPreMatch(run, runRng, lockedFormation);
+          run = shopRes.run;
+          coinsSpentCumulative += shopRes.coinsSpentInShop;
+        } else {
+          run = runMedioShopAndPreMatch(run, runRng, lockedFormation, simRng);
+        }
+      }
+
+      if (run.division > BALANCE_MAX_DIVISION) {
+        break;
+      }
+
+      if (!recordedDivs.has(run.division)) {
+        recordedDivs.add(run.division);
+        aliveEnteringDivision[run.division] = (aliveEnteringDivision[run.division] ?? 0) + 1;
+        const list = snapshotsByDivision.get(run.division) ?? [];
+        list.push(run);
+        snapshotsByDivision.set(run.division, list);
+        if (collectDeepStats) {
+          recordEconomyEntry(run.division, run, coinsSpentCumulative);
+        }
+      }
+
+      const { runAfterMatch, matchWon, division, matchType } = playSingleMatchInRun(
+        run,
+        strategy,
+        simRng
+      );
+      run = runAfterMatch;
+      totalMatchesPlayed += 1;
+      if (matchWon) totalMatchesWon += 1;
+
+      if (collectDeepStats && matchType === 'jefe' && division >= 1 && division <= 4) {
+        bossWins1Life[division].reached += 1;
+        if (matchWon) bossWins1Life[division].wins += 1;
+      }
+
+      const bucket = getBucket(division, matchType);
+      bucket.matchesPlayed += 1;
+      if (matchWon) bucket.matchesWon += 1;
+      for (const rec of run.matchState.history) {
+        bucket.chancesCount += 1;
+        const barraEf = Math.max(0.01, rec.duel.barraEfectiva);
+        const ratio = rec.duel.peligro / barraEf;
+        bucket.ratioSum += ratio;
+        bucket.ratios.push(ratio);
+        bucket.peligroSum += rec.duel.peligro;
+        bucket.barraEfSum += barraEf;
+        if (rec.duel.outcome === 'GOL') bucket.gols += 1;
+        else if (rec.duel.outcome === 'PALO') bucket.palos += 1;
+        else bucket.paradas += 1;
+
+        if (collectDeepStats && (division === 1 || division === 2)) {
+          accumulateFactorBreakdown(getFactorAcc(division, matchType), rec, run.matchState);
+        }
+      }
+
+      if (run.phase === 'POST_MATCH') {
+        run = proceedAfterPostMatch(run, runRng);
+        if (run.phase === 'PROMOTED' && run.division === 4) {
+          aliveEnteringDivision[5] = (aliveEnteringDivision[5] ?? 0) + 1;
+          recordedDivs.add(5);
+          if (collectDeepStats) {
+            recordEconomyEntry(5, run, coinsSpentCumulative);
+          }
+        }
+      }
+
+      if (run.phase === 'PROMOTED') {
+        run = enterShopAfterPromotion(run, runRng);
+        if (run.division > BALANCE_MAX_DIVISION) {
+          break;
+        }
+        if (!recordedDivs.has(run.division)) {
+          recordedDivs.add(run.division);
+          aliveEnteringDivision[run.division] = (aliveEnteringDivision[run.division] ?? 0) + 1;
+          const list = snapshotsByDivision.get(run.division) ?? [];
+          list.push(run);
+          snapshotsByDivision.set(run.division, list);
+          if (collectDeepStats) {
+            recordEconomyEntry(run.division, run, coinsSpentCumulative);
+          }
+        }
+      }
+    }
+  }
+
+  const orderType: Record<MatchType, number> = { normal: 0, 'mini-jefe': 1, jefe: 2 };
+  const buckets = Array.from(bucketMap.values()).sort((a, b) => {
+    if (a.division !== b.division) return a.division - b.division;
+    return orderType[a.matchType] - orderType[b.matchType];
+  });
+
+  const factorBreakdown: BalanceFactorBreakdownRow[] = Array.from(factorMap.values())
+    .sort((a, b) => {
+      if (a.division !== b.division) return a.division - b.division;
+      return orderType[a.matchType] - orderType[b.matchType];
+    })
+    .map((f) => {
+      const n = Math.max(1, f.chancesCount);
+      const pTot = Math.max(0.01, f.peligroSum);
+      return {
+        strategy: f.strategy,
+        strategyLabel: f.strategyLabel,
+        division: f.division,
+        matchType: f.matchType,
+        chancesCount: f.chancesCount,
+        avgPeligro: f.peligroSum / n,
+        cartasBaseAvgVal: f.cartasBaseValSum / n,
+        cartasBasePct: (f.cartasBaseDeltaSum / pTot) * 100,
+        bonosPlanosAvgVal: f.bonosPlanosValSum / n,
+        bonosPlanosSecAvg: f.bonosPlanosSecSum / n,
+        bonosPlanosRemAvg: f.bonosPlanosRemSum / n,
+        bonosPlanosFormAvg: f.bonosPlanosFormSum / n,
+        bonosPlanosPct: (f.bonosPlanosDeltaSum / pTot) * 100,
+        seqMultAvgVal: f.seqMultValSum / n,
+        seqMultPct: (f.seqMultDeltaSum / pTot) * 100,
+        comboMultAvgVal: f.comboMultValSum / n,
+        comboMultPct: (f.comboMultDeltaSum / pTot) * 100,
+        perkXMultAvgVal: f.perkXMultValSum / n,
+        perkXMultPct: (f.perkXMultDeltaSum / pTot) * 100,
+        otrosChipsAvgVal: f.otrosChipsValSum / n,
+        otrosMultAvgVal: f.otrosMultValSum / n,
+        otrosPct: (f.otrosDeltaSum / pTot) * 100,
+      };
+    });
+
+  const economyByDivision: BalanceDivisionEconomyRow[] = [1, 2, 3, 4, 5]
+    .filter((d) => (economyMap.get(d)?.runsEntering ?? 0) > 0)
+    .map((d) => {
+      const e = economyMap.get(d)!;
+      const n = Math.max(1, e.runsEntering);
+      return {
+        division: d,
+        runsEntering: e.runsEntering,
+        avgCoinsSpent: e.coinsSpentSum / n,
+        avgCoinsOnHand: e.coinsOnHandSum / n,
+        avgMaxSlots: e.maxSlotsSum / n,
+        avgPerksCount: e.perksCountSum / n,
+        avgPerksPlusFichas: e.perksPlusFichasSum / n,
+        avgPerksPlusMult: e.perksPlusMultSum / n,
+        avgPerksXMult: e.perksXMultSum / n,
+        avgPerksRivalPct: e.perksRivalPctSum / n,
+        avgPerksComun: e.perksComunSum / n,
+        avgPerksRara: e.perksRaraSum / n,
+        avgPerksLegendaria: e.perksLegendariaSum / n,
+      };
+    });
+
+  return {
+    summary: {
+      strategy,
+      label,
+      runsCount: seeds.length,
+      totalMatchesPlayed,
+      totalMatchesWon,
+      aliveEnteringDivision,
+      buckets,
+    },
+    snapshotsByDivision,
+    factorBreakdown,
+    economyByDivision,
+    bossWins1Life,
+  };
+}
+
+/**
+ * Sonda continua sin muerte por las divisiones 1..4 para medir con N=100
+ * todos los jefes (D1..D4), incluyendo causas exactas de derrota en jefe.
+ */
+function simulateBossWallProbe(
+  seeds: readonly string[],
+  bossWins1Life: Record<number, { reached: number; wins: number }>
+): BalanceBossWallRow[] {
+  interface BossAcc {
+    probeMatches: number;
+    probeWins: number;
+    probeLossesNoGoalsIn4: number;
+    probeLossesFailedExtraTime: number;
+    probeExtraTimeMatches: number;
+    probeExtraTimeWins: number;
+    barraBaseSum: number;
+    defModPctSum: number;
+    barraEfSum: number;
+    golesRivalSum: number;
+    golesUsuarioSum: number;
+    peligroSum: number;
+    ratios: number[];
+    chancesCount: number;
+  }
+
+  const accByDiv = new Map<number, BossAcc>();
+  for (let d = 1; d <= 4; d++) {
+    accByDiv.set(d, {
+      probeMatches: 0,
+      probeWins: 0,
+      probeLossesNoGoalsIn4: 0,
+      probeLossesFailedExtraTime: 0,
+      probeExtraTimeMatches: 0,
+      probeExtraTimeWins: 0,
+      barraBaseSum: 0,
+      defModPctSum: 0,
+      barraEfSum: 0,
+      golesRivalSum: 0,
+      golesUsuarioSum: 0,
+      peligroSum: 0,
+      ratios: [],
+      chancesCount: 0,
+    });
+  }
+
+  for (const seed of seeds) {
+    let run = createInitialRun(seed);
+    // Usamos 99 vidas en esta sonda diagnóstica para que todas las runs lleguen hasta D4 Jefe
+    run = {
+      ...run,
+      lives: 99,
+      maxLives: 99,
+      matchState: { ...run.matchState, lives: 99 },
+    };
+    const runRng = new RogueFutRng(run.runSeed);
+    const simRng = new RogueFutRng(`${seed}-BOSS-PROBE`);
+
+    let guard = 0;
+    while (run.division <= 4 && guard < 40) {
+      guard += 1;
+
+      if (run.phase === 'SHOP' || run.phase === 'PROMOTED' || run.phase === 'PRE_MATCH') {
+        run = runExpertShopAndPreMatch(run, runRng, null).run;
+      }
+      if (run.division > 4) break;
+
+      const { runAfterMatch, matchWon, division, matchType } = playSingleMatchInRun(
+        run,
+        'EXPERT',
+        simRng
+      );
+      run = runAfterMatch;
+
+      if (matchType === 'jefe' && division >= 1 && division <= 4) {
+        const acc = accByDiv.get(division)!;
+        acc.probeMatches += 1;
+        const ms = run.matchState;
+        const wentExtraTime = ms.history.length >= 5;
+        if (wentExtraTime) {
+          acc.probeExtraTimeMatches += 1;
+          if (matchWon) acc.probeExtraTimeWins += 1;
+        }
+        if (matchWon) {
+          acc.probeWins += 1;
+        } else {
+          if (wentExtraTime) acc.probeLossesFailedExtraTime += 1;
+          else acc.probeLossesNoGoalsIn4 += 1;
+        }
+        acc.barraBaseSum += ms.barraRivalBase;
+        acc.golesRivalSum += ms.golesRival;
+        acc.golesUsuarioSum += ms.golesUsuario;
+        for (const rec of ms.history) {
+          acc.chancesCount += 1;
+          acc.defModPctSum += rec.calculation.totalRivalBarraPctModifier * 100;
+          acc.barraEfSum += rec.duel.barraEfectiva;
+          acc.peligroSum += rec.duel.peligro;
+          acc.ratios.push(rec.duel.peligro / Math.max(0.01, rec.duel.barraEfectiva));
+        }
+      }
+
+      if (run.phase === 'POST_MATCH') {
+        if (run.matchState.status === 'DERROTA') {
+          // En la sonda diagnóstica, si pierde un partido lo avanza como si hubiera pasado (sin bonus de monedas)
+          // para continuar midiendo la curva real hasta D4 Jefe.
+          const isBoss = run.matchState.config.matchNumber >= getMatchesInDivision(run.division);
+          const forcedWinRun: RunState = {
+            ...run,
+            matchState: { ...run.matchState, status: 'VICTORIA' },
+            lastRewards: {
+              victory: true,
+              baseCoins: 4,
+              goalAdvantageBonus: 0,
+              interestBonus: 0,
+              bossBonus: isBoss ? (run.division >= 4 ? 15 : 10) : 0,
+              totalCoinsEarned: 4,
+              isDivisionBossWin: isBoss,
+            },
+          };
+          run = proceedAfterPostMatch(forcedWinRun, runRng);
+        } else {
+          run = proceedAfterPostMatch(run, runRng);
+        }
+      }
+
+      if (run.phase === 'PROMOTED') {
+        run = enterShopAfterPromotion(run, runRng);
+      }
+    }
+  }
+
+  const rows: BalanceBossWallRow[] = [];
+  for (let d = 1; d <= 4; d++) {
+    const k = getMatchesInDivision(d);
+    const meta = getOpponentMeta(d, k);
+    const acc = accByDiv.get(d)!;
+    const ch = Math.max(1, acc.chancesCount);
+    const pm = Math.max(1, acc.probeMatches);
+    const oneLife = bossWins1Life[d] ?? { reached: 0, wins: 0 };
+
+    rows.push({
+      division: d,
+      bossName: meta.rivalName,
+      bossModifier: meta.bossModifier,
+      theoreticalBarraBase: computeBarraRival(d, k, 'jefe'),
+      growthDiv: Math.pow(GROWTH_FACTOR_G, d - 1),
+      factorMatchK: 1 + 0.15 * (k - 1),
+      factorBoss: getMatchFactor(d, 'jefe'),
+      runsReached1Life: oneLife.reached,
+      wins1Life: oneLife.wins,
+      probeMatches: acc.probeMatches,
+      probeWins: acc.probeWins,
+      probeLossesNoGoalsIn4: acc.probeLossesNoGoalsIn4,
+      probeLossesFailedExtraTime: acc.probeLossesFailedExtraTime,
+      probeExtraTimeMatches: acc.probeExtraTimeMatches,
+      probeExtraTimeWins: acc.probeExtraTimeWins,
+      avgBarraBaseAfterMaletin: acc.barraBaseSum / pm,
+      avgDefModPct: acc.defModPctSum / ch,
+      avgBarraEf: acc.barraEfSum / ch,
+      avgGolesRival: acc.golesRivalSum / pm,
+      avgGolesNecesariosSinProrroga: acc.golesRivalSum / pm + 1,
+      avgGolesUsuario: acc.golesUsuarioSum / pm,
+      avgPeligro: acc.peligroSum / ch,
+      avgRatio: acc.ratios.reduce((s, r) => s + r, 0) / ch,
+      medRatio: computeMedian(acc.ratios),
+    });
+  }
+  return rows;
+}
+
+function simulateForwardComparison(
+  seeds: readonly string[],
+  expertSnapshots: Map<number, RunState[]>
+): BalanceForwardComparisonRow[] {
+  const rows: BalanceForwardComparisonRow[] = [];
+
+  for (let div = 1; div <= 4; div++) {
+    const basePool = expertSnapshots.get(div) ?? [];
+    const fallbackPool = seeds.map((s) => {
+      const r = createInitialRun(s);
+      return {
+        ...r,
+        division: div,
+        matchNumber: 1,
+        lives: 1,
+        maxLives: 1,
+      };
+    });
+    const sourceRuns = basePool.length > 0 ? basePool : fallbackPool;
+
+    for (const variant of ['CON_2_DEL', 'SIN_DEL'] as const) {
+      let duelsCount = 0;
+      let peligroSum = 0;
+      let barraEfSum = 0;
+      let ratioSum = 0;
+      const ratios: number[] = [];
+      let gols = 0;
+      let palos = 0;
+      let paradas = 0;
+      let matchesPlayed = 0;
+      let matchesWon = 0;
+
+      for (let i = 0; i < seeds.length; i++) {
+        const baseRun = sourceRuns[i % sourceRuns.length];
+        const simRng = new RogueFutRng(`${seeds[i]}-FWD-${variant}-D${div}`);
+        const testRun: RunState = {
+          ...baseRun,
+          phase: 'PRE_MATCH',
+          division: div,
+          matchNumber: 1,
+          retryCount: i,
+          lives: 1,
+          maxLives: 1,
+        };
+
+        const filterFn =
+          variant === 'CON_2_DEL'
+            ? (chain: readonly PlayerCard[]) =>
+                chain.filter((c) => c.position === 'DEL').length >= 2
+            : (chain: readonly PlayerCard[]) =>
+                chain.every((c) => c.position !== 'DEL');
+
+        const started = startRunMatch(testRun);
+        const targetChain = selectChainExpert(started.matchState, started.squad, filterFn);
+        const matchRngForDuel = new RogueFutRng(started.matchState.config.seed);
+        let singleShotRun = started;
+        for (const c of targetChain) {
+          singleShotRun = runInsertCardAt(singleShotRun, c.id);
+        }
+        singleShotRun = runResolveDuel(singleShotRun, matchRngForDuel);
+        const duelRec = singleShotRun.matchState.history[0];
+        if (duelRec) {
+          duelsCount += 1;
+          const barraEf = Math.max(0.01, duelRec.duel.barraEfectiva);
+          const ratio = duelRec.duel.peligro / barraEf;
+          peligroSum += duelRec.duel.peligro;
+          barraEfSum += barraEf;
+          ratioSum += ratio;
+          ratios.push(ratio);
+          if (duelRec.duel.outcome === 'GOL') gols += 1;
+          else if (duelRec.duel.outcome === 'PALO') palos += 1;
+          else paradas += 1;
+        }
+
+        const matchRes = playSingleMatchInRun(testRun, 'EXPERT', simRng, {
+          filterFn:
+            variant === 'SIN_DEL'
+              ? (chain) => chain.every((c) => c.position !== 'DEL')
+              : (chain, available) => {
+                  const delAvail = available.filter((c) => c.position === 'DEL').length;
+                  if (delAvail >= 2) {
+                    return chain.filter((c) => c.position === 'DEL').length >= 2;
+                  }
+                  return true;
+                },
+        });
+        matchesPlayed += 1;
+        if (matchRes.matchWon) matchesWon += 1;
+      }
+
+      rows.push({
+        variant,
+        variantLabel: variant === 'CON_2_DEL' ? 'Con 2 DEL' : 'Sin DEL',
+        division: div,
+        duelsCount,
+        avgPeligro: duelsCount > 0 ? peligroSum / duelsCount : 0,
+        avgBarraEf: duelsCount > 0 ? barraEfSum / duelsCount : 0,
+        avgRatio: duelsCount > 0 ? ratioSum / duelsCount : 0,
+        medRatio: computeMedian(ratios),
+        pctGol: duelsCount > 0 ? (gols / duelsCount) * 100 : 0,
+        pctPalo: duelsCount > 0 ? (palos / duelsCount) * 100 : 0,
+        pctParada: duelsCount > 0 ? (paradas / duelsCount) * 100 : 0,
+        matchesPlayed,
+        matchesWon,
+        pctVictory: matchesPlayed > 0 ? (matchesWon / matchesPlayed) * 100 : 0,
+      });
+    }
+  }
+
+  return rows;
+}
+
+function summarizeFormationSweep(
+  sweep: SimRunSweepResult,
+  formation: FormationId
+): BalanceFormationComparisonRow {
+  const s = sweep.summary;
+  let totalChances = 0;
+  let ratioSum = 0;
+  const allRatios: number[] = [];
+  let gols = 0;
+  let palos = 0;
+  let paradas = 0;
+
+  for (const b of s.buckets) {
+    totalChances += b.chancesCount;
+    ratioSum += b.ratioSum;
+    for (const r of b.ratios) allRatios.push(r);
+    gols += b.gols;
+    palos += b.palos;
+    paradas += b.paradas;
+  }
+
+  const pctAlive = (div: number) => ((s.aliveEnteringDivision[div] ?? 0) / s.runsCount) * 100;
+
+  return {
+    strategy: s.strategy,
+    strategyLabel: s.strategy === 'EXPERT' ? 'Experto' : 'Medio',
+    formation,
+    runsCount: s.runsCount,
+    avgMatchesPerRun: s.totalMatchesPlayed / s.runsCount,
+    avgRatio: totalChances > 0 ? ratioSum / totalChances : 0,
+    medRatio: computeMedian(allRatios),
+    pctGol: totalChances > 0 ? (gols / totalChances) * 100 : 0,
+    pctPalo: totalChances > 0 ? (palos / totalChances) * 100 : 0,
+    pctParada: totalChances > 0 ? (paradas / totalChances) * 100 : 0,
+    pctVictory: s.totalMatchesPlayed > 0 ? (s.totalMatchesWon / s.totalMatchesPlayed) * 100 : 0,
+    aliveDiv2Pct: pctAlive(2),
+    aliveDiv3Pct: pctAlive(3),
+    aliveDiv4Pct: pctAlive(4),
+    aliveDiv5Pct: pctAlive(5),
+  };
+}
+
+function padRight(s: string, len: number): string {
+  return s.length >= len ? s : s + ' '.repeat(len - s.length);
+}
+
+function padLeft(s: string, len: number): string {
+  return s.length >= len ? s : ' '.repeat(len - s.length) + s;
+}
+
+function formatBalanceTextTable(report: Omit<BalanceSimulationReport, 'textTable'>): string {
+  const lines: string[] = [];
+  lines.push(
+    `=== SIMULACIÓN DE EQUILIBRIO ROGUEFUT (${report.runsPerStrategy} runs/estrategia · 1 vida · Prórroga + Ruido ±10% · ${report.durationMs.toFixed(0)} ms) ===`
+  );
+  lines.push(
+    `Semillas fijas: BAL-SIM-001 .. BAL-SIM-${String(report.runsPerStrategy).padStart(3, '0')} · Divisiones simuladas: D1..D${report.maxSimulatedDivision}`
+  );
+  lines.push('');
+
+  // Sección 1: Resumen global y supervivencia
+  lines.push('1) RESUMEN GLOBAL Y SUPERVIVENCIA POR DIVISIÓN (1 VIDA)');
+  lines.push('Estrategia       | Part/Run | Vic/Run | Div1 Viva | Div2 Viva | Div3 Viva | Div4 Viva | Div5+ (Élite)');
+  lines.push('-----------------+----------+---------+-----------+-----------+-----------+-----------+--------------');
+  for (const st of report.strategies) {
+    const avgPart = (st.totalMatchesPlayed / st.runsCount).toFixed(2);
+    const avgVic = (st.totalMatchesWon / st.runsCount).toFixed(2);
+    const pct = (div: number) =>
+      `${(((st.aliveEnteringDivision[div] ?? 0) / st.runsCount) * 100).toFixed(1)}%`;
+    lines.push(
+      `${padRight(st.label, 16)} | ${padLeft(avgPart, 8)} | ${padLeft(avgVic, 7)} | ${padLeft(pct(1), 9)} | ${padLeft(pct(2), 9)} | ${padLeft(pct(3), 9)} | ${padLeft(pct(4), 9)} | ${padLeft(pct(5), 13)}`
+    );
+  }
+  lines.push('');
+
+  // Sección 2 (A): Detalle por división y tipo de partido con Media y Mediana
+  lines.push('2) DETALLE POR DIVISIÓN Y TIPO DE PARTIDO [A: Media y Mediana P/Be]');
+  lines.push('Estrategia | Div | Tipo      | Part | Media P/Be | Mediana P/Be |  %GOL | %PALO | %PARADA |  %Vic');
+  lines.push('-----------+-----+-----------+------+------------+--------------+-------+-------+---------+------');
+  for (const st of report.strategies) {
+    const shortName = st.strategy === 'EXPERT' ? 'Experto' : 'Medio';
+    for (const b of st.buckets) {
+      const ratioMean = b.chancesCount > 0 ? (b.ratioSum / b.chancesCount).toFixed(2) : '0.00';
+      const ratioMed = computeMedian(b.ratios).toFixed(2);
+      const pctGol = b.chancesCount > 0 ? `${((b.gols / b.chancesCount) * 100).toFixed(1)}%` : '0.0%';
+      const pctPalo = b.chancesCount > 0 ? `${((b.palos / b.chancesCount) * 100).toFixed(1)}%` : '0.0%';
+      const pctPar = b.chancesCount > 0 ? `${((b.paradas / b.chancesCount) * 100).toFixed(1)}%` : '0.0%';
+      const pctVic = b.matchesPlayed > 0 ? `${((b.matchesWon / b.matchesPlayed) * 100).toFixed(1)}%` : '0.0%';
+      lines.push(
+        `${padRight(shortName, 10)} | D${b.division}  | ${padRight(b.matchType, 9)} | ${padLeft(String(b.matchesPlayed), 4)} | ${padLeft(ratioMean, 10)} | ${padLeft(ratioMed, 12)} | ${padLeft(pctGol, 5)} | ${padLeft(pctPalo, 5)} | ${padLeft(pctPar, 7)} | ${padLeft(pctVic, 5)}`
+      );
+    }
+  }
+  lines.push('');
+
+  // Sección B: Desglose de contribución al Peligro por factor (D1 y D2)
+  lines.push('B) DESGLOSE DE CONTRIBUCIÓN AL PELIGRO POR FACTOR (D1 y D2)');
+  lines.push('   (%ΔP = caída media del Peligro final al eliminar ese factor aislado)');
+  lines.push('Estrategia | Div | Tipo      | Oc  | PeligroMed | CartasBase (%ΔP)   | Planos[Sec/Rem/Frm] (%ΔP)      | SeqMult (%ΔP)    | ComboMult (%ΔP)  | PerkXMult (%ΔP)  | OtrosPG/M (%ΔP)');
+  lines.push('-----------+-----+-----------+-----+------------+--------------------+--------------------------------+------------------+------------------+------------------+------------------');
+  for (const f of report.factorBreakdown) {
+    const colCartas = `${f.cartasBaseAvgVal.toFixed(1)} (${f.cartasBasePct.toFixed(0)}%)`;
+    const colPlanos = `${f.bonosPlanosAvgVal.toFixed(0)}[${f.bonosPlanosSecAvg.toFixed(0)}/${f.bonosPlanosRemAvg.toFixed(0)}/${f.bonosPlanosFormAvg.toFixed(0)}] (${f.bonosPlanosPct.toFixed(0)}%)`;
+    const colSeq = `+${f.seqMultAvgVal.toFixed(2)} (${f.seqMultPct.toFixed(0)}%)`;
+    const colCombo = `x${f.comboMultAvgVal.toFixed(2)} (${f.comboMultPct.toFixed(0)}%)`;
+    const colPerkX = `x${f.perkXMultAvgVal.toFixed(2)} (${f.perkXMultPct.toFixed(0)}%)`;
+    const colOtros = `+${f.otrosChipsAvgVal.toFixed(0)}/x${f.otrosMultAvgVal.toFixed(2)} (${f.otrosPct.toFixed(0)}%)`;
+    lines.push(
+      `${padRight(f.strategyLabel, 10)} | D${f.division}  | ${padRight(f.matchType, 9)} | ${padLeft(String(f.chancesCount), 3)} | ${padLeft(f.avgPeligro.toFixed(1), 10)} | ${padRight(colCartas, 18)} | ${padRight(colPlanos, 30)} | ${padRight(colSeq, 16)} | ${padRight(colCombo, 16)} | ${padRight(colPerkX, 16)} | ${padRight(colOtros, 16)}`
+    );
+  }
+  lines.push('');
+
+  // Sección C: Análisis del muro del jefe D1..D4
+  lines.push('C) ANÁLISIS DEL MURO DEL JEFE EN D1..D4 (BARRA RIVAL Y CAUSAS DE DERROTA DEL EXPERTO)');
+  lines.push('C1) Desglose Barra Rival y Modificador de Jefe:');
+  lines.push('Div | Jefe                     | Modificador              | B0    | xDiv   | xPart | xJefe | BarraTeór | BarraBaseMed | ModDef% | BarraEfMed | PeligroMed | MediaP/Be | MedP/Be');
+  lines.push('----+--------------------------+--------------------------+-------+--------+-------+-------+-----------+--------------+---------+------------+------------+-----------+--------');
+  for (const b of report.bossWallAnalysis) {
+    lines.push(
+      `D${b.division}  | ${padRight(b.bossName, 24)} | ${padRight(b.bossModifier, 24)} | ${B0.toFixed(1)} | x${padRight(b.growthDiv.toFixed(2), 5)} | x${b.factorMatchK.toFixed(2)} | x${b.factorBoss.toFixed(2)} | ${padLeft(b.theoreticalBarraBase.toFixed(1), 9)} | ${padLeft(b.avgBarraBaseAfterMaletin.toFixed(1), 12)} | ${padLeft(`${b.avgDefModPct.toFixed(1)}%`, 7)} | ${padLeft(b.avgBarraEf.toFixed(1), 10)} | ${padLeft(b.avgPeligro.toFixed(1), 10)} | ${padLeft(b.avgRatio.toFixed(2), 9)} | ${padLeft(b.medRatio.toFixed(2), 7)}`
+    );
+  }
+  lines.push('');
+  lines.push('C2) Goles y Desglose de Derrotas del Experto (1-vida real vs Sonda continua N=100 hasta D4):');
+  lines.push('Div | 1Vida(Vic/N) | %Vic1V | Sonda(Vic/N) | %VicSonda | GolRivMed | GolNec(4oc) | GolUsuMed | DerrTotal | %Derr SinGoles(4oc) | %Derr FallaPrórroga(5ª) | Prórrogas(Vic/N)');
+  lines.push('----+--------------+--------+--------------+-----------+-----------+-------------+-----------+-----------+---------------------+-------------------------+-----------------');
+  for (const b of report.bossWallAnalysis) {
+    const vic1v =
+      b.runsReached1Life > 0 ? `${((b.wins1Life / b.runsReached1Life) * 100).toFixed(1)}%` : '—';
+    const vicSonda = `${((b.probeWins / Math.max(1, b.probeMatches)) * 100).toFixed(1)}%`;
+    const totalLosses = b.probeLossesNoGoalsIn4 + b.probeLossesFailedExtraTime;
+    const pctNoGoals =
+      totalLosses > 0 ? `${((b.probeLossesNoGoalsIn4 / totalLosses) * 100).toFixed(1)}%` : '0.0%';
+    const pctFailET =
+      totalLosses > 0
+        ? `${((b.probeLossesFailedExtraTime / totalLosses) * 100).toFixed(1)}%`
+        : '0.0%';
+    lines.push(
+      `D${b.division}  | ${padLeft(`${b.wins1Life}/${b.runsReached1Life}`, 12)} | ${padLeft(vic1v, 6)} | ${padLeft(`${b.probeWins}/${b.probeMatches}`, 12)} | ${padLeft(vicSonda, 9)} | ${padLeft(b.avgGolesRival.toFixed(2), 9)} | ${padLeft(b.avgGolesNecesariosSinProrroga.toFixed(2), 11)} | ${padLeft(b.avgGolesUsuario.toFixed(2), 9)} | ${padLeft(String(totalLosses), 9)} | ${padLeft(`${pctNoGoals} (${b.probeLossesNoGoalsIn4})`, 19)} | ${padLeft(`${pctFailET} (${b.probeLossesFailedExtraTime})`, 23)} | ${padLeft(`${b.probeExtraTimeWins}/${b.probeExtraTimeMatches}`, 15)}`
+    );
+  }
+  lines.push('');
+
+  // Sección D: Brecha de habilidad Experto / Medio
+  lines.push('D) BRECHA DE HABILIDAD (PELIGRO MEDIO EXPERTO / PELIGRO MEDIO MEDIO)');
+  lines.push('Div | Tipo      | PeligroMed Exp | PeligroMed Med | Brecha Peligro (Exp/Med) | RatioMed Exp | RatioMed Med | Mediana Exp | Mediana Med');
+  lines.push('----+-----------+----------------+----------------+--------------------------+--------------+--------------+-------------+------------');
+  const expertSummary = report.strategies.find((s) => s.strategy === 'EXPERT');
+  const medioSummary = report.strategies.find((s) => s.strategy === 'MEDIO');
+  if (expertSummary && medioSummary) {
+    for (const eb of expertSummary.buckets) {
+      const mb = medioSummary.buckets.find(
+        (x) => x.division === eb.division && x.matchType === eb.matchType
+      );
+      if (!mb || eb.chancesCount === 0 || mb.chancesCount === 0) continue;
+      const ePel = eb.peligroSum / eb.chancesCount;
+      const mPel = mb.peligroSum / mb.chancesCount;
+      const gap = mPel > 0 ? ePel / mPel : 0;
+      const eRat = eb.ratioSum / eb.chancesCount;
+      const mRat = mb.ratioSum / mb.chancesCount;
+      const eMed = computeMedian(eb.ratios);
+      const mMed = computeMedian(mb.ratios);
+      lines.push(
+        `D${eb.division}  | ${padRight(eb.matchType, 9)} | ${padLeft(ePel.toFixed(1), 14)} | ${padLeft(mPel.toFixed(1), 14)} | ${padLeft(`${gap.toFixed(2)}x`, 24)} | ${padLeft(eRat.toFixed(2), 12)} | ${padLeft(mRat.toFixed(2), 12)} | ${padLeft(eMed.toFixed(2), 11)} | ${padLeft(mMed.toFixed(2), 10)}`
+      );
+    }
+  }
+  lines.push('');
+
+  // Sección E: Perks y economía del Experto al entrar en cada división
+  lines.push('E) PERKS Y MONEDAS DEL EXPERTO AL ENTRAR EN CADA DIVISIÓN');
+  lines.push('Div | Runs | MonGastAcum | MonEnMano | Huecos | PerksMed | +Fichas | +Mult | xMult | %Rival | Común | Rara | Legend');
+  lines.push('----+------+-------------+-----------+--------+----------+---------+-------+-------+--------+-------+------+-------');
+  for (const ec of report.expertEconomyByDivision) {
+    lines.push(
+      `D${ec.division}  | ${padLeft(String(ec.runsEntering), 4)} | ${padLeft(ec.avgCoinsSpent.toFixed(1), 11)} | ${padLeft(ec.avgCoinsOnHand.toFixed(1), 9)} | ${padLeft(ec.avgMaxSlots.toFixed(2), 6)} | ${padLeft(ec.avgPerksCount.toFixed(2), 8)} | ${padLeft(ec.avgPerksPlusFichas.toFixed(2), 7)} | ${padLeft(ec.avgPerksPlusMult.toFixed(2), 5)} | ${padLeft(ec.avgPerksXMult.toFixed(2), 5)} | ${padLeft(ec.avgPerksRivalPct.toFixed(2), 6)} | ${padLeft(ec.avgPerksComun.toFixed(2), 5)} | ${padLeft(ec.avgPerksRara.toFixed(2), 4)} | ${padLeft(ec.avgPerksLegendaria.toFixed(2), 6)}`
+    );
+  }
+  lines.push('');
+
+  // Sección 3: Cadena con 2 DEL vs sin DEL
+  lines.push('3) COMPARATIVA: CADENA CON 2 DELANTEROS VS SIN DELANTEROS (D1..D4)');
+  lines.push('Variante  | Div | PeligroMed | BarraEfMed | Media P/Be | Mediana P/Be |  %GOL | %PALO | %PARADA | %Vic (Match)');
+  lines.push('----------+-----+------------+------------+------------+--------------+-------+-------+---------+-------------');
+  for (const row of report.forwardComparison) {
+    lines.push(
+      `${padRight(row.variantLabel, 9)} | D${row.division}  | ${padLeft(row.avgPeligro.toFixed(1), 10)} | ${padLeft(row.avgBarraEf.toFixed(1), 10)} | ${padLeft(row.avgRatio.toFixed(2), 10)} | ${padLeft(row.medRatio.toFixed(2), 12)} | ${padLeft(`${row.pctGol.toFixed(1)}%`, 5)} | ${padLeft(`${row.pctPalo.toFixed(1)}%`, 5)} | ${padLeft(`${row.pctParada.toFixed(1)}%`, 7)} | ${padLeft(`${row.pctVictory.toFixed(1)}%`, 12)}`
+    );
+  }
+  lines.push('');
+
+  // Sección 4: Formaciones (4-4-2, 4-3-3, 3-5-2)
+  lines.push('4) COMPARATIVA DE FORMACIONES (4-4-2, 4-3-3, 3-5-2 · 1 VIDA)');
+  lines.push('Estrategia | Form  | Part/Run | Media P/Be | Mediana P/Be |  %GOL | %PALO | %PARADA |  %Vic | Div2  | Div3  | Div4  | Div5+');
+  lines.push('-----------+-------+----------+------------+--------------+-------+-------+---------+-------+-------+-------+-------+------');
+  for (const row of report.formationComparison) {
+    lines.push(
+      `${padRight(row.strategyLabel, 10)} | ${row.formation} | ${padLeft(row.avgMatchesPerRun.toFixed(2), 8)} | ${padLeft(row.avgRatio.toFixed(2), 10)} | ${padLeft(row.medRatio.toFixed(2), 12)} | ${padLeft(`${row.pctGol.toFixed(1)}%`, 5)} | ${padLeft(`${row.pctPalo.toFixed(1)}%`, 5)} | ${padLeft(`${row.pctParada.toFixed(1)}%`, 7)} | ${padLeft(`${row.pctVictory.toFixed(1)}%`, 5)} | ${padLeft(`${row.aliveDiv2Pct.toFixed(1)}%`, 5)} | ${padLeft(`${row.aliveDiv3Pct.toFixed(1)}%`, 5)} | ${padLeft(`${row.aliveDiv4Pct.toFixed(1)}%`, 5)} | ${padLeft(`${row.aliveDiv5Pct.toFixed(1)}%`, 5)}`
+    );
+  }
+
+  return lines.join('\n');
+}
+
+export interface BalanceSimulationStepRunner {
+  totalSteps: number;
+  getNextStepLabel: () => string;
+  isDone: () => boolean;
+  runNextStep: () => void;
+  finalize: () => BalanceSimulationReport;
+}
+
+export function createBalanceSimulationRunner(numRuns = 100): BalanceSimulationStepRunner {
+  const seeds = makeSimSeeds(numRuns);
+  const startTime = performance.now();
+
+  let expertSweep: SimRunSweepResult | null = null;
+  let medioSweep: SimRunSweepResult | null = null;
+  let bossWallAnalysis: BalanceBossWallRow[] = [];
+  let forwardComparison: BalanceForwardComparisonRow[] = [];
+  const formationComparison: BalanceFormationComparisonRow[] = [];
+
+  const steps: { label: string; fn: () => void }[] = [
+    {
+      label: `Simulando Jugador experto + economía + factores (${numRuns} runs)...`,
+      fn: () => {
+        expertSweep = simulateStrategySweep(seeds, 'EXPERT', 'Jugador experto', null, true);
+      },
+    },
+    {
+      label: `Simulando Jugador medio + factores (${numRuns} runs)...`,
+      fn: () => {
+        medioSweep = simulateStrategySweep(seeds, 'MEDIO', 'Jugador medio', null, true);
+      },
+    },
+    {
+      label: 'Analizando muro del jefe D1..D4 (sonda continua N=100)...',
+      fn: () => {
+        bossWallAnalysis = simulateBossWallProbe(
+          seeds,
+          expertSweep?.bossWins1Life ?? {}
+        );
+      },
+    },
+    {
+      label: 'Comparando cadenas 2 DEL vs sin DEL...',
+      fn: () => {
+        forwardComparison = simulateForwardComparison(
+          seeds,
+          expertSweep?.snapshotsByDivision ?? new Map()
+        );
+      },
+    },
+  ];
+
+  for (const formation of BALANCE_FORMATIONS) {
+    steps.push({
+      label: `Comparando formación ${formation} (Experto)...`,
+      fn: () => {
+        const res = simulateStrategySweep(seeds, 'EXPERT', `Experto ${formation}`, formation);
+        formationComparison.push(summarizeFormationSweep(res, formation));
+      },
+    });
+  }
+
+  for (const formation of BALANCE_FORMATIONS) {
+    steps.push({
+      label: `Comparando formación ${formation} (Medio)...`,
+      fn: () => {
+        const res = simulateStrategySweep(seeds, 'MEDIO', `Medio ${formation}`, formation);
+        formationComparison.push(summarizeFormationSweep(res, formation));
+      },
+    });
+  }
+
+  let currentStep = 0;
+
+  return {
+    totalSteps: steps.length,
+    getNextStepLabel: () => steps[currentStep]?.label ?? 'Completado',
+    isDone: () => currentStep >= steps.length,
+    runNextStep: () => {
+      if (currentStep < steps.length) {
+        steps[currentStep].fn();
+        currentStep += 1;
+      }
+    },
+    finalize: () => {
+      const durationMs = Math.round((performance.now() - startTime) * 100) / 100;
+      const factorBreakdown = [
+        ...(expertSweep?.factorBreakdown ?? []),
+        ...(medioSweep?.factorBreakdown ?? []),
+      ];
+      const baseReport = {
+        runsPerStrategy: numRuns,
+        maxSimulatedDivision: BALANCE_MAX_DIVISION,
+        durationMs,
+        strategies: [
+          expertSweep!.summary,
+          medioSweep!.summary,
+        ],
+        factorBreakdown,
+        bossWallAnalysis,
+        expertEconomyByDivision: expertSweep?.economyByDivision ?? [],
+        forwardComparison,
+        formationComparison,
+      };
+      return {
+        ...baseReport,
+        textTable: formatBalanceTextTable(baseReport),
+      };
+    },
+  };
+}
+
+export function runBalanceSimulation(numRuns = 100): BalanceSimulationReport {
+  const runner = createBalanceSimulationRunner(numRuns);
+  while (!runner.isDone()) {
+    runner.runNextStep();
+  }
+  return runner.finalize();
 }
