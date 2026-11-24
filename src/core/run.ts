@@ -464,8 +464,8 @@ export function createInitialRun(runSeed = createRandomRunSeed()): RunState {
   const division = 1;
   const matchNumber = 1;
   const retryCount = 0;
-  const lives = 3;
-  const maxLives = 3;
+  const lives = 1;
+  const maxLives = 1;
   const coins = 6;
   const maxPerkSlots = 3;
   const formation: FormationId = '4-4-2';
@@ -824,41 +824,10 @@ export function proceedAfterPostMatch(
   if (run.phase !== 'POST_MATCH') return run;
 
   if (run.matchState.status === 'DERROTA') {
-    if (run.lives <= 0) {
-      return {
-        ...run,
-        phase: 'GAME_OVER',
-      };
-    }
-
-    // Repetir el mismo partido con semilla fresca
-    const nextRetry = run.retryCount + 1;
-    const { config, opponent } = buildMatchConfigForRun(
-      run.runSeed,
-      run.division,
-      run.matchNumber,
-      nextRetry,
-      run.formation,
-      run.maxPerkSlots,
-      run.dailyChallenge?.modifierId ?? null
-    );
-    const freshRng = new RogueFutRng(config.seed);
-    const freshMatch = createMatchState(
-      config,
-      run.squad,
-      run.perks,
-      run.revulsivos,
-      freshRng,
-      run.lives
-    );
-
     return {
       ...run,
-      retryCount: nextRetry,
-      phase: 'PRE_MATCH',
-      opponent,
-      matchState: freshMatch,
-      lastRewards: null,
+      lives: 0,
+      phase: 'GAME_OVER',
     };
   }
 

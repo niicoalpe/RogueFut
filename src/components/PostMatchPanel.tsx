@@ -50,7 +50,7 @@ export const PostMatchPanel: React.FC<PostMatchPanelProps> = ({
   onOpenDailyVerification,
   onOpenRankings,
 }) => {
-  const { phase, matchState, lastRewards, opponent, lives, coins } = run;
+  const { phase, matchState, lastRewards, opponent, coins } = run;
   const divisionInfo = getDivisionInfo(run.division);
   const nextDivisionInfo = getDivisionInfo(run.division + 1);
   const totalMatchesInDiv = getMatchesInDivision(run.division);
@@ -80,7 +80,7 @@ export const PostMatchPanel: React.FC<PostMatchPanelProps> = ({
           </div>
         )}
         <h2 className="font-display text-2xl [@media(max-height:700px)]:text-xl pc:text-5xl font-bold text-white mt-1.5 [@media(max-height:700px)]:mt-1 pc:mt-3 leading-tight">
-          {run.isDailyChallenge ? 'RETO DIARIO FINALIZADO' : 'FIN DE LA PARTIDA · SIN VIDAS'}
+          {run.isDailyChallenge ? 'RETO DIARIO FINALIZADO' : 'FIN DE LA PARTIDA · ELIMINADO'}
         </h2>
         <p className="text-xs [@media(max-height:700px)]:text-[11px] pc:text-sm text-rose-100 mt-1 [@media(max-height:700px)]:mt-0.5 pc:mt-2">
           Caíste ante {opponent.rivalName} en{' '}
@@ -474,13 +474,10 @@ export const PostMatchPanel: React.FC<PostMatchPanelProps> = ({
 
         <div className="py-3 [@media(max-height:700px)]:py-2.5 pc:py-5 space-y-1.5 pc:space-y-2 text-sm">
           <p className="text-rose-200 font-semibold text-sm pc:text-base">
-            Has perdido 1 vida. Te quedan <strong className="text-white">{lives}</strong>{' '}
-            {lives === 1 ? 'vida' : 'vidas'}.
+            Derrota por <strong className="text-white">muerte súbita</strong> ({matchState.golesUsuario} - {matchState.golesRival}).
           </p>
           <p className="text-xs text-slate-300">
-            {lives > 0
-              ? '¡Aún hay partido! Vuelve al césped y enfréntate de nuevo al rival.'
-              : 'Te has quedado sin vidas en esta temporada.'}
+            Has caído en este partido y tu temporada termina aquí.
           </p>
         </div>
 
@@ -490,7 +487,7 @@ export const PostMatchPanel: React.FC<PostMatchPanelProps> = ({
             onClick={onProceedPostMatch}
             className="arcade-btn-crimson inline-flex items-center gap-2 px-5 pc:px-6 py-2.5 [@media(max-height:700px)]:py-2 pc:py-3.5 text-sm pc:text-base font-bold rounded-xl cursor-pointer"
           >
-            {lives > 0 ? 'Reintentar Partido' : 'Ver Resumen Final'}
+            Ver Resumen Final
             <ChevronRight className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>

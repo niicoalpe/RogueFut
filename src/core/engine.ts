@@ -136,7 +136,7 @@ export function createMatchState(
   perks: readonly Perk[],
   revulsivos: readonly Revulsivo[],
   rng: RogueFutRng,
-  lives = 3
+  lives = 1
 ): MatchState {
   if (squad.length !== SQUAD_SIZE) {
     throw new Error(`Match requires exactly ${SQUAD_SIZE} cards in squad`);

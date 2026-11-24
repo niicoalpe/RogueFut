@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { computeDailyCompositeScore } from '../core/daily';
+import { RULES_VERSION } from '../core/verification';
 import { DailyAttemptRecord, DailyChallengeMeta } from '../core/types';
 
 interface DailyChallengeModalProps {
@@ -62,7 +63,7 @@ export const DailyChallengeModal: React.FC<DailyChallengeModalProps> = React.mem
               </div>
               <div className="min-w-0">
                 <div className="text-[10px] sm:text-[11px] font-mono-tabular font-black uppercase tracking-wider text-[#00f0ff] truncate">
-                  Semilla Global UTC · {dailyMeta.dailySeed}
+                  Semilla Global UTC · {dailyMeta.dailySeed} · Reglas v{RULES_VERSION}
                 </div>
                 <h2
                   id="daily-challenge-title"

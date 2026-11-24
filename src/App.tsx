@@ -11,6 +11,7 @@ import {
 import {
   advanceFromShopToNextMatch,
   applySkipShopReward,
+  buildSavedRunPayload,
   buyBoosterPackInRun,
   buyShopCardAndReplace,
   buyShopPerk,
@@ -26,6 +27,7 @@ import {
   getDailyDateKeyUtc,
   getDivisionInfo,
   getMatchesInDivision,
+  inspectSavedRunPayload,
   levelUpCardInShop,
   loadDailyLockoutRecord,
   loadDiscoveredPerkIds,
@@ -35,8 +37,10 @@ import {
   rerollShopInRun,
   restockRevulsivoInShop,
   RogueFutRng,
-  RngSuiteSnapshot,
   round2,
+  SAVED_RUN_KEY,
+  SavedRunData,
+  SavedRunLoadResult,
   runActivateInyeccion,
   runActivateSuero,
   runClearCardSelection,
@@ -88,8 +92,6 @@ const HEART_SHARDS = [
   { sx: '26px', sy: '16px', srot: '110deg', color: '#dc2626' },
 ] as const;
 
-const CURRENT_STORAGE_VERSION = 1;
-const SAVED_RUN_KEY = 'roguefut_active_run_v1';
 const HALL_OF_FAME_KEY = 'roguefut_hall_of_fame_v1';
 const SOUND_ENABLED_KEY = 'roguefut_sound_enabled_v1';
 
@@ -104,49 +106,18 @@ function loadSoundEnabled(): boolean {
   }
 }
 
-interface SavedRunData {
-  version: number;
-  runState: RunState;
-  runRngMasterSeed: string;
-  runRngSnapshot: RngSuiteSnapshot;
-  matchRngMasterSeed: string;
-  matchRngSnapshot: RngSuiteSnapshot;
-  decisionLog: AccionJugador[];
-  savedAt: string;
-}
-
-function migrateSavedRunData(data: any): SavedRunData | null {
-  if (!data || typeof data !== 'object') return null;
-  // Si no tiene version, asumimos version 1 inicial
-  const version = typeof data.version === 'number' ? data.version : 1;
-  if (version === 1) {
-    if (!data.runState || !data.runRngMasterSeed || !data.matchRngMasterSeed) {
-      return null;
-    }
-    return {
-      version: 1,
-      runState: data.runState,
-      runRngMasterSeed: data.runRngMasterSeed,
-      runRngSnapshot: data.runRngSnapshot,
-      matchRngMasterSeed: data.matchRngMasterSeed,
-      matchRngSnapshot: data.matchRngSnapshot,
-      decisionLog: Array.isArray(data.decisionLog) ? data.decisionLog : [],
-      savedAt: data.savedAt || new Date().toISOString(),
-    };
+function inspectSavedRunStorage(): SavedRunLoadResult {
+  try {
+    const raw = localStorage.getItem(SAVED_RUN_KEY);
+    return inspectSavedRunPayload(raw, RULES_VERSION);
+  } catch {
+    return { status: 'empty' };
   }
-  // Migraciones para versiones futuras si version > CURRENT_STORAGE_VERSION se descartarían o manejarían aquí
-  return null;
 }
 
 function loadSavedRun(): SavedRunData | null {
-  try {
-    const raw = localStorage.getItem(SAVED_RUN_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    return migrateSavedRunData(parsed);
-  } catch {
-    return null;
-  }
+  const inspected = inspectSavedRunStorage();
+  return inspected.status === 'active' ? inspected.data : null;
 }
 
 function saveCurrentRun(
@@ -156,16 +127,15 @@ function saveCurrentRun(
   decisions: AccionJugador[]
 ): void {
   try {
-    const data: SavedRunData = {
-      version: CURRENT_STORAGE_VERSION,
-      runState: run,
+    const data = buildSavedRunPayload({
+      run,
       runRngMasterSeed: runRng.masterSeed,
       runRngSnapshot: runRng.snapshot(),
       matchRngMasterSeed: matchRng.masterSeed,
       matchRngSnapshot: matchRng.snapshot(),
       decisionLog: decisions,
-      savedAt: new Date().toISOString(),
-    };
+      rulesVersion: RULES_VERSION,
+    });
     localStorage.setItem(SAVED_RUN_KEY, JSON.stringify(data));
   } catch {
     // ignore
@@ -285,6 +255,9 @@ export default function App() {
   const [rankingsInitialTab, setRankingsInitialTab] = useState<RankingScope>('DAILY');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [hasSavedRun, setHasSavedRun] = useState<boolean>(() => Boolean(loadSavedRun()));
+  const [hasObsoleteSavedRun, setHasObsoleteSavedRun] = useState<boolean>(
+    () => inspectSavedRunStorage().status === 'obsolete'
+  );
   const [hallOfFame, setHallOfFame] = useState<HallOfFameEntry[]>(() => loadHallOfFame());
   const [discoveredPerkIds, setDiscoveredPerkIds] = useState<string[]>(() =>
     loadDiscoveredPerkIds()
@@ -319,7 +292,7 @@ export default function App() {
 
   const [runState, setRunState] = useState<RunState>(initialSetup.readyRun);
   const [showingArenaImpact, setShowingArenaImpact] = useState(false);
-  const [crackingHeartIdx, setCrackingHeartIdx] = useState<number | null>(null);
+  const [heartCracking, setHeartCracking] = useState(false);
   const [dangerVignette, setDangerVignette] = useState(false);
   const [coinHudPop, setCoinHudPop] = useState(false);
 
@@ -374,6 +347,7 @@ export default function App() {
           decisionLogRef.current
         );
         setHasSavedRun(true);
+        setHasObsoleteSavedRun(false);
       }
     }
   }, []);
@@ -388,11 +362,11 @@ export default function App() {
     if (showingArenaImpact) return;
     let heartTimer: number | undefined;
     if (runState.lives < prevLivesRef.current) {
-      setCrackingHeartIdx(runState.lives);
+      setHeartCracking(true);
       setDangerVignette(true);
       playHeartCrackFx(soundEnabledRef.current);
       heartTimer = window.setTimeout(() => {
-        setCrackingHeartIdx(null);
+        setHeartCracking(false);
         setDangerVignette(false);
       }, 1350);
     }
@@ -429,9 +403,16 @@ export default function App() {
   const handleNewCareer = useCallback(() => {
     clearSavedRun();
     setHasSavedRun(false);
+    setHasObsoleteSavedRun(false);
     handleRestartRun();
     setAppView('game');
   }, [handleRestartRun]);
+
+  const handleDismissObsoleteSavedRun = useCallback(() => {
+    clearSavedRun();
+    setHasSavedRun(false);
+    setHasObsoleteSavedRun(false);
+  }, []);
 
   const handleContinueRun = useCallback(() => {
     const saved = loadSavedRun();
@@ -467,6 +448,7 @@ export default function App() {
   const handleAbandonRun = useCallback(() => {
     clearSavedRun();
     setHasSavedRun(false);
+    setHasObsoleteSavedRun(false);
     handleRestartRun();
     setAppView('menu');
   }, [handleRestartRun]);
@@ -481,6 +463,7 @@ export default function App() {
       // ignore
     }
     setHasSavedRun(false);
+    setHasObsoleteSavedRun(false);
     setHallOfFame([]);
     setDailyLockoutRecord(null);
     setDiscoveredPerkIds([]);
@@ -846,12 +829,14 @@ export default function App() {
       <>
         <MainMenu
           hasSavedRun={hasSavedRun}
+          hasObsoleteSavedRun={hasObsoleteSavedRun}
           savedRunSummary={savedSummary}
           dailyMeta={dailyMeta}
           dailyLockoutRecord={dailyLockoutRecord}
           soundEnabled={soundEnabled}
           onNewRun={handleNewCareer}
           onContinueRun={handleContinueRun}
+          onDismissObsoleteSavedRun={handleDismissObsoleteSavedRun}
           onDailyChallenge={() => setDailyModalOpen(true)}
           onOpenAlbum={() => setAlbumOpen(true)}
           onToggleSound={() => setSoundEnabled((s) => !s)}
@@ -931,32 +916,24 @@ export default function App() {
               <ArcadeLogo />
             </div>
 
-            {/* 3 Corazones Rojos */}
+            {/* Corazón único (Muerte súbita) */}
             <div
-              className="flex items-center gap-0.5 md:gap-1"
-              aria-label={`${runState.lives} de ${runState.maxLives} vidas`}
+              className="flex items-center gap-1"
+              aria-label={runState.lives > 0 ? '1 corazón (Muerte súbita)' : 'Corazón roto (Eliminado)'}
+              title={runState.lives > 0 ? 'Muerte súbita · 1 vida' : 'Eliminado'}
             >
-              {Array.from({ length: runState.maxLives }).map((_, idx) => {
-                const alive = idx < runState.lives;
-                const isCracking = crackingHeartIdx === idx;
-                return (
-                  <div
-                    key={`heart-${idx}`}
-                    className="relative w-3.5 h-3.5 md:w-4 md:h-4 pc:w-5 pc:h-5 flex items-center justify-center shrink-0"
-                  >
-                    {isCracking ? (
-                      <Heart className="w-3.5 h-3.5 md:w-4 md:h-4 pc:w-5 pc:h-5 text-rose-500 animate-heart-crack fill-rose-500" />
-                    ) : (
-                      <Heart
-                        className={`w-3.5 h-3.5 md:w-4 md:h-4 pc:w-5 pc:h-5 transition-colors ${
-                          alive ? 'fill-[#ef4444] text-rose-300' : 'text-slate-600/80'
-                        }`}
-                        aria-hidden="true"
-                      />
-                    )}
-                  </div>
-                );
-              })}
+              <div className="relative w-3.5 h-3.5 md:w-4 md:h-4 pc:w-5 pc:h-5 flex items-center justify-center shrink-0">
+                {heartCracking ? (
+                  <Heart className="w-3.5 h-3.5 md:w-4 md:h-4 pc:w-5 pc:h-5 text-rose-500 animate-heart-crack fill-rose-500" />
+                ) : (
+                  <Heart
+                    className={`w-3.5 h-3.5 md:w-4 md:h-4 pc:w-5 pc:h-5 transition-colors ${
+                      runState.lives > 0 ? 'fill-[#ef4444] text-rose-300' : 'text-slate-600/80'
+                    }`}
+                    aria-hidden="true"
+                  />
+                )}
+              </div>
             </div>
           </div>
 

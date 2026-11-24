@@ -274,43 +274,50 @@ interface SimulatedCareerSeed {
   timestamp: number;
 }
 
-const REFERENCE_CAREER_TIMESTAMP = Date.UTC(2026, 10, 1, 12, 0, 0);
+// TODO: Sustituir este corte temporal por fecha (created_at / timestamp) por un filtro
+// explícito de columna `rules_version` cuando se modifique el esquema de Supabase (supabase/schema.sql).
+export const SUDDEN_DEATH_SEASON_START_MS = Date.UTC(2026, 10, 23, 0, 0, 0);
+export const SUDDEN_DEATH_SEASON_START_ISO = new Date(
+  SUDDEN_DEATH_SEASON_START_MS
+).toISOString();
+
+const REFERENCE_CAREER_TIMESTAMP = SUDDEN_DEATH_SEASON_START_MS + 24 * 3600_000;
 
 const FICTIONAL_CAREER_SEEDS: readonly SimulatedCareerSeed[] = [
   {
     id: 'sim-career-01',
     managerName: 'Míster_Relámpago',
     country: 'ES',
-    divisionReached: 6,
-    matchesWon: 19,
-    totalScore: 48240,
+    divisionReached: 5,
+    matchesWon: 17,
+    totalScore: 26840,
     timestamp: REFERENCE_CAREER_TIMESTAMP - 2 * 3600_000,
   },
   {
     id: 'sim-career-02',
     managerName: 'Táctica_Vórtice',
     country: 'AR',
-    divisionReached: 6,
-    matchesWon: 18,
-    totalScore: 42110,
+    divisionReached: 5,
+    matchesWon: 16,
+    totalScore: 23910,
     timestamp: REFERENCE_CAREER_TIMESTAMP - 4 * 3600_000,
   },
   {
     id: 'sim-career-03',
     managerName: 'Capitán_Búfalo',
     country: 'BR',
-    divisionReached: 5,
-    matchesWon: 16,
-    totalScore: 35890,
+    divisionReached: 4,
+    matchesWon: 14,
+    totalScore: 19840,
     timestamp: REFERENCE_CAREER_TIMESTAMP - 5 * 3600_000,
   },
   {
     id: 'sim-career-04',
     managerName: 'Catenaccio_Zeta',
     country: 'IT',
-    divisionReached: 5,
-    matchesWon: 15,
-    totalScore: 24720,
+    divisionReached: 4,
+    matchesWon: 13,
+    totalScore: 17620,
     timestamp: REFERENCE_CAREER_TIMESTAMP - 7 * 3600_000,
   },
   {
@@ -318,8 +325,8 @@ const FICTIONAL_CAREER_SEEDS: readonly SimulatedCareerSeed[] = [
     managerName: 'Pizarra_Delta',
     country: 'MX',
     divisionReached: 4,
-    matchesWon: 13,
-    totalScore: 18640,
+    matchesWon: 12,
+    totalScore: 15840,
     timestamp: REFERENCE_CAREER_TIMESTAMP - 3 * 3600_000,
   },
   {
@@ -327,17 +334,17 @@ const FICTIONAL_CAREER_SEEDS: readonly SimulatedCareerSeed[] = [
     managerName: 'Estratega_Orión',
     country: 'FR',
     divisionReached: 4,
-    matchesWon: 12,
-    totalScore: 15180,
+    matchesWon: 11,
+    totalScore: 14180,
     timestamp: REFERENCE_CAREER_TIMESTAMP - 9 * 3600_000,
   },
   {
     id: 'sim-career-07',
     managerName: 'Gambeta_Kriptón',
     country: 'CO',
-    divisionReached: 4,
-    matchesWon: 11,
-    totalScore: 13790,
+    divisionReached: 3,
+    matchesWon: 10,
+    totalScore: 12490,
     timestamp: REFERENCE_CAREER_TIMESTAMP - 11 * 3600_000,
   },
   {
@@ -345,8 +352,8 @@ const FICTIONAL_CAREER_SEEDS: readonly SimulatedCareerSeed[] = [
     managerName: 'Zurda_Cobalto',
     country: 'UY',
     divisionReached: 3,
-    matchesWon: 10,
-    totalScore: 11250,
+    matchesWon: 9,
+    totalScore: 10950,
     timestamp: REFERENCE_CAREER_TIMESTAMP - 6 * 3600_000,
   },
   {
@@ -354,8 +361,8 @@ const FICTIONAL_CAREER_SEEDS: readonly SimulatedCareerSeed[] = [
     managerName: 'Línea_Titán',
     country: 'DE',
     divisionReached: 3,
-    matchesWon: 9,
-    totalScore: 9840,
+    matchesWon: 8,
+    totalScore: 9540,
     timestamp: REFERENCE_CAREER_TIMESTAMP - 12 * 3600_000,
   },
   {
@@ -363,8 +370,8 @@ const FICTIONAL_CAREER_SEEDS: readonly SimulatedCareerSeed[] = [
     managerName: 'Cantera_Solar',
     country: 'ES',
     divisionReached: 3,
-    matchesWon: 9,
-    totalScore: 8910,
+    matchesWon: 8,
+    totalScore: 8710,
     timestamp: REFERENCE_CAREER_TIMESTAMP - 8 * 3600_000,
   },
   {
@@ -372,7 +379,7 @@ const FICTIONAL_CAREER_SEEDS: readonly SimulatedCareerSeed[] = [
     managerName: 'Remate_Boreal',
     country: 'JP',
     divisionReached: 3,
-    matchesWon: 8,
+    matchesWon: 7,
     totalScore: 7650,
     timestamp: REFERENCE_CAREER_TIMESTAMP - 10 * 3600_000,
   },
@@ -382,7 +389,7 @@ const FICTIONAL_CAREER_SEEDS: readonly SimulatedCareerSeed[] = [
     country: 'PT',
     divisionReached: 2,
     matchesWon: 6,
-    totalScore: 5480,
+    totalScore: 6280,
     timestamp: REFERENCE_CAREER_TIMESTAMP - 13 * 3600_000,
   },
   {
@@ -390,8 +397,8 @@ const FICTIONAL_CAREER_SEEDS: readonly SimulatedCareerSeed[] = [
     managerName: 'Estadio_Nébula',
     country: 'CL',
     divisionReached: 2,
-    matchesWon: 6,
-    totalScore: 4920,
+    matchesWon: 5,
+    totalScore: 5320,
     timestamp: REFERENCE_CAREER_TIMESTAMP - 14 * 3600_000,
   },
   {
@@ -399,8 +406,8 @@ const FICTIONAL_CAREER_SEEDS: readonly SimulatedCareerSeed[] = [
     managerName: 'Balón_Acero99',
     country: 'AR',
     divisionReached: 2,
-    matchesWon: 5,
-    totalScore: 4180,
+    matchesWon: 4,
+    totalScore: 4480,
     timestamp: REFERENCE_CAREER_TIMESTAMP - 15 * 3600_000,
   },
   {
@@ -408,8 +415,8 @@ const FICTIONAL_CAREER_SEEDS: readonly SimulatedCareerSeed[] = [
     managerName: 'Cóndor_Táctico',
     country: 'PE',
     divisionReached: 2,
-    matchesWon: 5,
-    totalScore: 3740,
+    matchesWon: 4,
+    totalScore: 3840,
     timestamp: REFERENCE_CAREER_TIMESTAMP - 16 * 3600_000,
   },
   {
@@ -417,7 +424,7 @@ const FICTIONAL_CAREER_SEEDS: readonly SimulatedCareerSeed[] = [
     managerName: 'Chilena_Vector',
     country: 'GB',
     divisionReached: 2,
-    matchesWon: 4,
+    matchesWon: 3,
     totalScore: 3120,
     timestamp: REFERENCE_CAREER_TIMESTAMP - 17 * 3600_000,
   },
@@ -426,8 +433,8 @@ const FICTIONAL_CAREER_SEEDS: readonly SimulatedCareerSeed[] = [
     managerName: 'Puntero_Fénix',
     country: 'US',
     divisionReached: 1,
-    matchesWon: 3,
-    totalScore: 2490,
+    matchesWon: 2,
+    totalScore: 2290,
     timestamp: REFERENCE_CAREER_TIMESTAMP - 18 * 3600_000,
   },
   {
@@ -435,8 +442,8 @@ const FICTIONAL_CAREER_SEEDS: readonly SimulatedCareerSeed[] = [
     managerName: 'Escuadra_Ámbar',
     country: 'ES',
     divisionReached: 1,
-    matchesWon: 2,
-    totalScore: 1850,
+    matchesWon: 1,
+    totalScore: 1450,
     timestamp: REFERENCE_CAREER_TIMESTAMP - 19 * 3600_000,
   },
 ] as const;
@@ -609,8 +616,11 @@ function generateDeterministicNationalCareerRivals(params: {
 
     const divisionReached = Math.max(1, 4 - i);
     const divisionsCleared = divisionReached - 1;
-    const matchesWon = divisionsCleared * 4 + rng.nextInt(1, 3);
-    const totalScore = divisionsCleared * 4500 + rng.nextInt(500, 3200);
+    const prevMatchesWon = divisionsCleared === 0 ? 0 : 3 + (divisionsCleared - 1) * 4;
+    const matchesWon = prevMatchesWon + rng.nextInt(1, 2);
+    const totalScore = Math.round(
+      divisionsCleared * 4100 + matchesWon * 320 + rng.nextInt(350, 1450)
+    );
 
     rivals.push(
       toLeaderboardEntry({
@@ -737,7 +747,8 @@ function filterAndRankEntries(params: {
         getDailyDateKeyUtc(new Date(entry.timestamp)) === params.dailyDateKey
       );
     }
-    if (entry.mode !== 'CAREER') {
+    // Solo temporada actual (muerte súbita): ignorar runs anteriores al corte
+    if (entry.mode !== 'CAREER' || entry.timestamp < SUDDEN_DEATH_SEASON_START_MS) {
       return false;
     }
     if (params.scope === 'NACIONAL' && params.countryCode) {
@@ -1619,7 +1630,11 @@ export class SupabaseBackend implements RogueFutBackend {
           .order('created_at', { ascending: true })
           .limit(Math.max(limit, 200));
       } else {
-        dbQuery = dbQuery.eq('mode', 'CAREER');
+        // TODO: Sustituir .gte('created_at', SUDDEN_DEATH_SEASON_START_ISO) por un filtro
+        // de columna `rules_version` cuando se actualice el esquema de Supabase.
+        dbQuery = dbQuery
+          .eq('mode', 'CAREER')
+          .gte('created_at', SUDDEN_DEATH_SEASON_START_ISO);
         if (query.scope === 'NACIONAL' && filterCountryCode) {
           dbQuery = dbQuery.eq('country', filterCountryCode);
         }
@@ -1671,7 +1686,9 @@ export class SupabaseBackend implements RogueFutBackend {
             .order('total_score', { ascending: false })
             .limit(1);
         } else {
-          userQuery = userQuery.eq('mode', 'CAREER');
+          userQuery = userQuery
+            .eq('mode', 'CAREER')
+            .gte('created_at', SUDDEN_DEATH_SEASON_START_ISO);
           if (query.scope === 'NACIONAL' && filterCountryCode) {
             userQuery = userQuery.eq('country', filterCountryCode);
           }

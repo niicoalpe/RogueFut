@@ -19,8 +19,11 @@ import {
   getDivisionInfo,
   getMatchesInDivision,
   getPerkDiscoveryStats,
+  inspectSavedRunPayload,
   loadDiscoveredPerkIds,
+  OBSOLETE_SAVED_RUN_MESSAGES,
   resolveRivalTheme,
+  SAVED_RUN_KEY,
 } from '../core';
 import { DailyAttemptRecord, DailyChallengeMeta, RunState } from '../core/types';
 import { backend, LeaderboardEntry } from '../services/backend';
@@ -29,12 +32,14 @@ import { RivalCrest } from './RivalCrest';
 
 interface MainMenuProps {
   hasSavedRun: boolean;
+  hasObsoleteSavedRun?: boolean;
   savedRunSummary?: { division: number; matchNumber: number } | null;
   dailyMeta: DailyChallengeMeta;
   dailyLockoutRecord: DailyAttemptRecord | null;
   soundEnabled: boolean;
   onNewRun: () => void;
   onContinueRun: () => void;
+  onDismissObsoleteSavedRun?: () => void;
   onDailyChallenge: () => void;
   onOpenAlbum: () => void;
   onToggleSound: () => void;
@@ -42,21 +47,12 @@ interface MainMenuProps {
   onOpenRankings: () => void;
 }
 
-const SAVED_RUN_STORAGE_KEY = 'roguefut_active_run_v1';
-
 function readSavedRunState(): RunState | null {
   try {
     if (typeof localStorage === 'undefined') return null;
-    const raw = localStorage.getItem(SAVED_RUN_STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as { runState?: RunState } | null;
-    const run = parsed?.runState;
-    if (!run || typeof run !== 'object') return null;
-    if (run.isDailyChallenge || run.phase === 'GAME_OVER') return null;
-    if (typeof run.division !== 'number' || typeof run.matchNumber !== 'number') {
-      return null;
-    }
-    return run;
+    const raw = localStorage.getItem(SAVED_RUN_KEY);
+    const inspected = inspectSavedRunPayload(raw);
+    return inspected.status === 'active' ? inspected.data.runState : null;
   } catch {
     return null;
   }
@@ -213,12 +209,14 @@ const PC_FAN_DECK_CARDS: readonly ShowcaseDeckCard[] = [
 
 export const MainMenu: React.FC<MainMenuProps> = ({
   hasSavedRun,
+  hasObsoleteSavedRun = false,
   savedRunSummary,
   dailyMeta,
   dailyLockoutRecord,
   soundEnabled,
   onNewRun,
   onContinueRun,
+  onDismissObsoleteSavedRun,
   onDailyChallenge,
   onOpenAlbum,
   onToggleSound,
@@ -448,26 +446,18 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                     <div className="flex items-center justify-between gap-3 pt-2.5 border-t border-white/15">
                       <div
                         className="flex items-center gap-2"
-                        aria-label={`${savedRun.lives} de ${savedRun.maxLives} vidas`}
+                        aria-label={savedRun.lives > 0 ? '1 corazón (Muerte súbita)' : 'Eliminado'}
                       >
-                        <div className="flex items-center gap-1">
-                          {Array.from({ length: savedRun.maxLives }).map((_, idx) => {
-                            const alive = idx < savedRun.lives;
-                            return (
-                              <Heart
-                                key={`menu-heart-${idx}`}
-                                className={`w-[18px] h-[18px] ${
-                                  alive
-                                    ? 'fill-[#ef4444] text-rose-300'
-                                    : 'text-slate-500/80'
-                                }`}
-                                aria-hidden="true"
-                              />
-                            );
-                          })}
-                        </div>
-                        <span className="font-mono-tabular tabular-nums text-[15px] lg:text-[clamp(15px,1.2vw,17px)] font-extrabold text-white leading-none">
-                          {savedRun.lives}/{savedRun.maxLives}
+                        <Heart
+                          className={`w-[18px] h-[18px] ${
+                            savedRun.lives > 0
+                              ? 'fill-[#ef4444] text-rose-300'
+                              : 'text-slate-500/80'
+                          }`}
+                          aria-hidden="true"
+                        />
+                        <span className="font-mono-tabular text-[14px] lg:text-[clamp(14px,1.15vw,16px)] font-extrabold text-white leading-none">
+                          Muerte súbita
                         </span>
                       </div>
 
@@ -668,6 +658,41 @@ export const MainMenu: React.FC<MainMenuProps> = ({
 
           {/* SECCIÓN CENTRAL: PILA DE ACCIONES PRIMARIAS */}
           <main className="relative z-10 w-full max-w-sm sm:max-w-md lg:max-w-none mx-auto px-3 sm:px-4 lg:px-0 lg:mt-[clamp(20px,3vh,36px)] py-1.5 sm:py-2 lg:py-0 flex flex-col gap-2 sm:gap-3 lg:gap-[clamp(8px,1.1vh,12px)] shrink-0">
+            {/* Aviso de partida anterior incompatible / obsoleta */}
+            {hasObsoleteSavedRun && !hasSavedRun && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="rounded-2xl border border-amber-400/50 bg-[#1a1305]/90 px-3 py-2.5 sm:px-3.5 sm:py-3 shadow-[0_6px_18px_rgba(0,0,0,0.45)] space-y-2"
+              >
+                <div className="flex items-start gap-2">
+                  <AlertTriangle
+                    className="w-4 h-4 text-amber-300 shrink-0 mt-0.5"
+                    aria-hidden="true"
+                  />
+                  <p className="text-[11px] sm:text-xs text-amber-100 leading-snug">
+                    {OBSOLETE_SAVED_RUN_MESSAGES.es}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={onNewRun}
+                    className="arcade-btn-emerald flex-1 min-h-[34px] px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-extrabold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff]"
+                  >
+                    Empezar nueva carrera
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onDismissObsoleteSavedRun}
+                    className="arcade-btn-slate min-h-[34px] px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff]"
+                  >
+                    Descartar
+                  </button>
+                </div>
+              </div>
+            )}
+
             {/* BOTÓN 1: CONTINUAR RUN (si existe) o NUEVA CARRERA */}
             {hasSavedRun ? (
               <div className="flex flex-col gap-1.5">

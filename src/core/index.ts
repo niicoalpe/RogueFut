@@ -8,6 +8,7 @@ export * from './shop';
 export * from './run';
 export * from './daily';
 export * from './verification';
+export * from './autosave';
 export * from './rivalThemes';
 export * from './tests';
 export * from './generator/namesData';

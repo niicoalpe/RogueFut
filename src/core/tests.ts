@@ -108,6 +108,7 @@ import {
   RNG_STREAMS,
   RunState,
 } from './types';
+import { buildSavedRunPayload, inspectSavedRunPayload } from './autosave';
 import { CONTENT_VERSION, RULES_VERSION, verifyRun } from './verification';
 
 export interface UnitTestResult {
@@ -495,7 +496,7 @@ export function getUnitTestCases(): UnitTestCase[] {
           attributes: { calidad: 1, fisico: 10, mentalidad: 10 },
         }));
 
-        let state = createMatchState(config, weakSquad, [], createDefaultRevulsivos(), rng, 3);
+        let state = createMatchState(config, weakSquad, [], createDefaultRevulsivos(), rng);
         for (let i = 0; i < 4; i++) {
           state = generateNextChance(state, rng);
           state = resolvePendingDuel(state, rng);
@@ -519,8 +520,9 @@ export function getUnitTestCases(): UnitTestCase[] {
         state = resolvePendingDuel(state, rng);
 
         assert(state.status === 'VICTORIA', `Se esperaba VICTORIA tras Gol de Oro, se obtuvo ${state.status}`);
+        assert(state.lives === 1, `Se esperaba conservar 1 vida tras Gol de Oro, se obtuvo ${state.lives}`);
         assert(state.history.length === 5, `Se esperaban 5 ocasiones jugadas, se obtuvieron ${state.history.length}`);
-        return `0-0 en 4ª ocasión -> PRÓRROGA -> 5ª ocasión GOL -> VICTORIA (5 ocasiones)`;
+        return `0-0 en 4ª ocasión -> PRÓRROGA -> 5ª ocasión GOL -> VICTORIA (5 ocasiones, 1 vida)`;
       }
     )
   );
@@ -2334,9 +2336,14 @@ export function getUnitTestCases(): UnitTestCase[] {
           decisiones,
           resumenCliente,
         });
+        assert(
+          RULES_VERSION === '2.0.0',
+          `RULES_VERSION actual debe ser 2.0.0 (fue ${RULES_VERSION})`
+        );
+
         const outdatedRules = verifyRun({
           versionContenido: CONTENT_VERSION,
-          versionReglas: '1.0.0',
+          versionReglas: '1.2.0',
           semilla: seed,
           esRetoDiario: true,
           decisiones,
@@ -2345,7 +2352,21 @@ export function getUnitTestCases(): UnitTestCase[] {
         assert(
           outdatedRules.valida === false &&
             Boolean(outdatedRules.motivoInvalidez?.includes('reglas')),
-          'verifyRun debe rechazar versiones de reglas antiguas en el reto diario'
+          'verifyRun debe rechazar versiones de reglas antiguas (1.2.0) en el reto diario'
+        );
+
+        const legacyRules = verifyRun({
+          versionContenido: CONTENT_VERSION,
+          versionReglas: '1.0.0',
+          semilla: seed,
+          esRetoDiario: true,
+          decisiones,
+          resumenCliente,
+        });
+        assert(
+          legacyRules.valida === false &&
+            Boolean(legacyRules.motivoInvalidez?.includes('reglas')),
+          'verifyRun debe rechazar versiones de reglas heredadas (1.0.0)'
         );
 
         assert(
@@ -2532,6 +2553,205 @@ export function getUnitTestCases(): UnitTestCase[] {
         );
 
         return `Carrera ${simRun.phase} verificada (${validCareer.decisionesValidadas} dec.) · Hash ${validCareer.hashCriptografico.slice(0, 12)}…`;
+      }
+    )
+  );
+
+  cases.push(
+    defineTest(
+      'career-sudden-death-one-life',
+      'Modo Carrera (1 vida / muerte súbita): perder tras 4 ocasiones o fallar Gol de Oro en prórroga termina la run en GAME_OVER',
+      'Partido',
+      () => {
+        const baseRun = createInitialRun('CAREER-SUDDEN-DEATH');
+        assert(
+          baseRun.lives === 1 &&
+            baseRun.maxLives === 1 &&
+            baseRun.matchState.lives === 1,
+          `El modo Carrera debe iniciar con 1/1 vida (${baseRun.lives}/${baseRun.maxLives}, partido=${baseRun.matchState.lives})`
+        );
+
+        const weakSquad = baseRun.squad.map((c) => ({
+          ...c,
+          edition: 'NORMAL' as const,
+          tags: [],
+          attributes: { calidad: 1, fisico: 10, mentalidad: 10 },
+        }));
+
+        // Caso 1: Derrota tras 4 ocasiones regulares (0 goles vs 2 del rival) -> GAME_OVER
+        const lossRng = new RogueFutRng('CAREER-SD-LOSS');
+        const lossConfig: MatchConfig = {
+          ...baseRun.matchState.config,
+          seed: 'CAREER-SD-LOSS',
+          golesRivalOverride: 2,
+        };
+        let lossRun: RunState = {
+          ...baseRun,
+          phase: 'IN_MATCH',
+          squad: weakSquad,
+          perks: [],
+          matchState: createMatchState(
+            lossConfig,
+            weakSquad,
+            [],
+            createDefaultRevulsivos(),
+            lossRng
+          ),
+        };
+        for (let i = 0; i < 4; i++) {
+          const cards = lossRun.squad.slice(i * 2, i * 2 + 2);
+          for (const c of cards) {
+            lossRun = runInsertCardAt(lossRun, c.id);
+          }
+          lossRun = runResolveDuel(lossRun, lossRng);
+        }
+        assert(
+          lossRun.matchState.status === 'DERROTA' &&
+            lossRun.lives === 0 &&
+            lossRun.phase === 'POST_MATCH',
+          `Tras perder 0-2 en 4 ocasiones debe quedar DERROTA con 0 vidas (status=${lossRun.matchState.status}, lives=${lossRun.lives})`
+        );
+        const lossEnd = proceedAfterPostMatch(lossRun, new RogueFutRng('CAREER-SD-LOSS'));
+        assert(
+          lossEnd.phase === 'GAME_OVER' && lossEnd.lives === 0,
+          `proceedAfterPostMatch debe terminar la carrera en GAME_OVER, terminó en ${lossEnd.phase}`
+        );
+
+        // Caso 2: Empate 0-0 tras 4 ocasiones -> Prórroga (5ª ocasión) -> Fallar = GAME_OVER
+        const etRng = new RogueFutRng('CAREER-SD-ET-LOSS');
+        const etConfig: MatchConfig = {
+          ...baseRun.matchState.config,
+          seed: 'CAREER-SD-ET-LOSS',
+          golesRivalOverride: 0,
+        };
+        let etRun: RunState = {
+          ...baseRun,
+          phase: 'IN_MATCH',
+          squad: weakSquad,
+          perks: [],
+          matchState: createMatchState(
+            etConfig,
+            weakSquad,
+            [],
+            createDefaultRevulsivos(),
+            etRng
+          ),
+        };
+        for (let i = 0; i < 4; i++) {
+          const cards = etRun.squad.slice(i * 2, i * 2 + 2);
+          for (const c of cards) {
+            etRun = runInsertCardAt(etRun, c.id);
+          }
+          etRun = runResolveDuel(etRun, etRng);
+        }
+        assert(
+          etRun.matchState.status === 'EXTRA_TIME',
+          `Empate 0-0 tras 4 ocasiones debe activar EXTRA_TIME (fue ${etRun.matchState.status})`
+        );
+        // 5ª ocasión (Gol de Oro) fallida
+        for (const c of etRun.squad.slice(8, 10)) {
+          etRun = runInsertCardAt(etRun, c.id);
+        }
+        etRun = runResolveDuel(etRun, etRng);
+        assert(
+          etRun.matchState.status === 'DERROTA' &&
+            etRun.matchState.history.length === 5 &&
+            etRun.lives === 0,
+          `Fallar la 5ª ocasión de prórroga debe ser DERROTA con 0 vidas (status=${etRun.matchState.status}, lives=${etRun.lives})`
+        );
+        const etEnd = proceedAfterPostMatch(etRun, new RogueFutRng('CAREER-SD-ET-LOSS'));
+        assert(
+          etEnd.phase === 'GAME_OVER' && etEnd.lives === 0,
+          `Fallar prórroga debe terminar en GAME_OVER, terminó en ${etEnd.phase}`
+        );
+
+        return `Carrera 1/1 vida · Derrota 4 oc. -> GAME_OVER · Empate -> Prórroga fallida -> GAME_OVER`;
+      }
+    )
+  );
+
+  cases.push(
+    defineTest(
+      'autosave-obsolete-detection',
+      'Autoguardado: una run con maxLives > 1 o rulesVersion antigua se marca como obsoleta y no se carga como activa',
+      'Partido',
+      () => {
+        const baseRun = createInitialRun('AUTOSAVE-OBSOLETE-CHECK');
+        const runRng = new RogueFutRng(baseRun.runSeed);
+        const matchRng = new RogueFutRng(baseRun.matchState.config.seed);
+
+        // 1. Run válida con 1 vida y RULES_VERSION actual -> carga como activa
+        const validPayload = buildSavedRunPayload({
+          run: baseRun,
+          runRngMasterSeed: runRng.masterSeed,
+          runRngSnapshot: runRng.snapshot(),
+          matchRngMasterSeed: matchRng.masterSeed,
+          matchRngSnapshot: matchRng.snapshot(),
+          decisionLog: [],
+          rulesVersion: RULES_VERSION,
+        });
+        const validResult = inspectSavedRunPayload(
+          JSON.stringify(validPayload),
+          RULES_VERSION
+        );
+        assert(
+          validResult.status === 'active',
+          `Una partida guardada con maxLives=1 y rulesVersion=${RULES_VERSION} debe cargarse como activa (fue ${validResult.status})`
+        );
+
+        // 2. Run con maxLives > 1 (ej. 3 vidas) incluso con rulesVersion actual -> obsoleta, no activa
+        const multiLifePayload = buildSavedRunPayload({
+          run: { ...baseRun, lives: 3, maxLives: 3 },
+          runRngMasterSeed: runRng.masterSeed,
+          runRngSnapshot: runRng.snapshot(),
+          matchRngMasterSeed: matchRng.masterSeed,
+          matchRngSnapshot: matchRng.snapshot(),
+          decisionLog: [],
+          rulesVersion: RULES_VERSION,
+        });
+        const multiLifeResult = inspectSavedRunPayload(
+          JSON.stringify(multiLifePayload),
+          RULES_VERSION
+        );
+        assert(
+          multiLifeResult.status === 'obsolete' &&
+            multiLifeResult.reason === 'max_lives',
+          `Una partida con maxLives > 1 debe marcarse como obsoleta y no cargarse como activa (status=${multiLifeResult.status})`
+        );
+
+        // 3. Run con rulesVersion antigua (1.2.0) aunque tenga 1 vida -> obsoleta, no activa
+        const oldRulesPayload = buildSavedRunPayload({
+          run: baseRun,
+          runRngMasterSeed: runRng.masterSeed,
+          runRngSnapshot: runRng.snapshot(),
+          matchRngMasterSeed: matchRng.masterSeed,
+          matchRngSnapshot: matchRng.snapshot(),
+          decisionLog: [],
+          rulesVersion: '1.2.0',
+        });
+        const oldRulesResult = inspectSavedRunPayload(
+          JSON.stringify(oldRulesPayload),
+          RULES_VERSION
+        );
+        assert(
+          oldRulesResult.status === 'obsolete' &&
+            oldRulesResult.reason === 'rules_version',
+          `Una partida con rulesVersion antigua debe marcarse como obsoleta y no cargarse como activa (status=${oldRulesResult.status})`
+        );
+
+        // 4. Run heredada sin rulesVersion -> obsoleta, no activa
+        const { rulesVersion: _omit, ...missingVersionPayload } = validPayload;
+        const missingVersionResult = inspectSavedRunPayload(
+          JSON.stringify(missingVersionPayload),
+          RULES_VERSION
+        );
+        assert(
+          missingVersionResult.status === 'obsolete' &&
+            missingVersionResult.reason === 'rules_version',
+          `Una partida sin rulesVersion debe marcarse como obsoleta (status=${missingVersionResult.status})`
+        );
+
+        return `Activa v${RULES_VERSION} OK · maxLives=3 -> obsoleta · rulesVersion=1.2.0/ausente -> obsoleta`;
       }
     )
   );

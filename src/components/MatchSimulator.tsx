@@ -261,18 +261,20 @@ export const MatchSimulator: React.FC<MatchSimulatorProps> = ({
         </div>
 
         <div>
-          <div className="text-xs font-semibold text-emerald-200">Ocasiones y Vidas</div>
+          <div className="text-xs font-semibold text-emerald-200">Ocasiones</div>
           <div className="flex items-center gap-3 mt-1">
             <span className="font-mono-tabular text-lg font-bold text-white">
               {Math.min(history.length, chancesRegularTotal)}/{chancesRegularTotal}
               {status === 'EXTRA_TIME' || history.length > chancesRegularTotal ? ' + PR' : ''}
             </span>
             <span
-              title="Vidas restantes"
+              title={lives > 0 ? 'Muerte súbita (1 corazón)' : 'Sin vida'}
               className="inline-flex items-center gap-1 font-mono-tabular text-sm font-bold text-rose-300"
             >
-              <Heart className="w-4 h-4 fill-rose-500 text-rose-400" aria-hidden="true" />
-              {lives}
+              <Heart
+                className={`w-4 h-4 ${lives > 0 ? 'fill-rose-500 text-rose-400' : 'text-slate-500'}`}
+                aria-hidden="true"
+              />
             </span>
           </div>
           <div className="mt-1 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-[#facc15]/20 border border-[#facc15]/60 text-[#facc15] font-mono-tabular text-xs font-bold">
@@ -358,10 +360,10 @@ export const MatchSimulator: React.FC<MatchSimulatorProps> = ({
             <ShieldAlert className="w-7 h-7 text-[#ff6b6b] shrink-0" aria-hidden="true" />
             <div>
               <div className="font-display text-2xl font-bold text-white">
-                DERROTA con pérdida de vida ({golesUsuario} - {golesRival})
+                DERROTA ({golesUsuario} - {golesRival})
               </div>
               <p className="text-xs text-rose-100 mt-0.5">
-                Has perdido 1 vida ({lives} restantes). Los cromos Canterano mantienen su +5 de Calidad por experiencia.
+                Muerte súbita: la derrota cierra la temporada actual.
               </p>
             </div>
           </div>

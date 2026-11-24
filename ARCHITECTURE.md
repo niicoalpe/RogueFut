@@ -365,10 +365,8 @@ flowchart TD
     D -- Empate tras 4 --> F[EXTRA_TIME\n5ª Ocasión Gol de Oro]
     F --> G{¿Resultado?}
     G -- GOL --> E
-    G -- Fallo --> H{¿Vidas?}
-    D -- Derrota --> H
-    H -- Vidas > 0 --> B
-    H -- Vidas = 0 --> I[GAME_OVER]
+    G -- Fallo --> I[GAME_OVER]
+    D -- Derrota --> I
     E --> J{¿Jefe de División?}
     J -- Sí --> K[PROMOTED\nDesbloqueo de hueco Perk]
     J -- No --> L[SHOP\nTienda del Míster]
@@ -385,7 +383,7 @@ flowchart TD
 | `POST_MATCH` | Resumen de recompensas: monedas base + ventaja goles + interés |
 | `PROMOTED` | División superada: nuevo hueco de perk desbloqueado |
 | `SHOP` | Tienda: compra/venta de cromos, perks, sobres, mejora de cromos |
-| `GAME_OVER` | Run terminada (sin vidas) |
+| `GAME_OVER` | Run terminada (derrota por muerte súbita) |
 
 ### Cola Circular de 11 Cromos
 
@@ -488,7 +486,7 @@ src/core/daily.ts
 ```
 
 - Semilla fija: `DAILY-YYYY-MM-DD` (UTC), igual para todos los jugadores ese día.
-- **1 sola vida** (máxima dificultad).
+- **1 sola vida** (muerte súbita, compartida con el modo Carrera; un único intento diario).
 - **Modificador del día** (seleccionado deterministamente de la semilla):
 
 | Modificador | Efecto |
@@ -537,11 +535,11 @@ hashCriptografico = SHA-256(digestInput)   // implementación FIPS 180-4 pura en
 
 ### Envío automático al servicio de backend (`backend.ts`)
 
-Al finalizar una run (`phase === 'GAME_OVER'` en Carrera o Reto Diario, o `phase === 'PROMOTED'` con `division >= 4` al superar temporada continental/infinita), `App.tsx` ejecuta `verifyRun` de forma pura y, **únicamente si `valida === true`**, construye el payload `{ userId, managerName, country, mode: 'DAILY' | 'CAREER', divisionReached, matchesWon, totalScore, verifiedHash, timestamp }` mediante `buildSubmittedRunFromState` y lo envía a `backend.submitRun(...)`. Si `SupabaseBackend` está activo y conectado, registra la run en `public.runs` (con índice único para una sola run `DAILY` por usuario y día UTC); si no hay claves o falla la red, `LocalStorageBackend` actúa como respaldo sin errores.
+Al finalizar una run (`phase === 'GAME_OVER'` en Carrera o Reto Diario, o `phase === 'PROMOTED'` con `division >= 4` al superar temporada continental/infinita), `App.tsx` ejecuta `verifyRun` de forma pura y, **únicamente si `valida === true`**, construye el payload `{ userId, managerName, country, mode: 'DAILY' | 'CAREER', divisionReached, matchesWon, totalScore, verifiedHash, timestamp }` mediante `buildSubmittedRunFromState` y lo envía a `backend.submitRun(...)`. Si `SupabaseBackend` está activo y conectado, registra la run en `public.runs` (con índice único para una sola run `DAILY` por usuario y día UTC); si no hay claves o falla la red, `LocalStorageBackend` actúa como respaldo sin errores. En los rankings de Carrera (`MUNDIAL` y `NACIONAL`), `backend.ts` aplica el corte temporal `SUDDEN_DEATH_SEASON_START_MS` sobre `timestamp`/`created_at` para mostrar solo la temporada actual de muerte súbita (marcado con `TODO` para sustituirse por columna `rules_version` al actualizar `supabase/schema.sql`).
 
 > **Nota de seguridad (Edge Function):** `verifyRun` se ejecuta actualmente en el cliente para prevalidación inmediata, pero **debe repetirse en el servidor** (por ejemplo, en una Supabase Edge Function sobre el log de decisiones) antes de aceptar una run en producción.
 
-Versión del contenido (`CONTENT_VERSION = '1.0.0'`) y versión de reglas (`RULES_VERSION = '1.2.0'`) garantizan que replays de versiones o reglas distintas se detecten e invaliden.
+Versión del contenido (`CONTENT_VERSION = '1.0.0'`) y versión de reglas (`RULES_VERSION = '2.0.0'`) garantizan que replays y autoguardados (`src/core/autosave.ts`) de versiones o reglas distintas se detecten e invaliden.
 
 ---
 
@@ -570,7 +568,7 @@ Todas las funciones del core son **puras** y devuelven nuevo estado; `commitRun`
 
 | Componente | Fase visible | Responsabilidad |
 |-----------|-------------|----------------|
-| `MainMenu` | MENU | Portada arcade (`100dvh` en móvil/tablet `< 1024px` sin cambios; a partir de `>= 1024px` (`lg:`) reorganiza en grid de 3 columnas `clamp(280px,24vw,380px) minmax(0,1fr) clamp(280px,24vw,380px)` con `column-gap: clamp(48px,6vw,140px)`, `max-w-[1600px]` y `align-items: center` sin scroll: columna izquierda con paneles traslúcidos `.menu-side-panel` (opacidad `0.87` → `1` en hover, bordes/sombras sutiles) —«Tu carrera» desde `roguefut_active_run_v1` con división/liga en cabecera, «Partido X/Y», rival con escudo `RivalCrest`, fila de progreso por partido y contadores ampliados de vidas/monedas, más «Colección del Míster» desde `perkDiscovery.ts`—; columna central de máximo contraste (`max-w-[440px]`) con margen `clamp(20px,3vh,36px)` entre el subtítulo y el bloque de botones principales y la barra inferior de Álbum/Audio/Ajustes debajo; columna derecha centrada verticalmente con separación `clamp(32px,5vh,64px)` entre «Top del Reto Diario» (`.menu-side-panel`) y el abanico de cromos 3D (escala compacta `28.5cqw`/`14.5vh` y paso horizontal `16.2cqw` para leer todos los nombres sin recorte), focos y 26 partículas CSS `transform`/`opacity` pausados si la pestaña está oculta y respetando `prefers-reduced-motion`) |
+| `MainMenu` | MENU | Portada arcade (`100dvh` en móvil/tablet `< 1024px` sin cambios; a partir de `>= 1024px` (`lg:`) reorganiza en grid de 3 columnas `clamp(280px,24vw,380px) minmax(0,1fr) clamp(280px,24vw,380px)` con `column-gap: clamp(48px,6vw,140px)`, `max-w-[1600px]` y `align-items: center` sin scroll: columna izquierda con paneles traslúcidos `.menu-side-panel` (opacidad `0.87` → `1` en hover, bordes/sombras sutiles) —«Tu carrera» desde `roguefut_active_run_v1` validada vía `autosave.ts` (`maxLives <= 1` y `rulesVersion === RULES_VERSION`) con división/liga en cabecera, «Partido X/Y», rival con escudo `RivalCrest`, fila de progreso por partido y estado de muerte súbita/monedas, más «Colección del Míster» desde `perkDiscovery.ts`—; columna central de máximo contraste (`max-w-[440px]`) con aviso genérico y acciones «Empezar nueva carrera» / «Descartar» si el autoguardado previo quedó obsoleto, margen `clamp(20px,3vh,36px)` entre el subtítulo y el bloque de botones principales y la barra inferior de Álbum/Audio/Ajustes debajo; columna derecha centrada verticalmente con separación `clamp(32px,5vh,64px)` entre «Top del Reto Diario» (`.menu-side-panel`) y el abanico de cromos 3D (escala compacta `28.5cqw`/`14.5vh` y paso horizontal `16.2cqw` para leer todos los nombres sin recorte), focos y 26 partículas CSS `transform`/`opacity` pausados si la pestaña está oculta y respetando `prefers-reduced-motion`) |
 | `PreMatchStrategy` | PRE_MATCH | Pantalla elástica pre-partido en móvil vertical (`< 768px`): 100% altura bajo cabecera en 3 zonas (Rival con escudo grande y aura, Datos + Perks + Formación 2×2 sin truncar, y barra inferior con Jugar Partido y Álbum a 56 px). En tablet/PC conserva la botonera superior y selector de 4 columnas. |
 | `CompactPerksBar` | Siempre (cabecera `< 768px`) | Perks compactos interactivos en la barra superior en móvil vertical (inspector, reordenación y venta; iconos limpios sin indicador de punto superpuesto) |
 | `PerksMedalRack` | PRE_MATCH / IN_MATCH / SHOP | Medallero expandido de perks en el campo (visible en tablet `768–1024px` y PC `>= 1025px`; oculto en móvil `< 768px`) |
