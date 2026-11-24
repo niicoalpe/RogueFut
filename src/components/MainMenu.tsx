@@ -771,8 +771,8 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                     <span className="font-display text-lg sm:text-2xl lg:text-[clamp(1.2rem,2.1vh,1.5rem)] font-black tracking-wide leading-tight text-white truncate">
                       RETO DIARIO
                     </span>
-                    <span className="px-1.5 py-0.2 rounded bg-[#00f0ff] text-slate-950 text-[9px] sm:text-[10px] font-mono-tabular font-black shrink-0">
-                      1❤️
+                    <span className="px-1.5 py-0.5 rounded bg-[#00f0ff] text-slate-950 text-[9px] sm:text-[10px] font-mono-tabular font-black shrink-0 whitespace-nowrap">
+                      1 intento/día
                     </span>
                   </div>
                   <div className="text-[10px] sm:text-[11px] font-mono-tabular text-indigo-200/80 truncate">

@@ -241,7 +241,7 @@ Cada stream se deriva de la semilla maestra con una sal única (`roguefut::strea
 
 - **Nueva Partida:** `crypto.getRandomValues()` → `RUN-<16 hex chars>` (CSPRNG, cero Math.random)
 - **Reto Diario:** `DAILY-YYYY-MM-DD` (UTC), idéntica para todos los jugadores ese día
-- **Match seed:** `${runSeed}-D${division}-P${matchNumber}-R${retryCount}`
+- **Match seed:** `${runSeed}-D${division}-P${matchNumber}-R${retryCount}` (`retryCount` queda fijado a `0` por compatibilidad con el autoguardado y la verificación)
 
 ---
 

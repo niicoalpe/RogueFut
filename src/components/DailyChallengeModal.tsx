@@ -2,7 +2,6 @@ import React from 'react';
 import {
   Calendar,
   Flame,
-  Heart,
   Lock,
   Play,
   ShieldCheck,
@@ -13,6 +12,19 @@ import {
 import { computeDailyCompositeScore } from '../core/daily';
 import { RULES_VERSION } from '../core/verification';
 import { DailyAttemptRecord, DailyChallengeMeta } from '../core/types';
+
+export const DAILY_RULE_DISTINCTION_TEXTS = {
+  es: {
+    title: '1 Intento Diario · Semilla Única',
+    description:
+      'Un único intento oficial por fecha UTC y la misma semilla compartida para todos los jugadores.',
+  },
+  en: {
+    title: '1 Daily Attempt · Shared Seed',
+    description:
+      'One official attempt per UTC date with the exact same seed for all players.',
+  },
+} as const;
 
 interface DailyChallengeModalProps {
   isOpen: boolean;
@@ -101,17 +113,17 @@ export const DailyChallengeModal: React.FC<DailyChallengeModalProps> = React.mem
 
             {/* Reglas Oficiales del Reto */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
-              <div className="rounded-xl bg-black/45 border border-rose-400/45 p-3 sm:p-3.5 flex items-start gap-2.5">
-                <Heart
-                  className="w-4 h-4 sm:w-5 sm:h-5 text-[#ef4444] fill-[#ef4444] shrink-0 mt-0.5"
+              <div className="rounded-xl bg-black/45 border border-indigo-400/45 p-3 sm:p-3.5 flex items-start gap-2.5">
+                <Lock
+                  className="w-4 h-4 sm:w-5 sm:h-5 text-[#a5b4fc] shrink-0 mt-0.5"
                   aria-hidden="true"
                 />
                 <div>
-                  <div className="text-xs font-extrabold uppercase tracking-wide text-rose-200">
-                    Regla Hardcore: 1 Vida
+                  <div className="text-xs font-extrabold uppercase tracking-wide text-indigo-200">
+                    {DAILY_RULE_DISTINCTION_TEXTS.es.title}
                   </div>
                   <p className="text-xs text-slate-300 mt-0.5 leading-snug">
-                    Exactamente 1 corazón. La primera derrota cierra tu intento oficial del día.
+                    {DAILY_RULE_DISTINCTION_TEXTS.es.description}
                   </p>
                 </div>
               </div>

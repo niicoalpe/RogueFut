@@ -896,7 +896,7 @@ export default function App() {
 
   return (
     <div className="h-[100dvh] max-h-[100dvh] overflow-hidden pc:h-auto pc:max-h-none pc:min-h-screen pc:overflow-visible stadium-felt-bg text-slate-100 flex flex-col relative overflow-x-hidden">
-      {/* Viñeta de peligro carmesí al perder una vida */}
+      {/* Viñeta de peligro carmesí al perder la vida única */}
       {dangerVignette && (
         <div
           aria-hidden="true"
@@ -910,7 +910,7 @@ export default function App() {
       {/* BARRA SUPERIOR DE JUEGO LIMPIA Y ENFOCADA */}
       <header className="relative z-10 border-b-2 border-white/15 bg-black/85 shrink-0">
         <div className="max-w-[1280px] mx-auto px-1.5 md:px-4 py-1 md:py-1.5 pc:py-2 flex items-center justify-between gap-1 md:gap-2 pc:gap-4 flex-nowrap">
-          {/* Zona 1: Logo Arcade o Vidas */}
+          {/* Zona 1: Logo Arcade y Vida Única */}
           <div className="flex items-center gap-1 md:gap-2.5 shrink-0">
             <div className="hidden md:block">
               <ArcadeLogo />
@@ -1041,7 +1041,6 @@ export default function App() {
               </div>
 
               <div className="flex items-center gap-1.5 pc:gap-2 font-mono-tabular text-[10px] pc:text-[11px] font-bold shrink-0 whitespace-nowrap">
-                <span className="text-rose-300">1❤️</span>
                 <span className="text-[#00f0ff]">
                   Peligro: {Math.round(runState.totalPeligro ?? 0)}
                 </span>
