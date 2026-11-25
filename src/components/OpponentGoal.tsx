@@ -20,6 +20,7 @@ interface OpponentGoalProps {
   compact?: boolean;
   hideGoalScene?: boolean;
   idPrefix?: string;
+  sectionRef?: React.Ref<HTMLElement>;
 }
 
 const RAIN_STREAKS = [
@@ -92,6 +93,7 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
   compact = false,
   hideGoalScene = false,
   idPrefix = '',
+  sectionRef,
 }) => {
   const headerCrestPrefix = idPrefix ? `${idPrefix}-header-crest` : 'header-crest';
   const gaugeCrestPrefix = idPrefix ? `${idPrefix}-gauge-crest` : 'gauge-crest';
@@ -185,6 +187,7 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
 
   return (
     <section
+      ref={sectionRef}
       aria-label="Arena del Portero Jefe y Barra de Defensa"
       style={{
         background: theme.arenaBgGradient,

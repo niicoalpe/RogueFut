@@ -184,6 +184,49 @@ const FAN_LAYOUT: Record<number, { rotate: number; y: number }[]> = {
   ],
 };
 
+// Constante única de ritmo para la secuencia de combinaciones y multiplicadores (1.0 = base; 1.2 = +20%)
+const COMBO_PACE = 1.2;
+
+// Tiempos base (ms) de cada paso y pausa de la secuencia (escalados por COMBO_PACE, salvo reduced-motion)
+const BASE_CARD_STEP_MS = 175;
+const BASE_COMBO_PRE_GAP_MS = 40;
+const BASE_NO_COMBO_GAP_MS = 75;
+const BASE_COMBO_DURATION_MS = 350;
+const BASE_PERK_STEP_MS = 190;
+const BASE_POST_COMBO_PAUSE_MS = 140;
+
+// Constantes ajustables de la cámara al chutar en PC y tablet horizontal (>= 1025px)
+const PC_CAMERA_BREAKPOINT_PX = 1025;
+const PC_CAMERA_TO_COMBOS_MS = 500;
+const PC_CAMERA_HOLD_COMBOS_MS = 220;
+const PC_CAMERA_TO_GOAL_MS = 600;
+const PC_CAMERA_RETURN_MS = 500;
+const PC_CAMERA_CARDS_START_MS = PC_CAMERA_TO_COMBOS_MS;
+
+function easeInOutCubic(t: number): number {
+  const x = Math.max(0, Math.min(1, t));
+  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+}
+
+function isDesktopCameraViewport(): boolean {
+  return (
+    typeof window !== 'undefined' && window.innerWidth >= PC_CAMERA_BREAKPOINT_PX
+  );
+}
+
+function prefersReducedMotionQuery(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
+
+function instantScrollToY(top: number): void {
+  if (typeof window === 'undefined') return;
+  window.scrollTo({ top: Math.max(0, top), behavior: 'instant' as ScrollBehavior });
+}
+
 function isSameHoverTarget(
   a: DragHoverTarget | null,
   b: DragHoverTarget | null
@@ -248,6 +291,13 @@ export const GameArena: React.FC<GameArenaProps> = ({
   const [showSquadBottomFade, setShowSquadBottomFade] = useState(false);
 
   const timersRef = useRef<number[]>([]);
+  const goalSectionRef = useRef<HTMLElement | null>(null);
+  const pcComboBadgeRef = useRef<HTMLDivElement | null>(null);
+  const pcSequenceRef = useRef<HTMLDivElement | null>(null);
+  const powerBarRef = useRef<HTMLDivElement | null>(null);
+  const cameraCleanupRef = useRef<(() => void) | null>(null);
+  const returnCleanupRef = useRef<(() => void) | null>(null);
+  const savedScrollYRef = useRef<number | null>(null);
   const playZoneRef = useRef<HTMLDivElement | null>(null);
   const mobilePlaySlotRefs = useRef<Record<number, HTMLElement | null>>({});
   const pcPlaySlotRefs = useRef<Record<number, HTMLElement | null>>({});
@@ -306,20 +356,183 @@ export const GameArena: React.FC<GameArenaProps> = ({
     dragPendingRef.current = null;
   };
 
+  const stopCameraSequence = useCallback(() => {
+    if (cameraCleanupRef.current) {
+      cameraCleanupRef.current();
+      cameraCleanupRef.current = null;
+    }
+  }, []);
+
+  const stopReturnScroll = useCallback(() => {
+    if (returnCleanupRef.current) {
+      returnCleanupRef.current();
+      returnCleanupRef.current = null;
+    }
+  }, []);
+
+  const computeGoalTargetY = useCallback((): number => {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return 0;
+    const maxScrollY = Math.max(
+      0,
+      document.documentElement.scrollHeight - window.innerHeight
+    );
+    const goalEl = goalSectionRef.current;
+    if (!goalEl) return 0;
+    const rect = goalEl.getBoundingClientRect();
+    const goalTop = rect.top + window.scrollY;
+    const goalBottom = rect.bottom + window.scrollY;
+    if (goalBottom <= window.innerHeight - 12) {
+      return 0;
+    }
+    const ideal = Math.min(
+      Math.max(0, goalTop - 16),
+      Math.max(0, goalBottom - window.innerHeight + 16)
+    );
+    return Math.max(0, Math.min(maxScrollY, ideal));
+  }, []);
+
+  const computeCombosTargetY = useCallback(
+    (startY: number, goalY: number): number => {
+      if (typeof window === 'undefined' || typeof document === 'undefined') {
+        return goalY;
+      }
+      const maxScrollY = Math.max(
+        0,
+        document.documentElement.scrollHeight - window.innerHeight
+      );
+      const topEl =
+        pcComboBadgeRef.current ?? pcSequenceRef.current ?? playZoneRef.current;
+      const bottomEl = powerBarRef.current ?? playZoneRef.current;
+      if (!topEl || !bottomEl) {
+        return Math.max(goalY, Math.min(startY, Math.round((startY + goalY) * 0.5)));
+      }
+      const zoneTop = topEl.getBoundingClientRect().top + window.scrollY;
+      const zoneBottom = bottomEl.getBoundingClientRect().bottom + window.scrollY;
+      const zoneHeight = Math.max(0, zoneBottom - zoneTop);
+      const vh = window.innerHeight;
+
+      if (zoneHeight > vh - 40) {
+        const tightTarget = Math.max(goalY, Math.min(startY, zoneTop - 16));
+        return Math.max(0, Math.min(maxScrollY, tightTarget));
+      }
+
+      const minVisibleCombosY = Math.max(goalY, zoneBottom - vh + 24);
+      const maxVisibleCombosY = Math.max(minVisibleCombosY, zoneTop - 16);
+      const idealCenteredY = zoneTop - (vh - zoneHeight) * 0.42;
+      const framedY = Math.max(
+        minVisibleCombosY,
+        Math.min(maxVisibleCombosY, idealCenteredY)
+      );
+
+      let candidateY = framedY;
+      if (startY < framedY && startY > minVisibleCombosY) {
+        candidateY = Math.max(
+          minVisibleCombosY,
+          startY - Math.min(140, (startY - goalY) * 0.4)
+        );
+      }
+
+      return Math.max(goalY, Math.min(startY, maxScrollY, candidateY));
+    },
+    []
+  );
+
+  const startReturnScroll = useCallback(
+    (targetY: number) => {
+      stopReturnScroll();
+      if (typeof window === 'undefined' || typeof document === 'undefined') return;
+      if (!isDesktopCameraViewport()) return;
+
+      const getClampedTarget = () => {
+        const maxScrollY = Math.max(
+          0,
+          document.documentElement.scrollHeight - window.innerHeight
+        );
+        return Math.max(0, Math.min(maxScrollY, targetY));
+      };
+
+      const initialTarget = getClampedTarget();
+      if (prefersReducedMotionQuery()) {
+        instantScrollToY(initialTarget);
+        return;
+      }
+
+      const startY = window.scrollY;
+      if (Math.abs(startY - initialTarget) <= 1) {
+        instantScrollToY(initialTarget);
+        return;
+      }
+
+      let rafId = 0;
+      let startTime: number | null = null;
+      let currentTarget = initialTarget;
+
+      const onUserCancel = () => {
+        stopReturnScroll();
+      };
+
+      const onResize = () => {
+        if (!isDesktopCameraViewport()) {
+          stopReturnScroll();
+          return;
+        }
+        currentTarget = getClampedTarget();
+      };
+
+      const cleanup = () => {
+        if (rafId) window.cancelAnimationFrame(rafId);
+        window.removeEventListener('wheel', onUserCancel);
+        window.removeEventListener('touchstart', onUserCancel);
+        window.removeEventListener('pointerdown', onUserCancel);
+        window.removeEventListener('keydown', onUserCancel);
+        window.removeEventListener('resize', onResize);
+      };
+
+      window.addEventListener('wheel', onUserCancel, { passive: true });
+      window.addEventListener('touchstart', onUserCancel, { passive: true });
+      window.addEventListener('pointerdown', onUserCancel, { passive: true });
+      window.addEventListener('keydown', onUserCancel);
+      window.addEventListener('resize', onResize);
+
+      const step = (now: number) => {
+        if (startTime === null) startTime = now;
+        const elapsed = now - startTime;
+        const progress = Math.min(1, elapsed / PC_CAMERA_RETURN_MS);
+        const eased = easeInOutCubic(progress);
+        const nextY = startY + (currentTarget - startY) * eased;
+        instantScrollToY(nextY);
+        if (progress < 1) {
+          rafId = window.requestAnimationFrame(step);
+        } else {
+          stopReturnScroll();
+        }
+      };
+
+      returnCleanupRef.current = cleanup;
+      rafId = window.requestAnimationFrame(step);
+    },
+    [stopReturnScroll]
+  );
+
   useEffect(() => {
     return () => {
       clearTimers();
       clearPendingDrag();
+      stopCameraSequence();
+      stopReturnScroll();
       for (const id of flipCleanupTimersRef.current) {
         window.clearTimeout(id);
       }
       flipCleanupTimersRef.current = [];
     };
-  }, []);
+  }, [stopCameraSequence, stopReturnScroll]);
 
   useEffect(() => {
     clearTimers();
     clearPendingDrag();
+    stopCameraSequence();
+    stopReturnScroll();
+    savedScrollYRef.current = null;
     setShotPhase('idle');
     setHighlightedCardIdx(-1);
     setHighlightedPerkIdx(-1);
@@ -332,7 +545,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
     setRevivePicks([]);
     setPlaybookOpen(false);
     setDragSession(null);
-  }, [matchState.config.seed]);
+  }, [matchState.config.seed, stopCameraSequence, stopReturnScroll]);
 
   const activePerks = perks.slice(0, maxPerkSlots);
   const isHomeGame =
@@ -468,6 +681,10 @@ export const GameArena: React.FC<GameArenaProps> = ({
 
   const finishImpactCycle = useCallback(() => {
     clearTimers();
+    stopCameraSequence();
+    const returnTargetY = savedScrollYRef.current;
+    savedScrollYRef.current = null;
+
     setShotPhase('idle');
     setHighlightedCardIdx(-1);
     setHighlightedPerkIdx(-1);
@@ -477,7 +694,17 @@ export const GameArena: React.FC<GameArenaProps> = ({
     setPaloFreeze(false);
     setRevulsivosOpen(false);
     onAdvanceAfterShot();
-  }, [onAdvanceAfterShot]);
+
+    if (
+      returnTargetY !== null &&
+      run.phase === 'IN_MATCH' &&
+      isDesktopCameraViewport()
+    ) {
+      window.requestAnimationFrame(() => {
+        startReturnScroll(returnTargetY);
+      });
+    }
+  }, [onAdvanceAfterShot, run.phase, startReturnScroll, stopCameraSequence]);
 
   const handleClosePlaybook = useCallback(() => {
     setPlaybookOpen(false);
@@ -912,6 +1139,9 @@ export const GameArena: React.FC<GameArenaProps> = ({
     if (!canShoot || !matchState.pendingChance) return;
 
     clearTimers();
+    stopCameraSequence();
+    stopReturnScroll();
+    savedScrollYRef.current = null;
     setRevulsivosOpen(false);
     setRevivingKind(null);
     setRevivePicks([]);
@@ -920,71 +1150,27 @@ export const GameArena: React.FC<GameArenaProps> = ({
     setImpactRecord(null);
     setImpactOverlayReady(false);
 
-    const hasPageScroll =
-      typeof window !== 'undefined' &&
-      typeof document !== 'undefined' &&
-      (window.scrollY > 0 ||
-        document.documentElement.scrollHeight > window.innerHeight + 1);
-
-    let cursorMs = 0;
-    if (hasPageScroll) {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      setShotPhase('prepare');
-      cursorMs = 200;
-    } else {
-      setShotPhase('cards');
-    }
+    const isDesktop = isDesktopCameraViewport();
+    const reducedMotion = prefersReducedMotionQuery();
 
     const totalCards = snapshot.chain.length;
     const hasCombos = (snapshot.calculation.pokerCombos?.length ?? 0) > 0;
     const activePerksCount = activePerks.length;
+    const pace = reducedMotion ? 1 : COMBO_PACE;
 
-    const cardStepMs = 175;
-    const comboDurationMs = hasCombos ? 350 : 0;
-    const perkStepMs = 190;
+    const cardStepMs = Math.round(BASE_CARD_STEP_MS * pace);
+    const comboPreGapMs = Math.round(BASE_COMBO_PRE_GAP_MS * pace);
+    const noComboGapMs = Math.round(BASE_NO_COMBO_GAP_MS * pace);
+    const comboDurationMs = hasCombos
+      ? Math.round(BASE_COMBO_DURATION_MS * pace)
+      : 0;
+    const perkStepMs = Math.round(BASE_PERK_STEP_MS * pace);
+    const postComboPauseMs = Math.round(BASE_POST_COMBO_PAUSE_MS * pace);
 
-    // 1. Selected cards ignite in order
-    for (let i = 0; i < totalCards; i++) {
-      const delay = cursorMs;
-      const t = window.setTimeout(() => {
-        setShotPhase('cards');
-        setHighlightedCardIdx(i);
-        playCardStepFx(i, soundEnabled);
-      }, delay);
-      timersRef.current.push(t);
-      cursorMs += cardStepMs;
-    }
-
-    // 2. Combo badge flashes
-    if (hasCombos) {
-      const comboDelay = cursorMs + 40;
-      const comboTimer = window.setTimeout(() => {
-        setHighlightedCardIdx(-1);
-        setShotPhase('combo');
-        playComboFlashFx(soundEnabled);
-      }, comboDelay);
-      timersRef.current.push(comboTimer);
-      cursorMs = comboDelay + comboDurationMs;
-    } else {
-      cursorMs += 75;
-    }
-
-    // 3. Perks multiply sequentially left-to-right with ascending sounds
-    for (let p = 0; p < activePerksCount; p++) {
-      const pDelay = cursorMs;
-      const perkTimer = window.setTimeout(() => {
-        setHighlightedCardIdx(-1);
-        setShotPhase('perks');
-        setHighlightedPerkIdx(p);
-        playCardStepFx(totalCards + p, soundEnabled);
-      }, pDelay);
-      timersRef.current.push(perkTimer);
-      cursorMs += perkStepMs;
-    }
-
-    // 4. Total Peligro slams into the rival Defense Bar!
-    const impactDelay = cursorMs + 140;
-    const impactTimer = window.setTimeout(() => {
+    let impactTriggered = false;
+    const triggerImpactNow = () => {
+      if (impactTriggered) return;
+      impactTriggered = true;
       setHighlightedCardIdx(-1);
       setHighlightedPerkIdx(-1);
       playShotKickFx(soundEnabled);
@@ -1050,9 +1236,216 @@ export const GameArena: React.FC<GameArenaProps> = ({
       } else {
         finishImpactCycle();
       }
+    };
+
+    let cursorMs = 0;
+    let runDesktopTwoStepCamera = false;
+
+    if (isDesktop) {
+      const startScrollY = window.scrollY;
+      const initialGoalY = computeGoalTargetY();
+      if (startScrollY > initialGoalY + 2) {
+        savedScrollYRef.current = startScrollY;
+        if (reducedMotion) {
+          instantScrollToY(initialGoalY);
+          setShotPhase('cards');
+        } else {
+          runDesktopTwoStepCamera = true;
+          setShotPhase('prepare');
+          cursorMs = PC_CAMERA_CARDS_START_MS;
+        }
+      } else {
+        setShotPhase('cards');
+      }
+    } else {
+      const hasPageScroll =
+        typeof window !== 'undefined' &&
+        typeof document !== 'undefined' &&
+        (window.scrollY > 0 ||
+          document.documentElement.scrollHeight > window.innerHeight + 1);
+
+      if (hasPageScroll && !reducedMotion) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        setShotPhase('prepare');
+        cursorMs = 200;
+      } else {
+        if (hasPageScroll && reducedMotion) {
+          instantScrollToY(0);
+        }
+        setShotPhase('cards');
+      }
+    }
+
+    // 1. Selected cards ignite in order
+    for (let i = 0; i < totalCards; i++) {
+      const delay = cursorMs;
+      const t = window.setTimeout(() => {
+        setShotPhase('cards');
+        setHighlightedCardIdx(i);
+        playCardStepFx(i, soundEnabled);
+      }, delay);
+      timersRef.current.push(t);
+      cursorMs += cardStepMs;
+    }
+
+    // 2. Combo badge flashes
+    if (hasCombos) {
+      const comboDelay = cursorMs + comboPreGapMs;
+      const comboTimer = window.setTimeout(() => {
+        setHighlightedCardIdx(-1);
+        setShotPhase('combo');
+        playComboFlashFx(soundEnabled);
+      }, comboDelay);
+      timersRef.current.push(comboTimer);
+      cursorMs = comboDelay + comboDurationMs;
+    } else {
+      cursorMs += noComboGapMs;
+    }
+
+    // 3. Perks multiply sequentially left-to-right with ascending sounds
+    for (let p = 0; p < activePerksCount; p++) {
+      const pDelay = cursorMs;
+      const perkTimer = window.setTimeout(() => {
+        setHighlightedCardIdx(-1);
+        setShotPhase('perks');
+        setHighlightedPerkIdx(p);
+        playCardStepFx(totalCards + p, soundEnabled);
+      }, pDelay);
+      timersRef.current.push(perkTimer);
+      cursorMs += perkStepMs;
+    }
+
+    // 4. Total Peligro slams into the rival Defense Bar!
+    const naturalImpactDelay = cursorMs + postComboPauseMs;
+    const minCameraHoldEndMs =
+      PC_CAMERA_TO_COMBOS_MS + Math.round(PC_CAMERA_HOLD_COMBOS_MS * pace);
+    const cameraHoldEndMs = Math.max(minCameraHoldEndMs, naturalImpactDelay);
+    const cameraTotalMs = cameraHoldEndMs + PC_CAMERA_TO_GOAL_MS;
+    const impactDelay = runDesktopTwoStepCamera
+      ? cameraTotalMs
+      : naturalImpactDelay;
+
+    const impactTimer = window.setTimeout(() => {
+      if (runDesktopTwoStepCamera) {
+        stopCameraSequence();
+        instantScrollToY(computeGoalTargetY());
+      }
+      triggerImpactNow();
     }, impactDelay);
 
     timersRef.current.push(impactTimer);
+
+    // 5. Coreografía de cámara en PC (>= 1025px): sube a combos/multiplicadores, pausa breve y sube a portería
+    if (runDesktopTwoStepCamera) {
+      const startY = window.scrollY;
+      let goalY = computeGoalTargetY();
+      let combosY = computeCombosTargetY(startY, goalY);
+      let rafId = 0;
+      let armRafId = 0;
+      let startTime: number | null = null;
+      let skipListenersAttached = false;
+
+      const skipToGoal = () => {
+        stopCameraSequence();
+        instantScrollToY(computeGoalTargetY());
+        clearTimers();
+        triggerImpactNow();
+      };
+
+      const onSkipInput = (e: PointerEvent) => {
+        if (e.button !== 0 && e.pointerType === 'mouse') return;
+        e.stopPropagation();
+        skipToGoal();
+      };
+
+      const onSkipKeyDown = (e: KeyboardEvent) => {
+        if (e.repeat) return;
+        if (
+          e.key === 'Shift' ||
+          e.key === 'Control' ||
+          e.key === 'Alt' ||
+          e.key === 'Meta' ||
+          e.key === 'CapsLock'
+        ) {
+          return;
+        }
+        e.preventDefault();
+        e.stopPropagation();
+        skipToGoal();
+      };
+
+      const onResize = () => {
+        if (!isDesktopCameraViewport()) {
+          savedScrollYRef.current = null;
+          stopCameraSequence();
+          return;
+        }
+        const maxScrollY = Math.max(
+          0,
+          document.documentElement.scrollHeight - window.innerHeight
+        );
+        if (savedScrollYRef.current !== null) {
+          savedScrollYRef.current = Math.max(
+            0,
+            Math.min(maxScrollY, savedScrollYRef.current)
+          );
+        }
+        goalY = computeGoalTargetY();
+        combosY = computeCombosTargetY(startY, goalY);
+      };
+
+      const cleanup = () => {
+        if (rafId) window.cancelAnimationFrame(rafId);
+        if (armRafId) window.cancelAnimationFrame(armRafId);
+        if (skipListenersAttached) {
+          window.removeEventListener('pointerdown', onSkipInput, true);
+          window.removeEventListener('keydown', onSkipKeyDown, true);
+        }
+        window.removeEventListener('resize', onResize);
+      };
+
+      window.addEventListener('resize', onResize);
+      armRafId = window.requestAnimationFrame(() => {
+        if (cameraCleanupRef.current !== cleanup) return;
+        window.addEventListener('pointerdown', onSkipInput, true);
+        window.addEventListener('keydown', onSkipKeyDown, true);
+        skipListenersAttached = true;
+      });
+
+      const step = (now: number) => {
+        if (startTime === null) startTime = now;
+        const elapsed = now - startTime;
+
+        if (elapsed < PC_CAMERA_TO_COMBOS_MS) {
+          const t = elapsed / PC_CAMERA_TO_COMBOS_MS;
+          const y = startY + (combosY - startY) * easeInOutCubic(t);
+          instantScrollToY(y);
+          rafId = window.requestAnimationFrame(step);
+          return;
+        }
+
+        if (elapsed < cameraHoldEndMs) {
+          instantScrollToY(combosY);
+          rafId = window.requestAnimationFrame(step);
+          return;
+        }
+
+        const phase2Elapsed = elapsed - cameraHoldEndMs;
+        if (phase2Elapsed < PC_CAMERA_TO_GOAL_MS) {
+          const t = phase2Elapsed / PC_CAMERA_TO_GOAL_MS;
+          const y = combosY + (goalY - combosY) * easeInOutCubic(t);
+          instantScrollToY(y);
+          rafId = window.requestAnimationFrame(step);
+          return;
+        }
+
+        instantScrollToY(goalY);
+        stopCameraSequence();
+      };
+
+      cameraCleanupRef.current = cleanup;
+      rafId = window.requestAnimationFrame(step);
+    }
   };
 
   const handleToggleRevulsivoSlot = (slotIdx: number) => {
@@ -1331,6 +1724,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
 
       {/* 2. PORTERÍA RIVAL Y BARRA DE DEFENSA */}
       <OpponentGoal
+        sectionRef={goalSectionRef}
         opponent={opponent}
         barraRivalBase={matchState.barraRivalBase}
         kickoffBarraOriginal={matchState.kickoffBarraOriginal}
@@ -1578,7 +1972,10 @@ export const GameArena: React.FC<GameArenaProps> = ({
 
         {/* BADGE ÚNICO DE SINERGIA NEÓN SOBRE LOS CROMOS (PC >= 1025px) */}
         {liveCombos.length > 0 && (
-          <div className="hidden pc:flex shrink-0 mb-3.5 justify-center">
+          <div
+            ref={pcComboBadgeRef}
+            className="hidden pc:flex shrink-0 mb-3.5 justify-center"
+          >
             {(() => {
               const totalComboPegada = liveCombos.reduce(
                 (acc, c) => acc + c.chipsBonus,
@@ -1638,7 +2035,10 @@ export const GameArena: React.FC<GameArenaProps> = ({
 
         {/* SECUENCIA TÁCTICA EN VIVO (PC >= 1025px): [1º Salida: DEF] -> [2º Pase: MED] -> [3º Remate: DEL] */}
         {displayCards.length > 0 && (
-          <div className="hidden pc:flex shrink-0 mb-3.5 rounded-2xl border border-white/15 bg-black/40 px-3.5 py-2 flex-wrap items-center justify-center gap-2">
+          <div
+            ref={pcSequenceRef}
+            className="hidden pc:flex shrink-0 mb-3.5 rounded-2xl border border-white/15 bg-black/40 px-3.5 py-2 flex-wrap items-center justify-center gap-2"
+          >
             {tacticalSeq.cardRoles.map((node, idx) => {
               const posBanner = POSITION_BANNER[node.position];
               const isNodeLit =
@@ -2229,7 +2629,10 @@ export const GameArena: React.FC<GameArenaProps> = ({
         </div>
 
         {/* MARCADOR DE POTENCIA ([PEGADA] × [MULT] = [PELIGRO]) */}
-        <div className="shrink-0 mt-1.5 md:mt-1 pc:mt-4 flex flex-nowrap pc:flex-wrap items-center justify-center gap-1 pc:gap-3">
+        <div
+          ref={powerBarRef}
+          className="shrink-0 mt-1.5 md:mt-1 pc:mt-4 flex flex-nowrap pc:flex-wrap items-center justify-center gap-1 pc:gap-3"
+        >
           <div className="flex items-center gap-1 pc:gap-2 px-1.5 pc:px-4 py-0.5 pc:py-2 rounded-lg pc:rounded-xl bg-[#042f38] border-2 border-[#00f0ff] shrink-0">
             <PegadaIcon className="w-3 h-3 pc:w-6 pc:h-6 text-[#00f0ff] shrink-0" />
             <div className="flex items-baseline gap-0.5 pc:gap-1.5">
