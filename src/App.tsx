@@ -1145,7 +1145,7 @@ export default function App() {
 
       {/* BARRA SUPERIOR DE JUEGO LIMPIA Y ENFOCADA */}
       <header className="relative z-10 border-b-2 border-white/15 bg-black/85 shrink-0">
-        <div className="max-w-[1280px] mx-auto px-1.5 md:px-4 py-1 md:py-1.5 pc:py-2 flex items-center justify-between gap-1 md:gap-2 pc:gap-4 flex-nowrap">
+        <div className="mobile-landscape-header max-w-[1280px] mx-auto px-1.5 md:px-4 py-1 md:py-1.5 pc:py-2 flex items-center justify-between gap-1 md:gap-2 pc:gap-4 flex-nowrap">
           {/* Zona 1: Logo Arcade limpio (visible en tablet/PC sin hueco en móvil) */}
           <div className="hidden md:flex items-center shrink-0">
             <ArcadeLogo />
@@ -1192,8 +1192,8 @@ export default function App() {
               <span>{runState.coins}</span>
             </div>
 
-            {/* Perks como iconos compactos expandibles (solo móvil < 768px; en tablet/PC se ven en su estante en el campo) */}
-            <div className="md:hidden shrink-0">
+            {/* Perks como iconos compactos expandibles (móvil < 768px y móvil apaisado; en tablet/PC se ven en su estante en el campo) */}
+            <div className="mobile-landscape-compact-perks md:hidden shrink-0">
               <CompactPerksBar
                 perks={runState.perks}
                 maxSlots={runState.maxPerkSlots}
@@ -1241,8 +1241,8 @@ export default function App() {
       </header>
 
       {/* CONTENEDOR DEL ESTADIO (Consola Arcade Vertical Centrada en Tablet 768-1024px) */}
-      <div className="relative z-10 flex-1 min-h-0 w-full flex flex-col items-center md:justify-center md:px-6 md:py-4 pc:block pc:p-0">
-        <main className="w-full h-full flex-1 min-h-0 overflow-y-auto no-scrollbar px-2 py-1 flex flex-col gap-1 md:max-w-[440px] md:max-h-[840px] md:rounded-3xl md:border-2 md:border-[#ffd700]/45 md:bg-[#072916]/88 md:shadow-[0_0_0_4px_rgba(0,0,0,0.55),0_24px_60px_rgba(0,0,0,0.8)] md:px-2.5 md:py-2 pc:h-auto pc:flex-none pc:overflow-visible pc:max-w-[1200px] pc:max-h-none pc:rounded-none pc:border-0 pc:bg-transparent pc:shadow-none pc:mx-auto pc:px-4 pc:py-3 pc:block pc:space-y-3">
+      <div className="mobile-landscape-outer relative z-10 flex-1 min-h-0 w-full flex flex-col items-center md:justify-center md:px-6 md:py-4 pc:block pc:p-0">
+        <main className="mobile-landscape-shell w-full h-full flex-1 min-h-0 overflow-y-auto no-scrollbar px-2 py-1 flex flex-col gap-1 md:max-w-[440px] md:max-h-[840px] md:rounded-3xl md:border-2 md:border-[#ffd700]/45 md:bg-[#072916]/88 md:shadow-[0_0_0_4px_rgba(0,0,0,0.55),0_24px_60px_rgba(0,0,0,0.8)] md:px-2.5 md:py-2 pc:h-auto pc:flex-none pc:overflow-visible pc:max-w-[1200px] pc:max-h-none pc:rounded-none pc:border-0 pc:bg-transparent pc:shadow-none pc:mx-auto pc:px-4 pc:py-3 pc:block pc:space-y-3">
           {/* BANNER ACTIVO DE RETO DIARIO */}
           {runState.isDailyChallenge && runState.dailyChallenge && (
             <section

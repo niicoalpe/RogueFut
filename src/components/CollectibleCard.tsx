@@ -341,6 +341,7 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
     finisherBonusChips = 0,
     blockedByBossModifier = false,
     compact = false,
+    compactLayout = 'squad',
     compactStatusBadge,
     lang = 'es',
   }) => {
@@ -510,6 +511,100 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
       </div>
     ) : (
       compactBody
+    );
+
+    const slotMiniBody = (
+      <div
+        className={`gpu-layer relative rounded-lg overflow-hidden flex flex-col justify-between h-full w-full select-none ${cardSurfaceClass} ${
+          blockedByBossModifier ? 'opacity-80' : ''
+        }`}
+      >
+        <div
+          title={`${posLabels.label} (${posLabels.fullName})${card.nationalityCode ? ` · ${card.nationalityCode}` : ''}`}
+          className={`relative z-10 ${pos.bg} ${pos.text} px-1.5 py-[1.5px] flex items-center justify-between gap-1 border-b ${pos.border} leading-none shrink-0 min-w-0`}
+        >
+          <span className="font-display text-[10px] font-extrabold tracking-wide leading-none shrink-0">
+            {posLabels.label}
+          </span>
+          <span className="shrink-0 leading-none inline-flex items-center gap-0.5">
+            {(isFinisher || isFalso9) && !blockedByBossModifier && (
+              <span
+                className={`inline-block px-1 py-0 rounded font-display text-[9px] font-black leading-none ${
+                  isFalso9 && !isFinisher
+                    ? 'bg-rose-500 text-white'
+                    : 'bg-[#ffd700] text-slate-950'
+                }`}
+              >
+                {isFalso9 && !isFinisher ? ui.false9Short : ui.finisherShort}
+              </span>
+            )}
+            <span className="font-mono-tabular text-[10px] font-black leading-none opacity-95">
+              #{orderNumber}
+            </span>
+          </span>
+        </div>
+
+        <div className="relative z-10 px-1.5 py-[2px] flex-1 flex flex-col justify-between gap-0.5 min-w-0">
+          <span
+            className={`font-display font-extrabold text-[11px] leading-tight truncate min-w-0 ${
+              isMaldito ? 'text-purple-50' : 'text-slate-950'
+            }`}
+          >
+            {formatShortPlayerName(card.name)}
+          </span>
+
+          <div
+            className={`flex items-center justify-between gap-1 pt-[1px] border-t leading-none shrink-0 ${
+              isMaldito ? 'border-purple-400/25' : 'border-black/15'
+            }`}
+          >
+            <span
+              className={`inline-flex items-baseline gap-0.5 font-extrabold ${
+                blockedByBossModifier
+                  ? isMaldito
+                    ? 'line-through text-rose-400'
+                    : 'line-through text-rose-600'
+                  : isMaldito
+                  ? 'text-[#00f0ff]'
+                  : 'text-sky-800'
+              }`}
+            >
+              <span className="font-display text-[9px] opacity-85 leading-none">
+                {ui.calLabel}
+              </span>
+              <span className="font-mono-tabular text-[9.5px] leading-none">
+                {card.attributes.calidad}
+              </span>
+            </span>
+            <span
+              className={`inline-flex items-baseline gap-0.5 font-bold shrink-0 ${
+                blockedByBossModifier
+                  ? isMaldito
+                    ? 'text-rose-400'
+                    : 'text-rose-600'
+                  : isMaldito
+                  ? 'text-purple-100'
+                  : 'text-slate-800'
+              }`}
+            >
+              <span className="font-display text-[9px] opacity-85 leading-none">
+                {ui.fisLabel}
+              </span>
+              <span className="font-mono-tabular text-[9.5px] leading-none">
+                {card.attributes.fisico}
+              </span>
+            </span>
+          </div>
+        </div>
+      </div>
+    );
+
+    const slotMiniCard = isHolo ? (
+      <div className="gpu-layer edition-holo-frame p-[1.5px] rounded-lg h-full w-full">
+        {slotMiniBody}
+      </div>
+    ) : (
+      slotMiniBody
     );
 
     const innerCard = (
@@ -756,6 +851,15 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
     );
 
     if (compact) {
+      if (compactLayout === 'slot') {
+        return (
+          <>
+            <div className="mobile-slot-mini-view pc:hidden h-full w-full">{slotMiniCard}</div>
+            <div className="mobile-slot-tablet-view pc:hidden h-full w-full">{compactCard}</div>
+            <div className="hidden pc:block h-full w-full">{fullCard}</div>
+          </>
+        );
+      }
       return (
         <>
           <div className="pc:hidden h-full w-full">{compactCard}</div>

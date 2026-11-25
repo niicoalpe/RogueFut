@@ -6,6 +6,7 @@ import {
   Droplets,
   Flame,
   HeartPulse,
+  Plus,
   RotateCcw,
   Sparkles,
   Syringe,
@@ -1701,8 +1702,10 @@ export const GameArena: React.FC<GameArenaProps> = ({
         </div>
       )}
 
-      {/* 1. PERKS RACK REORDENABLE + INSPECTOR/VENTA (en tablet y PC; en móvil < 768px vive en cabecera) */}
-      <div className="hidden md:block shrink-0">
+      {/* CONTENEDOR SUPERIOR (en móvil permite scroll de seguridad si el viewport es diminuto sin mover la barra inferior; en PC pc:contents) */}
+      <div className="mobile-arena-upper flex-1 min-h-0 flex flex-col overflow-y-auto md:overflow-visible pc:contents no-scrollbar">
+      {/* 1. PERKS RACK REORDENABLE + INSPECTOR/VENTA (en tablet y PC; en móvil < 768px y apaisado vive en cabecera) */}
+      <div className="mobile-landscape-hide-rack hidden md:block shrink-0">
         <PerksMedalRack
           perks={perks}
           maxSlots={maxPerkSlots}
@@ -1744,17 +1747,17 @@ export const GameArena: React.FC<GameArenaProps> = ({
       {/* 3. COMBO BADGE + ZONA DE JUGADA (2 A 5/6 CROMOS) */}
       <section
         aria-label="Zona de Jugada Activa"
-        className="mobile-play-section relative shrink-0 rounded-2xl pc:rounded-3xl border-2 border-white/20 bg-black/30 p-1.5 min-[380px]:p-2 md:px-2 md:py-1.5 pc:px-6 pc:pt-4 pc:pb-6"
+        className="mobile-play-section relative shrink-0 rounded-2xl pc:rounded-3xl border-2 border-white/20 bg-black/30 px-1.5 py-1 min-[380px]:p-1.5 md:px-2 md:py-1.5 pc:px-6 pc:pt-4 pc:pb-6"
       >
-        <div className="mobile-play-header shrink-0 flex flex-nowrap md:flex-wrap items-center justify-between gap-1.5 md:gap-1 pc:gap-3 mb-1.5 md:mb-1 pc:mb-2.5">
+        <div className="mobile-play-header shrink-0 flex flex-nowrap md:flex-wrap items-center justify-between gap-1.5 md:gap-1 pc:gap-3 mb-1 md:mb-1 pc:mb-2.5">
           <div className="flex items-center gap-1 pc:gap-2 min-w-0">
             <span className="font-display text-[13px] min-[380px]:text-sm pc:text-2xl font-bold text-white tracking-wide leading-none truncate min-w-0">
-              <span className="md:hidden">
+              <span className="mobile-play-title-mobile md:hidden">
                 {matchState.status === 'EXTRA_TIME'
                   ? `¡GOL DE ORO! · ${FORMATIONS[matchState.config.formation].label}`
                   : `Ocasión ${currentChanceDisplay}/${matchState.chancesRegularTotal} · ${FORMATIONS[matchState.config.formation].label}`}
               </span>
-              <span className="hidden md:inline pc:hidden">
+              <span className="mobile-play-title-tablet hidden md:inline pc:hidden">
                 {matchState.status === 'EXTRA_TIME'
                   ? '¡GOL DE ORO!'
                   : `Ocasión ${currentChanceDisplay}/${matchState.chancesRegularTotal}`}
@@ -1798,7 +1801,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
           </div>
         </div>
 
-        {/* FORMACIÓN TÁCTICA ACTIVA SOBRE EL CÉSPED (Tablet y PC; en móvil se integra en el título) */}
+        {/* FORMACIÓN TÁCTICA ACTIVA SOBRE EL CÉSPED (Tablet y PC; en móvil y apaisado se integra en el título) */}
         {(() => {
           const activeFormationBonusLabel = livePreviewCalc
             ? livePreviewCalc.formationChipsBonus > 0
@@ -1809,7 +1812,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
             : null;
           return (
             <div
-              className={`hidden md:flex shrink-0 mb-1 pc:mb-3 px-2 py-0.5 pc:px-3 pc:py-1.5 rounded-lg pc:rounded-xl border text-[10px] pc:text-xs items-center justify-between gap-2 ${
+              className={`mobile-landscape-hide-formation-bar hidden md:flex shrink-0 mb-1 pc:mb-3 px-2 py-0.5 pc:px-3 pc:py-1.5 rounded-lg pc:rounded-xl border text-[10px] pc:text-xs items-center justify-between gap-2 ${
                 activeFormationBonusLabel
                   ? 'bg-emerald-950/75 border-[#34d399]/60 text-emerald-100'
                   : 'bg-black/35 border-white/10 text-slate-300'
@@ -1837,7 +1840,8 @@ export const GameArena: React.FC<GameArenaProps> = ({
         })()}
 
         {/* BARRAS FIJAS EN MÓVIL Y TABLET (< pc) PARA EVITAR SALTOS DE DISEÑO AL COLOCAR/QUITAR CARTAS */}
-        <div className="pc:hidden shrink-0 mb-1 h-[22px] flex items-center justify-center overflow-hidden">
+        <div className="mobile-bars-strip pc:hidden shrink-0 flex flex-col gap-0.5 mb-1">
+        <div className="mobile-combo-bar shrink-0 h-[19px] md:h-[22px] flex items-center justify-center overflow-hidden">
           {liveCombos.length > 0 ? (
             (() => {
               const totalComboPegada = liveCombos.reduce(
@@ -1903,7 +1907,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
           )}
         </div>
 
-        <div className="pc:hidden shrink-0 mb-1 h-[22px] rounded-lg border border-white/15 bg-black/40 px-1.5 flex flex-nowrap overflow-x-auto no-scrollbar items-center justify-start gap-1">
+        <div className="mobile-seq-bar shrink-0 h-[19px] md:h-[22px] rounded-lg border border-white/15 bg-black/40 px-1.5 flex flex-nowrap overflow-x-auto no-scrollbar items-center justify-start gap-1">
           {displayCards.length > 0 ? (
             tacticalSeq.cardRoles.map((node, idx) => {
               const posBanner = POSITION_BANNER[node.position];
@@ -1968,6 +1972,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
               1º Salida (DEF/POR) → Pase (MED) → Últ. Remate (DEL)
             </span>
           )}
+        </div>
         </div>
 
         {/* BADGE ÚNICO DE SINERGIA NEÓN SOBRE LOS CROMOS (PC >= 1025px) */}
@@ -2165,8 +2170,12 @@ export const GameArena: React.FC<GameArenaProps> = ({
             </div>
           ) : (
             <>
-              {/* MÓVIL Y TABLET (< pc): CUADRÍCULA FIJA DE 3 COLUMNAS CON CARTAS COMPLETAS SIN SALTOS */}
-              <div className="pc:hidden grid grid-cols-3 mobile-play-grid gap-1.5 w-full items-stretch">
+              {/* MÓVIL Y TABLET (< pc): CUADRÍCULA FIJA DE 3 COLUMNAS (O 1 FILA EN APAISADO) SIN SALTOS */}
+              <div
+                className={`pc:hidden grid grid-cols-3 mobile-play-grid ${
+                  mobilePlayCols === 6 ? 'mobile-play-grid-6' : 'mobile-play-grid-5'
+                } gap-1 md:gap-1.5 w-full items-stretch`}
+              >
                 {Array.from({ length: mobilePlayCols }).map((_, i) => {
                   const placedCard = displayCards[i];
                   if (placedCard) {
@@ -2323,34 +2332,66 @@ export const GameArena: React.FC<GameArenaProps> = ({
                           : 'border-white/20 bg-black/15 text-emerald-100/50'
                       }`}
                     >
-                      <Sparkles
-                        className={`w-3.5 h-3.5 mb-1 ${
-                          isSquadDropNextSlot
-                            ? 'text-[#34d399]'
-                            : isFiveThreeTwoExtra
-                            ? 'text-[#00f0ff]'
-                            : isRequiredSlot
-                            ? 'text-[#ffd700]/85'
-                            : 'text-white/25'
-                        }`}
-                        aria-hidden="true"
-                      />
-                      <span
-                        className={`font-display text-xs font-bold leading-none ${
-                          isSquadDropNextSlot
-                            ? 'text-[#34d399]'
-                            : isRequiredSlot
-                            ? 'text-[#ffd700]'
-                            : isFiveThreeTwoExtra
-                            ? 'text-sky-200'
-                            : 'text-white/55'
-                        }`}
-                      >
-                        {slotLabel}
-                      </span>
-                      <span className="text-[9.5px] mt-0.5 leading-none opacity-75">
-                        {isRequiredSlot ? 'Obligatorio' : 'Opcional'}
-                      </span>
+                      {/* Mini casilla en móvil (< 768px y apaisado): solo '+' + ordinal */}
+                      <div className="mobile-slot-mini-view flex flex-row items-center justify-center gap-1 leading-none">
+                        <Plus
+                          className={`w-3.5 h-3.5 shrink-0 ${
+                            isSquadDropNextSlot
+                              ? 'text-[#34d399]'
+                              : isFiveThreeTwoExtra
+                              ? 'text-[#00f0ff]'
+                              : isRequiredSlot
+                              ? 'text-[#ffd700]'
+                              : 'text-white/40'
+                          }`}
+                          aria-hidden="true"
+                        />
+                        <span
+                          className={`font-display text-xs font-bold leading-none ${
+                            isSquadDropNextSlot
+                              ? 'text-[#34d399]'
+                              : isRequiredSlot
+                              ? 'text-[#ffd700]'
+                              : isFiveThreeTwoExtra
+                              ? 'text-sky-200'
+                              : 'text-white/55'
+                          }`}
+                        >
+                          {isFiveThreeTwoExtra ? '6º DEF' : `${i + 1}º`}
+                        </span>
+                      </div>
+
+                      {/* Casilla completa en Tablet (768–1024px) */}
+                      <div className="mobile-slot-tablet-view flex flex-col items-center justify-center">
+                        <Sparkles
+                          className={`w-3.5 h-3.5 mb-1 ${
+                            isSquadDropNextSlot
+                              ? 'text-[#34d399]'
+                              : isFiveThreeTwoExtra
+                              ? 'text-[#00f0ff]'
+                              : isRequiredSlot
+                              ? 'text-[#ffd700]/85'
+                              : 'text-white/25'
+                          }`}
+                          aria-hidden="true"
+                        />
+                        <span
+                          className={`font-display text-xs font-bold leading-none ${
+                            isSquadDropNextSlot
+                              ? 'text-[#34d399]'
+                              : isRequiredSlot
+                              ? 'text-[#ffd700]'
+                              : isFiveThreeTwoExtra
+                              ? 'text-sky-200'
+                              : 'text-white/55'
+                          }`}
+                        >
+                          {slotLabel}
+                        </span>
+                        <span className="text-[9.5px] mt-0.5 leading-none opacity-75">
+                          {isRequiredSlot ? 'Obligatorio' : 'Opcional'}
+                        </span>
+                      </div>
                     </div>
                   );
                 })}
@@ -2631,7 +2672,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
         {/* MARCADOR DE POTENCIA ([PEGADA] × [MULT] = [PELIGRO]) */}
         <div
           ref={powerBarRef}
-          className="shrink-0 mt-1.5 md:mt-1 pc:mt-4 flex flex-nowrap pc:flex-wrap items-center justify-center gap-1 pc:gap-3"
+          className="mobile-power-bar shrink-0 mt-1 md:mt-1 pc:mt-4 flex flex-nowrap pc:flex-wrap items-center justify-center gap-1 pc:gap-3"
         >
           <div className="flex items-center gap-1 pc:gap-2 px-1.5 pc:px-4 py-0.5 pc:py-2 rounded-lg pc:rounded-xl bg-[#042f38] border-2 border-[#00f0ff] shrink-0">
             <PegadaIcon className="w-3 h-3 pc:w-6 pc:h-6 text-[#00f0ff] shrink-0" />
@@ -2796,9 +2837,9 @@ export const GameArena: React.FC<GameArenaProps> = ({
       {/* 5. ZONA DEL PULGAR: PLANTILLA EN CUADRÍCULA 3-COL (< pc) / 6-COL (PC) CON AGOTADAS AL FINAL */}
       <section
         aria-label="Tu Plantilla Disponible"
-        className="mobile-squad-section flex-1 min-h-0 flex flex-col pc:block pc:flex-none dugout-shelf border-2 border-white/15 rounded-2xl pc:rounded-3xl p-1.5 min-[380px]:p-2 pc:p-5 transition-colors duration-150 overflow-hidden pc:overflow-visible"
+        className="mobile-squad-section flex-1 min-h-[35dvh] md:min-h-0 flex flex-col pc:block pc:flex-none dugout-shelf border-2 border-white/15 rounded-2xl pc:rounded-3xl px-1.5 py-1 min-[380px]:p-1.5 md:p-2 pc:p-5 transition-colors duration-150 overflow-hidden pc:overflow-visible"
       >
-        <div className="mobile-squad-header shrink-0 flex flex-wrap items-center justify-between gap-1 pc:gap-2.5 mb-1 min-[380px]:mb-1.5 pc:mb-3">
+        <div className="mobile-squad-header shrink-0 flex flex-wrap items-center justify-between gap-1 pc:gap-2.5 mb-1 pc:mb-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5 pc:gap-2">
               <h2 className="font-display text-[13px] min-[380px]:text-sm pc:text-2xl font-bold text-white leading-none">
@@ -2894,7 +2935,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
               updateSquadScrollFade();
               captureSquadRects();
             }}
-            className={`flex-1 min-h-0 overflow-x-hidden overscroll-contain grid grid-cols-2 min-[360px]:grid-cols-3 items-stretch content-start gap-1.5 min-[390px]:gap-2 pb-2 pr-0.5 pc:flex-none pc:grid-cols-6 pc:gap-2.5 pc:overflow-visible pc:pb-0 ${
+            className={`mobile-squad-grid flex-1 min-h-0 overflow-x-hidden overscroll-contain grid grid-cols-2 min-[360px]:grid-cols-3 items-stretch content-start gap-1.5 min-[390px]:gap-2 pb-2 pr-0.5 pc:flex-none pc:grid-cols-6 pc:gap-2.5 pc:overflow-visible pc:pb-0 ${
               dragSession?.source === 'squad'
                 ? 'overflow-y-hidden touch-none'
                 : 'overflow-y-auto touch-pan-y pc:touch-auto'
@@ -3115,6 +3156,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
           />
         </div>
       </section>
+      </div>
 
       {/* ZONA DEL PULGAR EN MÓVIL Y TABLET (< pc): ¡DISPARAR A PUERTA! + REVULSIVO */}
       <div className="mobile-shoot-bar pc:hidden shrink-0 z-30 rounded-xl bg-slate-950/95 border border-white/20 p-1 shadow-[0_6px_16px_rgba(0,0,0,0.65)] flex items-center gap-1.5">
@@ -3171,7 +3213,9 @@ export const GameArena: React.FC<GameArenaProps> = ({
         <div
           ref={dragGhostRef}
           aria-hidden="true"
-          className="gpu-layer pointer-events-none fixed left-0 top-0 z-50 w-[104px] h-auto min-h-[80px] pc:w-[168px] pc:h-auto"
+          className={`gpu-layer pointer-events-none fixed left-0 top-0 z-50 w-[104px] h-auto pc:w-[168px] pc:h-auto ${
+            dragSession.source === 'squad' ? 'min-h-[80px]' : ''
+          }`}
         >
           <div className="h-full rounded-xl pc:rounded-2xl ring-4 ring-[#ffd700] shadow-[0_14px_28px_rgba(0,0,0,0.75)] overflow-hidden">
             <PitchCollectibleCard
@@ -3183,7 +3227,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
               }
               isFinisher={false}
               compact
-              compactLayout="slot"
+              compactLayout={dragSession.source === 'play' ? 'slot' : 'squad'}
               lang={lang}
             />
           </div>
