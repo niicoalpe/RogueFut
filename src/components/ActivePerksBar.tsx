@@ -1,8 +1,7 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
-  Award,
   Flame,
   Plus,
   ShieldAlert,
@@ -11,8 +10,16 @@ import {
 } from 'lucide-react';
 import { computePeligro, evaluatePerksLeftToRight } from '../core';
 import { PERK_CATALOG } from '../core/data';
-import { Perk, PerkOperation } from '../core/types';
+import { Perk, PerkOperation, PerkRarity } from '../core/types';
 import { PegadaIcon } from './PegadaIcon';
+import { PerkIllustration } from './PerkIllustration';
+import {
+  getCounterPillClass,
+  RARITY_SLOT_STYLE,
+  TALENTS_I18N,
+  TalentsLang,
+} from './PerksMedalRack';
+import { TalentPowerIcon } from './TalentPowerIcon';
 
 interface ActivePerksBarProps {
   perks: Perk[];
@@ -23,6 +30,7 @@ interface ActivePerksBarProps {
   previewSourceLabel: string;
   campaignMode?: boolean;
   locked?: boolean;
+  lang?: TalentsLang;
   onChangeMaxSlots: (slots: number) => void;
   onMovePerk: (fromIndex: number, toIndex: number) => void;
   onRemovePerk: (index: number) => void;
@@ -91,12 +99,40 @@ export const ActivePerksBar: React.FC<ActivePerksBarProps> = ({
   previewSourceLabel,
   campaignMode = false,
   locked = false,
+  lang = 'es',
   onChangeMaxSlots,
   onMovePerk,
   onRemovePerk,
   onAddPerk,
 }) => {
+  const t = TALENTS_I18N[lang];
   const activePerks = perks.slice(0, maxSlots);
+  const activeIdsSignature = activePerks.map((p) => p.id).join('|');
+  const prevPerkIdsRef = useRef<string[]>(activePerks.map((p) => p.id));
+  const [newlyEquippedIds, setNewlyEquippedIds] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    const currentIds = activeIdsSignature ? activeIdsSignature.split('|') : [];
+    const prevSet = new Set(prevPerkIdsRef.current);
+    const addedIds = currentIds.filter((id) => !prevSet.has(id));
+    prevPerkIdsRef.current = currentIds;
+
+    if (addedIds.length === 0) return;
+    setNewlyEquippedIds((prev) => {
+      const next = { ...prev };
+      for (const id of addedIds) next[id] = true;
+      return next;
+    });
+    const timer = window.setTimeout(() => {
+      setNewlyEquippedIds((prev) => {
+        const next = { ...prev };
+        for (const id of addedIds) delete next[id];
+        return next;
+      });
+    }, 660);
+    return () => window.clearTimeout(timer);
+  }, [activeIdsSignature]);
+
   const evaluation = evaluatePerksLeftToRight(
     activePerks,
     previewBaseFichas,
@@ -107,26 +143,34 @@ export const ActivePerksBar: React.FC<ActivePerksBarProps> = ({
   const availableToAdd = PERK_CATALOG.filter(
     (catalogItem) => !activePerks.some((p) => p.id === catalogItem.id)
   );
+  const counterPillClass = getCounterPillClass(activePerks.length, maxSlots);
 
   return (
     <section
-      aria-label="Banquillo de Talentos y Trofeos"
+      aria-label={t.sectionAria}
       className="dugout-shelf border-2 border-white/15 rounded-2xl overflow-hidden"
     >
       {/* Cabecera del Banquillo */}
       <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-3.5 border-b border-white/12 bg-black/25">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-b from-[#ffd700] to-[#ca8a04] flex items-center justify-center text-slate-950 shadow-[0_4px_12px_rgba(250,204,21,0.35)] shrink-0">
-            <Award className="w-5 h-5" aria-hidden="true" />
+        <div className="flex items-center justify-between gap-3 flex-1 min-w-[220px]">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <TalentPowerIcon className="w-6 h-6 shrink-0" />
+            <div>
+              <h2 className="font-display text-2xl font-bold uppercase tracking-wider text-white leading-none">
+                {t.title}
+              </h2>
+              <p className="text-xs text-emerald-200/80 mt-1 font-mono-tabular">
+                {t.executionHint}
+              </p>
+            </div>
           </div>
-          <div>
-            <h2 className="font-display text-2xl font-bold tracking-wide text-white leading-none">
-              Banquillo de Talentos y Trofeos
-            </h2>
-            <p className="text-xs text-emerald-200/80 mt-1 font-mono-tabular">
-              Los talentos se activan de izquierda a derecha · {activePerks.length}/{maxSlots} huecos ocupados
-            </p>
-          </div>
+
+          <span
+            aria-label={t.counterAria(activePerks.length, maxSlots)}
+            className={`inline-flex items-center justify-center px-3 py-1 rounded-full border font-mono-tabular tabular-nums text-xs font-extrabold leading-none shrink-0 transition-colors duration-200 ${counterPillClass}`}
+          >
+            {activePerks.length}/{maxSlots}
+          </span>
         </div>
 
         {/* Selector de Huecos (3-5 en Banco de Pruebas; indicador fijo en Temporada) */}
@@ -161,41 +205,59 @@ export const ActivePerksBar: React.FC<ActivePerksBarProps> = ({
 
       {/* Estantería de Perks (1..5 Huecos) */}
       <div className="p-5 border-b border-white/12">
-        <div className="grid grid-cols-1 sm:grid-cols-3 xl:grid-cols-5 gap-3.5">
+        <div className="grid grid-cols-1 sm:grid-cols-3 xl:grid-cols-5 gap-3.5 items-stretch">
           {Array.from({ length: maxSlots }).map((_, slotIdx) => {
             const perk = activePerks[slotIdx];
             if (!perk) {
               return (
                 <div
                   key={`empty-slot-${slotIdx}`}
-                  className="border-2 border-dashed border-white/15 rounded-xl p-3.5 flex flex-col justify-between min-h-[126px] bg-black/25 shadow-inner"
+                  className="group relative border-[1.5px] border-dashed border-white/25 rounded-xl p-3.5 flex flex-col items-center justify-center text-center gap-1.5 min-h-[126px] bg-black/35 shadow-[inset_0_2px_10px_rgba(0,0,0,0.55)] transition-[border-color,background-color,box-shadow] duration-150 hover:border-[#ffd700]/60 hover:bg-amber-950/15 hover:shadow-[inset_0_2px_10px_rgba(0,0,0,0.55),0_0_14px_rgba(255,215,0,0.16)] active:border-[#ffd700]/70"
                 >
-                  <div className="text-[11px] font-mono-tabular font-semibold text-slate-400">
-                    HUECO #{slotIdx + 1}
-                  </div>
-                  <div className="text-xs text-slate-400/80">
-                    {campaignMode
-                      ? 'Hueco vacío — ficha talentos en La Tienda del Míster.'
-                      : 'Hueco vacío — equipa un talento abajo.'}
+                  <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-white/[0.06] border border-white/12 text-[10px] font-mono-tabular font-bold text-slate-400 leading-none">
+                    #{slotIdx + 1}
+                  </span>
+                  <span className="w-8 h-8 rounded-lg border border-dashed border-white/20 bg-white/[0.03] flex items-center justify-center text-slate-400/55 group-hover:text-[#ffd700]/80 group-hover:border-[#ffd700]/40 transition-colors">
+                    <Plus className="w-4 h-4" aria-hidden="true" />
+                  </span>
+                  <div className="text-xs font-medium text-slate-400/80 group-hover:text-slate-200 leading-tight">
+                    {t.emptySlot}
                   </div>
                 </div>
               );
             }
 
             const style = getPinStyle(perk.operation);
-            const PinIcon = style.Icon;
+            const rarity: PerkRarity = perk.rarity ?? 'COMUN';
+            const rarityStyle = RARITY_SLOT_STYLE[rarity];
+            const isNewlyEquipped = Boolean(newlyEquippedIds[perk.id]);
 
             return (
               <div
                 key={perk.id}
                 title={perk.description}
-                className={`border-2 ${style.ring} rounded-xl p-3.5 flex flex-col justify-between min-h-[126px] shadow-[0_8px_18px_rgba(0,0,0,0.45)] transition-transform duration-150 hover:-translate-y-0.5`}
+                className={`relative border-2 ${rarityStyle.cardClass} rounded-xl p-3.5 flex flex-col justify-between min-h-[126px] shadow-[0_8px_18px_rgba(0,0,0,0.45)] transition-transform duration-150 hover:-translate-y-0.5 ${
+                  isNewlyEquipped ? 'animate-talent-equip' : ''
+                }`}
               >
+                {isNewlyEquipped && (
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 rounded-[inherit] overflow-hidden z-10"
+                  >
+                    <span className="animate-talent-equip-glow absolute inset-0 rounded-[inherit] ring-2 ring-inset ring-[#ffd700]/80 bg-[#ffd700]/15" />
+                    <span className="animate-talent-gold-flash absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-[#fde047]/70 to-transparent" />
+                  </span>
+                )}
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-[11px] font-mono-tabular font-bold text-slate-200">
-                      <PinIcon className={`w-3.5 h-3.5 ${style.iconColor}`} aria-hidden="true" />
-                      HUECO #{slotIdx + 1}
+                    <span className="inline-flex items-center gap-1.5 text-[10px] font-mono-tabular font-bold text-slate-200">
+                      <span className="px-1.5 py-0.5 rounded bg-black/45 border border-white/15 text-slate-300 leading-none">
+                        #{slotIdx + 1}
+                      </span>
+                      <span className={rarityStyle.rarityTextClass}>
+                        {t.rarity[rarity]}
+                      </span>
                     </span>
                     {!campaignMode && (
                       <button
@@ -210,12 +272,19 @@ export const ActivePerksBar: React.FC<ActivePerksBarProps> = ({
                     )}
                   </div>
 
-                  <div className="font-display text-lg font-bold text-white mt-1.5 leading-tight">
-                    {perk.name}
+                  <div className="flex items-center gap-2 mt-2">
+                    <div
+                      className={`w-9 h-9 rounded-lg border flex items-center justify-center p-1 shrink-0 ${rarityStyle.iconWellClass}`}
+                    >
+                      <PerkIllustration perk={perk} className="w-full h-full" />
+                    </div>
+                    <div className={`font-display text-lg font-bold leading-tight break-words min-w-0 ${rarityStyle.nameClass}`}>
+                      {perk.name}
+                    </div>
                   </div>
 
                   <div
-                    className={`inline-block mt-1.5 px-2 py-0.5 rounded border font-mono-tabular text-[11px] font-bold ${style.badge}`}
+                    className={`inline-block mt-2 px-2 py-0.5 rounded border font-mono-tabular text-[11px] font-bold ${style.badge}`}
                   >
                     {formatOperationLabel(perk.operation, perk.value)}
                   </div>

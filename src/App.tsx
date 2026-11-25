@@ -1305,6 +1305,8 @@ export default function App() {
               onSelectFormation={handleSelectPreMatchFormation}
               onStartMatch={handleStartPreMatch}
               onOpenAlbum={() => setAlbumOpen(true)}
+              onReorderPerks={handleShopMovePerk}
+              onSellPerk={handleSellPerk}
             />
           </div>
         )}

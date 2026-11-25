@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 116" fill="none">
+  <defs>
+    <linearGradient id="goldBorder" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fffbeb" />
+      <stop offset="26%" stop-color="#fde047" />
+      <stop offset="56%" stop-color="#ffd700" />
+      <stop offset="84%" stop-color="#ca8a04" />
+      <stop offset="100%" stop-color="#92400e" />
+    </linearGradient>
+    <linearGradient id="goldTrim" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fef08a" />
+      <stop offset="52%" stop-color="#ffd700" />
+      <stop offset="100%" stop-color="#ca8a04" />
+    </linearGradient>
+    <linearGradient id="goldStar" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fffbeb" />
+      <stop offset="44%" stop-color="#ffd700" />
+      <stop offset="100%" stop-color="#ca8a04" />
+    </linearGradient>
+    <linearGradient id="greenField" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0b3d22" />
+      <stop offset="52%" stop-color="#072916" />
+      <stop offset="100%" stop-color="#041b0f" />
+    </linearGradient>
+    <radialGradient id="emeraldAura" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.18" />
+      <stop offset="60%" stop-color="#059669" stop-opacity="0.06" />
+      <stop offset="100%" stop-color="#059669" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="glossSheen" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fffbeb" stop-opacity="0.12" />
+      <stop offset="48%" stop-color="#fffbeb" stop-opacity="0.03" />
+      <stop offset="100%" stop-color="#fffbeb" stop-opacity="0" />
+    </linearGradient>
+    <radialGradient id="ballSphere" cx="36%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="58%" stop-color="#f8fafc" />
+      <stop offset="86%" stop-color="#e2e8f0" />
+      <stop offset="100%" stop-color="#cbd5e1" />
+    </radialGradient>
+    <clipPath id="shieldClip">
+      <path d="M50 8.2 L87.8 21.4 C87.8 65.2 70.6 90.3 50 106.4 C29.4 90.3 12.2 65.2 12.2 21.4 Z" />
+    </clipPath>
+    <clipPath id="ballClip">
+      <circle cx="50" cy="60.5" r="17" />
+    </clipPath>
+  </defs>
+
+  <path
+    d="M50 6 L90 20 C90 66 72 92 50 109 C28 92 10 66 10 20 Z"
+    fill="none"
+    stroke="#fef08a"
+    stroke-width="7.8"
+    stroke-linejoin="round"
+    opacity="0.42"
+  />
+  <path
+    d="M50 6 L90 20 C90 66 72 92 50 109 C28 92 10 66 10 20 Z"
+    fill="#03130a"
+    stroke="#03130a"
+    stroke-width="6.4"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M50 6 L90 20 C90 66 72 92 50 109 C28 92 10 66 10 20 Z"
+    fill="url(#greenField)"
+    stroke="url(#goldBorder)"
+    stroke-width="4.4"
+    stroke-linejoin="round"
+  />
+
+  <g clip-path="url(#shieldClip)">
+    <ellipse cx="50" cy="83" rx="29" ry="21" fill="url(#emeraldAura)" />
+    <polygon points="10,8 68,8 28,84 10,84" fill="url(#glossSheen)" />
+    <path d="M50 8.2 L87.8 21.4 L87.8 24.6 L50 11.6 L12.2 24.6 L12.2 21.4 Z" fill="#fef08a" opacity="0.14" />
+    <path
+      d="M50 8.2 L87.8 21.4 C87.8 65.2 70.6 90.3 50 106.4 C29.4 90.3 12.2 65.2 12.2 21.4 Z"
+      fill="none"
+      stroke="#78350f"
+      stroke-width="1.9"
+      stroke-linejoin="round"
+      opacity="0.9"
+    />
+    <path
+      d="M50 13 L83 24.6 C83 63.5 67 86.2 50 100.5 C33 86.2 17 63.5 17 24.6 Z"
+      fill="none"
+      stroke="url(#goldTrim)"
+      stroke-width="1.15"
+      stroke-linejoin="round"
+      opacity="0.68"
+    />
+    <polygon
+      points="32,26.5 33.18,29.88 36.76,29.95 33.9,32.12 34.94,35.55 32,33.5 29.06,35.55 30.1,32.12 27.24,29.95 30.82,29.88"
+      fill="url(#goldStar)"
+      stroke="#78350f"
+      stroke-width="0.6"
+      stroke-linejoin="round"
+    />
+    <polygon
+      points="50,20.9 51.55,25.36 56.28,25.46 52.51,28.32 53.88,32.84 50,30.14 46.12,32.84 47.49,28.32 43.72,25.46 48.45,25.36"
+      fill="url(#goldStar)"
+      stroke="#78350f"
+      stroke-width="0.65"
+      stroke-linejoin="round"
+    />
+    <polygon
+      points="68,26.5 69.18,29.88 72.76,29.95 69.9,32.12 70.94,35.55 68,33.5 65.06,35.55 66.1,32.12 63.24,29.95 66.82,29.88"
+      fill="url(#goldStar)"
+      stroke="#78350f"
+      stroke-width="0.6"
+      stroke-linejoin="round"
+    />
+
+    <circle cx="50" cy="62.3" r="18.1" fill="#021008" opacity="0.56" />
+    <g clip-path="url(#ballClip)">
+      <circle cx="50" cy="60.5" r="17" fill="url(#ballSphere)" />
+      <ellipse cx="42.4" cy="51.1" rx="3.4" ry="1.7" transform="rotate(-34 42.4 51.1)" fill="#ffffff" opacity="0.85" />
+      <polygon points="50,54.6 55.61,58.68 53.47,65.27 46.53,65.27 44.39,58.68" fill="#052e16" />
+      <g stroke="#052e16" stroke-width="1.55" stroke-linecap="round">
+        <line x1="50" y1="54.6" x2="50" y2="48.1" />
+        <line x1="55.61" y1="58.68" x2="61.79" y2="56.67" />
+        <line x1="53.47" y1="65.27" x2="57.29" y2="70.53" />
+        <line x1="46.53" y1="65.27" x2="42.71" y2="70.53" />
+        <line x1="44.39" y1="58.68" x2="38.21" y2="56.67" />
+      </g>
+      <g fill="#052e16">
+        <polygon points="50,48.1 45.12,45.47 46.47,42.34 53.53,42.34 54.88,45.47" />
+        <polygon points="61.79,56.67 62.78,51.21 66.18,51.53 68.36,58.25 65.8,60.5" />
+        <polygon points="57.29,70.53 62.78,69.79 63.53,73.12 57.82,77.27 54.88,75.53" />
+        <polygon points="42.71,70.53 45.12,75.53 42.18,77.27 36.47,73.12 37.22,69.79" />
+        <polygon points="38.21,56.67 34.2,60.5 31.64,58.25 33.82,51.53 37.22,51.21" />
+      </g>
+    </g>
+    <circle cx="50" cy="60.5" r="17" fill="none" stroke="#04180d" stroke-width="2.1" />
+  </g>
+</svg>

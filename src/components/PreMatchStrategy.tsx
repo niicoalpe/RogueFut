@@ -18,6 +18,7 @@ import {
   resolveRivalTheme,
 } from '../core';
 import { FormationId, RunState } from '../core/types';
+import { PerksMedalRack } from './PerksMedalRack';
 import { RivalCrest } from './RivalCrest';
 
 export type PreMatchLang = 'es' | 'en';
@@ -83,6 +84,8 @@ interface PreMatchStrategyProps {
   onSelectFormation: (formation: FormationId) => void;
   onStartMatch: () => void;
   onOpenAlbum?: () => void;
+  onReorderPerks?: (fromIndex: number, toIndex: number) => void;
+  onSellPerk?: (slotIndex: number) => void;
 }
 
 const MATCH_TYPE_SPANISH = {
@@ -110,6 +113,8 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
   onSelectFormation,
   onStartMatch,
   onOpenAlbum,
+  onReorderPerks,
+  onSellPerk,
 }) => {
   const xiTexts = YOUR_XI_TEXTS[lang];
   const { opponent, matchState, squad, formation } = run;
@@ -291,26 +296,19 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
             </div>
           </div>
 
-          {/* PERKS EQUIPADOS (solo si hay al menos uno) */}
-          {run.perks && run.perks.length > 0 && (
-            <div className="shrink-0">
-              <div className="text-xs font-semibold text-emerald-200 flex items-center gap-1.5 mb-1">
-                <Zap className="w-3.5 h-3.5 text-[#ffd700] shrink-0" aria-hidden="true" />
-                <span>Tus talentos ({run.perks.length}/{run.maxPerkSlots}):</span>
-              </div>
-              <div className="flex flex-wrap gap-1.5 items-center">
-                {run.perks.map((perk, idx) => (
-                  <span
-                    key={perk.id ?? `perk-${idx}`}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-black/60 border border-[#ffd700]/40 text-xs text-[#fde047] font-semibold"
-                  >
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#ffd700] shrink-0" />
-                    <span className="break-words">{perk.name}</span>
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
+          {/* TALENTOS (bloque completo en móvil vertical: título, contador y huecos) */}
+          <div className="shrink-0">
+            <PerksMedalRack
+              perks={run.perks}
+              maxSlots={run.maxPerkSlots}
+              lang={lang}
+              compactEmbedded
+              isHomeGame={opponent.isHomeGame}
+              bossModifier={opponent.bossModifier}
+              onReorderPerks={onReorderPerks}
+              onSellPerk={onSellPerk}
+            />
+          </div>
 
           {/* FORMACIÓN TÁCTICA: Cuadrícula 2×2 con nombres completos */}
           <div className="shrink-0 flex flex-col gap-1.5">

@@ -33,6 +33,7 @@ import {
 } from '../core/types';
 import { backend, LeaderboardEntry } from '../services/backend';
 import { PerkIllustration } from './PerkIllustration';
+import { RogueFutCrest } from './RogueFutCrest';
 import { RivalCrest } from './RivalCrest';
 
 type MenuLang = 'es' | 'en';
@@ -633,83 +634,12 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                   {dailyStreakSlot}
                 </div>
               ) : null}
-              {/* Escudo 3D SVG Luminoso */}
+              {/* Escudo SVG Principal */}
               <div className="relative flex items-center justify-center shrink-0">
                 <div className="animate-crest-glow w-20 h-20 sm:w-32 sm:h-32 lg:w-[clamp(124px,16vh,204px)] lg:h-[clamp(124px,16vh,204px)] transition-transform">
-                <svg
-                  viewBox="0 0 100 115"
-                  className="w-full h-full drop-shadow-[0_8px_20px_rgba(0,0,0,0.6)]"
-                  aria-hidden="true"
-                >
-                  <defs>
-                    <linearGradient id="shieldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                      <stop offset="0%" stopColor="#1e293b" />
-                      <stop offset="45%" stopColor="#0f172a" />
-                      <stop offset="100%" stopColor="#020617" />
-                    </linearGradient>
-                    <linearGradient id="goldBorder" x1="0%" y1="0%" x2="100%" y2="100%">
-                      <stop offset="0%" stopColor="#fffbeb" />
-                      <stop offset="30%" stopColor="#fde047" />
-                      <stop offset="70%" stopColor="#eab308" />
-                      <stop offset="100%" stopColor="#854d0e" />
-                    </linearGradient>
-                    <linearGradient id="ballGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                      <stop offset="0%" stopColor="#ffffff" />
-                      <stop offset="100%" stopColor="#cbd5e1" />
-                    </linearGradient>
-                  </defs>
-
-                  {/* Borde exterior del escudo */}
-                  <path
-                    d="M50 4 L92 20 C92 72 50 110 50 110 C50 110 8 72 8 20 Z"
-                    fill="url(#shieldGrad)"
-                    stroke="url(#goldBorder)"
-                    strokeWidth="4"
-                    strokeLinejoin="round"
-                  />
-
-                  {/* Ribete dorado interior */}
-                  <path
-                    d="M50 12 L84 25 C84 66 50 98 50 98 C50 98 16 66 16 25 Z"
-                    fill="none"
-                    stroke="#ffd700"
-                    strokeWidth="1.2"
-                    opacity="0.65"
-                  />
-
-                  {/* Franja diagonal carmesí y cian */}
-                  <path
-                    d="M16 35 L40 18 L84 75 L60 92 Z"
-                    fill="#00f0ff"
-                    opacity="0.18"
-                  />
-
-                  {/* Balón 3D en el centro */}
-                  <circle cx="50" cy="55" r="18" fill="url(#ballGrad)" stroke="#09090b" strokeWidth="2.5" />
-                  {/* Pentágono del balón */}
-                  <polygon
-                    points="50,47 57,52 54,61 46,61 43,52"
-                    fill="#09090b"
-                  />
-                  <line x1="50" y1="47" x2="50" y2="37" stroke="#09090b" strokeWidth="2" />
-                  <line x1="57" y1="52" x2="66" y2="48" stroke="#09090b" strokeWidth="2" />
-                  <line x1="54" y1="61" x2="62" y2="69" stroke="#09090b" strokeWidth="2" />
-                  <line x1="46" y1="61" x2="38" y2="69" stroke="#09090b" strokeWidth="2" />
-                  <line x1="43" y1="52" x2="34" y2="48" stroke="#09090b" strokeWidth="2" />
-
-                  {/* Estrellas de victoria superiores */}
-                  <g fill="#ffd700" transform="translate(36, 17) scale(0.65)">
-                    <polygon points="10,1 4,19 19,7 1,7 16,19" />
-                  </g>
-                  <g fill="#ffd700" transform="translate(50, 15) scale(0.85)">
-                    <polygon points="10,1 4,19 19,7 1,7 16,19" />
-                  </g>
-                  <g fill="#ffd700" transform="translate(68, 17) scale(0.65)">
-                    <polygon points="10,1 4,19 19,7 1,7 16,19" />
-                  </g>
-                </svg>
+                  <RogueFutCrest className="w-full h-full" />
+                </div>
               </div>
-            </div>
 
             {/* Tipografía Arcade ROGUEFUT */}
             <div className="text-center mt-1 sm:mt-2 lg:mt-[clamp(2px,0.5vh,6px)] max-w-full">
@@ -717,8 +647,17 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                 <Sparkles className="w-3 h-3 text-[#ffd700] shrink-0" />
                 <span className="truncate">Roguelike Deckbuilder Futbolístico</span>
               </div>
-              <h1 className="font-display text-4xl sm:text-6xl lg:text-[clamp(2.85rem,5.8vh,4.35rem)] font-black tracking-wider text-transparent bg-clip-text bg-gradient-to-b from-[#fffbeb] via-[#ffd700] to-[#ca8a04] drop-shadow-[0_4px_16px_rgba(250,204,21,0.65)] leading-none mt-1">
-                ROGUEFUT
+              <h1 className="relative inline-block font-display text-4xl sm:text-6xl lg:text-[clamp(2.85rem,5.8vh,4.35rem)] font-black tracking-wider leading-none mt-1 drop-shadow-[0_8px_16px_rgba(0,0,0,0.58)] drop-shadow-[0_0_14px_rgba(250,204,21,0.32)]">
+                <span
+                  aria-hidden="true"
+                  className="absolute left-[2px] top-[3px] text-[#041b0f] select-none"
+                  style={{ WebkitTextStroke: '3px #052e16' }}
+                >
+                  ROGUEFUT
+                </span>
+                <span className="relative text-transparent bg-clip-text bg-gradient-to-b from-[#fffbeb] via-[#ffd700] to-[#ca8a04]">
+                  ROGUEFUT
+                </span>
               </h1>
               <p className="font-mono-tabular text-[10px] sm:text-xs lg:text-[clamp(11px,1.4vh,13px)] font-bold text-slate-100 tracking-wide mt-0.5">
                 11 VS 11 · UNIVERSO PROCEDURAL · ARCADE

@@ -1251,6 +1251,65 @@
   will-change: transform, opacity;
 }
 
+/* Talents Equip Entrance & Golden Glint Flash (Strictly compositor-only transform & opacity) */
+@keyframes talent-equip-enter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 7px, 0) scale(0.9);
+  }
+
+  65% {
+    opacity: 1;
+    transform: translate3d(0, -1.5px, 0) scale(1.03);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-talent-equip {
+  animation: talent-equip-enter 340ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes talent-gold-flash {
+  0% {
+    opacity: 0;
+    transform: translate3d(-115%, 0, 0) skewX(-18deg);
+  }
+
+  28% {
+    opacity: 0.8;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate3d(165%, 0, 0) skewX(-18deg);
+  }
+}
+
+.animate-talent-gold-flash {
+  animation: talent-gold-flash 540ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes talent-equip-glow {
+  0% {
+    opacity: 0.9;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+.animate-talent-equip-glow {
+  animation: talent-equip-glow 620ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: opacity;
+}
+
 .no-scrollbar {
   scrollbar-width: none;
   -ms-overflow-style: none;
@@ -1416,7 +1475,10 @@
   .animate-defeat-stagger,
   .animate-defeat-record-seal,
   .animate-gameover-icon-bounce,
-  .animate-gameover-title {
+  .animate-gameover-title,
+  .animate-talent-equip,
+  .animate-talent-gold-flash,
+  .animate-talent-equip-glow {
     animation: none;
   }
 
@@ -1424,9 +1486,15 @@
   .animate-defeat-stagger,
   .animate-defeat-record-seal,
   .animate-gameover-icon-bounce,
-  .animate-gameover-title {
+  .animate-gameover-title,
+  .animate-talent-equip {
     opacity: 1;
     transform: none;
+  }
+
+  .animate-talent-gold-flash,
+  .animate-talent-equip-glow {
+    opacity: 0;
   }
 
   .menu-side-panel {
@@ -1665,7 +1733,7 @@
 }
 
 .animate-crest-glow {
-  filter: drop-shadow(0 0 20px rgba(255, 215, 0, 0.55)) drop-shadow(0 0 36px rgba(0, 240, 255, 0.3));
+  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 14px rgba(250, 204, 21, 0.24));
   animation: crest-glow-pulse 3.2s ease-in-out infinite;
   will-change: transform, opacity;
 }

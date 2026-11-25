@@ -1,23 +1,174 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  Award,
   ChevronLeft,
   ChevronRight,
   Coins,
   Droplets,
   GripVertical,
   Info,
+  Plus,
   Syringe,
   X,
 } from 'lucide-react';
 import { getPerkPurchasePrice, getPerkSellPrice } from '../core';
 import { BossModifierId, Perk, PerkRarity } from '../core/types';
 import { PerkIllustration } from './PerkIllustration';
+import { TalentPowerIcon } from './TalentPowerIcon';
+
+export type TalentsLang = 'es' | 'en';
+
+export const TALENTS_I18N: Record<
+  TalentsLang,
+  {
+    title: string;
+    sectionAria: string;
+    emptySlot: string;
+    emptySlotTooltip: string;
+    counterAria: (count: number, max: number) => string;
+    slotPrefix: string;
+    inspectTooltip: (desc: string) => string;
+    inspectAria: (name: string) => string;
+    closeInspectorAria: string;
+    close: string;
+    sell: string;
+    shopCost: string;
+    sellValue: string;
+    reorder: string;
+    moveLeftShort: string;
+    moveRightShort: string;
+    moveLeftAria: (name: string) => string;
+    moveRightAria: (name: string) => string;
+    dragTitle: string;
+    executionHint: string;
+    cancel: string;
+    revive2: string;
+    revive1: string;
+    blockedBadge: string;
+    rarity: Record<PerkRarity, string>;
+  }
+> = {
+  es: {
+    title: 'Talentos',
+    sectionAria: 'Talentos activos',
+    emptySlot: 'Hueco libre',
+    emptySlotTooltip: 'Hueco libre — consigue más talentos en La Tienda del Míster',
+    counterAria: (count, max) => `${count} de ${max} talentos equipados`,
+    slotPrefix: 'Hueco',
+    inspectTooltip: (desc) => `${desc} (Toca para inspeccionar o vender)`,
+    inspectAria: (name) => `Detalles de ${name}`,
+    closeInspectorAria: 'Cerrar inspector',
+    close: 'Cerrar',
+    sell: 'Vender',
+    shopCost: 'Coste tienda',
+    sellValue: 'Valor de venta',
+    reorder: 'Reordenar',
+    moveLeftShort: '← Izq',
+    moveRightShort: 'Der →',
+    moveLeftAria: (name) => `Mover ${name} a la izquierda`,
+    moveRightAria: (name) => `Mover ${name} a la derecha`,
+    dragTitle: 'Arrastra para reordenar',
+    executionHint:
+      'Los talentos se ejecutan de izquierda a derecha: coloca +Mult antes de los xMult para maximizar el Peligro.',
+    cancel: 'Cancelar',
+    revive2: 'Revivir 2',
+    revive1: 'Revivir 1',
+    blockedBadge: 'BLOQ <x2.0',
+    rarity: {
+      COMUN: 'Común',
+      RARA: 'Rara',
+      LEGENDARIA: 'Legendaria',
+    },
+  },
+  en: {
+    title: 'Talents',
+    sectionAria: 'Active talents',
+    emptySlot: 'Free slot',
+    emptySlotTooltip: 'Free slot — recruit more talents in the Manager Shop',
+    counterAria: (count, max) => `${count} of ${max} talents equipped`,
+    slotPrefix: 'Slot',
+    inspectTooltip: (desc) => `${desc} (Tap to inspect or sell)`,
+    inspectAria: (name) => `Details for ${name}`,
+    closeInspectorAria: 'Close inspector',
+    close: 'Close',
+    sell: 'Sell',
+    shopCost: 'Shop price',
+    sellValue: 'Sell value',
+    reorder: 'Reorder',
+    moveLeftShort: '← Left',
+    moveRightShort: 'Right →',
+    moveLeftAria: (name) => `Move ${name} left`,
+    moveRightAria: (name) => `Move ${name} right`,
+    dragTitle: 'Drag to reorder',
+    executionHint:
+      'Talents trigger from left to right: place +Mult before xMult to maximize Danger.',
+    cancel: 'Cancel',
+    revive2: 'Revive 2',
+    revive1: 'Revive 1',
+    blockedBadge: 'LOCKED <x2.0',
+    rarity: {
+      COMUN: 'Common',
+      RARA: 'Rare',
+      LEGENDARIA: 'Legendary',
+    },
+  },
+};
+
+export const RARITY_SLOT_STYLE: Record<
+  PerkRarity,
+  {
+    cardClass: string;
+    iconWellClass: string;
+    nameClass: string;
+    dotClass: string;
+    rarityTextClass: string;
+    badgeClass: string;
+  }
+> = {
+  COMUN: {
+    cardClass:
+      'border-slate-400/45 bg-gradient-to-b from-slate-800/90 to-slate-950/95 hover:border-slate-300/80',
+    iconWellClass: 'bg-slate-950/90 border-slate-400/35',
+    nameClass: 'text-slate-100',
+    dotClass: 'bg-slate-300',
+    rarityTextClass: 'text-slate-300',
+    badgeClass: 'bg-slate-800 text-slate-200 border-slate-500/60',
+  },
+  RARA: {
+    cardClass:
+      'border-[#00f0ff]/60 bg-gradient-to-b from-[#072b38]/95 to-slate-950/95 hover:border-[#00f0ff]/90',
+    iconWellClass: 'bg-[#041d26] border-[#00f0ff]/50',
+    nameClass: 'text-[#67e8f9]',
+    dotClass: 'bg-[#00f0ff]',
+    rarityTextClass: 'text-[#00f0ff]',
+    badgeClass: 'bg-[#042f38] text-[#00f0ff] border-[#00f0ff]/60',
+  },
+  LEGENDARIA: {
+    cardClass:
+      'border-[#ffd700]/80 bg-gradient-to-b from-[#3b2806]/95 via-[#201604]/95 to-slate-950/95 hover:border-[#fde047] shadow-[0_0_12px_rgba(255,215,0,0.16)]',
+    iconWellClass: 'bg-[#1c1303] border-[#ffd700]/70',
+    nameClass: 'text-[#fde047]',
+    dotClass: 'bg-[#ffd700]',
+    rarityTextClass: 'text-[#ffd700]',
+    badgeClass: 'bg-amber-950 text-[#ffd700] border-[#ffd700]/75',
+  },
+};
+
+export function getCounterPillClass(count: number, maxSlots: number): string {
+  if (count <= 0) {
+    return 'bg-slate-900/85 border-white/15 text-slate-400';
+  }
+  if (count >= maxSlots) {
+    return 'bg-emerald-950/90 border-[#34d399]/80 text-[#34d399] shadow-[0_0_12px_rgba(52,211,153,0.28)]';
+  }
+  return 'bg-amber-950/85 border-[#ffd700]/70 text-[#fde047] shadow-[0_0_10px_rgba(255,215,0,0.2)]';
+}
 
 interface PerksMedalRackProps {
   perks: Perk[];
   maxSlots: number;
+  lang?: TalentsLang;
+  compactEmbedded?: boolean;
   activePerkIndex?: number;
   pulseActive?: boolean;
   locked?: boolean;
@@ -32,21 +183,6 @@ interface PerksMedalRackProps {
   onReorderPerks?: (fromIndex: number, toIndex: number) => void;
   onSellPerk?: (slotIndex: number) => void;
 }
-
-const RARITY_BADGE_MAP: Record<PerkRarity, { label: string; className: string }> = {
-  COMUN: {
-    label: 'Común',
-    className: 'bg-slate-800 text-slate-200 border-slate-500/60',
-  },
-  RARA: {
-    label: 'Rara',
-    className: 'bg-[#042f38] text-[#00f0ff] border-[#00f0ff]/60',
-  },
-  LEGENDARIA: {
-    label: 'Legendaria',
-    className: 'bg-amber-950 text-[#ffd700] border-[#ffd700]/75',
-  },
-};
 
 function formatMedalEffect(
   perk: Perk,
@@ -166,6 +302,8 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
   ({
     perks,
     maxSlots,
+    lang = 'es',
+    compactEmbedded = false,
     activePerkIndex = -1,
     pulseActive = false,
     locked = false,
@@ -180,11 +318,41 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
     onReorderPerks,
     onSellPerk,
   }) => {
+    const t = TALENTS_I18N[lang];
     const [draggedIdx, setDraggedIdx] = useState<number | null>(null);
     const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
     const [inspectedIdx, setInspectedIdx] = useState<number | null>(null);
 
     const activePerks = perks.slice(0, maxSlots);
+    const activeIdsSignature = activePerks.map((p) => p.id).join('|');
+    const prevPerkIdsRef = useRef<string[]>(activePerks.map((p) => p.id));
+    const [newlyEquippedIds, setNewlyEquippedIds] = useState<Record<string, boolean>>({});
+
+    useEffect(() => {
+      const currentIds = activeIdsSignature ? activeIdsSignature.split('|') : [];
+      const prevSet = new Set(prevPerkIdsRef.current);
+      const addedIds = currentIds.filter((id) => !prevSet.has(id));
+      prevPerkIdsRef.current = currentIds;
+
+      if (addedIds.length === 0) return;
+
+      setNewlyEquippedIds((prev) => {
+        const next = { ...prev };
+        for (const id of addedIds) next[id] = true;
+        return next;
+      });
+
+      const timer = window.setTimeout(() => {
+        setNewlyEquippedIds((prev) => {
+          const next = { ...prev };
+          for (const id of addedIds) delete next[id];
+          return next;
+        });
+      }, 660);
+
+      return () => window.clearTimeout(timer);
+    }, [activeIdsSignature]);
+
     const canReorder = Boolean(onReorderPerks) && !locked;
     const inspectedPerk =
       !locked &&
@@ -238,13 +406,25 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
       };
     }, [isInspecting]);
 
+    const counterPillClass = getCounterPillClass(activePerks.length, maxSlots);
+
+    const gridColsClass =
+      maxSlots <= 3
+        ? 'grid-cols-3'
+        : maxSlots === 4
+        ? 'grid-cols-2 min-[340px]:grid-cols-3 pc:grid-cols-4'
+        : 'grid-cols-2 min-[340px]:grid-cols-3 pc:grid-cols-5';
+
+    const inspectedRarity = inspectedPerk?.rarity ?? 'COMUN';
+    const inspectedRarityStyle = RARITY_SLOT_STYLE[inspectedRarity];
+
     const modalNode =
       inspectedPerk && inspectedIdx !== null ? (
         <div
           onClick={() => setInspectedIdx(null)}
           role="dialog"
           aria-modal="true"
-          aria-label={`Detalles de ${inspectedPerk.name}`}
+          aria-label={t.inspectAria(inspectedPerk.name)}
           className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center overlay-safe-padding overflow-hidden"
         >
           <div
@@ -253,23 +433,25 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
           >
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-16 h-16 rounded-2xl bg-slate-950 border-2 border-white/20 flex items-center justify-center p-2 shrink-0">
+                <div
+                  className={`w-16 h-16 rounded-2xl border-2 flex items-center justify-center p-2 shrink-0 ${inspectedRarityStyle.iconWellClass}`}
+                >
                   <PerkIllustration perk={inspectedPerk} className="w-full h-full" />
                 </div>
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span
-                      className={`px-2 py-0.5 rounded border text-[10px] font-mono-tabular font-bold uppercase ${
-                        RARITY_BADGE_MAP[inspectedPerk.rarity ?? 'COMUN'].className
-                      }`}
+                      className={`px-2 py-0.5 rounded border text-[10px] font-mono-tabular font-bold uppercase ${inspectedRarityStyle.badgeClass}`}
                     >
-                      {RARITY_BADGE_MAP[inspectedPerk.rarity ?? 'COMUN'].label}
+                      {t.rarity[inspectedRarity]}
                     </span>
                     <span className="text-[11px] font-mono-tabular text-slate-400">
-                      Hueco #{inspectedIdx + 1}
+                      {t.slotPrefix} #{inspectedIdx + 1}
                     </span>
                   </div>
-                  <h3 className="font-display text-2xl font-bold text-white mt-1 leading-none truncate">
+                  <h3
+                    className={`font-display text-2xl font-bold mt-1 leading-tight break-words ${inspectedRarityStyle.nameClass}`}
+                  >
                     {inspectedPerk.name}
                   </h3>
                 </div>
@@ -278,7 +460,7 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
               <button
                 type="button"
                 onClick={() => setInspectedIdx(null)}
-                aria-label="Cerrar inspector"
+                aria-label={t.closeInspectorAria}
                 className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" aria-hidden="true" />
@@ -291,13 +473,13 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
 
             <div className="flex items-center justify-between gap-2 text-xs font-mono-tabular text-slate-300 bg-black/25 px-3.5 py-2.5 rounded-xl border border-white/10">
               <span>
-                Coste tienda:{' '}
+                {t.shopCost}:{' '}
                 <strong className="text-white">
                   {getPerkPurchasePrice(inspectedPerk)} MON
                 </strong>
               </span>
               <span>
-                Valor de venta:{' '}
+                {t.sellValue}:{' '}
                 <strong className="text-[#ffd700]">
                   +{getPerkSellPrice(inspectedPerk)} MON
                 </strong>
@@ -306,7 +488,7 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
 
             {!locked && onReorderPerks && activePerks.length > 1 && (
               <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/10 text-xs">
-                <span className="text-slate-400 font-mono-tabular">Reordenar:</span>
+                <span className="text-slate-400 font-mono-tabular">{t.reorder}:</span>
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
@@ -317,7 +499,7 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
                     }}
                     className="px-2.5 py-1 rounded-lg bg-white/10 text-slate-200 hover:text-white disabled:opacity-30 cursor-pointer font-bold"
                   >
-                    ← Izq
+                    {t.moveLeftShort}
                   </button>
                   <button
                     type="button"
@@ -328,14 +510,14 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
                     }}
                     className="px-2.5 py-1 rounded-lg bg-white/10 text-slate-200 hover:text-white disabled:opacity-30 cursor-pointer font-bold"
                   >
-                    Der →
+                    {t.moveRightShort}
                   </button>
                 </div>
               </div>
             )}
 
             <div className="text-[11px] text-emerald-200/80">
-              Los talentos se ejecutan de izquierda a derecha: coloca +Mult antes de los xMult para maximizar el Peligro.
+              {t.executionHint}
             </div>
 
             <div className="flex items-center justify-end gap-2.5 pt-1">
@@ -344,7 +526,7 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
                 onClick={() => setInspectedIdx(null)}
                 className="arcade-btn-slate px-4 py-2 text-xs font-bold rounded-xl cursor-pointer"
               >
-                Cerrar
+                {t.close}
               </button>
 
               {onSellPerk && !locked && (
@@ -358,7 +540,7 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
                   className="arcade-btn-gold inline-flex items-center gap-1.5 px-4 py-2 text-xs font-extrabold rounded-xl cursor-pointer"
                 >
                   <Coins className="w-4 h-4" aria-hidden="true" />
-                  Vender (+{getPerkSellPrice(inspectedPerk)} MON)
+                  {t.sell} (+{getPerkSellPrice(inspectedPerk)} MON)
                 </button>
               )}
             </div>
@@ -369,211 +551,354 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
     return (
       <>
         <section
-          aria-label="Medallas de Talentos Activos"
-          className="flex flex-wrap items-center justify-center gap-1.5 pc:gap-3 px-2 pc:px-4 py-1.5 pc:py-2.5 rounded-xl pc:rounded-2xl bg-slate-950/85 border border-white/15"
+          aria-label={t.sectionAria}
+          className={`w-full min-w-0 ${
+            compactEmbedded
+              ? 'rounded-xl bg-black/30 border border-white/15 p-2'
+              : 'rounded-xl pc:rounded-2xl bg-slate-950/85 border border-white/15 px-2.5 py-2 pc:px-4 pc:py-3'
+          }`}
         >
-          <div className="flex items-center gap-1 pc:gap-1.5 text-[11px] pc:text-xs font-semibold text-amber-200/90 mr-0.5 pc:mr-1 whitespace-nowrap">
-            <Award className="w-3.5 h-3.5 pc:w-4 pc:h-4 text-[#ffd700]" aria-hidden="true" />
-            <span>
-              Talentos ({activePerks.length}/{maxSlots})
+          {/* Título + Icono SVG dorado + Píldora contador a la derecha */}
+          <div
+            className={`flex items-center justify-between gap-2 w-full ${
+              compactEmbedded ? 'mb-1.5' : 'mb-1.5 pc:mb-2.5'
+            }`}
+          >
+            <div className="flex items-center gap-1.5 pc:gap-2 min-w-0">
+              <TalentPowerIcon
+                className={
+                  compactEmbedded
+                    ? 'w-4 h-4 shrink-0'
+                    : 'w-4 h-4 pc:w-5 pc:h-5 shrink-0'
+                }
+              />
+              <h2
+                className={`font-display font-bold uppercase tracking-wider text-white leading-none ${
+                  compactEmbedded
+                    ? 'text-sm sm:text-base'
+                    : 'text-base pc:text-xl'
+                }`}
+              >
+                {t.title}
+              </h2>
+            </div>
+
+            <span
+              aria-label={t.counterAria(activePerks.length, maxSlots)}
+              className={`inline-flex items-center justify-center rounded-full border font-mono-tabular tabular-nums font-extrabold leading-none shrink-0 transition-colors duration-200 ${
+                compactEmbedded
+                  ? 'px-2 py-0.5 text-[11px]'
+                  : 'px-2.5 py-0.5 pc:px-3 pc:py-1 text-[11px] pc:text-xs'
+              } ${counterPillClass}`}
+            >
+              {activePerks.length}/{maxSlots}
             </span>
           </div>
 
-          {Array.from({ length: maxSlots }).map((_, idx) => {
-            const perk = activePerks[idx];
-            if (!perk) {
-              return (
-                <div
-                  key={`empty-medal-${idx}`}
-                  title="Hueco libre — consigue más medallas en La Tienda del Míster"
-                  className="flex items-center gap-1.5 pc:gap-2 px-2 py-1 pc:px-3 pc:py-1.5 rounded-lg pc:rounded-xl border border-dashed border-white/20 bg-black/35 text-slate-400/80 text-[10px] pc:text-xs"
-                >
-                  <span className="w-6 h-6 pc:w-8 pc:h-8 rounded-full border border-dashed border-white/25 flex items-center justify-center text-[9px] pc:text-[10px] font-mono-tabular">
-                    {idx + 1}
-                  </span>
-                  <span className="whitespace-nowrap">Hueco Libre</span>
-                </div>
-              );
-            }
-
-            const effect = formatMedalEffect(
-              perk,
-              isHomeGame,
-              inyeccionUsed,
-              sueroUsed
-            );
-            const isLit = activePerkIndex === idx;
-            const isDropTarget = dragOverIdx === idx && draggedIdx !== idx;
-            const isInyeccionReady =
-              perk.specialEffect === 'INYECCION_REVIVE_2' &&
-              !inyeccionUsed &&
-              exhaustedCount > 0 &&
-              !locked &&
-              Boolean(onTriggerInyeccion);
-            const isSueroReady =
-              perk.specialEffect === 'SUERO_REVIVE_1' &&
-              !sueroUsed &&
-              exhaustedCount > 0 &&
-              !locked &&
-              Boolean(onTriggerSuero);
-            const isReviveSpent =
-              (perk.specialEffect === 'INYECCION_REVIVE_2' && inyeccionUsed) ||
-              (perk.specialEffect === 'SUERO_REVIVE_1' && sueroUsed);
-            const isHomeMuted =
-              (perk.specialEffect === 'HOOLIGANS_HOME_25' ||
-                perk.specialEffect === 'HOOLIGANS_HOME_15' ||
-                perk.specialEffect === 'FACTOR_ESTADIO_HOME_20' ||
-                perk.specialEffect === 'GRADA_HOME_MULT_45') &&
-              !isHomeGame;
-            const isBlockedByPetrodolares =
-              bossModifier === 'PETRODOLARES_MIN_X2' &&
-              perk.operation === 'x_mult' &&
-              perk.value < 2.0 &&
-              (perk.specialEffect ?? 'NONE') === 'NONE';
-
-            return (
-              <div
-                key={`${perk.id}-${idx}`}
-                draggable={canReorder}
-                onDragStart={() => canReorder && setDraggedIdx(idx)}
-                onDragOver={(e) => {
-                  if (!canReorder) return;
-                  e.preventDefault();
-                  if (dragOverIdx !== idx) setDragOverIdx(idx);
-                }}
-                onDrop={(e) => {
-                  if (!canReorder || !onReorderPerks) return;
-                  e.preventDefault();
-                  if (draggedIdx !== null && draggedIdx !== idx) {
-                    onReorderPerks(draggedIdx, idx);
-                  }
-                  setDraggedIdx(null);
-                  setDragOverIdx(null);
-                }}
-                onDragEnd={() => {
-                  setDraggedIdx(null);
-                  setDragOverIdx(null);
-                }}
-                onClick={() => {
-                  if (!locked) setInspectedIdx(idx);
-                }}
-                title={`${perk.description} (Toca para inspeccionar o vender)`}
-                className={`gpu-layer group relative flex items-center gap-1.5 pc:gap-2 px-1.5 py-1 pc:px-2.5 pc:py-1.5 rounded-lg pc:rounded-xl bg-gradient-to-b from-slate-900 to-slate-950 border transition-[transform,opacity,border-color] duration-150 ${
-                  !locked ? 'cursor-pointer' : ''
-                } ${
-                  isLit
-                    ? 'border-[#ffd700] ring-2 ring-[#ffd700] scale-110 -translate-y-1 z-20'
-                    : (revivingKind === 'inyeccion' &&
-                        perk.specialEffect === 'INYECCION_REVIVE_2') ||
-                      (revivingKind === 'suero' &&
-                        perk.specialEffect === 'SUERO_REVIVE_1')
-                    ? 'border-[#34d399] ring-2 ring-[#34d399]'
-                    : isDropTarget
-                    ? 'border-[#00f0ff] ring-2 ring-[#00f0ff] scale-105'
-                    : pulseActive
-                    ? 'border-amber-400/70'
-                    : isReviveSpent || isHomeMuted || isBlockedByPetrodolares
-                    ? 'border-rose-500/35 opacity-60'
-                    : 'border-white/20 hover:border-[#ffd700]/75'
-                }`}
-              >
-                {canReorder && (
-                  <span
-                    onClick={(e) => e.stopPropagation()}
-                    className="hidden pc:inline-block cursor-grab text-slate-400 hover:text-white shrink-0"
-                    title="Arrastra para reordenar"
-                  >
-                    <GripVertical className="w-3.5 h-3.5" aria-hidden="true" />
-                  </span>
-                )}
-
-                {/* Ilustración Vectorial del Perk */}
-                <div className="w-7 h-7 pc:w-10 pc:h-10 rounded-lg pc:rounded-xl bg-slate-950 border border-white/15 flex items-center justify-center shrink-0 p-0.5 pc:p-1">
-                  <PerkIllustration perk={perk} className="w-full h-full" />
-                </div>
-
-                <div className="min-w-0 pr-0.5 pc:pr-1">
-                  <div className="font-display text-xs pc:text-base font-bold text-white leading-none truncate max-w-[92px] pc:max-w-[140px]">
-                    {perk.name}
-                  </div>
+          {/* Rejilla de huecos equipables */}
+          <div
+            className={`grid ${gridColsClass} gap-1.5 pc:gap-3 items-stretch w-full`}
+          >
+            {Array.from({ length: maxSlots }).map((_, idx) => {
+              const perk = activePerks[idx];
+              if (!perk) {
+                return (
                   <div
-                    className={`font-mono-tabular text-[9.5px] pc:text-[11px] font-bold mt-0.5 ${
-                      isBlockedByPetrodolares
-                        ? 'line-through text-rose-400'
-                        : effect.colorClass
+                    key={`empty-medal-${idx}`}
+                    title={t.emptySlotTooltip}
+                    className={`group relative rounded-xl border-[1.5px] border-dashed border-white/25 bg-black/40 shadow-[inset_0_2px_8px_rgba(0,0,0,0.55)] flex flex-col items-center justify-center text-center transition-[border-color,background-color,box-shadow] duration-150 hover:border-[#ffd700]/60 hover:bg-amber-950/15 hover:shadow-[inset_0_2px_8px_rgba(0,0,0,0.55),0_0_12px_rgba(255,215,0,0.16)] active:border-[#ffd700]/70 active:bg-amber-950/20 active:shadow-[inset_0_2px_8px_rgba(0,0,0,0.55),0_0_14px_rgba(255,215,0,0.22)] select-none min-w-0 ${
+                      compactEmbedded
+                        ? 'min-h-[56px] px-1.5 py-2 gap-1'
+                        : 'min-h-[56px] pc:min-h-[68px] px-2 py-2 pc:px-3.5 pc:py-2.5 gap-1 pc:flex-row pc:justify-center pc:gap-2.5'
                     }`}
                   >
-                    {isBlockedByPetrodolares ? 'BLOQ <x2.0' : effect.label}
+                    <span
+                      aria-hidden="true"
+                      className="absolute top-1 left-1.5 pc:top-1.5 pc:left-2 px-1 py-0.5 rounded bg-white/[0.06] border border-white/12 text-[9px] pc:text-[10px] font-mono-tabular font-bold text-slate-400/90 leading-none"
+                    >
+                      #{idx + 1}
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className="w-5 h-5 pc:w-7 pc:h-7 rounded-lg border border-dashed border-white/18 bg-white/[0.03] flex items-center justify-center text-slate-400/55 group-hover:text-[#ffd700]/80 group-hover:border-[#ffd700]/40 transition-colors shrink-0 mt-2 pc:mt-0"
+                    >
+                      <Plus className="w-3 h-3 pc:w-4 pc:h-4" />
+                    </span>
+                    <span className="text-[10px] pc:text-xs font-medium text-slate-400/80 group-hover:text-slate-200 leading-tight break-words">
+                      {t.emptySlot}
+                    </span>
                   </div>
-                </div>
+                );
+              }
 
-                {isInyeccionReady && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onTriggerInyeccion?.();
-                    }}
-                    className="arcade-btn-emerald px-2.5 py-1 text-[11px] font-extrabold rounded-lg inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
-                  >
-                    <Syringe className="w-3.5 h-3.5" aria-hidden="true" />
-                    {revivingKind === 'inyeccion' ? 'Cancelar' : 'Revivir 2'}
-                  </button>
-                )}
+              const rarity: PerkRarity = perk.rarity ?? 'COMUN';
+              const rarityStyle = RARITY_SLOT_STYLE[rarity];
+              const effect = formatMedalEffect(
+                perk,
+                isHomeGame,
+                inyeccionUsed,
+                sueroUsed
+              );
+              const isLit = activePerkIndex === idx;
+              const isDropTarget = dragOverIdx === idx && draggedIdx !== idx;
+              const isNewlyEquipped = Boolean(newlyEquippedIds[perk.id]);
+              const isInyeccionReady =
+                perk.specialEffect === 'INYECCION_REVIVE_2' &&
+                !inyeccionUsed &&
+                exhaustedCount > 0 &&
+                !locked &&
+                Boolean(onTriggerInyeccion);
+              const isSueroReady =
+                perk.specialEffect === 'SUERO_REVIVE_1' &&
+                !sueroUsed &&
+                exhaustedCount > 0 &&
+                !locked &&
+                Boolean(onTriggerSuero);
+              const isReviveSpent =
+                (perk.specialEffect === 'INYECCION_REVIVE_2' && inyeccionUsed) ||
+                (perk.specialEffect === 'SUERO_REVIVE_1' && sueroUsed);
+              const isHomeMuted =
+                (perk.specialEffect === 'HOOLIGANS_HOME_25' ||
+                  perk.specialEffect === 'HOOLIGANS_HOME_15' ||
+                  perk.specialEffect === 'FACTOR_ESTADIO_HOME_20' ||
+                  perk.specialEffect === 'GRADA_HOME_MULT_45') &&
+                !isHomeGame;
+              const isBlockedByPetrodolares =
+                bossModifier === 'PETRODOLARES_MIN_X2' &&
+                perk.operation === 'x_mult' &&
+                perk.value < 2.0 &&
+                (perk.specialEffect ?? 'NONE') === 'NONE';
 
-                {isSueroReady && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onTriggerSuero?.();
-                    }}
-                    className="arcade-btn-emerald px-2.5 py-1 text-[11px] font-extrabold rounded-lg inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
-                  >
-                    <Droplets className="w-3.5 h-3.5" aria-hidden="true" />
-                    {revivingKind === 'suero' ? 'Cancelar' : 'Revivir 1'}
-                  </button>
-                )}
+              return (
+                <div
+                  key={`${perk.id}-${idx}`}
+                  draggable={canReorder}
+                  onDragStart={() => canReorder && setDraggedIdx(idx)}
+                  onDragOver={(e) => {
+                    if (!canReorder) return;
+                    e.preventDefault();
+                    if (dragOverIdx !== idx) setDragOverIdx(idx);
+                  }}
+                  onDrop={(e) => {
+                    if (!canReorder || !onReorderPerks) return;
+                    e.preventDefault();
+                    if (draggedIdx !== null && draggedIdx !== idx) {
+                      onReorderPerks(draggedIdx, idx);
+                    }
+                    setDraggedIdx(null);
+                    setDragOverIdx(null);
+                  }}
+                  onDragEnd={() => {
+                    setDraggedIdx(null);
+                    setDragOverIdx(null);
+                  }}
+                  onClick={() => {
+                    if (!locked) setInspectedIdx(idx);
+                  }}
+                  title={t.inspectTooltip(perk.description)}
+                  className={`gpu-layer group relative flex flex-col justify-between rounded-xl border transition-[transform,opacity,border-color] duration-150 min-w-0 ${
+                    compactEmbedded
+                      ? 'p-1.5 gap-1'
+                      : 'p-1.5 pc:px-3 pc:py-2.5 gap-1 pc:flex-row pc:items-center pc:gap-2.5'
+                  } ${!locked ? 'cursor-pointer' : ''} ${
+                    isNewlyEquipped ? 'animate-talent-equip' : ''
+                  } ${
+                    isLit
+                      ? 'border-[#ffd700] ring-2 ring-[#ffd700] scale-105 -translate-y-0.5 z-20 bg-slate-900'
+                      : (revivingKind === 'inyeccion' &&
+                          perk.specialEffect === 'INYECCION_REVIVE_2') ||
+                        (revivingKind === 'suero' &&
+                          perk.specialEffect === 'SUERO_REVIVE_1')
+                      ? 'border-[#34d399] ring-2 ring-[#34d399] bg-slate-900'
+                      : isDropTarget
+                      ? 'border-[#00f0ff] ring-2 ring-[#00f0ff] scale-[1.03] bg-slate-900'
+                      : pulseActive
+                      ? 'border-amber-400/80 bg-slate-900'
+                      : isReviveSpent || isHomeMuted || isBlockedByPetrodolares
+                      ? 'border-rose-500/40 bg-slate-950/90 opacity-60'
+                      : rarityStyle.cardClass
+                  }`}
+                >
+                  {/* Destello dorado al equipar (compositor-only, respeta prefers-reduced-motion) */}
+                  {isNewlyEquipped && (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 rounded-[inherit] overflow-hidden z-10"
+                    >
+                      <span className="animate-talent-equip-glow absolute inset-0 rounded-[inherit] ring-2 ring-inset ring-[#ffd700]/80 bg-[#ffd700]/15" />
+                      <span className="animate-talent-gold-flash absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-[#fde047]/70 to-transparent" />
+                    </span>
+                  )}
 
-                {!locked && (
-                  <span
-                    aria-hidden="true"
-                    className="hidden pc:inline-flex items-center justify-center w-5 h-5 rounded-full bg-white/5 text-slate-400 group-hover:text-[#ffd700]"
-                  >
-                    <Info className="w-3 h-3" />
-                  </span>
-                )}
-
-                {canReorder && activePerks.length > 1 && (
+                  {/* Cabecera móvil/tablet: insignia #hueco + indicador de rareza */}
                   <div
-                    onClick={(e) => e.stopPropagation()}
-                    className="flex items-center gap-0.5 pl-1 border-l border-white/10"
+                    className={`flex items-center justify-between gap-1 w-full ${
+                      compactEmbedded ? '' : 'pc:hidden'
+                    }`}
                   >
-                    <button
-                      type="button"
-                      disabled={idx === 0}
-                      onClick={() => onReorderPerks?.(idx, idx - 1)}
-                      aria-label={`Mover ${perk.name} a la izquierda`}
-                      title="Mover a la izquierda"
-                      className="p-1 rounded hover:bg-white/15 text-slate-300 hover:text-white disabled:opacity-25 disabled:pointer-events-none cursor-pointer"
-                    >
-                      <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={idx === activePerks.length - 1}
-                      onClick={() => onReorderPerks?.(idx, idx + 1)}
-                      aria-label={`Mover ${perk.name} a la derecha`}
-                      title="Mover a la derecha"
-                      className="p-1 rounded hover:bg-white/15 text-slate-300 hover:text-white disabled:opacity-25 disabled:pointer-events-none cursor-pointer"
-                    >
-                      <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
-                    </button>
+                    <span className="px-1 py-0.5 rounded bg-black/45 border border-white/15 text-[9px] font-mono-tabular font-bold text-slate-300 leading-none">
+                      #{idx + 1}
+                    </span>
+                    <span
+                      aria-label={t.rarity[rarity]}
+                      title={t.rarity[rarity]}
+                      className={`w-1.5 h-1.5 rounded-full shrink-0 ${rarityStyle.dotClass}`}
+                    />
                   </div>
-                )}
-              </div>
-            );
-          })}
+
+                  {/* Arrastre (solo PC) */}
+                  {canReorder && !compactEmbedded && (
+                    <span
+                      onClick={(e) => e.stopPropagation()}
+                      className="hidden pc:inline-block cursor-grab text-slate-400 hover:text-white shrink-0"
+                      title={t.dragTitle}
+                    >
+                      <GripVertical className="w-3.5 h-3.5" aria-hidden="true" />
+                    </span>
+                  )}
+
+                  {/* Contenido principal: Icono + Nombre completo (sin cortar) + Efecto */}
+                  <div
+                    className={`flex flex-col items-center text-center min-w-0 flex-1 ${
+                      compactEmbedded
+                        ? ''
+                        : 'pc:flex-row pc:items-center pc:text-left pc:gap-2.5'
+                    }`}
+                  >
+                    <div
+                      className={`rounded-lg border flex items-center justify-center shrink-0 p-0.5 ${
+                        compactEmbedded
+                          ? 'w-7 h-7'
+                          : 'w-8 h-8 pc:w-10 pc:h-10 pc:rounded-xl pc:p-1'
+                      } ${rarityStyle.iconWellClass}`}
+                    >
+                      <PerkIllustration perk={perk} className="w-full h-full" />
+                    </div>
+
+                    <div className="min-w-0 w-full mt-1 pc:mt-0">
+                      {!compactEmbedded && (
+                        <div className="hidden pc:flex items-center gap-1.5 mb-0.5">
+                          <span className="px-1.5 py-0.5 rounded bg-black/45 border border-white/15 text-[9px] font-mono-tabular font-bold text-slate-300 leading-none">
+                            #{idx + 1}
+                          </span>
+                          <span
+                            className={`text-[10px] font-mono-tabular font-bold uppercase tracking-wide leading-none ${rarityStyle.rarityTextClass}`}
+                          >
+                            {t.rarity[rarity]}
+                          </span>
+                        </div>
+                      )}
+
+                      <div
+                        className={`font-display font-bold leading-[1.12] break-words w-full ${
+                          compactEmbedded
+                            ? 'text-[12px]'
+                            : 'text-[12.5px] pc:text-[15px]'
+                        } ${rarityStyle.nameClass}`}
+                      >
+                        {perk.name}
+                      </div>
+
+                      <div
+                        className={`font-mono-tabular font-bold leading-tight mt-0.5 break-words ${
+                          compactEmbedded
+                            ? 'text-[9.5px]'
+                            : 'text-[9.5px] pc:text-[11px]'
+                        } ${
+                          isBlockedByPetrodolares
+                            ? 'line-through text-rose-400'
+                            : effect.colorClass
+                        }`}
+                      >
+                        {isBlockedByPetrodolares ? t.blockedBadge : effect.label}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Botones de acción (Inyección / Suero) */}
+                  {(isInyeccionReady || isSueroReady) && (
+                    <div className="flex items-center justify-center gap-1 pt-0.5 pc:pt-0 shrink-0">
+                      {isInyeccionReady && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onTriggerInyeccion?.();
+                          }}
+                          className="arcade-btn-emerald px-2 py-0.5 pc:px-2.5 pc:py-1 text-[10px] pc:text-[11px] font-extrabold rounded-lg inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+                        >
+                          <Syringe className="w-3 h-3 pc:w-3.5 pc:h-3.5" aria-hidden="true" />
+                          {revivingKind === 'inyeccion' ? t.cancel : t.revive2}
+                        </button>
+                      )}
+
+                      {isSueroReady && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onTriggerSuero?.();
+                          }}
+                          className="arcade-btn-emerald px-2 py-0.5 pc:px-2.5 pc:py-1 text-[10px] pc:text-[11px] font-extrabold rounded-lg inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+                        >
+                          <Droplets className="w-3 h-3 pc:w-3.5 pc:h-3.5" aria-hidden="true" />
+                          {revivingKind === 'suero' ? t.cancel : t.revive1}
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Controles de inspección y reordenamiento */}
+                  {((!locked && !compactEmbedded) || (canReorder && activePerks.length > 1)) && (
+                    <div
+                      className={`items-center justify-center gap-0.5 shrink-0 ${
+                        canReorder && activePerks.length > 1
+                          ? 'flex pt-0.5 border-t border-white/10 pc:pt-0 pc:border-t-0'
+                          : 'hidden pc:flex'
+                      }`}
+                    >
+                      {!locked && !compactEmbedded && (
+                        <span
+                          aria-hidden="true"
+                          className="hidden pc:inline-flex items-center justify-center w-5 h-5 rounded-full bg-white/5 text-slate-400 group-hover:text-[#ffd700] mr-0.5"
+                        >
+                          <Info className="w-3 h-3" />
+                        </span>
+                      )}
+
+                      {canReorder && activePerks.length > 1 && (
+                        <div
+                          onClick={(e) => e.stopPropagation()}
+                          className="flex items-center gap-0.5 pc:pl-1 pc:border-l pc:border-white/10"
+                        >
+                          <button
+                            type="button"
+                            disabled={idx === 0}
+                            onClick={() => onReorderPerks?.(idx, idx - 1)}
+                            aria-label={t.moveLeftAria(perk.name)}
+                            title={t.moveLeftAria(perk.name)}
+                            className="p-0.5 pc:p-1 rounded hover:bg-white/15 text-slate-300 hover:text-white disabled:opacity-25 disabled:pointer-events-none cursor-pointer"
+                          >
+                            <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={idx === activePerks.length - 1}
+                            onClick={() => onReorderPerks?.(idx, idx + 1)}
+                            aria-label={t.moveRightAria(perk.name)}
+                            title={t.moveRightAria(perk.name)}
+                            className="p-0.5 pc:p-1 rounded hover:bg-white/15 text-slate-300 hover:text-white disabled:opacity-25 disabled:pointer-events-none cursor-pointer"
+                          >
+                            <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
         </section>
 
         {/* Modal de Inspección y Venta de Perk (portaled fuera de .gpu-layer y overflow-y-auto) */}
