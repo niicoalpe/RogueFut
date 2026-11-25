@@ -1449,6 +1449,11 @@
     flex: none;
   }
 
+  .mobile-squad-grid {
+    overscroll-behavior-x: contain;
+    scroll-behavior: auto;
+  }
+
   .mobile-squad-card {
     height: 100%;
     min-height: 120px;

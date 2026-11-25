@@ -341,6 +341,9 @@ export const GameArena: React.FC<GameArenaProps> = ({
   );
   const prevExhaustedSigRef = useRef<string | null>(null);
   const prevMatchSeedRef = useRef<string>(matchState.config.seed);
+  const prevChanceResetKeyRef = useRef<string | null>(null);
+  const prevSquadFilterRef = useRef<'ALL' | Position>(squadFilter);
+  const prevMobileVerticalRef = useRef<boolean>(isMobileVertical);
   const flipCleanupTimersRef = useRef<number[]>([]);
   const dragPendingRef = useRef<DragPending | null>(null);
   const dragGhostRef = useRef<HTMLDivElement | null>(null);
@@ -620,21 +623,35 @@ export const GameArena: React.FC<GameArenaProps> = ({
     matchState.config.isHomeGame ?? opponent.isHomeGame ?? true;
 
   const selectedIds = matchState.selectedCardIds ?? [];
-  const selectedIdSet = new Set(selectedIds);
-  const exhaustedIds = matchState.exhaustedCardIds ?? [];
-  const exhaustedSet = new Set(exhaustedIds);
-  const shotChainIdSet =
-    shotPhase !== 'idle' && shotSnapshot
-      ? new Set(shotSnapshot.chain.map((c) => c.id))
-      : null;
-  const displayedExhaustedSet = shotChainIdSet
-    ? new Set(exhaustedIds.filter((id) => !shotChainIdSet.has(id)))
-    : exhaustedSet;
+  const selectedIdSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const exhaustedIds = useMemo(
+    () => matchState.exhaustedCardIds ?? [],
+    [matchState.exhaustedCardIds]
+  );
+  const exhaustedSet = useMemo(() => new Set(exhaustedIds), [exhaustedIds]);
+  const shotChainIdSet = useMemo(
+    () =>
+      shotPhase !== 'idle' && shotSnapshot
+        ? new Set(shotSnapshot.chain.map((c) => c.id))
+        : null,
+    [shotPhase, shotSnapshot]
+  );
+  const displayedExhaustedSet = useMemo(
+    () =>
+      shotChainIdSet
+        ? new Set(exhaustedIds.filter((id) => !shotChainIdSet.has(id)))
+        : exhaustedSet,
+    [shotChainIdSet, exhaustedIds, exhaustedSet]
+  );
 
   // Firma estable del estado de agotadas para reordenar solo cuando cambia (nunca al seleccionar cartas)
-  const exhaustedSignature = matchState.squad
-    .map((c) => (displayedExhaustedSet.has(c.id) ? '1' : '0'))
-    .join('');
+  const exhaustedSignature = useMemo(
+    () =>
+      matchState.squad
+        .map((c) => (displayedExhaustedSet.has(c.id) ? '1' : '0'))
+        .join(''),
+    [matchState.squad, displayedExhaustedSet]
+  );
 
   // Orden de visualización calculado al dibujar (sin mutar runState/squad/autoguardado)
   const orderedSquad = useMemo(() => {
@@ -1684,15 +1701,36 @@ export const GameArena: React.FC<GameArenaProps> = ({
     prevSquadRectsRef.current = nextMap;
   }, [orderedSquad, displayedExhaustedSet]);
 
+  const chanceResetKey = `${matchState.config.seed}:${matchState.history.length}:${matchState.status}`;
+
   useLayoutEffect(() => {
     const seedChanged = prevMatchSeedRef.current !== matchState.config.seed;
     const sigChanged =
       prevExhaustedSigRef.current !== null &&
       prevExhaustedSigRef.current !== exhaustedSignature;
+    const newChanceStarted =
+      shotPhase === 'idle' &&
+      prevChanceResetKeyRef.current !== null &&
+      prevChanceResetKeyRef.current !== chanceResetKey;
+
+    if (shotPhase === 'idle') {
+      prevChanceResetKeyRef.current = chanceResetKey;
+    }
 
     if (seedChanged || prevExhaustedSigRef.current === null) {
       prevMatchSeedRef.current = matchState.config.seed;
       prevExhaustedSigRef.current = exhaustedSignature;
+      prevChanceResetKeyRef.current = chanceResetKey;
+      if (squadScrollRef.current) {
+        squadScrollRef.current.scrollTop = 0;
+        squadScrollRef.current.scrollLeft = 0;
+      }
+      updateSquadScrollFade();
+      captureSquadRects();
+      return;
+    }
+
+    if (newChanceStarted && !sigChanged) {
       if (squadScrollRef.current) {
         squadScrollRef.current.scrollTop = 0;
         squadScrollRef.current.scrollLeft = 0;
@@ -1709,10 +1747,14 @@ export const GameArena: React.FC<GameArenaProps> = ({
 
     prevExhaustedSigRef.current = exhaustedSignature;
 
-    // 1. Volver la plantilla arriba tras reordenar para mostrar primero las disponibles
+    // 1. Volver al inicio de la plantilla tras nueva ocasión (móvil/tablet/PC) o tras reordenar agotadas (tablet/PC)
     if (squadScrollRef.current) {
-      squadScrollRef.current.scrollTop = 0;
-      squadScrollRef.current.scrollLeft = 0;
+      if (!isMobileVertical) {
+        squadScrollRef.current.scrollTop = 0;
+        squadScrollRef.current.scrollLeft = 0;
+      } else if (newChanceStarted) {
+        squadScrollRef.current.scrollLeft = 0;
+      }
     }
     updateSquadScrollFade();
 
@@ -1783,21 +1825,31 @@ export const GameArena: React.FC<GameArenaProps> = ({
   }, [
     matchState.config.seed,
     matchState.squad,
+    chanceResetKey,
+    shotPhase,
+    isMobileVertical,
     exhaustedSignature,
     orderedSquad,
     updateSquadScrollFade,
     captureSquadRects,
   ]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const filterChanged = prevSquadFilterRef.current !== squadFilter;
+    const modeChanged = prevMobileVerticalRef.current !== isMobileVertical;
+    if (!filterChanged && !modeChanged) return;
+
+    prevSquadFilterRef.current = squadFilter;
+    prevMobileVerticalRef.current = isMobileVertical;
+
     if (squadScrollRef.current) {
       squadScrollRef.current.scrollLeft = 0;
+      if (!isMobileVertical) {
+        squadScrollRef.current.scrollTop = 0;
+      }
     }
-    const raf = window.requestAnimationFrame(() => {
-      updateSquadScrollFade();
-      captureSquadRects();
-    });
-    return () => window.cancelAnimationFrame(raf);
+    updateSquadScrollFade();
+    captureSquadRects();
   }, [squadFilter, isMobileVertical, updateSquadScrollFade, captureSquadRects]);
 
   useEffect(() => {

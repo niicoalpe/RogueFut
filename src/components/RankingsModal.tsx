@@ -10,6 +10,7 @@ import {
   Trophy,
   X,
 } from 'lucide-react';
+import { getDailyModifierTextsByTitle } from '../core';
 import { DailyAttemptRecord } from '../core/types';
 
 export interface HallOfFameEntry {
@@ -278,15 +279,23 @@ export const RankingsModal: React.FC<RankingsModalProps> = ({
                     </span>
                   </div>
 
-                  <div>
-                    <h3 className="font-display text-xl font-bold text-white flex items-center gap-1.5">
-                      <Flame className="w-4 h-4 text-[#fb923c]" />
-                      {dailyRecord.modifierTitle}
-                    </h3>
-                    <p className="text-xs text-slate-300 mt-0.5">
-                      {dailyRecord.modifierDescription}
-                    </p>
-                  </div>
+                  {(() => {
+                    const resolvedMod = getDailyModifierTextsByTitle(
+                      dailyRecord.modifierTitle,
+                      'es'
+                    );
+                    return (
+                      <div>
+                        <h3 className="font-display text-xl font-bold text-white flex items-center gap-1.5">
+                          <Flame className="w-4 h-4 text-[#fb923c]" />
+                          {resolvedMod?.title ?? dailyRecord.modifierTitle}
+                        </h3>
+                        <p className="text-xs text-slate-300 mt-0.5">
+                          {resolvedMod?.description ?? dailyRecord.modifierDescription}
+                        </p>
+                      </div>
+                    );
+                  })()}
 
                   <div className="grid grid-cols-3 gap-2 pt-2 border-t border-white/10 font-mono-tabular text-center">
                     <div className="p-2 rounded-xl bg-white/5">

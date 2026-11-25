@@ -9,7 +9,11 @@ import {
   Trophy,
   X,
 } from 'lucide-react';
-import { computeDailyCompositeScore } from '../core/daily';
+import {
+  computeDailyCompositeScore,
+  DailyUiLang,
+  getDailyModifierTexts,
+} from '../core/daily';
 import { RULES_VERSION } from '../core/verification';
 import { DailyAttemptRecord, DailyChallengeMeta } from '../core/types';
 
@@ -31,6 +35,7 @@ interface DailyChallengeModalProps {
   dailyMeta: DailyChallengeMeta;
   lockoutRecord: DailyAttemptRecord | null;
   isCurrentlyInDaily: boolean;
+  lang?: DailyUiLang;
   onStartDaily: () => void;
   onClose: () => void;
 }
@@ -41,11 +46,14 @@ export const DailyChallengeModal: React.FC<DailyChallengeModalProps> = React.mem
     dailyMeta,
     lockoutRecord,
     isCurrentlyInDaily,
+    lang = 'es',
     onStartDaily,
     onClose,
   }) => {
     if (!isOpen) return null;
 
+    const localizedMod = getDailyModifierTexts(dailyMeta.modifierId, lang);
+    const ruleDistinction = DAILY_RULE_DISTINCTION_TEXTS[lang];
     const locked = Boolean(lockoutRecord);
     const lockedScore = lockoutRecord
       ? computeDailyCompositeScore({
@@ -104,10 +112,10 @@ export const DailyChallengeModal: React.FC<DailyChallengeModalProps> = React.mem
                 <span>Modificador Global de Hoy</span>
               </div>
               <div className="font-display text-xl sm:text-2xl font-extrabold text-white leading-tight">
-                {dailyMeta.modifierTitle}
+                {localizedMod.title}
               </div>
               <p className="text-xs sm:text-sm text-amber-100/95 leading-snug">
-                {dailyMeta.modifierDescription}
+                {localizedMod.description}
               </p>
             </div>
 
@@ -120,10 +128,10 @@ export const DailyChallengeModal: React.FC<DailyChallengeModalProps> = React.mem
                 />
                 <div>
                   <div className="text-xs font-extrabold uppercase tracking-wide text-indigo-200">
-                    {DAILY_RULE_DISTINCTION_TEXTS.es.title}
+                    {ruleDistinction.title}
                   </div>
                   <p className="text-xs text-slate-300 mt-0.5 leading-snug">
-                    {DAILY_RULE_DISTINCTION_TEXTS.es.description}
+                    {ruleDistinction.description}
                   </p>
                 </div>
               </div>

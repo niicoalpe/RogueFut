@@ -9,23 +9,31 @@ import {
   Trophy,
   X,
 } from 'lucide-react';
-import { computeDailyCompositeScore } from '../core/daily';
+import {
+  computeDailyCompositeScore,
+  DailyUiLang,
+  getDailyModifierTexts,
+} from '../core/daily';
 import { DailyChallengeMeta, VerificationResult } from '../core/types';
 
 interface DailyVerificationModalProps {
   isOpen: boolean;
   verification: VerificationResult | null;
   dailyMeta: DailyChallengeMeta | null;
+  lang?: DailyUiLang;
   onStartNormalMode: () => void;
   onClose: () => void;
 }
 
 export const DailyVerificationModal: React.FC<DailyVerificationModalProps> =
-  React.memo(({ isOpen, verification, dailyMeta, onStartNormalMode, onClose }) => {
+  React.memo(({ isOpen, verification, dailyMeta, lang = 'es', onStartNormalMode, onClose }) => {
     const [copied, setCopied] = useState(false);
 
     if (!isOpen || !verification) return null;
 
+    const localizedMod = dailyMeta
+      ? getDailyModifierTexts(dailyMeta.modifierId, lang)
+      : null;
     const { resumenVerificado } = verification;
     const compositeScore = computeDailyCompositeScore({
       matchesWon: resumenVerificado.partidosGanados,
@@ -119,12 +127,12 @@ export const DailyVerificationModal: React.FC<DailyVerificationModalProps> =
               </div>
             )}
 
-            {dailyMeta && (
+            {localizedMod && (
               <div className="rounded-xl bg-black/40 border border-white/15 px-3 sm:px-3.5 py-2 sm:py-2.5 [@media(max-height:700px)]:py-1.5 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 text-xs [@media(max-height:700px)]:text-[11px]">
                 <span className="font-bold text-[#ffd700]">
-                  Modificador: {dailyMeta.modifierTitle}
+                  {lang === 'en' ? 'Modifier' : 'Modificador'}: {localizedMod.title}
                 </span>
-                <span className="text-slate-300">{dailyMeta.modifierDescription}</span>
+                <span className="text-slate-300">{localizedMod.description}</span>
               </div>
             )}
 

@@ -16,6 +16,8 @@ import {
   VolumeX,
 } from 'lucide-react';
 import {
+  DailyUiLang,
+  getDailyModifierTexts,
   getDivisionInfo,
   getMatchesInDivision,
   getPerkDiscoveryStats,
@@ -28,7 +30,6 @@ import {
 import {
   DailyAttemptRecord,
   DailyChallengeMeta,
-  DailyModifierId,
   RunState,
 } from '../core/types';
 import { backend, LeaderboardEntry } from '../services/backend';
@@ -36,7 +37,7 @@ import { PerkIllustration } from './PerkIllustration';
 import { RogueFutCrest } from './RogueFutCrest';
 import { RivalCrest } from './RivalCrest';
 
-type MenuLang = 'es' | 'en';
+type MenuLang = DailyUiLang;
 
 const DAILY_MENU_CARD_TEXTS: Record<
   MenuLang,
@@ -61,32 +62,6 @@ const DAILY_MENU_CARD_TEXTS: Record<
     playCta: 'PLAY',
     doneCta: 'DONE',
     modifierAriaPrefix: 'Daily modifier',
-  },
-};
-
-const DAILY_MODIFIER_EN_TEXTS: Record<
-  DailyModifierId,
-  { title: string; description: string }
-> = {
-  DIA_DEL_BARRO: {
-    title: 'Muddy Pitch',
-    description: 'All cards gain +15 Physical but lose -10 Quality.',
-  },
-  FIEBRE_DE_GOLES: {
-    title: 'Goal Fever',
-    description: 'Rival Goals +1 every match, but all plays get x1.3 Mult.',
-  },
-  BOLSILLOS_LLENOS: {
-    title: 'Deep Pockets',
-    description: 'Start with 10 COINS (+4 COINS), but Rival Bar increases +15%.',
-  },
-  CESPED_RAPIDO: {
-    title: 'Fast Turf',
-    description: 'All plays gain +25 base PEGADA, but Rival Bar rises +15%.',
-  },
-  ESTADIO_CALDERA: {
-    title: 'Cauldron Stadium',
-    description: 'All plays add +0.35 Mult & +10 Mentality, but cards lose -10 Physical.',
   },
 };
 
@@ -288,16 +263,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
   onOpenRankings,
 }) => {
   const dailyCardTexts = DAILY_MENU_CARD_TEXTS[lang];
-  const dailyModifierText =
-    lang === 'en'
-      ? DAILY_MODIFIER_EN_TEXTS[dailyMeta.modifierId] ?? {
-          title: dailyMeta.modifierTitle,
-          description: dailyMeta.modifierDescription,
-        }
-      : {
-          title: dailyMeta.modifierTitle,
-          description: dailyMeta.modifierDescription,
-        };
+  const dailyModifierText = getDailyModifierTexts(dailyMeta.modifierId, lang);
   const [isTabHidden, setIsTabHidden] = useState<boolean>(() =>
     typeof document !== 'undefined' ? document.visibilityState === 'hidden' : false
   );
@@ -624,7 +590,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
           {/* BLOQUE PRINCIPAL CENTRAL EN PC: ESCUDO + TÍTULO + BOTONES AGRUPADOS */}
           <div className="contents lg:flex lg:flex-col lg:items-center lg:w-full lg:gap-0">
             {/* SECCIÓN SUPERIOR: ESCUDO 3D LUMÍNICO Y TÍTULO ROGUEFUT */}
-            <header className="relative z-10 flex-1 lg:flex-none flex flex-col items-center justify-center pt-2 pb-1 px-3 sm:px-4 lg:p-0 min-h-0 w-full">
+            <header className="relative z-10 flex-none md:flex-1 lg:flex-none flex flex-col items-center justify-center pt-3 pb-1 [@media(min-height:740px)]:pt-5 [@media(min-height:740px)]:pb-2 md:pt-2 md:pb-1 px-3 sm:px-4 lg:p-0 min-h-0 w-full">
               {/* Hueco discreto reservado en cabecera para futura racha 🔥 (prompt 3.11) */}
               {dailyStreakSlot ? (
                 <div
@@ -636,7 +602,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
               ) : null}
               {/* Escudo SVG Principal */}
               <div className="relative flex items-center justify-center shrink-0">
-                <div className="animate-crest-glow w-20 h-20 sm:w-32 sm:h-32 lg:w-[clamp(124px,16vh,204px)] lg:h-[clamp(124px,16vh,204px)] transition-transform">
+                <div className="animate-crest-glow w-20 h-20 [@media(min-height:740px)]:w-24 [@media(min-height:740px)]:h-24 sm:w-28 sm:h-28 lg:w-[clamp(124px,16vh,204px)] lg:h-[clamp(124px,16vh,204px)] transition-transform">
                   <RogueFutCrest className="w-full h-full" />
                 </div>
               </div>
@@ -647,7 +613,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                 <Sparkles className="w-3 h-3 text-[#ffd700] shrink-0" />
                 <span className="truncate">Roguelike Deckbuilder Futbolístico</span>
               </div>
-              <h1 className="relative inline-block font-display text-4xl sm:text-6xl lg:text-[clamp(2.85rem,5.8vh,4.35rem)] font-black tracking-wider leading-none mt-1 drop-shadow-[0_8px_16px_rgba(0,0,0,0.58)] drop-shadow-[0_0_14px_rgba(250,204,21,0.32)]">
+              <h1 className="relative inline-block font-display text-4xl [@media(min-height:740px)]:text-[42px] sm:text-5xl lg:text-[clamp(2.85rem,5.8vh,4.35rem)] font-black tracking-wider leading-none mt-1 drop-shadow-[0_8px_16px_rgba(0,0,0,0.58)] drop-shadow-[0_0_14px_rgba(250,204,21,0.32)]">
                 <span
                   aria-hidden="true"
                   className="absolute left-[2px] top-[3px] text-[#041b0f] select-none"
@@ -666,7 +632,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
           </header>
 
           {/* SECCIÓN CENTRAL: PILA DE ACCIONES PRIMARIAS */}
-          <main className="relative z-10 w-full max-w-sm sm:max-w-md lg:max-w-none mx-auto px-3 sm:px-4 lg:px-0 lg:mt-[clamp(20px,3vh,36px)] py-1.5 sm:py-2 lg:py-0 flex flex-col gap-2 sm:gap-3 lg:gap-[clamp(8px,1.1vh,12px)] shrink-0">
+          <main className="relative z-10 w-full max-w-sm sm:max-w-md lg:max-w-none mx-auto my-auto md:my-0 px-3 sm:px-4 lg:px-0 lg:mt-[clamp(18px,2.7vh,34px)] py-1.5 sm:py-2 lg:py-0 flex flex-col gap-2.5 [@media(min-height:740px)]:gap-3.5 sm:gap-3 lg:gap-[clamp(10px,1.25vh,14px)] shrink-0">
             {/* Aviso de partida anterior incompatible / obsoleta */}
             {hasObsoleteSavedRun && !hasSavedRun && (
               <div
@@ -704,7 +670,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
 
             {/* BOTÓN 1: CONTINUAR RUN (si existe) o NUEVA CARRERA */}
             {hasSavedRun ? (
-              <div className="flex flex-col gap-1.5">
+              <div className="flex flex-col gap-1.5 [@media(min-height:740px)]:gap-2">
                 <button
                   type="button"
                   onClick={onContinueRun}
@@ -765,57 +731,62 @@ export const MainMenu: React.FC<MainMenuProps> = ({
               </button>
             )}
 
-            {/* BOTÓN 2: RETO DIARIO */}
+            {/* BOTÓN 2: RETO DIARIO (3 filas compactas ~90-100px en móvil, proporcional en tablet/PC) */}
             <button
               type="button"
               onClick={onDailyChallenge}
-              className="gpu-layer relative w-full py-2.5 sm:py-3 lg:py-[clamp(9px,1.3vh,15px)] px-3.5 sm:px-5 rounded-2xl border-2 border-[#818cf8] bg-gradient-to-r from-[#312e81] via-[#1e1b4b] to-[#0f172a] text-indigo-100 shadow-[0_6px_16px_rgba(49,46,129,0.4)] flex flex-col items-stretch sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-3 cursor-pointer hover:border-[#a5b4fc] hover:-translate-y-px transition-[transform,opacity] duration-150"
+              className="gpu-layer relative w-full text-left px-3.5 py-2 sm:px-4 sm:py-2.5 rounded-2xl border-2 border-[#818cf8] bg-gradient-to-r from-[#312e81] via-[#1e1b4b] to-[#0f172a] text-indigo-100 shadow-[0_6px_16px_rgba(49,46,129,0.4)] flex flex-col gap-1 sm:gap-1.5 cursor-pointer hover:border-[#a5b4fc] hover:-translate-y-px transition-[transform,opacity] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff]"
             >
-              <div className="flex items-start sm:items-center gap-2.5 sm:gap-3 text-left min-w-0 flex-1">
-                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-indigo-500/25 border border-indigo-400/40 flex items-center justify-center shrink-0 text-[#a5b4fc] mt-0.5 sm:mt-0">
-                  <Calendar className="w-4 h-4 sm:w-5 sm:h-5" />
+              {/* Fila a): RETO DIARIO + 1 intento/día a la izquierda y JUGAR/LISTO a la derecha */}
+              <div className="flex items-center justify-between gap-2 w-full min-w-0">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <Calendar
+                    className="w-4 h-4 sm:w-[18px] sm:h-[18px] text-[#a5b4fc] shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span className="font-display text-[15px] min-[380px]:text-[17px] sm:text-xl font-black tracking-wide leading-none text-white whitespace-nowrap">
+                    {dailyCardTexts.title}
+                  </span>
+                  <span className="px-1.5 py-0.5 rounded bg-[#00f0ff] text-slate-950 text-[10px] font-mono-tabular font-black leading-none shrink-0 whitespace-nowrap">
+                    {dailyCardTexts.attemptBadge}
+                  </span>
                 </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">
-                    <span className="font-display text-lg sm:text-2xl lg:text-[clamp(1.2rem,2.1vh,1.5rem)] font-black tracking-wide leading-tight text-white">
-                      {dailyCardTexts.title}
+
+                <div className="shrink-0">
+                  {dailyLockoutRecord ? (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#34d399] text-slate-950 font-mono-tabular text-[10px] sm:text-[11px] font-black leading-tight whitespace-nowrap">
+                      <CheckCircle2 className="w-3 h-3 shrink-0" aria-hidden="true" />
+                      <span>{dailyCardTexts.doneCta}</span>
                     </span>
-                    <span className="px-1.5 py-0.5 rounded bg-[#00f0ff] text-slate-950 text-[9px] sm:text-[10px] font-mono-tabular font-black shrink-0 whitespace-nowrap">
-                      {dailyCardTexts.attemptBadge}
+                  ) : (
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-indigo-500/45 text-indigo-50 border border-indigo-300/45 font-mono-tabular text-[10px] sm:text-[11px] font-extrabold leading-tight whitespace-nowrap">
+                      {dailyCardTexts.playCta}
                     </span>
-                  </div>
-                  <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">
-                    <span
-                      aria-label={`${dailyCardTexts.modifierAriaPrefix}: ${dailyModifierText.title}`}
-                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-rose-950/80 border border-amber-400/55 text-[#fde047] font-mono-tabular text-[10px] sm:text-[11px] font-extrabold leading-tight max-w-full"
-                    >
-                      <Skull
-                        className="w-3 h-3 text-rose-400 shrink-0"
-                        aria-hidden="true"
-                      />
-                      <span className="break-words">{dailyModifierText.title}</span>
-                    </span>
-                    <span className="font-mono-tabular text-[10px] text-indigo-300/80 shrink-0">
-                      {dailyMeta.dateKey}
-                    </span>
-                  </div>
-                  <p className="mt-1 text-[10.5px] sm:text-[11px] leading-snug font-mono-tabular text-indigo-200/90 whitespace-normal break-words">
-                    {dailyModifierText.description}
-                  </p>
+                  )}
                 </div>
               </div>
 
-              <div className="shrink-0 self-end sm:self-center">
-                {dailyLockoutRecord ? (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#34d399] text-slate-950 font-mono-tabular text-[9.5px] sm:text-[10px] font-black whitespace-nowrap">
-                    <CheckCircle2 className="w-3 h-3" /> {dailyCardTexts.doneCta}
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-indigo-500/40 text-indigo-100 border border-indigo-400/35 font-mono-tabular text-[10px] font-bold whitespace-nowrap">
-                    {dailyCardTexts.playCta}
-                  </span>
-                )}
+              {/* Fila b): chip del modificador con su icono + fecha pequeña en una fila */}
+              <div className="flex items-center gap-2 min-w-0 w-full">
+                <span
+                  aria-label={`${dailyCardTexts.modifierAriaPrefix}: ${dailyModifierText.title}`}
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-rose-950/85 border border-amber-400/55 text-[#fde047] font-mono-tabular text-[11px] font-extrabold leading-tight shrink-0"
+                >
+                  <Skull
+                    className="w-3 h-3 text-rose-400 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span className="whitespace-nowrap">{dailyModifierText.title}</span>
+                </span>
+                <span className="font-mono-tabular text-[11px] font-semibold text-indigo-200/80 shrink-0 whitespace-nowrap">
+                  {dailyMeta.dateKey}
+                </span>
               </div>
+
+              {/* Fila c): descripción completa con salto natural, 12-13px y sin recortes */}
+              <p className="text-[12px] sm:text-[12.5px] lg:text-[13px] leading-[1.26] font-medium text-indigo-100/95 whitespace-normal">
+                {dailyModifierText.description}
+              </p>
             </button>
 
             {/* BOTÓN 3: RANKINGS */}
@@ -844,7 +815,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
           </div>
 
           {/* SECCIÓN INFERIOR: BARRA DE HERRAMIENTAS COMPACTA */}
-          <footer className="relative z-10 w-full max-w-sm sm:max-w-md lg:max-w-none mx-auto px-3 sm:px-4 lg:px-0 pb-3 sm:pb-4 lg:pb-0 pt-1 lg:pt-0 shrink-0">
+          <footer className="relative z-10 w-full max-w-sm sm:max-w-md lg:max-w-none mx-auto px-3 sm:px-4 lg:px-0 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-4 lg:pb-0 pt-1.5 [@media(min-height:740px)]:pt-2 lg:pt-0 shrink-0">
             <div className="p-1.5 rounded-2xl bg-black/65 border border-white/20 backdrop-blur-md flex items-center justify-between gap-1.5">
               {/* Álbum del Míster */}
               <button

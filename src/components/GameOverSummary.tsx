@@ -11,6 +11,7 @@ import {
   Trophy,
 } from 'lucide-react';
 import {
+  getDailyModifierTexts,
   getDivisionInfo,
   getMatchesInDivision,
   getPerkDiscoveryStats,
@@ -490,24 +491,38 @@ export const GameOverSummary: React.FC<GameOverSummaryProps> = ({
           </div>
         )}
 
-        {/* Reto Diario: línea con el resultado del día + hueco opcional para racha (3.11) */}
-        {run.isDailyChallenge && run.dailyChallenge && (
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-[13px] font-mono-tabular text-amber-100">
-            <div className="flex items-center gap-2 min-w-0">
-              <Calendar className="w-3.5 h-3.5 text-[#ffd700] shrink-0" aria-hidden="true" />
-              <span className="truncate">
-                {t.dailyResult(
-                  run.dailyChallenge.dateKey,
-                  run.matchesWon,
-                  rawTotalPeligro
-                )}
-              </span>
+        {/* Reto Diario: línea con el resultado del día, modificador activo y hueco opcional para racha (3.11) */}
+        {run.isDailyChallenge && run.dailyChallenge && (() => {
+          const localizedMod = getDailyModifierTexts(
+            run.dailyChallenge.modifierId,
+            lang
+          );
+          return (
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-[13px] font-mono-tabular text-amber-100">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Calendar className="w-3.5 h-3.5 text-[#ffd700] shrink-0" aria-hidden="true" />
+                  <span className="truncate">
+                    {t.dailyResult(
+                      run.dailyChallenge.dateKey,
+                      run.matchesWon,
+                      rawTotalPeligro
+                    )}
+                  </span>
+                </div>
+                {dailyStreakSlot ? (
+                  <div className="shrink-0">{dailyStreakSlot}</div>
+                ) : null}
+              </div>
+              <p className="text-[12px] leading-snug text-indigo-200/95 pl-5.5">
+                <strong className="text-[#ffd700] font-semibold">
+                  {localizedMod.title}:
+                </strong>{' '}
+                <span>{localizedMod.description}</span>
+              </p>
             </div>
-            {dailyStreakSlot ? (
-              <div className="shrink-0">{dailyStreakSlot}</div>
-            ) : null}
-          </div>
-        )}
+          );
+        })()}
 
         {/* Posición en el ranking: solo si ya está disponible sin nuevas llamadas de red */}
         {hasValidRank && availableRank && (

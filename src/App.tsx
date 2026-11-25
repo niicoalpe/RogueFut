@@ -24,6 +24,7 @@ import {
   enterShopAfterPromotion,
   getDailyChallengeMeta,
   getDailyDateKeyUtc,
+  getDailyModifierTexts,
   getDivisionInfo,
   getMatchesInDivision,
   inspectSavedRunPayload,
@@ -1244,28 +1245,35 @@ export default function App() {
       <div className="mobile-landscape-outer relative z-10 flex-1 min-h-0 w-full flex flex-col items-center md:justify-center md:px-6 md:py-4 pc:block pc:p-0">
         <main className="mobile-landscape-shell w-full h-full flex-1 min-h-0 overflow-y-auto no-scrollbar px-2 py-1 flex flex-col gap-1 md:max-w-[440px] md:max-h-[840px] md:rounded-3xl md:border-2 md:border-[#ffd700]/45 md:bg-[#072916]/88 md:shadow-[0_0_0_4px_rgba(0,0,0,0.55),0_24px_60px_rgba(0,0,0,0.8)] md:px-2.5 md:py-2 pc:h-auto pc:flex-none pc:overflow-visible pc:max-w-[1200px] pc:max-h-none pc:rounded-none pc:border-0 pc:bg-transparent pc:shadow-none pc:mx-auto pc:px-4 pc:py-3 pc:block pc:space-y-3">
           {/* BANNER ACTIVO DE RETO DIARIO */}
-          {runState.isDailyChallenge && runState.dailyChallenge && (
-            <section
-              aria-label="Banner de Reto Diario Activo"
-              className="shrink-0 rounded-xl border border-[#00f0ff]/65 bg-gradient-to-r from-[#1e1b4b]/95 via-[#0f172a]/95 to-[#1e1b4b]/95 px-2 pc:px-4 py-0.5 pc:py-1.5 flex items-center justify-between gap-1.5 text-xs"
-            >
-              <div className="flex items-center gap-1.5 min-w-0">
-                <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-[#00f0ff] text-slate-950 font-mono-tabular font-black text-[9px] shrink-0">
-                  DIARIO · {runState.dailyChallenge.dateKey}
-                </span>
-                <span className="inline-flex items-center gap-1 font-bold text-[#ffd700] text-[10px] pc:text-[11px] truncate">
-                  <Flame className="w-3 h-3 text-[#fb923c] shrink-0" aria-hidden="true" />
-                  <span className="truncate">{runState.dailyChallenge.modifierTitle}</span>
-                </span>
-              </div>
+          {runState.isDailyChallenge && runState.dailyChallenge && (() => {
+            const activeDailyMod = getDailyModifierTexts(
+              runState.dailyChallenge.modifierId,
+              'es'
+            );
+            return (
+              <section
+                aria-label="Banner de Reto Diario Activo"
+                title={activeDailyMod.description}
+                className="shrink-0 rounded-xl border border-[#00f0ff]/65 bg-gradient-to-r from-[#1e1b4b]/95 via-[#0f172a]/95 to-[#1e1b4b]/95 px-2 pc:px-4 py-0.5 pc:py-1.5 flex items-center justify-between gap-1.5 text-xs"
+              >
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-[#00f0ff] text-slate-950 font-mono-tabular font-black text-[9px] shrink-0">
+                    DIARIO · {runState.dailyChallenge.dateKey}
+                  </span>
+                  <span className="inline-flex items-center gap-1 font-bold text-[#ffd700] text-[10px] pc:text-[11px] truncate">
+                    <Flame className="w-3 h-3 text-[#fb923c] shrink-0" aria-hidden="true" />
+                    <span className="truncate">{activeDailyMod.title}</span>
+                  </span>
+                </div>
 
-              <div className="flex items-center gap-1.5 pc:gap-2 font-mono-tabular text-[10px] pc:text-[11px] font-bold shrink-0 whitespace-nowrap">
-                <span className="text-[#00f0ff]">
-                  Peligro: {Math.round(runState.totalPeligro ?? 0)}
-                </span>
-              </div>
-            </section>
-          )}
+                <div className="flex items-center gap-1.5 pc:gap-2 font-mono-tabular text-[10px] pc:text-[11px] font-bold shrink-0 whitespace-nowrap">
+                  <span className="text-[#00f0ff]">
+                    Peligro: {Math.round(runState.totalPeligro ?? 0)}
+                  </span>
+                </div>
+              </section>
+            );
+          })()}
 
         {/* MARCADOR DEL ESTADIO (solo PC >= 1025px) */}
         {inGameArena && (
