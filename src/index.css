@@ -1310,6 +1310,39 @@
   will-change: opacity;
 }
 
+/* Bottom Sheet GPU Transitions (mobile card detail view) */
+@keyframes sheet-backdrop-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+.animate-sheet-backdrop {
+  animation: sheet-backdrop-in 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: opacity;
+}
+
+@keyframes sheet-slide-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 28px, 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-sheet-up {
+  animation: sheet-slide-up 220ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
 .no-scrollbar {
   scrollbar-width: none;
   -ms-overflow-style: none;
@@ -1352,7 +1385,7 @@
   }
 }
 
-/* Móvil (< 768px): casillas compactas, cifras compactas y >= 35dvh garantizados para Tu Plantilla */
+/* Móvil (< 768px): base compartida con móvil vertical y reglas compactas */
 @media (max-width: 767px) {
   .mobile-slot-tablet-view {
     display: none !important;
@@ -1361,27 +1394,6 @@
   .mobile-arena-stack,
   .mobile-arena-upper {
     gap: 4px;
-  }
-
-  .mobile-play-grid {
-    gap: 4px;
-    align-items: stretch;
-    grid-auto-rows: 52px;
-  }
-
-  .mobile-slot-card {
-    height: 52px;
-    min-height: 52px;
-    max-height: 52px;
-  }
-
-  .mobile-squad-card {
-    height: auto;
-    min-height: 76px;
-  }
-
-  .mobile-squad-section {
-    min-height: 35dvh;
   }
 
   .mobile-goal-arena {
@@ -1397,28 +1409,81 @@
   }
 }
 
-/* Móvil vertical compacto (ej. 360x640, alto <= 700px) */
-@media (max-width: 767px) and (max-height: 700px) {
+/* Móvil vertical (< 768px y alto > 520px): Tu Plantilla en fila horizontal completa y casillas ampliadas */
+@media (max-width: 767px) and (min-height: 521px) {
+  .mobile-play-section-flex {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-height: fit-content;
+  }
+
+  .mobile-play-zone-flex {
+    flex: 1 1 auto;
+    min-height: fit-content;
+  }
+
+  .mobile-play-grid {
+    gap: 5px;
+    align-items: start;
+    grid-auto-rows: auto;
+  }
+
+  .mobile-slot-occupied {
+    height: auto;
+    min-height: 68px;
+    max-height: none;
+  }
+
+  .mobile-slot-empty {
+    height: 42px;
+    min-height: 42px;
+    max-height: 42px;
+    align-self: center;
+  }
+
+  .mobile-squad-section {
+    min-height: 0;
+    height: auto;
+    flex: none;
+  }
+
+  .mobile-squad-card {
+    height: 100%;
+    min-height: 120px;
+  }
+}
+
+/* Móvil vertical compacto (ej. 360x640, alto <= 700px y > 520px) */
+@media (max-width: 767px) and (max-height: 700px) and (min-height: 521px) {
   .mobile-arena-stack,
   .mobile-arena-upper {
     gap: 2px;
   }
 
   .mobile-play-grid {
-    gap: 3px;
-    align-items: stretch;
-    grid-auto-rows: 46px;
+    gap: 4px;
+    align-items: start;
+    grid-auto-rows: auto;
   }
 
-  .mobile-slot-card {
-    height: 46px;
-    min-height: 46px;
-    max-height: 46px;
+  .mobile-slot-occupied {
+    height: auto;
+    min-height: 64px;
+    max-height: none;
+  }
+
+  .mobile-slot-empty {
+    height: 38px;
+    min-height: 38px;
+    max-height: 38px;
+    align-self: center;
   }
 
   .mobile-squad-card {
-    height: auto;
-    min-height: 72px;
+    height: 100%;
+    min-height: 116px;
   }
 
   .mobile-goal-arena {
@@ -1465,8 +1530,10 @@
   }
 
   .mobile-squad-section {
-    padding: 0.2rem 0.35rem;
-    min-height: 35dvh;
+    padding: 0.25rem 0.35rem;
+    min-height: 0;
+    height: auto;
+    flex: none;
   }
 
   .mobile-squad-header {
@@ -1499,7 +1566,11 @@
   }
 
   .mobile-landscape-hide-rack,
-  .mobile-landscape-hide-formation-bar {
+  .mobile-landscape-hide-formation-bar,
+  .mobile-landscape-hide-squad-filters,
+  .mobile-landscape-hide-info,
+  .mobile-landscape-hide-right-fade,
+  .mobile-slot-mini-chips {
     display: none !important;
   }
 
@@ -1624,7 +1695,15 @@
   }
 
   .mobile-squad-grid {
+    display: grid !important;
     grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    padding-right: 0.125rem !important;
+  }
+
+  .mobile-squad-card-wrap {
+    display: contents !important;
   }
 
   .mobile-squad-card {
@@ -1716,7 +1795,9 @@
   .animate-gameover-title,
   .animate-talent-equip,
   .animate-talent-gold-flash,
-  .animate-talent-equip-glow {
+  .animate-talent-equip-glow,
+  .animate-sheet-backdrop,
+  .animate-sheet-up {
     animation: none;
   }
 
@@ -1725,7 +1806,9 @@
   .animate-defeat-record-seal,
   .animate-gameover-icon-bounce,
   .animate-gameover-title,
-  .animate-talent-equip {
+  .animate-talent-equip,
+  .animate-sheet-backdrop,
+  .animate-sheet-up {
     opacity: 1;
     transform: none;
   }

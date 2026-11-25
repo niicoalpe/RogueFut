@@ -320,6 +320,8 @@ interface PitchCollectibleCardProps {
     text: string;
     tone: 'gold' | 'sky' | 'emerald';
   };
+  showSlotChips?: boolean;
+  reserveInfoCorner?: boolean;
   lang?: CardLang;
 }
 
@@ -343,6 +345,8 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
     compact = false,
     compactLayout = 'squad',
     compactStatusBadge,
+    showSlotChips = false,
+    reserveInfoCorner = false,
     lang = 'es',
   }) => {
     const pos = POSITION_BANNER[card.position];
@@ -382,14 +386,16 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
 
     const compactBody = (
       <div
-        className={`gpu-layer relative rounded-xl overflow-hidden flex flex-col justify-between h-full w-full select-none ${cardSurfaceClass} ${
+        className={`gpu-layer relative rounded-xl overflow-hidden flex flex-col justify-between h-full w-full flex-1 select-none ${cardSurfaceClass} ${
           blockedByBossModifier ? 'opacity-80' : ''
         }`}
       >
         {/* Cabecera miniatura unificada (huecos y plantilla) */}
         <div
           title={`${posLabels.label} (${posLabels.fullName})${card.nationalityCode ? ` · ${card.nationalityCode}` : ''}`}
-          className={`relative z-10 ${pos.bg} ${pos.text} px-1.5 py-[1.5px] min-[380px]:py-[2px] flex items-center justify-between gap-1 border-b ${pos.border} leading-none shrink-0 min-w-0`}
+          className={`relative z-10 ${pos.bg} ${pos.text} px-1.5 py-[2px] ${
+            reserveInfoCorner ? 'pr-[24px] md:pr-1.5' : ''
+          } flex items-center justify-between gap-1 border-b ${pos.border} leading-none shrink-0 min-w-0`}
         >
           <div className="font-display text-[11px] font-extrabold tracking-wide leading-none inline-flex items-center gap-1 min-[380px]:gap-1.5 min-w-0">
             <span className="shrink-0">{posLabels.label}</span>
@@ -443,7 +449,7 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
 
             <div className="flex items-center justify-between gap-1 min-w-0">
               <span
-                className={`font-display font-extrabold text-[11.5px] min-[380px]:text-[12px] leading-[1.12] truncate min-w-0 ${
+                className={`font-display font-extrabold text-[11.5px] min-[380px]:text-[12px] leading-[1.15] break-words min-w-0 ${
                   isMaldito ? 'text-purple-50' : 'text-slate-950'
                 }`}
               >
@@ -506,30 +512,43 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
     );
 
     const compactCard = isHolo ? (
-      <div className="gpu-layer edition-holo-frame p-[2px] rounded-xl h-full w-full">
+      <div className="gpu-layer edition-holo-frame p-[2px] rounded-xl h-full w-full flex-1 flex flex-col">
         {compactBody}
       </div>
     ) : (
       compactBody
     );
 
+    const slotChips: Array<{ label: string; kind: 'trait' | 'tag' }> = [];
+    if (showSlotChips) {
+      if (card.trait && card.trait.trim()) {
+        slotChips.push({ label: abbreviateTrait(card.trait), kind: 'trait' });
+      }
+      for (const tag of filteredTags) {
+        if (slotChips.length >= 2) break;
+        slotChips.push({ label: tag, kind: 'tag' });
+      }
+    }
+
     const slotMiniBody = (
       <div
-        className={`gpu-layer relative rounded-lg overflow-hidden flex flex-col justify-between h-full w-full select-none ${cardSurfaceClass} ${
+        className={`gpu-layer relative rounded-lg overflow-hidden flex flex-col justify-between h-full w-full flex-1 select-none ${cardSurfaceClass} ${
           blockedByBossModifier ? 'opacity-80' : ''
         }`}
       >
         <div
           title={`${posLabels.label} (${posLabels.fullName})${card.nationalityCode ? ` · ${card.nationalityCode}` : ''}`}
-          className={`relative z-10 ${pos.bg} ${pos.text} px-1.5 py-[1.5px] flex items-center justify-between gap-1 border-b ${pos.border} leading-none shrink-0 min-w-0`}
+          className={`relative z-10 ${pos.bg} ${pos.text} px-1.5 py-[2px] ${
+            reserveInfoCorner ? 'pr-[22px] md:pr-1.5' : ''
+          } flex items-center justify-between gap-1 border-b ${pos.border} leading-none shrink-0 min-w-0`}
         >
-          <span className="font-display text-[10px] font-extrabold tracking-wide leading-none shrink-0">
+          <span className="font-display text-[10.5px] font-extrabold tracking-wide leading-none shrink-0">
             {posLabels.label}
           </span>
           <span className="shrink-0 leading-none inline-flex items-center gap-0.5">
             {(isFinisher || isFalso9) && !blockedByBossModifier && (
               <span
-                className={`inline-block px-1 py-0 rounded font-display text-[9px] font-black leading-none ${
+                className={`inline-block px-1 py-0 rounded font-display text-[9.5px] font-black leading-none ${
                   isFalso9 && !isFinisher
                     ? 'bg-rose-500 text-white'
                     : 'bg-[#ffd700] text-slate-950'
@@ -538,23 +557,52 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
                 {isFalso9 && !isFinisher ? ui.false9Short : ui.finisherShort}
               </span>
             )}
-            <span className="font-mono-tabular text-[10px] font-black leading-none opacity-95">
+            <span className="font-mono-tabular text-[10.5px] font-black leading-none opacity-95">
               #{orderNumber}
             </span>
           </span>
         </div>
 
         <div className="relative z-10 px-1.5 py-[2px] flex-1 flex flex-col justify-between gap-0.5 min-w-0">
-          <span
-            className={`font-display font-extrabold text-[11px] leading-tight truncate min-w-0 ${
-              isMaldito ? 'text-purple-50' : 'text-slate-950'
-            }`}
-          >
-            {formatShortPlayerName(card.name)}
-          </span>
+          <div className="flex flex-col gap-[2px] min-w-0">
+            <span
+              className={`font-display font-extrabold text-[11.5px] leading-tight truncate min-w-0 ${
+                isMaldito ? 'text-purple-50' : 'text-slate-950'
+              }`}
+            >
+              {formatShortPlayerName(card.name)}
+            </span>
+
+            {showSlotChips && slotChips.length > 0 && (
+              <div className="mobile-slot-mini-chips flex flex-wrap items-center gap-[2px] min-w-0 max-w-full">
+                {slotChips.map((chip, chipIdx) => {
+                  const chipClass = blockedByBossModifier
+                    ? isMaldito
+                      ? 'bg-rose-950/85 text-rose-200 border border-rose-400/50'
+                      : 'bg-rose-100/90 text-rose-800 border border-rose-500/40'
+                    : chip.kind === 'trait'
+                    ? isMaldito
+                      ? 'bg-purple-900/75 text-purple-100 border border-purple-300/45'
+                      : 'bg-amber-500/15 text-amber-950 border border-amber-600/25'
+                    : isMaldito
+                    ? 'bg-purple-900/75 text-[#00f0ff] border border-purple-400/45'
+                    : 'bg-emerald-950/10 text-emerald-900 border border-emerald-800/20';
+
+                  return (
+                    <span
+                      key={`${chip.kind}-${chipIdx}-${chip.label}`}
+                      className={`inline-flex items-center px-1 py-[0.5px] rounded text-[11px] font-semibold leading-[1.15] truncate max-w-full min-w-0 ${chipClass}`}
+                    >
+                      {chip.label}
+                    </span>
+                  );
+                })}
+              </div>
+            )}
+          </div>
 
           <div
-            className={`flex items-center justify-between gap-1 pt-[1px] border-t leading-none shrink-0 ${
+            className={`flex items-center justify-between gap-1 pt-[2px] border-t leading-none shrink-0 ${
               isMaldito ? 'border-purple-400/25' : 'border-black/15'
             }`}
           >
@@ -569,10 +617,18 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
                   : 'text-sky-800'
               }`}
             >
-              <span className="font-display text-[9px] opacity-85 leading-none">
+              <span
+                className={`font-display ${
+                  showSlotChips ? 'text-[10px]' : 'text-[9px]'
+                } opacity-85 leading-none`}
+              >
                 {ui.calLabel}
               </span>
-              <span className="font-mono-tabular text-[9.5px] leading-none">
+              <span
+                className={`font-mono-tabular ${
+                  showSlotChips ? 'text-[10.5px]' : 'text-[9.5px]'
+                } leading-none`}
+              >
                 {card.attributes.calidad}
               </span>
             </span>
@@ -587,10 +643,18 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
                   : 'text-slate-800'
               }`}
             >
-              <span className="font-display text-[9px] opacity-85 leading-none">
+              <span
+                className={`font-display ${
+                  showSlotChips ? 'text-[10px]' : 'text-[9px]'
+                } opacity-85 leading-none`}
+              >
                 {ui.fisLabel}
               </span>
-              <span className="font-mono-tabular text-[9.5px] leading-none">
+              <span
+                className={`font-mono-tabular ${
+                  showSlotChips ? 'text-[10.5px]' : 'text-[9.5px]'
+                } leading-none`}
+              >
                 {card.attributes.fisico}
               </span>
             </span>
@@ -600,7 +664,7 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
     );
 
     const slotMiniCard = isHolo ? (
-      <div className="gpu-layer edition-holo-frame p-[1.5px] rounded-lg h-full w-full">
+      <div className="gpu-layer edition-holo-frame p-[1.5px] rounded-lg h-full w-full flex-1 flex flex-col">
         {slotMiniBody}
       </div>
     ) : (
@@ -854,15 +918,15 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
       if (compactLayout === 'slot') {
         return (
           <>
-            <div className="mobile-slot-mini-view pc:hidden h-full w-full">{slotMiniCard}</div>
-            <div className="mobile-slot-tablet-view pc:hidden h-full w-full">{compactCard}</div>
+            <div className="mobile-slot-mini-view pc:hidden h-full w-full flex flex-col">{slotMiniCard}</div>
+            <div className="mobile-slot-tablet-view pc:hidden h-full w-full flex flex-col">{compactCard}</div>
             <div className="hidden pc:block h-full w-full">{fullCard}</div>
           </>
         );
       }
       return (
         <>
-          <div className="pc:hidden h-full w-full">{compactCard}</div>
+          <div className="pc:hidden h-full w-full flex flex-col">{compactCard}</div>
           <div className="hidden pc:block h-full w-full">{fullCard}</div>
         </>
       );
