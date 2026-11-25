@@ -335,7 +335,7 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
             )}
 
             <div className="text-[11px] text-emerald-200/80">
-              Los perks se ejecutan de izquierda a derecha: coloca +Mult antes de los xMult para maximizar el Peligro.
+              Los talentos se ejecutan de izquierda a derecha: coloca +Mult antes de los xMult para maximizar el Peligro.
             </div>
 
             <div className="flex items-center justify-end gap-2.5 pt-1">
@@ -369,13 +369,13 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
     return (
       <>
         <section
-          aria-label="Medallas de Perks Activos"
+          aria-label="Medallas de Talentos Activos"
           className="flex flex-wrap items-center justify-center gap-1.5 pc:gap-3 px-2 pc:px-4 py-1.5 pc:py-2.5 rounded-xl pc:rounded-2xl bg-slate-950/85 border border-white/15"
         >
           <div className="flex items-center gap-1 pc:gap-1.5 text-[11px] pc:text-xs font-semibold text-amber-200/90 mr-0.5 pc:mr-1 whitespace-nowrap">
             <Award className="w-3.5 h-3.5 pc:w-4 pc:h-4 text-[#ffd700]" aria-hidden="true" />
             <span>
-              Perks ({activePerks.length}/{maxSlots})
+              Talentos ({activePerks.length}/{maxSlots})
             </span>
           </div>
 

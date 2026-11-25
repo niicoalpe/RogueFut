@@ -265,7 +265,7 @@ export const CompactPerksBar: React.FC<CompactPerksBarProps> = React.memo(
               return (
                 <div
                   key={`empty-${idx}`}
-                  title="Hueco de Perk libre"
+                  title="Hueco de Talento libre"
                   className="w-5 h-5 sm:w-7 sm:h-7 rounded-md sm:rounded-lg border border-dashed border-white/20 bg-black/25 flex items-center justify-center text-[9px] sm:text-[10px] font-mono-tabular text-slate-500 shrink-0"
                 >
                   {idx + 1}

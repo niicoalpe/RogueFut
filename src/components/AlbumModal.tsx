@@ -120,10 +120,10 @@ function getPerkSynergyTip(perk: Perk): string {
       return 'Sinergia: Alto riesgo. Acompáñalo con Mano de Dios para transformar el palo en gol.';
     default:
       if (perk.operation === '+mult') {
-        return 'Sinergia: Colócalo a la IZQUIERDA de tus perks xMult para multiplicar esta suma.';
+        return 'Sinergia: Colócalo a la IZQUIERDA de tus talentos xMult para multiplicar esta suma.';
       }
       if (perk.operation === 'x_mult') {
-        return 'Sinergia: Colócalo a la DERECHA de tus perks +Mult (y supera x2.0 ante Petrodólares).';
+        return 'Sinergia: Colócalo a la DERECHA de tus talentos +Mult (y supera x2.0 ante Petrodólares).';
       }
       if (perk.operation === 'rival_barra_pct') {
         return 'Sinergia: Reduce el umbral del gol y facilita superar la zona de palo.';
@@ -316,7 +316,7 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
                   EL ÁLBUM DEL MÍSTER
                 </h2>
                 <p className="text-[10px] sm:text-xs text-emerald-100/85 mt-1 font-mono-tabular leading-tight">
-                  Colección Oficial · {totalPerksCount} Perks · 5 Ediciones · 4 Sistemas
+                  Colección Oficial · {totalPerksCount} Talentos · 5 Ediciones · 4 Sistemas
                 </p>
               </div>
             </div>
@@ -345,7 +345,7 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
             </div>
             <div
               role="progressbar"
-              aria-label="Progreso de descubrimiento de perks"
+              aria-label="Progreso de descubrimiento de talentos"
               aria-valuemin={0}
               aria-valuemax={totalPerksCount}
               aria-valuenow={discoveryStats.discoveredCount}
@@ -383,18 +383,18 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab('PERKS')}
-              className={`flex-1 sm:flex-none px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`flex-1 sm:flex-none px-2 sm:px-3 py-1.5 rounded-lg text-[10.5px] sm:text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 activeTab === 'PERKS'
                   ? 'bg-[#ffd700] text-slate-950'
                   : 'text-slate-300 hover:text-white'
               }`}
             >
-              {totalPerksCount} Perks y Reliquias
+              {totalPerksCount} Talentos y Reliquias
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('EDITIONS')}
-              className={`flex-1 sm:flex-none px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`flex-1 sm:flex-none px-2 sm:px-3 py-1.5 rounded-lg text-[10.5px] sm:text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 activeTab === 'EDITIONS'
                   ? 'bg-[#00f0ff] text-slate-950'
                   : 'text-slate-300 hover:text-white'
@@ -405,7 +405,7 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab('FORMATIONS')}
-              className={`flex-1 sm:flex-none px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`flex-1 sm:flex-none px-2 sm:px-3 py-1.5 rounded-lg text-[10.5px] sm:text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 activeTab === 'FORMATIONS'
                   ? 'bg-[#34d399] text-slate-950'
                   : 'text-slate-300 hover:text-white'
@@ -519,7 +519,7 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
                               </div>
 
                               <p className="text-[11px] sm:text-xs text-slate-500 leading-snug">
-                                Equipa o usa este perk al menos una vez en cualquier run para revelar su ilustración, estadísticas y sinergias.
+                                Equipa o usa este talento al menos una vez en cualquier run para revelar su ilustración, estadísticas y sinergias.
                               </p>
                             </div>
                           </article>

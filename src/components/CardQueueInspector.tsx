@@ -198,26 +198,26 @@ export const CardQueueInspector: React.FC<CardQueueInspectorProps> = ({
               {/* Franja de Posición */}
               <div
                 title={`${pos.label} (${pos.fullName})`}
-                className={`${pos.bg} ${pos.text} px-3 py-1 flex items-center justify-between border-b ${pos.border}`}
+                className={`${pos.bg} ${pos.text} px-3 py-1 flex flex-wrap items-center justify-between gap-1.5 border-b ${pos.border} min-w-0`}
               >
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 min-w-0">
                   {!locked && (
                     <span
-                      className="cursor-grab opacity-80 hover:opacity-100"
+                      className="cursor-grab opacity-80 hover:opacity-100 shrink-0"
                       title="Arrastra para reordenar"
                     >
                       <GripVertical className="w-3.5 h-3.5" aria-hidden="true" />
                     </span>
                   )}
-                  <span className="font-mono-tabular text-[11px] font-bold">
+                  <span className="font-mono-tabular text-[11px] font-bold shrink-0">
                     #{String(index + 1).padStart(2, '0')} · {pos.label} ({pos.fullName})
                   </span>
-                  <span className="font-display text-base font-bold tracking-wide">
+                  <span className="font-display text-base font-bold tracking-wide truncate">
                     {card.name}
                   </span>
                 </div>
 
-                <div className="flex items-center gap-1.5 font-mono-tabular text-[10px] font-bold">
+                <div className="flex items-center gap-1.5 font-mono-tabular text-[10px] font-bold shrink-0">
                   {blockedByBarro && (
                     <span className="px-1.5 py-0.5 rounded bg-rose-950 text-rose-200 border border-rose-400/60">
                       FIS &lt; 60: 0 PEGADA
@@ -250,7 +250,9 @@ export const CardQueueInspector: React.FC<CardQueueInspectorProps> = ({
                         <strong
                           className={`${
                             blockedByBarro
-                              ? 'line-through text-rose-500'
+                              ? isMaldito
+                                ? 'line-through text-rose-400'
+                                : 'line-through text-rose-600'
                               : isMaldito
                               ? 'text-[#00f0ff]'
                               : 'text-sky-700'
@@ -264,7 +266,7 @@ export const CardQueueInspector: React.FC<CardQueueInspectorProps> = ({
                         className="inline-flex items-center gap-1 font-bold"
                         title="Calidad (PEGADA base)"
                       >
-                        <span className={isMaldito ? 'text-purple-300' : 'text-slate-600'}>
+                        <span className={isMaldito ? 'text-purple-200' : 'text-slate-600'}>
                           CAL
                         </span>
                         <input
@@ -288,7 +290,9 @@ export const CardQueueInspector: React.FC<CardQueueInspectorProps> = ({
                       title="Físico"
                       className={
                         blockedByBarro
-                          ? 'text-rose-600 font-bold'
+                          ? isMaldito
+                            ? 'text-rose-400 font-bold'
+                            : 'text-rose-600 font-bold'
                           : isMaldito
                           ? 'text-purple-200'
                           : 'text-slate-700'
@@ -306,7 +310,7 @@ export const CardQueueInspector: React.FC<CardQueueInspectorProps> = ({
 
                   <div
                     className={`text-[11px] font-medium ${
-                      isMaldito ? 'text-purple-200/80' : 'text-slate-600'
+                      isMaldito ? 'text-purple-200' : 'text-slate-600'
                     }`}
                   >
                     {card.tags.length > 0 ? card.tags.join(' · ') : 'Sin etiquetas'} ·{' '}

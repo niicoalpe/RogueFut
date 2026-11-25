@@ -244,7 +244,7 @@ export const ComboPlaybookModal: React.FC<ComboPlaybookModalProps> =
               </h2>
             </div>
             <p className="text-xs sm:text-sm text-emerald-100/80">
-              Combina entre 2 y 5 cromos en cualquier ataque. Los combos compatibles se acumulan y multiplican con tus Perks.
+              Combina entre 2 y 5 cromos en cualquier ataque. Los combos compatibles se acumulan y multiplican con tus Talentos.
             </p>
           </div>
 

@@ -28,6 +28,15 @@ const CATEGORIES: readonly CategoryFilter[] = [
   'Partido',
 ];
 
+const CATEGORY_LABELS: Record<CategoryFilter, string> = {
+  Todos: 'Todos',
+  RNG: 'RNG',
+  Perks: 'Talentos',
+  Cola: 'Cola',
+  Fórmulas: 'Fórmulas',
+  Partido: 'Partido',
+};
+
 interface UnitTestsConsoleProps {
   onClose?: () => void;
 }
@@ -293,7 +302,7 @@ export const UnitTestsConsole: React.FC<UnitTestsConsoleProps> = ({ onClose }) =
                   filter === cat ? 'arcade-btn-gold' : 'arcade-btn-slate'
                 }`}
               >
-                {cat}
+                {CATEGORY_LABELS[cat]}
               </button>
             ))}
           </div>
@@ -331,7 +340,7 @@ export const UnitTestsConsole: React.FC<UnitTestsConsoleProps> = ({ onClose }) =
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
                         <span className="text-[11px] sm:text-xs font-mono-tabular font-bold text-[#00f0ff]">
-                          {test.category}
+                          {CATEGORY_LABELS[test.category]}
                         </span>
                         <span aria-hidden="true" className="text-slate-500">
                           ·

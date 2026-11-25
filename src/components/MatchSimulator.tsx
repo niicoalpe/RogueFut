@@ -5,7 +5,6 @@ import {
   ChevronRight,
   Coins,
   Flame,
-  Heart,
   Play,
   RotateCcw,
   ShieldAlert,
@@ -266,15 +265,6 @@ export const MatchSimulator: React.FC<MatchSimulatorProps> = ({
             <span className="font-mono-tabular text-lg font-bold text-white">
               {Math.min(history.length, chancesRegularTotal)}/{chancesRegularTotal}
               {status === 'EXTRA_TIME' || history.length > chancesRegularTotal ? ' + PR' : ''}
-            </span>
-            <span
-              title={lives > 0 ? 'Muerte súbita (1 corazón)' : 'Sin vida'}
-              className="inline-flex items-center gap-1 font-mono-tabular text-sm font-bold text-rose-300"
-            >
-              <Heart
-                className={`w-4 h-4 ${lives > 0 ? 'fill-rose-500 text-rose-400' : 'text-slate-500'}`}
-                aria-hidden="true"
-              />
             </span>
           </div>
           <div className="mt-1 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-[#facc15]/20 border border-[#facc15]/60 text-[#facc15] font-mono-tabular text-xs font-bold">

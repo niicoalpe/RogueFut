@@ -148,14 +148,55 @@ export function playShopCoinFx(enabled: boolean): void {
   playTone(1318.51, 0.16, 'sine', 0.06, 0.06);
 }
 
+function playGlassShatterNoise(durationSec = 0.24, delaySec = 0.015): void {
+  const ctx = getContext();
+  if (!ctx) return;
+
+  const sampleRate = ctx.sampleRate;
+  const length = Math.max(1, Math.floor(sampleRate * durationSec));
+  const buffer = ctx.createBuffer(1, length, sampleRate);
+  const data = buffer.getChannelData(0);
+
+  // Deterministic LCG white noise for crisp crystal/glass crack
+  let seed = 0x517cc1b7;
+  for (let i = 0; i < length; i++) {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    const white = (seed / 0xffffffff) * 2 - 1;
+    const env = Math.pow(1 - i / length, 2.4);
+    data[i] = white * env;
+  }
+
+  const src = ctx.createBufferSource();
+  src.buffer = buffer;
+
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'highpass';
+  const start = ctx.currentTime + delaySec;
+  filter.frequency.setValueAtTime(2200, start);
+
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.0001, start);
+  gain.gain.exponentialRampToValueAtTime(0.085, start + 0.01);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + durationSec);
+
+  src.connect(filter);
+  filter.connect(gain);
+  gain.connect(ctx.destination);
+
+  src.start(start);
+  src.stop(start + durationSec + 0.02);
+}
+
 export function playHeartCrackFx(enabled: boolean): void {
   if (!enabled) return;
-  // Sub-bass heartbeat thud + sharp glass crack + descending heartbreak tone
-  playTone(95, 0.22, 'sine', 0.11, 0, 42);
-  playTone(1760, 0.08, 'triangle', 0.04, 0.02, 880);
-  playTone(1320, 0.09, 'sine', 0.035, 0.06, 660);
-  playTone(293.66, 0.16, 'sawtooth', 0.045, 0.08, 200);
-  playTone(196.0, 0.34, 'sawtooth', 0.055, 0.18, 110);
+  // Sub-bass heartbeat thud + glass crack burst + crystal shards + descending heartbreak tone
+  playTone(92, 0.24, 'sine', 0.12, 0, 40);
+  playGlassShatterNoise(0.24, 0.015);
+  playTone(2340, 0.07, 'triangle', 0.045, 0.015, 1120);
+  playTone(1760, 0.09, 'sine', 0.04, 0.045, 860);
+  playTone(1320, 0.1, 'sine', 0.035, 0.08, 620);
+  playTone(293.66, 0.18, 'sawtooth', 0.045, 0.09, 196);
+  playTone(196.0, 0.36, 'sawtooth', 0.055, 0.2, 105);
 }
 
 export function playDuelOutcomeFx(outcome: DuelOutcome, enabled: boolean): void {
@@ -208,4 +249,29 @@ export function playSlotLockFx(reelIndex: number, enabled: boolean): void {
   const base = lockNotes[Math.min(reelIndex, lockNotes.length - 1)];
   playTone(base, 0.12, 'triangle', 0.07, 0, base * 1.06);
   playTone(base * 1.5, 0.16, 'sine', 0.05, 0.04);
+}
+
+export function playGoldenGoalIntroFx(enabled: boolean): void {
+  if (!enabled) return;
+  // Golpe grave inicial + latido corto de tensión
+  playTone(110, 0.34, 'sine', 0.14, 0, 42);
+  playTone(165, 0.22, 'triangle', 0.075, 0, 68);
+  playTone(76, 0.12, 'sine', 0.11, 0.38, 48);
+  playTone(64, 0.16, 'sine', 0.085, 0.52, 40);
+}
+
+export function playGameOverSummaryFx(enabled: boolean, isNewRecord = false): void {
+  if (!enabled) return;
+  if (isNewRecord) {
+    // Breve acorde ascendente dorado al superar récord
+    playTone(523.25, 0.11, 'triangle', 0.06, 0);
+    playTone(659.25, 0.12, 'triangle', 0.065, 0.08);
+    playTone(783.99, 0.14, 'triangle', 0.07, 0.16);
+    playTone(1046.5, 0.28, 'sine', 0.075, 0.24);
+  } else {
+    // Motivo corto y sobrio de resumen final (~320 ms)
+    playTone(392.0, 0.1, 'triangle', 0.05, 0);
+    playTone(493.88, 0.11, 'triangle', 0.05, 0.08);
+    playTone(587.33, 0.22, 'sine', 0.055, 0.16);
+  }
 }

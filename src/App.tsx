@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Coins,
   Flame,
-  Heart,
   Home,
   RotateCcw,
   Settings,
@@ -74,26 +73,138 @@ import { CompactPerksBar } from './components/CompactPerksBar';
 import { DailyChallengeModal } from './components/DailyChallengeModal';
 import { DailyVerificationModal } from './components/DailyVerificationModal';
 import { GameArena } from './components/GameArena';
+import { GoldenGoalOverlay } from './components/GoldenGoalOverlay';
 import { LeaderboardsModal } from './components/LeaderboardsModal';
 import { MainMenu } from './components/MainMenu';
 import { MisterShop } from './components/MisterShop';
 import { PerksMedalRack } from './components/PerksMedalRack';
 import { PostMatchPanel } from './components/PostMatchPanel';
+import type { PreviousBestStats } from './components/GameOverSummary';
 import { PreMatchStrategy } from './components/PreMatchStrategy';
 import type { HallOfFameEntry } from './components/RankingsModal';
 import { SettingsModal } from './components/SettingsModal';
 import { backend, buildSubmittedRunFromState, RankingScope } from './services/backend';
-import { playHeartCrackFx, playPerkShiftFx, playShopCoinFx } from './utils/audio';
-
-const HEART_SHARDS = [
-  { sx: '-24px', sy: '-22px', srot: '-120deg', color: '#ef4444' },
-  { sx: '24px', sy: '-24px', srot: '135deg', color: '#fb7185' },
-  { sx: '-26px', sy: '14px', srot: '-160deg', color: '#fca5a5' },
-  { sx: '26px', sy: '16px', srot: '110deg', color: '#dc2626' },
-] as const;
+import { playPerkShiftFx, playShopCoinFx } from './utils/audio';
 
 const HALL_OF_FAME_KEY = 'roguefut_hall_of_fame_v1';
 const SOUND_ENABLED_KEY = 'roguefut_sound_enabled_v1';
+const BEST_RECORD_KEY = 'roguefut_best_record_v1';
+const UI_RUN_META_KEY = 'roguefut_ui_run_meta_v1';
+
+interface BestRecordStorage {
+  bestMatchesWon: number;
+  previousBestBeforeRun: number;
+  lastRunSeed: string;
+}
+
+interface UiRunMeta {
+  runSeed: string;
+  baselineDiscoveredPerkIds: string[];
+  bestPlayPeligro: number;
+  previousBestStats: PreviousBestStats;
+}
+
+function loadBestRecordStorage(): BestRecordStorage | null {
+  try {
+    const raw = localStorage.getItem(BEST_RECORD_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<BestRecordStorage>;
+    if (
+      typeof parsed.bestMatchesWon === 'number' &&
+      typeof parsed.previousBestBeforeRun === 'number' &&
+      typeof parsed.lastRunSeed === 'string'
+    ) {
+      return {
+        bestMatchesWon: Math.max(0, Math.round(parsed.bestMatchesWon)),
+        previousBestBeforeRun: Math.max(0, Math.round(parsed.previousBestBeforeRun)),
+        lastRunSeed: parsed.lastRunSeed,
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function saveBestRecordStorage(data: BestRecordStorage): void {
+  try {
+    localStorage.setItem(BEST_RECORD_KEY, JSON.stringify(data));
+  } catch {
+    // ignore
+  }
+}
+
+function computePreviousBestStats(): PreviousBestStats {
+  const hof = loadHallOfFame();
+  const bestRecord = loadBestRecordStorage();
+  let matchesWon = bestRecord?.bestMatchesWon ?? 0;
+  let divisionsCleared = 0;
+  let totalPeligro = 0;
+  let totalGoalsScored = 0;
+  for (const entry of hof) {
+    matchesWon = Math.max(matchesWon, entry.matchesWon ?? 0);
+    divisionsCleared = Math.max(
+      divisionsCleared,
+      Math.max(0, (entry.divisionReached ?? 1) - 1)
+    );
+    totalPeligro = Math.max(totalPeligro, entry.totalPeligro ?? 0);
+    totalGoalsScored = Math.max(totalGoalsScored, entry.totalGoalsScored ?? 0);
+  }
+  return {
+    matchesWon,
+    divisionsCleared,
+    totalPeligro,
+    totalGoalsScored,
+  };
+}
+
+function loadUiRunMeta(runSeed: string): UiRunMeta {
+  try {
+    const raw = localStorage.getItem(UI_RUN_META_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<UiRunMeta>;
+      if (
+        parsed.runSeed === runSeed &&
+        Array.isArray(parsed.baselineDiscoveredPerkIds) &&
+        typeof parsed.bestPlayPeligro === 'number'
+      ) {
+        const storedPrev = parsed.previousBestStats;
+        const previousBestStats: PreviousBestStats =
+          storedPrev &&
+          typeof storedPrev.matchesWon === 'number' &&
+          typeof storedPrev.divisionsCleared === 'number' &&
+          typeof storedPrev.totalPeligro === 'number' &&
+          typeof storedPrev.totalGoalsScored === 'number'
+            ? storedPrev
+            : computePreviousBestStats();
+        return {
+          runSeed,
+          baselineDiscoveredPerkIds: parsed.baselineDiscoveredPerkIds.filter(
+            (id): id is string => typeof id === 'string'
+          ),
+          bestPlayPeligro: Math.max(0, parsed.bestPlayPeligro),
+          previousBestStats,
+        };
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return {
+    runSeed,
+    baselineDiscoveredPerkIds: loadDiscoveredPerkIds(),
+    bestPlayPeligro: 0,
+    previousBestStats: computePreviousBestStats(),
+  };
+}
+
+function saveUiRunMeta(meta: UiRunMeta): void {
+  try {
+    localStorage.setItem(UI_RUN_META_KEY, JSON.stringify(meta));
+  } catch {
+    // ignore
+  }
+}
 
 function loadSoundEnabled(): boolean {
   try {
@@ -291,8 +402,18 @@ export default function App() {
   }, []);
 
   const [runState, setRunState] = useState<RunState>(initialSetup.readyRun);
+  const [uiRunMeta, setUiRunMeta] = useState<UiRunMeta>(() =>
+    loadUiRunMeta(initialSetup.readyRun.runSeed)
+  );
   const [showingArenaImpact, setShowingArenaImpact] = useState(false);
-  const [heartCracking, setHeartCracking] = useState(false);
+  const [acknowledgedExtraTimeSeed, setAcknowledgedExtraTimeSeed] = useState<string | null>(
+    null
+  );
+  const [lastSubmittedRank, setLastSubmittedRank] = useState<{
+    runSeed: string;
+    scope: RankingScope;
+    rank: number;
+  } | null>(null);
   const [dangerVignette, setDangerVignette] = useState(false);
   const [coinHudPop, setCoinHudPop] = useState(false);
 
@@ -359,20 +480,71 @@ export default function App() {
   }, [runState, appView, persistRunState, registerDiscoveredPerks]);
 
   useEffect(() => {
+    const historyMax = runState.matchState.history.reduce(
+      (max, rec) => Math.max(max, rec.duel?.peligro ?? 0),
+      0
+    );
+    setUiRunMeta((prev) => {
+      if (prev.runSeed !== runState.runSeed) {
+        const fresh: UiRunMeta = {
+          runSeed: runState.runSeed,
+          baselineDiscoveredPerkIds: loadDiscoveredPerkIds(),
+          bestPlayPeligro: historyMax,
+          previousBestStats: computePreviousBestStats(),
+        };
+        saveUiRunMeta(fresh);
+        return fresh;
+      }
+      if (historyMax > prev.bestPlayPeligro) {
+        const updated: UiRunMeta = { ...prev, bestPlayPeligro: historyMax };
+        saveUiRunMeta(updated);
+        return updated;
+      }
+      return prev;
+    });
+  }, [runState.runSeed, runState.matchState.history]);
+
+  const isDefeatOrGameOver =
+    appView === 'game' &&
+    ((runState.phase === 'POST_MATCH' && runState.matchState.status === 'DERROTA') ||
+      runState.phase === 'GAME_OVER');
+
+  const defeatPreviousBest = useMemo(() => {
+    if (!isDefeatOrGameOver) return 0;
+    const existing = loadBestRecordStorage();
+    if (existing && existing.lastRunSeed === runState.runSeed) {
+      return existing.previousBestBeforeRun;
+    }
+    const hofBest = hallOfFame.reduce(
+      (max, entry) => Math.max(max, entry.matchesWon ?? 0),
+      0
+    );
+    return Math.max(existing?.bestMatchesWon ?? 0, hofBest, 0);
+  }, [isDefeatOrGameOver, runState.runSeed, hallOfFame]);
+
+  useEffect(() => {
+    if (!isDefeatOrGameOver) return;
+    const existing = loadBestRecordStorage();
+    if (existing && existing.lastRunSeed === runState.runSeed) return;
+    saveBestRecordStorage({
+      bestMatchesWon: Math.max(defeatPreviousBest, runState.matchesWon),
+      previousBestBeforeRun: defeatPreviousBest,
+      lastRunSeed: runState.runSeed,
+    });
+  }, [isDefeatOrGameOver, defeatPreviousBest, runState.matchesWon, runState.runSeed]);
+
+  useEffect(() => {
     if (showingArenaImpact) return;
-    let heartTimer: number | undefined;
+    let dangerTimer: number | undefined;
     if (runState.lives < prevLivesRef.current) {
-      setHeartCracking(true);
       setDangerVignette(true);
-      playHeartCrackFx(soundEnabledRef.current);
-      heartTimer = window.setTimeout(() => {
-        setHeartCracking(false);
+      dangerTimer = window.setTimeout(() => {
         setDangerVignette(false);
       }, 1350);
     }
     prevLivesRef.current = runState.lives;
     return () => {
-      if (heartTimer) window.clearTimeout(heartTimer);
+      if (dangerTimer) window.clearTimeout(dangerTimer);
     };
   }, [runState.lives, showingArenaImpact]);
 
@@ -391,12 +563,22 @@ export default function App() {
   const handleRestartRun = useCallback(() => {
     const nextSeed = createRandomRunSeed();
     const baseRun = createInitialRun(nextSeed);
+    const nextMeta: UiRunMeta = {
+      runSeed: baseRun.runSeed,
+      baselineDiscoveredPerkIds: loadDiscoveredPerkIds(),
+      bestPlayPeligro: 0,
+      previousBestStats: computePreviousBestStats(),
+    };
+    saveUiRunMeta(nextMeta);
+    setUiRunMeta(nextMeta);
     runRngRef.current = new RogueFutRng(baseRun.runSeed);
     matchRngRef.current = new RogueFutRng(baseRun.matchState.config.seed);
     decisionLogRef.current = [];
     setDailyVerificationResult(null);
     setDailyVerificationOpen(false);
     setShowingArenaImpact(false);
+    setAcknowledgedExtraTimeSeed(null);
+    setLastSubmittedRank(null);
     commitRun(baseRun);
   }, [commitRun]);
 
@@ -420,6 +602,7 @@ export default function App() {
       handleNewCareer();
       return;
     }
+    setUiRunMeta(loadUiRunMeta(saved.runState.runSeed));
     runRngRef.current = new RogueFutRng(saved.runRngMasterSeed, saved.runRngSnapshot);
     matchRngRef.current = new RogueFutRng(saved.matchRngMasterSeed, saved.matchRngSnapshot);
     decisionLogRef.current = [...saved.decisionLog];
@@ -434,6 +617,14 @@ export default function App() {
       return;
     }
     const dailyRun = createDailyRun(dailyMeta.dateKey);
+    const nextMeta: UiRunMeta = {
+      runSeed: dailyRun.runSeed,
+      baselineDiscoveredPerkIds: loadDiscoveredPerkIds(),
+      bestPlayPeligro: 0,
+      previousBestStats: computePreviousBestStats(),
+    };
+    saveUiRunMeta(nextMeta);
+    setUiRunMeta(nextMeta);
     runRngRef.current = new RogueFutRng(dailyRun.runSeed);
     matchRngRef.current = new RogueFutRng(dailyRun.matchState.config.seed);
     decisionLogRef.current = [];
@@ -441,6 +632,8 @@ export default function App() {
     setDailyVerificationOpen(false);
     setDailyModalOpen(false);
     setShowingArenaImpact(false);
+    setAcknowledgedExtraTimeSeed(null);
+    setLastSubmittedRank(null);
     commitRun(dailyRun);
     setAppView('game');
   }, [commitRun, dailyMeta.dateKey]);
@@ -458,6 +651,8 @@ export default function App() {
     clearDiscoveredPerks();
     try {
       localStorage.removeItem(HALL_OF_FAME_KEY);
+      localStorage.removeItem(BEST_RECORD_KEY);
+      localStorage.removeItem(UI_RUN_META_KEY);
       localStorage.removeItem(`roguefut_daily_lockout_v1_${dailyMeta.dateKey}`);
     } catch {
       // ignore
@@ -467,6 +662,18 @@ export default function App() {
     setHallOfFame([]);
     setDailyLockoutRecord(null);
     setDiscoveredPerkIds([]);
+    setLastSubmittedRank(null);
+    setUiRunMeta({
+      runSeed: runStateRef.current.runSeed,
+      baselineDiscoveredPerkIds: [],
+      bestPlayPeligro: 0,
+      previousBestStats: {
+        matchesWon: 0,
+        divisionsCleared: 0,
+        totalPeligro: 0,
+        totalGoalsScored: 0,
+      },
+    });
   }, [dailyMeta.dateKey]);
 
   const verifyAndSubmitRun = useCallback((finalRun: RunState): VerificationResult => {
@@ -497,7 +704,18 @@ export default function App() {
               verification,
               profile
             );
-            await backend.submitRun(submittedRun);
+            const submitResult = await backend.submitRun(submittedRun);
+            const targetScope: RankingScope = finalRun.isDailyChallenge
+              ? 'DAILY'
+              : 'MUNDIAL';
+            const rankValue = submitResult.ranks[targetScope];
+            if (typeof rankValue === 'number' && rankValue >= 1) {
+              setLastSubmittedRank({
+                runSeed: finalRun.runSeed,
+                scope: targetScope,
+                rank: rankValue,
+              });
+            }
           } catch {
             // Ignorar fallos de almacenamiento local
           }
@@ -619,6 +837,7 @@ export default function App() {
     const { readyRun, matchRng } = kickoffMatch(runStateRef.current);
     matchRngRef.current = matchRng;
     setShowingArenaImpact(false);
+    setAcknowledgedExtraTimeSeed(null);
     commitRun(readyRun);
   }, [commitRun, recordDecision]);
 
@@ -670,6 +889,7 @@ export default function App() {
       const { readyRun, matchRng } = kickoffMatch(next);
       matchRngRef.current = matchRng;
       setShowingArenaImpact(false);
+      setAcknowledgedExtraTimeSeed(null);
       commitRun(readyRun);
       return;
     }
@@ -690,6 +910,7 @@ export default function App() {
     recordDecision({ tipo: 'ENTRAR_TIENDA_ASCENSO' });
     const next = enterShopAfterPromotion(runStateRef.current, runRngRef.current);
     setShowingArenaImpact(false);
+    setAcknowledgedExtraTimeSeed(null);
     commitRun(next);
   };
 
@@ -699,6 +920,7 @@ export default function App() {
     const { readyRun, matchRng } = kickoffMatch(nextPre);
     matchRngRef.current = matchRng;
     setShowingArenaImpact(false);
+    setAcknowledgedExtraTimeSeed(null);
     commitRun(readyRun);
   };
 
@@ -734,6 +956,7 @@ export default function App() {
     if (next.phase === 'PRE_MATCH') {
       const { readyRun, matchRng } = kickoffMatch(next);
       matchRngRef.current = matchRng;
+      setAcknowledgedExtraTimeSeed(null);
       commitRun(readyRun);
       return;
     }
@@ -746,6 +969,7 @@ export default function App() {
     if (next.phase === 'PRE_MATCH') {
       const { readyRun, matchRng } = kickoffMatch(next);
       matchRngRef.current = matchRng;
+      setAcknowledgedExtraTimeSeed(null);
       commitRun(readyRun);
       return;
     }
@@ -780,6 +1004,7 @@ export default function App() {
     if (next.phase === 'PRE_MATCH') {
       const { readyRun, matchRng } = kickoffMatch(next);
       matchRngRef.current = matchRng;
+      setAcknowledgedExtraTimeSeed(null);
       commitRun(readyRun);
       return;
     }
@@ -815,6 +1040,9 @@ export default function App() {
     commitRun(syncPreMatchEdits(cur, cur.squad, nextPerks, cur.formation));
   };
 
+  // Hueco reservado en cabecera para la futura racha 🔥 (prompt 3.11); oculto hasta implementarse
+  const dailyStreakHeaderSlot: React.ReactNode = null;
+
   // VISTA 1: MAIN MENU (Landing screen fitting 100dvh mobile)
   if (appView === 'menu') {
     const savedData = hasSavedRun ? loadSavedRun() : null;
@@ -833,6 +1061,7 @@ export default function App() {
           savedRunSummary={savedSummary}
           dailyMeta={dailyMeta}
           dailyLockoutRecord={dailyLockoutRecord}
+          dailyStreakSlot={dailyStreakHeaderSlot}
           soundEnabled={soundEnabled}
           onNewRun={handleNewCareer}
           onContinueRun={handleContinueRun}
@@ -893,6 +1122,13 @@ export default function App() {
     (runState.phase === 'POST_MATCH' && !showingArenaImpact) ||
     runState.phase === 'PROMOTED' ||
     runState.phase === 'GAME_OVER';
+  const showingGoldenGoalIntro =
+    appView === 'game' &&
+    runState.phase === 'IN_MATCH' &&
+    runState.matchState.status === 'EXTRA_TIME' &&
+    !showingArenaImpact &&
+    acknowledgedExtraTimeSeed !== runState.matchState.config.seed &&
+    (runState.matchState.selectedCardIds?.length ?? 0) === 0;
 
   return (
     <div className="h-[100dvh] max-h-[100dvh] overflow-hidden pc:h-auto pc:max-h-none pc:min-h-screen pc:overflow-visible stadium-felt-bg text-slate-100 flex flex-col relative overflow-x-hidden">
@@ -910,31 +1146,9 @@ export default function App() {
       {/* BARRA SUPERIOR DE JUEGO LIMPIA Y ENFOCADA */}
       <header className="relative z-10 border-b-2 border-white/15 bg-black/85 shrink-0">
         <div className="max-w-[1280px] mx-auto px-1.5 md:px-4 py-1 md:py-1.5 pc:py-2 flex items-center justify-between gap-1 md:gap-2 pc:gap-4 flex-nowrap">
-          {/* Zona 1: Logo Arcade y Vida Única */}
-          <div className="flex items-center gap-1 md:gap-2.5 shrink-0">
-            <div className="hidden md:block">
-              <ArcadeLogo />
-            </div>
-
-            {/* Corazón único (Muerte súbita) */}
-            <div
-              className="flex items-center gap-1"
-              aria-label={runState.lives > 0 ? '1 corazón (Muerte súbita)' : 'Corazón roto (Eliminado)'}
-              title={runState.lives > 0 ? 'Muerte súbita · 1 vida' : 'Eliminado'}
-            >
-              <div className="relative w-3.5 h-3.5 md:w-4 md:h-4 pc:w-5 pc:h-5 flex items-center justify-center shrink-0">
-                {heartCracking ? (
-                  <Heart className="w-3.5 h-3.5 md:w-4 md:h-4 pc:w-5 pc:h-5 text-rose-500 animate-heart-crack fill-rose-500" />
-                ) : (
-                  <Heart
-                    className={`w-3.5 h-3.5 md:w-4 md:h-4 pc:w-5 pc:h-5 transition-colors ${
-                      runState.lives > 0 ? 'fill-[#ef4444] text-rose-300' : 'text-slate-600/80'
-                    }`}
-                    aria-hidden="true"
-                  />
-                )}
-              </div>
-            </div>
+          {/* Zona 1: Logo Arcade limpio (visible en tablet/PC sin hueco en móvil) */}
+          <div className="hidden md:flex items-center shrink-0">
+            <ArcadeLogo />
           </div>
 
           {/* Zona 2: División + Marcador (en partido) + Monedas + Perks (solo < 768px) */}
@@ -983,7 +1197,7 @@ export default function App() {
               <CompactPerksBar
                 perks={runState.perks}
                 maxSlots={runState.maxPerkSlots}
-                locked={inPostSummary || showingArenaImpact}
+                locked={inPostSummary || showingArenaImpact || showingGoldenGoalIntro}
                 isHomeGame={runState.opponent?.isHomeGame}
                 inyeccionUsed={Boolean(matchState.inyeccionUsedThisMatch)}
                 sueroUsed={Boolean(matchState.sueroUsedThisMatch)}
@@ -996,8 +1210,13 @@ export default function App() {
             </div>
           </div>
 
-          {/* Zona 3: Botón Ajustes y Menú Principal */}
+          {/* Zona 3: Hueco reservado racha 🔥 (3.11) + Ajustes y Menú Principal */}
           <div className="flex items-center justify-end gap-1 shrink-0">
+            {dailyStreakHeaderSlot ? (
+              <div className="shrink-0" data-streak-slot="header">
+                {dailyStreakHeaderSlot}
+              </div>
+            ) : null}
             <button
               type="button"
               onClick={() => setSettingsOpen(true)}
@@ -1117,9 +1336,23 @@ export default function App() {
           <PostMatchPanel
             run={runState}
             soundEnabled={soundEnabled}
+            bestPlayPeligro={uiRunMeta.bestPlayPeligro}
+            previousBestMatchesWon={defeatPreviousBest}
+            previousBestStats={uiRunMeta.previousBestStats}
+            newPerksInRun={(() => {
+              const baselineSet = new Set(uiRunMeta.baselineDiscoveredPerkIds);
+              return discoveredPerkIds.filter((id) => !baselineSet.has(id)).length;
+            })()}
+            discoveredPerkIds={discoveredPerkIds}
+            availableRank={
+              lastSubmittedRank && lastSubmittedRank.runSeed === runState.runSeed
+                ? { scope: lastSubmittedRank.scope, rank: lastSubmittedRank.rank }
+                : null
+            }
             onProceedPostMatch={handleProceedPostMatch}
             onEnterShopAfterPromotion={handleEnterShopAfterPromotion}
             onRestartRun={handleNewCareer}
+            onBackToMenu={() => setAppView('menu')}
             onOpenDailyVerification={
               runState.isDailyChallenge && dailyVerificationResult
                 ? () => setDailyVerificationOpen(true)
@@ -1205,6 +1438,14 @@ export default function App() {
         hasActiveRun={hasSavedRun || (!runState.isDailyChallenge && runState.phase !== 'GAME_OVER')}
         onAbandonRun={handleAbandonRun}
       />
+
+      {showingGoldenGoalIntro && (
+        <GoldenGoalOverlay
+          run={runState}
+          soundEnabled={soundEnabled}
+          onContinue={() => setAcknowledgedExtraTimeSeed(runState.matchState.config.seed)}
+        />
+      )}
     </div>
   );
 }

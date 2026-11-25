@@ -2,6 +2,8 @@ import React from 'react';
 import { Crown, Flame, Shield, Sparkles, Sprout } from 'lucide-react';
 import { CardEdition, PlayerCard, Position, SynergyTag } from '../core/types';
 
+export type CardLang = 'es' | 'en';
+
 export const POSITION_BANNER: Record<
   Position,
   { bg: string; border: string; label: string; fullName: string; text: string }
@@ -36,6 +38,24 @@ export const POSITION_BANNER: Record<
   },
 };
 
+export const POSITION_LABELS_I18N: Record<
+  CardLang,
+  Record<Position, { label: string; fullName: string }>
+> = {
+  es: {
+    DEL: { label: 'DEL', fullName: 'Delantero' },
+    MED: { label: 'MED', fullName: 'Medio' },
+    DEF: { label: 'DEF', fullName: 'Defensa' },
+    POR: { label: 'POR', fullName: 'Portero' },
+  },
+  en: {
+    DEL: { label: 'FWD', fullName: 'Forward' },
+    MED: { label: 'MID', fullName: 'Midfielder' },
+    DEF: { label: 'DEF', fullName: 'Defender' },
+    POR: { label: 'GK', fullName: 'Goalkeeper' },
+  },
+};
+
 export const EDITION_META: Record<
   CardEdition,
   { label: string; effect: string; sealColor: string }
@@ -43,27 +63,109 @@ export const EDITION_META: Record<
   NORMAL: {
     label: 'Normal',
     effect: 'Cromo estándar',
-    sealColor: 'text-slate-500',
+    sealColor: 'text-slate-600',
   },
   FOIL: {
     label: 'Foil / Brillante',
     effect: '+20 PEGADA',
-    sealColor: 'text-cyan-600',
+    sealColor: 'text-cyan-800',
   },
   HOLOGRAFICO: {
     label: 'Holográfico',
     effect: 'x1.5 mult',
-    sealColor: 'text-fuchsia-600',
+    sealColor: 'text-fuchsia-700',
   },
   CANTERANO: {
     label: 'Canterano',
     effect: '+5 CAL (victoria)',
-    sealColor: 'text-emerald-700',
+    sealColor: 'text-emerald-800',
   },
   MALDITO: {
     label: 'Maldito',
     effect: 'x2 mult · +15% rival',
-    sealColor: 'text-purple-300',
+    sealColor: 'text-purple-200',
+  },
+};
+
+export const EDITION_META_I18N: Record<
+  CardLang,
+  Record<CardEdition, { label: string; effect: string }>
+> = {
+  es: {
+    NORMAL: { label: 'Normal', effect: 'Cromo estándar' },
+    FOIL: { label: 'Foil / Brillante', effect: '+20 PEGADA' },
+    HOLOGRAFICO: { label: 'Holográfico', effect: 'x1.5 mult' },
+    CANTERANO: { label: 'Canterano', effect: '+5 CAL (victoria)' },
+    MALDITO: { label: 'Maldito', effect: 'x2 mult · +15% rival' },
+  },
+  en: {
+    NORMAL: { label: 'Normal', effect: 'Standard card' },
+    FOIL: { label: 'Foil / Shiny', effect: '+20 PEGADA' },
+    HOLOGRAFICO: { label: 'Holographic', effect: 'x1.5 mult' },
+    CANTERANO: { label: 'Academy', effect: '+5 CAL (win)' },
+    MALDITO: { label: 'Cursed', effect: 'x2 mult · +15% rival' },
+  },
+};
+
+const CARD_UI_TEXTS: Record<
+  CardLang,
+  {
+    finisherShort: string;
+    false9Short: string;
+    false9Full: string;
+    false9Title: string;
+    finisher50Title: string;
+    finisher25Title: string;
+    canteranoTitle: string;
+    blockedBadge: string;
+    blockedZero: string;
+    finisherBonusTitle: string;
+    calLabel: string;
+    calTitle: string;
+    fisLabel: string;
+    fisTitle: string;
+    menLabel: string;
+    menTitle: string;
+    pegadaUnit: string;
+  }
+> = {
+  es: {
+    finisherShort: 'REM',
+    false9Short: 'F9',
+    false9Full: 'FALSO 9',
+    false9Title: 'Falso 9: actúa como DEL (+25% PEGADA base)',
+    finisher50Title: 'Bonus de Definición: rematador DEL (+50% Calidad)',
+    finisher25Title: 'Rematador (+25% PEGADA base)',
+    canteranoTitle: 'Sello de Lacre de la Cantera (+5 CAL al ganar)',
+    blockedBadge: 'SIN PEGADA (FIS < 60)',
+    blockedZero: '0 PEGADA',
+    finisherBonusTitle: 'Bonus de Definición / Rematador',
+    calLabel: 'CAL',
+    calTitle: 'Calidad (PEGADA base)',
+    fisLabel: 'FIS',
+    fisTitle: 'Físico',
+    menLabel: 'MEN',
+    menTitle: 'Mentalidad',
+    pegadaUnit: 'PEGADA',
+  },
+  en: {
+    finisherShort: 'FIN',
+    false9Short: 'F9',
+    false9Full: 'FALSE 9',
+    false9Title: 'False 9: counts as FWD (+25% base PEGADA)',
+    finisher50Title: 'Finishing Bonus: FWD finisher (+50% Quality)',
+    finisher25Title: 'Finisher (+25% base PEGADA)',
+    canteranoTitle: 'Academy Wax Seal (+5 CAL on win)',
+    blockedBadge: 'NO PEGADA (FIS < 60)',
+    blockedZero: '0 PEGADA',
+    finisherBonusTitle: 'Finishing / Striker Bonus',
+    calLabel: 'CAL',
+    calTitle: 'Quality (base PEGADA)',
+    fisLabel: 'FIS',
+    fisTitle: 'Physical',
+    menLabel: 'MEN',
+    menTitle: 'Mentality',
+    pegadaUnit: 'PEGADA',
   },
 };
 
@@ -119,13 +221,18 @@ export function abbreviateTrait(trait: string): string {
     .join(' ');
 }
 
-export function getCardDisplayMeta(card: PlayerCard): {
+export function getCardDisplayMeta(
+  card: PlayerCard,
+  lang: CardLang = 'es'
+): {
   editionLabel: string | null;
   filteredTags: SynergyTag[];
 } {
   const editionLabel =
+    card.edition === 'NORMAL' ? null : EDITION_META_I18N[lang][card.edition].label;
+  const canonicalEditionLabel =
     card.edition === 'NORMAL' ? null : EDITION_META[card.edition].label;
-  const normalizedEdition = editionLabel?.toLowerCase() ?? null;
+  const normalizedEdition = canonicalEditionLabel?.toLowerCase() ?? null;
   const filteredTags = normalizedEdition
     ? card.tags.filter((tag) => tag.toLowerCase() !== normalizedEdition)
     : [...card.tags];
@@ -138,6 +245,7 @@ interface CardMetaLineProps {
   trait?: string;
   className?: string;
   isMaldito?: boolean;
+  isDarkSurface?: boolean;
   blockedByBossModifier?: boolean;
 }
 
@@ -146,6 +254,7 @@ export const CardMetaLine: React.FC<CardMetaLineProps> = ({
   trait,
   className = '',
   isMaldito = false,
+  isDarkSurface = false,
   blockedByBossModifier = false,
 }) => {
   const hasTags = tags && tags.length > 0;
@@ -153,31 +262,42 @@ export const CardMetaLine: React.FC<CardMetaLineProps> = ({
 
   if (!hasTags && !hasTrait) return null;
 
+  const darkSurface = isMaldito || isDarkSurface;
+
   const tagChipClass = blockedByBossModifier
-    ? 'bg-rose-950/20 text-rose-600 border border-rose-500/30'
+    ? darkSurface
+      ? 'bg-rose-950/85 text-rose-200 border border-rose-400/50'
+      : 'bg-rose-100/90 text-rose-800 border border-rose-500/40'
     : isMaldito
-    ? 'bg-purple-900/60 text-[#00f0ff] border border-purple-400/30'
+    ? 'bg-purple-900/75 text-[#00f0ff] border border-purple-400/45'
+    : isDarkSurface
+    ? 'bg-emerald-900/80 text-emerald-100 border border-emerald-400/40'
     : 'bg-emerald-950/10 text-emerald-900 border border-emerald-800/20';
 
   const traitChipClass = blockedByBossModifier
-    ? 'bg-rose-950/20 text-rose-600 border border-rose-500/30'
+    ? darkSurface
+      ? 'bg-rose-950/85 text-rose-200 border border-rose-400/50'
+      : 'bg-rose-100/90 text-rose-800 border border-rose-500/40'
     : isMaldito
-    ? 'bg-purple-900/60 text-purple-200 border border-purple-400/30'
+    ? 'bg-purple-900/75 text-purple-100 border border-purple-300/45'
+    : isDarkSurface
+    ? 'bg-amber-900/75 text-amber-100 border border-amber-400/45'
     : 'bg-amber-500/15 text-amber-950 border border-amber-600/25';
 
   return (
-    <div className={`flex flex-wrap items-center gap-1 ${className}`}>
+    <div className={`flex flex-wrap items-center gap-1 min-w-0 max-w-full ${className}`}>
       {tags.map((tag) => (
         <span
           key={tag}
-          className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold leading-tight whitespace-normal ${tagChipClass}`}
+          className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold leading-tight whitespace-normal break-words max-w-full min-w-0 ${tagChipClass}`}
         >
           {tag}
         </span>
       ))}
       {hasTrait && (
         <span
-          className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium leading-tight whitespace-normal ${traitChipClass}`}
+          title={trait}
+          className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold leading-tight whitespace-normal break-words max-w-full min-w-0 ${traitChipClass}`}
         >
           {trait}
         </span>
@@ -200,6 +320,7 @@ interface PitchCollectibleCardProps {
     text: string;
     tone: 'gold' | 'sky' | 'emerald';
   };
+  lang?: CardLang;
 }
 
 function formatShortPlayerName(fullName: string): string {
@@ -221,8 +342,12 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
     blockedByBossModifier = false,
     compact = false,
     compactStatusBadge,
+    lang = 'es',
   }) => {
     const pos = POSITION_BANNER[card.position];
+    const posLabels = POSITION_LABELS_I18N[lang][card.position];
+    const ui = CARD_UI_TEXTS[lang];
+    const editionInfo = EDITION_META_I18N[lang][card.edition];
     const isMaldito = card.edition === 'MALDITO';
     const isHolo = card.edition === 'HOLOGRAFICO';
 
@@ -242,12 +367,12 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
         ? 'bg-emerald-950 text-[#34d399] border border-[#34d399]/70'
         : 'bg-slate-950 text-sky-200 border border-sky-400/50';
 
-    const { editionLabel, filteredTags } = getCardDisplayMeta(card);
+    const { editionLabel, filteredTags } = getCardDisplayMeta(card, lang);
     const editionColorClass =
       card.edition === 'MALDITO'
-        ? 'text-purple-300'
+        ? 'text-purple-200'
         : card.edition === 'FOIL'
-        ? 'text-cyan-700'
+        ? 'text-cyan-800'
         : card.edition === 'HOLOGRAFICO'
         ? 'text-fuchsia-700'
         : card.edition === 'CANTERANO'
@@ -262,12 +387,13 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
       >
         {/* Cabecera miniatura unificada (huecos y plantilla) */}
         <div
-          className={`relative z-10 ${pos.bg} ${pos.text} px-1.5 py-[1.5px] min-[380px]:py-[2px] flex items-center justify-between gap-1 border-b ${pos.border} leading-none shrink-0`}
+          title={`${posLabels.label} (${posLabels.fullName})${card.nationalityCode ? ` · ${card.nationalityCode}` : ''}`}
+          className={`relative z-10 ${pos.bg} ${pos.text} px-1.5 py-[1.5px] min-[380px]:py-[2px] flex items-center justify-between gap-1 border-b ${pos.border} leading-none shrink-0 min-w-0`}
         >
-          <div className="font-display text-[11px] font-extrabold tracking-wide leading-none inline-flex items-center gap-1.5 shrink-0">
-            <span>{pos.label}</span>
+          <div className="font-display text-[11px] font-extrabold tracking-wide leading-none inline-flex items-center gap-1 min-[380px]:gap-1.5 min-w-0">
+            <span className="shrink-0">{posLabels.label}</span>
             {card.nationalityCode && (
-              <span className="opacity-90">{card.nationalityCode}</span>
+              <span className="opacity-90 truncate">{card.nationalityCode}</span>
             )}
           </div>
 
@@ -288,7 +414,7 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
                         : 'bg-[#ffd700] text-slate-950'
                     }`}
                   >
-                    {isFalso9 && !isFinisher ? 'F9' : 'REM'}
+                    {isFalso9 && !isFinisher ? ui.false9Short : ui.finisherShort}
                   </span>
                 )}
                 <span className="font-mono-tabular text-[11px] font-black leading-none opacity-95">
@@ -297,7 +423,7 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
               </>
             ) : isFalso9 && !isFinisher && !blockedByBossModifier ? (
               <span className="inline-block px-1 py-0 rounded font-display text-[10.5px] font-black leading-none bg-rose-500 text-white">
-                F9
+                {ui.false9Short}
               </span>
             ) : null}
           </span>
@@ -340,14 +466,16 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
             <span
               className={`inline-flex items-baseline gap-0.5 font-extrabold ${
                 blockedByBossModifier
-                  ? 'line-through text-rose-500'
+                  ? isMaldito
+                    ? 'line-through text-rose-400'
+                    : 'line-through text-rose-600'
                   : isMaldito
                   ? 'text-[#00f0ff]'
                   : 'text-sky-800'
               }`}
             >
               <span className="font-display text-[10px] min-[380px]:text-[11px] opacity-85 leading-none">
-                CAL
+                {ui.calLabel}
               </span>
               <span className="font-mono-tabular text-[10.5px] min-[380px]:text-[11px] leading-none">
                 {card.attributes.calidad}
@@ -356,14 +484,16 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
             <span
               className={`inline-flex items-baseline gap-0.5 font-bold shrink-0 ${
                 blockedByBossModifier
-                  ? 'text-rose-500'
+                  ? isMaldito
+                    ? 'text-rose-400'
+                    : 'text-rose-600'
                   : isMaldito
-                  ? 'text-purple-200'
+                  ? 'text-purple-100'
                   : 'text-slate-800'
               }`}
             >
               <span className="font-display text-[10px] min-[380px]:text-[11px] opacity-85 leading-none">
-                FIS
+                {ui.fisLabel}
               </span>
               <span className="font-mono-tabular text-[10.5px] min-[380px]:text-[11px] leading-none">
                 {card.attributes.fisico}
@@ -384,7 +514,7 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
 
     const innerCard = (
       <div
-        className={`gpu-layer relative rounded-xl overflow-hidden transition-transform duration-150 hover:-translate-y-1 flex flex-col justify-between h-full ${cardSurfaceClass} ${
+        className={`@container gpu-layer relative rounded-xl overflow-hidden transition-transform duration-150 hover:-translate-y-1 flex flex-col justify-between h-full ${cardSurfaceClass} ${
           blockedByBossModifier ? 'opacity-80' : ''
         }`}
       >
@@ -416,26 +546,29 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
 
         {/* Cabecera de Posición */}
         <div
-          title={`${pos.label} (${pos.fullName})`}
-          className={`relative z-10 ${pos.bg} ${pos.text} px-3 py-1.5 flex items-center justify-between border-b-2 ${pos.border}`}
+          title={`${posLabels.label} (${posLabels.fullName})${card.nationalityCode ? ` · ${card.nationalityCode}` : ''}`}
+          className={`relative z-10 ${pos.bg} ${pos.text} px-2.5 @[220px]:px-3 py-1.5 flex items-center justify-between gap-1.5 border-b-2 ${pos.border} min-w-0`}
         >
-          <div className="font-display text-lg font-bold tracking-wider leading-none inline-flex items-center gap-2">
-            <span>{pos.label} · {pos.fullName}</span>
+          <div className="font-display text-base @[220px]:text-lg font-bold tracking-wide @[220px]:tracking-wider leading-none inline-flex items-center gap-1.5 @[220px]:gap-2 min-w-0">
+            <span className="shrink-0">{posLabels.label}</span>
+            <span className="hidden @[220px]:inline truncate">
+              · {posLabels.fullName}
+            </span>
             {card.nationalityCode && (
-              <span className="opacity-90">{card.nationalityCode}</span>
+              <span className="opacity-90 shrink-0">{card.nationalityCode}</span>
             )}
           </div>
-          <span className="font-mono-tabular text-[11px] font-bold opacity-90">
+          <span className="font-mono-tabular text-[11px] font-bold opacity-90 shrink-0">
             #{orderNumber}
           </span>
         </div>
 
         {/* Cuerpo del Cromo */}
-        <div className="relative z-10 p-3 flex-1 flex flex-col justify-between gap-2.5">
-          <div>
-            <div className="flex items-start justify-between gap-1.5">
+        <div className="relative z-10 p-3 flex-1 flex flex-col justify-between gap-2.5 min-w-0">
+          <div className="min-w-0">
+            <div className="flex items-start justify-between gap-1.5 min-w-0">
               <h4
-                className={`font-display text-lg font-bold leading-tight ${
+                className={`font-display text-lg font-bold leading-tight min-w-0 break-words ${
                   isMaldito ? 'text-purple-50' : 'text-slate-900'
                 }`}
               >
@@ -445,10 +578,10 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
                 <span
                   title={
                     isFalso9 && !isFinisher
-                      ? 'Falso 9: actúa como DEL (+25% PEGADA base)'
+                      ? ui.false9Title
                       : finisherBadgeText.includes('50%')
-                      ? 'Bonus de Definición: rematador DEL (+50% Calidad)'
-                      : 'Rematador (+25% PEGADA base)'
+                      ? ui.finisher50Title
+                      : ui.finisher25Title
                   }
                   className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-mono-tabular text-[10px] font-bold shrink-0 ${
                     isFalso9 && !isFinisher
@@ -457,11 +590,11 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
                   }`}
                 >
                   <Crown className="w-3 h-3" aria-hidden="true" />
-                  {isFalso9 && !isFinisher ? 'FALSO 9' : finisherBadgeText}
+                  {isFalso9 && !isFinisher ? ui.false9Full : finisherBadgeText}
                 </span>
               ) : card.edition === 'CANTERANO' ? (
                 <span
-                  title="Sello de Lacre de la Cantera (+5 CAL al ganar)"
+                  title={ui.canteranoTitle}
                   className="w-6 h-6 rounded-full bg-emerald-600 border-2 border-emerald-200 text-white flex items-center justify-center shrink-0"
                 >
                   <Sprout className="w-3.5 h-3.5" aria-hidden="true" />
@@ -471,10 +604,10 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
 
             {blockedByBossModifier ? (
               <div className="mt-1 px-1.5 py-0.5 rounded bg-rose-600 text-white font-mono-tabular text-[10px] font-bold inline-block">
-                SIN PEGADA (FIS &lt; 60)
+                {ui.blockedBadge}
               </div>
             ) : (
-              <div className="mt-1 space-y-1">
+              <div className="mt-1 space-y-1 min-w-0">
                 <CardMetaLine
                   tags={filteredTags}
                   trait={card.trait}
@@ -493,18 +626,20 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
                 : 'bg-slate-900/5 border-slate-900/10'
             }`}
           >
-            <div className="text-center" title="Calidad (PEGADA base)">
+            <div className="text-center" title={ui.calTitle}>
               <div
                 className={`text-[9px] font-bold uppercase tracking-wider ${
-                  isMaldito ? 'text-purple-300' : 'text-slate-500'
+                  isMaldito ? 'text-purple-200' : 'text-slate-500'
                 }`}
               >
-                CAL
+                {ui.calLabel}
               </div>
               <div
                 className={`font-mono-tabular text-sm font-bold ${
                   blockedByBossModifier
-                    ? 'line-through text-rose-500'
+                    ? isMaldito
+                      ? 'line-through text-rose-400'
+                      : 'line-through text-rose-600'
                     : isMaldito
                     ? 'text-[#00f0ff]'
                     : 'text-sky-700'
@@ -513,18 +648,20 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
                 {card.attributes.calidad}
               </div>
             </div>
-            <div className="text-center border-x border-current/10" title="Físico">
+            <div className="text-center border-x border-current/10" title={ui.fisTitle}>
               <div
                 className={`text-[9px] font-bold uppercase tracking-wider ${
-                  isMaldito ? 'text-purple-300' : 'text-slate-500'
+                  isMaldito ? 'text-purple-200' : 'text-slate-500'
                 }`}
               >
-                FIS
+                {ui.fisLabel}
               </div>
               <div
                 className={`font-mono-tabular text-sm font-bold ${
                   blockedByBossModifier
-                    ? 'text-rose-600'
+                    ? isMaldito
+                      ? 'text-rose-400'
+                      : 'text-rose-600'
                     : isMaldito
                     ? 'text-purple-100'
                     : 'text-slate-800'
@@ -533,13 +670,13 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
                 {card.attributes.fisico}
               </div>
             </div>
-            <div className="text-center" title="Mentalidad">
+            <div className="text-center" title={ui.menTitle}>
               <div
                 className={`text-[9px] font-bold uppercase tracking-wider ${
-                  isMaldito ? 'text-purple-300' : 'text-slate-500'
+                  isMaldito ? 'text-purple-200' : 'text-slate-500'
                 }`}
               >
-                MEN
+                {ui.menLabel}
               </div>
               <div
                 className={`font-mono-tabular text-sm font-bold ${
@@ -552,47 +689,57 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
           </div>
 
           {/* Sello de Edición y Aporte */}
-          <div className="flex items-center justify-between gap-1 pt-1 border-t border-current/10 text-[11px] font-mono-tabular">
+          <div className="flex flex-wrap items-center justify-between gap-x-1.5 gap-y-0.5 pt-1 border-t border-current/10 text-[10.5px] @[220px]:text-[11px] font-mono-tabular min-w-0">
             {editionLabel ? (
               <span
-                className={`inline-flex items-center gap-1 font-bold ${
+                className={`inline-flex items-center gap-1 font-bold shrink-0 ${
                   EDITION_META[card.edition].sealColor
                 }`}
               >
                 {card.edition === 'FOIL' && (
-                  <Sparkles className="w-3 h-3" aria-hidden="true" />
+                  <Sparkles className="w-3 h-3 shrink-0" aria-hidden="true" />
                 )}
                 {card.edition === 'HOLOGRAFICO' && (
-                  <Sparkles className="w-3 h-3" aria-hidden="true" />
+                  <Sparkles className="w-3 h-3 shrink-0" aria-hidden="true" />
                 )}
                 {card.edition === 'CANTERANO' && (
-                  <Sprout className="w-3 h-3 text-emerald-600" aria-hidden="true" />
+                  <Sprout className="w-3 h-3 text-emerald-700 shrink-0" aria-hidden="true" />
                 )}
                 {card.edition === 'MALDITO' && (
-                  <Flame className="w-3 h-3 text-purple-400" aria-hidden="true" />
+                  <Flame className="w-3 h-3 text-purple-300 shrink-0" aria-hidden="true" />
                 )}
                 {editionLabel}
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1 text-slate-400">
+              <span className="inline-flex items-center gap-1 text-slate-500 shrink-0">
                 <Shield className="w-3 h-3" aria-hidden="true" />
               </span>
             )}
 
             {blockedByBossModifier ? (
-              <span className="font-bold text-rose-600">0 PEGADA</span>
+              <span
+                className={`font-bold shrink-0 ${
+                  isMaldito ? 'text-rose-300' : 'text-rose-700'
+                }`}
+              >
+                {ui.blockedZero}
+              </span>
             ) : finisherBonusChips > 0 ? (
               <span
-                title="Bonus de Definición / Rematador"
-                className="font-bold text-amber-800 bg-amber-300/70 px-1.5 py-0.5 rounded"
+                title={ui.finisherBonusTitle}
+                className="font-bold text-slate-950 bg-amber-300/85 px-1.5 py-0.5 rounded shrink-0 whitespace-nowrap"
               >
                 +{finisherBonusChips} PG
               </span>
             ) : (
-              <span className={isMaldito ? 'text-purple-300' : 'text-slate-600'}>
+              <span
+                className={`text-right leading-tight min-w-0 ${
+                  isMaldito ? 'text-purple-200 font-semibold' : 'text-slate-600'
+                }`}
+              >
                 {card.edition === 'NORMAL'
-                  ? `+${card.attributes.calidad} PEGADA`
-                  : EDITION_META[card.edition].effect}
+                  ? `+${card.attributes.calidad} ${ui.pegadaUnit}`
+                  : editionInfo.effect}
               </span>
             )}
           </div>
@@ -621,3 +768,4 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
   }
 );
 PitchCollectibleCard.displayName = 'PitchCollectibleCard';
+

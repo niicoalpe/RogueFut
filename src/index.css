@@ -631,6 +631,294 @@
   will-change: opacity;
 }
 
+/* Golden Goal Intermediate Screen & Celebration (strictly transform & opacity, 60 FPS) */
+@keyframes golden-goal-vignette-in {
+  0% {
+    opacity: 0;
+  }
+
+  100% {
+    opacity: 1;
+  }
+}
+
+.animate-golden-vignette {
+  animation: golden-goal-vignette-in 420ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: opacity;
+}
+
+@keyframes golden-goal-card-enter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.92);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-golden-enter {
+  animation: golden-goal-card-enter 360ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes golden-seal-heartbeat {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+
+  45% {
+    transform: translate3d(0, 0, 0) scale(1.06);
+  }
+
+  65% {
+    transform: translate3d(0, 0, 0) scale(0.985);
+  }
+}
+
+.animate-golden-seal {
+  animation: golden-seal-heartbeat 2.4s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes golden-goal-flash {
+  0% {
+    opacity: 0;
+  }
+
+  18% {
+    opacity: 0.92;
+  }
+
+  55% {
+    opacity: 0.55;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+.animate-golden-flash {
+  animation: golden-goal-flash 1.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: opacity;
+}
+
+/* Defeat Reveal Choreography (strictly transform & opacity, 60 FPS) */
+@keyframes defeat-screen-shake {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  12% {
+    transform: translate3d(-8px, 3px, 0) rotate(-0.7deg);
+  }
+  26% {
+    transform: translate3d(8px, -3px, 0) rotate(0.7deg);
+  }
+  42% {
+    transform: translate3d(-6px, -2px, 0) rotate(-0.45deg);
+  }
+  58% {
+    transform: translate3d(5px, 2px, 0) rotate(0.35deg);
+  }
+  74% {
+    transform: translate3d(-3px, 1px, 0) rotate(-0.2deg);
+  }
+  88% {
+    transform: translate3d(2px, -1px, 0) rotate(0.1deg);
+  }
+}
+
+.animate-defeat-shake {
+  animation: defeat-screen-shake 420ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+
+@keyframes defeat-red-flash {
+  0% {
+    opacity: 0;
+  }
+  14% {
+    opacity: 0.78;
+  }
+  45% {
+    opacity: 0.34;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.animate-defeat-flash {
+  animation: defeat-red-flash 580ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: opacity;
+}
+
+@keyframes heart-split-left {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+  }
+  22% {
+    transform: translate3d(-1px, 0, 0) rotate(-2deg) scale(1.08);
+  }
+  42% {
+    transform: translate3d(-5px, -1px, 0) rotate(-9deg) scale(1.03);
+  }
+  100% {
+    transform: translate3d(-7px, 2px, 0) rotate(-13deg) scale(1);
+  }
+}
+
+@keyframes heart-split-right {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+  }
+  22% {
+    transform: translate3d(1px, 0, 0) rotate(2deg) scale(1.08);
+  }
+  42% {
+    transform: translate3d(5px, 1px, 0) rotate(9deg) scale(1.03);
+  }
+  100% {
+    transform: translate3d(7px, 4px, 0) rotate(13deg) scale(1);
+  }
+}
+
+.animate-heart-left-split {
+  animation: heart-split-left 560ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  transform-origin: 36px 56px;
+  will-change: transform;
+}
+
+.animate-heart-right-split {
+  animation: heart-split-right 560ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  transform-origin: 44px 56px;
+  will-change: transform;
+}
+
+@keyframes heart-crack-seam-flash {
+  0% {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+  25% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.15);
+  }
+}
+
+.animate-heart-crack-flash {
+  animation: heart-crack-seam-flash 460ms ease-out forwards;
+  transform-origin: 40px 40px;
+  will-change: transform, opacity;
+}
+
+@keyframes defeat-headline-slam {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0) scale(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-defeat-headline {
+  opacity: 0;
+  animation: defeat-headline-slam 320ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes defeat-stagger-fade {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-defeat-stagger {
+  opacity: 0;
+  animation: defeat-stagger-fade 280ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes defeat-record-stamp {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(1.24) rotate(-5deg);
+  }
+  65% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(0.97) rotate(-1deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(-1.5deg);
+  }
+}
+
+.animate-defeat-record-seal {
+  opacity: 0;
+  animation: defeat-record-stamp 360ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+/* Game Over Summary Entrance (strictly transform & opacity, 60 FPS) */
+@keyframes gameover-icon-bounce {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -10px, 0) scale(0.82);
+  }
+  55% {
+    opacity: 1;
+    transform: translate3d(0, 2px, 0) scale(1.08);
+  }
+  80% {
+    opacity: 1;
+    transform: translate3d(0, -1px, 0) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-gameover-icon-bounce {
+  opacity: 0;
+  animation: gameover-icon-bounce 420ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes gameover-title-enter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-gameover-title {
+  opacity: 0;
+  animation: gameover-title-enter 300ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
 @keyframes coin-hud-pop {
 
   0%,
@@ -1114,8 +1402,31 @@
   .animate-particle-1,
   .animate-particle-2,
   .animate-particle-3,
-  .animate-particle-4 {
+  .animate-particle-4,
+  .animate-golden-vignette,
+  .animate-golden-enter,
+  .animate-golden-seal,
+  .animate-golden-flash,
+  .animate-defeat-shake,
+  .animate-defeat-flash,
+  .animate-heart-left-split,
+  .animate-heart-right-split,
+  .animate-heart-crack-flash,
+  .animate-defeat-headline,
+  .animate-defeat-stagger,
+  .animate-defeat-record-seal,
+  .animate-gameover-icon-bounce,
+  .animate-gameover-title {
     animation: none;
+  }
+
+  .animate-defeat-headline,
+  .animate-defeat-stagger,
+  .animate-defeat-record-seal,
+  .animate-gameover-icon-bounce,
+  .animate-gameover-title {
+    opacity: 1;
+    transform: none;
   }
 
   .menu-side-panel {

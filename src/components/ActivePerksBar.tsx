@@ -110,7 +110,7 @@ export const ActivePerksBar: React.FC<ActivePerksBarProps> = ({
 
   return (
     <section
-      aria-label="Banquillo de Perks y Trofeos"
+      aria-label="Banquillo de Talentos y Trofeos"
       className="dugout-shelf border-2 border-white/15 rounded-2xl overflow-hidden"
     >
       {/* Cabecera del Banquillo */}
@@ -121,10 +121,10 @@ export const ActivePerksBar: React.FC<ActivePerksBarProps> = ({
           </div>
           <div>
             <h2 className="font-display text-2xl font-bold tracking-wide text-white leading-none">
-              Banquillo de Perks y Trofeos
+              Banquillo de Talentos y Trofeos
             </h2>
             <p className="text-xs text-emerald-200/80 mt-1 font-mono-tabular">
-              Los perks se activan de izquierda a derecha · {activePerks.length}/{maxSlots} huecos ocupados
+              Los talentos se activan de izquierda a derecha · {activePerks.length}/{maxSlots} huecos ocupados
             </p>
           </div>
         </div>
@@ -137,7 +137,7 @@ export const ActivePerksBar: React.FC<ActivePerksBarProps> = ({
         ) : (
           <div className="flex items-center gap-2.5">
             <span className="text-xs font-semibold text-slate-300 whitespace-nowrap">
-              Huecos de Perks
+              Huecos de Talentos
             </span>
             <div className="flex items-center gap-1.5 bg-black/40 p-1 rounded-xl border border-white/10">
               {[3, 4, 5].map((cap) => (
@@ -175,8 +175,8 @@ export const ActivePerksBar: React.FC<ActivePerksBarProps> = ({
                   </div>
                   <div className="text-xs text-slate-400/80">
                     {campaignMode
-                      ? 'Hueco vacío — ficha perks en La Tienda del Míster.'
-                      : 'Hueco vacío — equipa un perk abajo.'}
+                      ? 'Hueco vacío — ficha talentos en La Tienda del Míster.'
+                      : 'Hueco vacío — equipa un talento abajo.'}
                   </div>
                 </div>
               );
@@ -253,11 +253,11 @@ export const ActivePerksBar: React.FC<ActivePerksBarProps> = ({
         {!campaignMode && (
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <span className="text-xs font-semibold text-emerald-200 mr-1">
-              Equipar Perk:
+              Equipar Talento:
             </span>
             {availableToAdd.length === 0 ? (
               <span className="text-xs text-slate-400">
-                Todos los perks del catálogo están equipados.
+                Todos los talentos del catálogo están equipados.
               </span>
             ) : (
               availableToAdd.map((item) => (

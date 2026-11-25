@@ -3,9 +3,7 @@ import { createPortal } from 'react-dom';
 import {
   ChevronRight,
   Coins,
-  HeartCrack,
   RotateCcw,
-  ShieldCheck,
   Sparkles,
   Trophy,
 } from 'lucide-react';
@@ -15,17 +13,31 @@ import {
   resolveRivalTheme,
 } from '../core';
 import { RunState } from '../core/types';
+import { RankingScope } from '../services/backend';
 import { playVictoryCelebrationFx } from '../utils/audio';
+import { DefeatScreen } from './DefeatScreen';
+import {
+  AvailableRankInfo,
+  GameOverSummary,
+  PreviousBestStats,
+} from './GameOverSummary';
 import { RivalCrest } from './RivalCrest';
 
 interface PostMatchPanelProps {
   run: RunState;
   soundEnabled?: boolean;
+  bestPlayPeligro?: number;
+  previousBestMatchesWon?: number;
+  previousBestStats?: PreviousBestStats;
+  newPerksInRun?: number;
+  discoveredPerkIds?: readonly string[];
+  availableRank?: AvailableRankInfo | null;
   onProceedPostMatch: () => void;
   onEnterShopAfterPromotion: () => void;
   onRestartRun: () => void;
+  onBackToMenu?: () => void;
   onOpenDailyVerification?: () => void;
-  onOpenRankings?: (initialTab?: 'DAILY' | 'MUNDIAL' | 'NACIONAL') => void;
+  onOpenRankings?: (initialTab?: RankingScope) => void;
 }
 
 const VICTORY_CONFETTI = [
@@ -44,9 +56,16 @@ const VICTORY_CONFETTI = [
 export const PostMatchPanel: React.FC<PostMatchPanelProps> = ({
   run,
   soundEnabled = true,
+  bestPlayPeligro = 0,
+  previousBestMatchesWon = 0,
+  previousBestStats,
+  newPerksInRun = 0,
+  discoveredPerkIds = [],
+  availableRank = null,
   onProceedPostMatch,
   onEnterShopAfterPromotion,
   onRestartRun,
+  onBackToMenu,
   onOpenDailyVerification,
   onOpenRankings,
 }) => {
@@ -67,87 +86,19 @@ export const PostMatchPanel: React.FC<PostMatchPanelProps> = ({
 
   if (phase === 'GAME_OVER') {
     panelContent = (
-      <section
-        aria-label="Fin de la Partida"
-        className="dugout-shelf border-2 border-[#ef4444]/70 rounded-2xl w-full max-w-2xl max-h-[90dvh] overflow-y-auto overflow-x-hidden p-3.5 [@media(max-height:700px)]:p-3 pc:p-8 text-center shadow-[0_18px_40px_rgba(0,0,0,0.75)]"
-      >
-        <div className="w-12 h-12 [@media(max-height:700px)]:w-10 [@media(max-height:700px)]:h-10 pc:w-20 pc:h-20 rounded-2xl bg-[#ef4444] text-white flex items-center justify-center mx-auto animate-heart-crack">
-          <HeartCrack className="w-7 h-7 [@media(max-height:700px)]:w-6 [@media(max-height:700px)]:h-6 pc:w-11 pc:h-11" aria-hidden="true" />
-        </div>
-        {run.isDailyChallenge && run.dailyChallenge && (
-          <div className="mt-2 [@media(max-height:700px)]:mt-1.5 pc:mt-3 inline-flex items-center gap-1.5 px-2.5 pc:px-3 py-0.5 pc:py-1 rounded-lg bg-[#ffd700]/20 border border-[#ffd700]/60 text-[10px] pc:text-[11px] font-mono-tabular font-black text-[#ffd700] max-w-full truncate">
-            <span>RETO DIARIO OFICIAL · {run.dailyChallenge.dateKey}</span>
-          </div>
-        )}
-        <h2 className="font-display text-2xl [@media(max-height:700px)]:text-xl pc:text-5xl font-bold text-white mt-1.5 [@media(max-height:700px)]:mt-1 pc:mt-3 leading-tight">
-          {run.isDailyChallenge ? 'RETO DIARIO FINALIZADO' : 'FIN DE LA PARTIDA · ELIMINADO'}
-        </h2>
-        <p className="text-xs [@media(max-height:700px)]:text-[11px] pc:text-sm text-rose-100 mt-1 [@media(max-height:700px)]:mt-0.5 pc:mt-2">
-          Caíste ante {opponent.rivalName} en{' '}
-          {run.isInfiniteMode
-            ? `Élite Infinita (Temporada ${run.infiniteSeason})`
-            : `${divisionInfo.tierLabel}: ${divisionInfo.name}`}{' '}
-          · PARTIDO {run.matchNumber}/{totalMatchesInDiv}.
-        </p>
-
-        <div className="grid grid-cols-2 pc:grid-cols-4 gap-2 [@media(max-height:700px)]:gap-1.5 pc:gap-3 my-3 [@media(max-height:700px)]:my-2 pc:my-6 text-left">
-          <div className="p-2 [@media(max-height:700px)]:p-1.5 pc:p-3.5 rounded-xl bg-black/40 border border-white/10">
-            <div className="text-[11px] [@media(max-height:700px)]:text-[10px] pc:text-xs text-slate-400">Partidos Ganados</div>
-            <div className="font-display text-xl [@media(max-height:700px)]:text-lg pc:text-3xl font-bold text-[#34d399] tabular-nums">
-              {run.matchesWon}
-            </div>
-          </div>
-          <div className="p-2 [@media(max-height:700px)]:p-1.5 pc:p-3.5 rounded-xl bg-black/40 border border-white/10">
-            <div className="text-[11px] [@media(max-height:700px)]:text-[10px] pc:text-xs text-slate-400">Divisiones</div>
-            <div className="font-display text-xl [@media(max-height:700px)]:text-lg pc:text-3xl font-bold text-[#ffd700] tabular-nums">
-              {run.divisionsCleared ?? 0}
-            </div>
-          </div>
-          <div className="p-2 [@media(max-height:700px)]:p-1.5 pc:p-3.5 rounded-xl bg-black/40 border border-white/10">
-            <div className="text-[11px] [@media(max-height:700px)]:text-[10px] pc:text-xs text-slate-400">Peligro Total</div>
-            <div className="font-display text-xl [@media(max-height:700px)]:text-lg pc:text-3xl font-bold text-[#00f0ff] tabular-nums">
-              {Math.round(run.totalPeligro ?? 0)}
-            </div>
-          </div>
-          <div className="p-2 [@media(max-height:700px)]:p-1.5 pc:p-3.5 rounded-xl bg-black/40 border border-white/10">
-            <div className="text-[11px] [@media(max-height:700px)]:text-[10px] pc:text-xs text-slate-400">Goles Marcados</div>
-            <div className="font-display text-xl [@media(max-height:700px)]:text-lg pc:text-3xl font-bold text-white tabular-nums">
-              {run.totalGoalsScored}
-            </div>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-center gap-2 [@media(max-height:700px)]:gap-1.5 pc:gap-3">
-          {run.isDailyChallenge && onOpenDailyVerification && (
-            <button
-              type="button"
-              onClick={onOpenDailyVerification}
-              className="arcade-btn-emerald inline-flex items-center justify-center gap-2 min-h-[42px] [@media(max-height:700px)]:min-h-[38px] pc:min-h-[44px] px-3.5 pc:px-5 py-2 [@media(max-height:700px)]:py-1.5 pc:py-3.5 text-xs pc:text-base font-bold rounded-xl cursor-pointer whitespace-nowrap"
-            >
-              <ShieldCheck className="w-4 h-4 pc:w-5 pc:h-5 shrink-0" aria-hidden="true" />
-              Ver Certificado Verificado
-            </button>
-          )}
-          {onOpenRankings && (
-            <button
-              type="button"
-              onClick={() => onOpenRankings(run.isDailyChallenge ? 'DAILY' : 'MUNDIAL')}
-              className="arcade-btn-slate border border-[#ffd700]/45 inline-flex items-center justify-center gap-1.5 min-h-[42px] [@media(max-height:700px)]:min-h-[38px] pc:min-h-[44px] px-3.5 pc:px-5 py-2 [@media(max-height:700px)]:py-1.5 pc:py-3.5 text-xs pc:text-base font-bold rounded-xl cursor-pointer whitespace-nowrap text-[#ffd700]"
-            >
-              <Trophy className="w-4 h-4 pc:w-5 pc:h-5 shrink-0" aria-hidden="true" />
-              🏆 Rankings
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={onRestartRun}
-            className="arcade-btn-gold inline-flex items-center justify-center gap-2 min-h-[42px] [@media(max-height:700px)]:min-h-[38px] pc:min-h-[44px] px-4.5 pc:px-7 py-2 [@media(max-height:700px)]:py-1.5 pc:py-3.5 text-sm pc:text-base font-bold rounded-xl cursor-pointer whitespace-nowrap"
-          >
-            <RotateCcw className="w-4 h-4 pc:w-5 pc:h-5 shrink-0" aria-hidden="true" />
-            {run.isDailyChallenge ? 'Jugar Modo Normal' : 'Nueva Partida'}
-          </button>
-        </div>
-      </section>
+      <GameOverSummary
+        run={run}
+        soundEnabled={soundEnabled}
+        previousBestMatchesWon={previousBestMatchesWon}
+        previousBestStats={previousBestStats}
+        newPerksInRun={newPerksInRun}
+        discoveredPerkIds={discoveredPerkIds}
+        availableRank={availableRank}
+        onRestartRun={onRestartRun}
+        onBackToMenu={onBackToMenu}
+        onOpenRankings={onOpenRankings}
+        onOpenDailyVerification={onOpenDailyVerification}
+      />
     );
   } else if (phase === 'PROMOTED') {
     const isContinentalTrophy = run.division === 4;
@@ -192,7 +143,7 @@ export const PostMatchPanel: React.FC<PostMatchPanelProps> = ({
               <div className="flex items-center gap-2 min-w-0">
                 <Sparkles className="w-4 h-4 pc:w-5 pc:h-5 text-[#34d399] shrink-0" aria-hidden="true" />
                 <span className="text-xs pc:text-sm font-bold text-white">
-                  ¡Hueco 4 de Perks Desbloqueado!
+                  ¡Hueco 4 de Talentos Desbloqueado!
                 </span>
               </div>
               <span className="font-mono-tabular text-xs font-bold text-[#34d399] shrink-0">
@@ -206,7 +157,7 @@ export const PostMatchPanel: React.FC<PostMatchPanelProps> = ({
               <div className="flex items-center gap-2 min-w-0">
                 <Sparkles className="w-4 h-4 pc:w-5 pc:h-5 text-[#34d399] shrink-0" aria-hidden="true" />
                 <span className="text-xs pc:text-sm font-bold text-white">
-                  ¡Hueco 5 de Perks Desbloqueado!
+                  ¡Hueco 5 de Talentos Desbloqueado!
                 </span>
               </div>
               <span className="font-mono-tabular text-xs font-bold text-[#34d399] shrink-0">
@@ -452,46 +403,17 @@ export const PostMatchPanel: React.FC<PostMatchPanelProps> = ({
   } else {
     // POST_MATCH Derrota
     panelContent = (
-      <section
-        aria-label="Resumen Post-Partido"
-        className="dugout-shelf border-2 border-[#ef4444]/70 rounded-2xl w-full max-w-2xl max-h-[90dvh] overflow-y-auto overflow-x-hidden p-3.5 [@media(max-height:700px)]:p-3 pc:p-8 shadow-[0_18px_40px_rgba(0,0,0,0.65)] animate-goal-banner"
-      >
-        <div className="flex items-center gap-3 pc:gap-4 pb-3 [@media(max-height:700px)]:pb-2.5 pc:pb-5 border-b border-white/15">
-          <div className="w-11 h-11 [@media(max-height:700px)]:w-10 [@media(max-height:700px)]:h-10 pc:w-16 pc:h-16 rounded-2xl flex items-center justify-center shrink-0 bg-[#ef4444] text-white animate-heart-crack">
-            <HeartCrack className="w-6 h-6 pc:w-9 pc:h-9" aria-hidden="true" />
-          </div>
-
-          <div className="min-w-0">
-            <h2 className="font-display text-xl [@media(max-height:700px)]:text-lg pc:text-4xl font-bold text-white leading-none">
-              DERROTA · CORAZÓN ROTO
-            </h2>
-            <p className="text-xs pc:text-sm text-emerald-100/90 mt-1 font-mono-tabular truncate">
-              {opponent.rivalName} · TÚ {matchState.golesUsuario} -{' '}
-              {matchState.golesRival} RIVAL
-            </p>
-          </div>
-        </div>
-
-        <div className="py-3 [@media(max-height:700px)]:py-2.5 pc:py-5 space-y-1.5 pc:space-y-2 text-sm">
-          <p className="text-rose-200 font-semibold text-sm pc:text-base">
-            Derrota por <strong className="text-white">muerte súbita</strong> ({matchState.golesUsuario} - {matchState.golesRival}).
-          </p>
-          <p className="text-xs text-slate-300">
-            Has caído en este partido y tu temporada termina aquí.
-          </p>
-        </div>
-
-        <div className="pt-2.5 [@media(max-height:700px)]:pt-2 pc:pt-4 border-t border-white/15 flex justify-end">
-          <button
-            type="button"
-            onClick={onProceedPostMatch}
-            className="arcade-btn-crimson inline-flex items-center gap-2 px-5 pc:px-6 py-2.5 [@media(max-height:700px)]:py-2 pc:py-3.5 text-sm pc:text-base font-bold rounded-xl cursor-pointer"
-          >
-            Ver Resumen Final
-            <ChevronRight className="w-5 h-5" aria-hidden="true" />
-          </button>
-        </div>
-      </section>
+      <DefeatScreen
+        run={run}
+        soundEnabled={soundEnabled}
+        bestPlayPeligro={bestPlayPeligro}
+        previousBestMatchesWon={previousBestMatchesWon}
+        newPerksInRun={newPerksInRun}
+        discoveredPerkIds={discoveredPerkIds}
+        onRestartRun={onRestartRun}
+        onProceedPostMatch={onProceedPostMatch}
+        onBackToMenu={onBackToMenu}
+      />
     );
   }
 

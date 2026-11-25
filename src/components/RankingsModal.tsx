@@ -316,7 +316,7 @@ export const RankingsModal: React.FC<RankingsModalProps> = ({
                     Aún no has jugado el Reto Diario de hoy
                   </p>
                   <p className="text-xs text-slate-500">
-                    Compite a 1 sola vida con el modificador global de hoy para fijar tu marca.
+                    Compite en el reto oficial con el modificador de hoy para fijar tu marca.
                   </p>
                 </div>
               )}

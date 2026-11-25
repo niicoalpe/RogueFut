@@ -40,21 +40,71 @@ import {
   playShotKickFx,
 } from '../utils/audio';
 import {
+  CardLang,
   CardMetaLine,
-  EDITION_META,
   getCardDisplayMeta,
   PitchCollectibleCard,
   POSITION_BANNER,
+  POSITION_LABELS_I18N,
 } from './CollectibleCard';
 import { ComboPlaybookModal } from './ComboPlaybookModal';
+import { GoldenGoalCelebration } from './GoldenGoalOverlay';
 import { OpponentGoal } from './OpponentGoal';
 import { PegadaIcon } from './PegadaIcon';
 import { PerksMedalRack } from './PerksMedalRack';
 import { ShotImpactOverlay } from './ShotImpactOverlay';
 
+const ARENA_CARD_TEXTS: Record<
+  CardLang,
+  {
+    revivePickShort: string;
+    reviveShort: string;
+    exhaustedShort: string;
+    finisherShort: string;
+    revivePickFull: string;
+    reviveFull: string;
+    exhaustedFull: string;
+    leadOutFull: string;
+    finisherFull: string;
+    passFull: string;
+    tapToRevive: string;
+    noEnergyMatch: string;
+  }
+> = {
+  es: {
+    revivePickShort: 'ELEG',
+    reviveShort: 'REV',
+    exhaustedShort: 'AGOT',
+    finisherShort: 'REM',
+    revivePickFull: 'ELEGIDO',
+    reviveFull: 'REVIVIR',
+    exhaustedFull: 'AGOTADO',
+    leadOutFull: 'SALIDA',
+    finisherFull: 'REMATE',
+    passFull: 'PASE',
+    tapToRevive: 'Toca para recuperar energía',
+    noEnergyMatch: 'Sin energía este partido',
+  },
+  en: {
+    revivePickShort: 'PICK',
+    reviveShort: 'REV',
+    exhaustedShort: 'TIRED',
+    finisherShort: 'FIN',
+    revivePickFull: 'PICKED',
+    reviveFull: 'REVIVE',
+    exhaustedFull: 'EXHAUSTED',
+    leadOutFull: 'BUILD',
+    finisherFull: 'FINISH',
+    passFull: 'PASS',
+    tapToRevive: 'Tap to restore energy',
+    noEnergyMatch: 'Out of energy this match',
+  },
+};
+
 interface GameArenaProps {
   run: RunState;
   soundEnabled: boolean;
+  lang?: CardLang;
   onToggleCard: (cardId: string) => void;
   onInsertCardAt?: (cardId: string, insertIndex?: number) => void;
   onSwapSelectedCards: (fromIndex: number, toIndex: number) => void;
@@ -179,7 +229,9 @@ export const GameArena: React.FC<GameArenaProps> = ({
   onExecuteDuel,
   onAdvanceAfterShot,
   onGoalCoinsBurst,
+  lang = 'es',
 }) => {
+  const cardTexts = ARENA_CARD_TEXTS[lang];
   const { matchState, opponent, perks, maxPerkSlots } = run;
   const [shotPhase, setShotPhase] = useState<ShotPhase>('idle');
   const [highlightedCardIdx, setHighlightedCardIdx] = useState<number>(-1);
@@ -357,11 +409,12 @@ export const GameArena: React.FC<GameArenaProps> = ({
           barraRivalBase: matchState.barraRivalBase,
           isExtraTime: matchState.status === 'EXTRA_TIME',
           bossModifier: opponent.bossModifier ?? 'NONE',
+          dailyModifierId: matchState.config.dailyModifierId ?? null,
           enablePokerCombos: true,
           enableTacticalOrder: true,
           isHomeGame,
           chanceNumber: liveChanceNumber,
-          infiniteSeason: run.infiniteSeason,
+          infiniteSeason: matchState.config.infiniteSeason ?? run.infiniteSeason,
         })
       : null);
 
@@ -940,7 +993,37 @@ export const GameArena: React.FC<GameArenaProps> = ({
         setImpactRecord(record);
         setShotPhase('impact');
 
-        if (record.duel.outcome === 'PALO') {
+        if (record.isExtraTime) {
+          if (record.duel.outcome === 'GOL') {
+            setPaloFreeze(false);
+            playDuelOutcomeFx('GOL', soundEnabled);
+            onGoalCoinsBurst?.();
+            if ((record.instantCoinsEarned ?? 0) > 0) {
+              playShopCoinFx(soundEnabled);
+            }
+            const finishTimer = window.setTimeout(() => {
+              finishImpactCycle();
+            }, 1550);
+            timersRef.current.push(finishTimer);
+          } else if (record.duel.outcome === 'PALO') {
+            setPaloFreeze(true);
+            playDuelOutcomeFx('PALO', soundEnabled);
+            const unfreezeTimer = window.setTimeout(() => {
+              setPaloFreeze(false);
+            }, 320);
+            const finishTimer = window.setTimeout(() => {
+              finishImpactCycle();
+            }, 850);
+            timersRef.current.push(unfreezeTimer, finishTimer);
+          } else {
+            setPaloFreeze(false);
+            playDuelOutcomeFx('PARADA', soundEnabled);
+            const finishTimer = window.setTimeout(() => {
+              finishImpactCycle();
+            }, 750);
+            timersRef.current.push(finishTimer);
+          }
+        } else if (record.duel.outcome === 'PALO') {
           // Pausa dramática de impacto (0.3s freeze-frame) antes de sacudir y mostrar ¡AL PALO!
           setPaloFreeze(true);
           playDuelOutcomeFx('PALO', soundEnabled);
@@ -985,6 +1068,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
 
   const isGolImpact =
     shotPhase === 'impact' && impactRecord?.duel.outcome === 'GOL';
+  const isGoldenGoalWin = isGolImpact && Boolean(impactRecord?.isExtraTime);
   const isPaloShudder =
     shotPhase === 'impact' &&
     impactRecord?.duel.outcome === 'PALO' &&
@@ -1188,6 +1272,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
     >
       {/* Destello Blanco -> Esmeralda a Pantalla Completa en ¡¡GOLAZO!! (Portal fuera de .gpu-layer) */}
       {isGolImpact &&
+        !isGoldenGoalWin &&
         (typeof document !== 'undefined'
           ? createPortal(
               <>
@@ -1203,6 +1288,15 @@ export const GameArena: React.FC<GameArenaProps> = ({
               document.body
             )
           : null)}
+
+      {/* Celebración breve "¡GOL DE ORO!" (~1,5 s) con destello dorado antes del flujo normal de victoria */}
+      {isGoldenGoalWin && (
+        <GoldenGoalCelebration
+          golesUsuario={matchState.golesUsuario}
+          golesRival={matchState.golesRival}
+          rivalName={opponent.rivalName}
+        />
+      )}
 
       {/* Sutil atmósfera de lluvia/barro en el campo contra el Jefe Barro F.C. */}
       {opponent.bossModifier === 'BARRO_FISICO_60' && (
@@ -1783,7 +1877,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                             card={placedCard}
                             orderNumber={i + 1}
                             isFinisher={isStrikerFinisher}
-                            finisherBadgeText="REM +50%"
+                            finisherBadgeText={`${cardTexts.finisherShort} +50%`}
                             isFalso9={isFalso9}
                             finisherBonusChips={contrib?.finisherBonusChips ?? 0}
                             blockedByBossModifier={
@@ -1792,6 +1886,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                             }
                             compact
                             compactLayout="slot"
+                            lang={lang}
                           />
                         </div>
                       </button>
@@ -2076,7 +2171,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                               card={card}
                               orderNumber={idx + 1}
                               isFinisher={isStrikerFinisher}
-                              finisherBadgeText="REM +50%"
+                              finisherBadgeText={`${cardTexts.finisherShort} +50%`}
                               isFalso9={isFalso9}
                               finisherBonusChips={contrib?.finisherBonusChips ?? 0}
                               blockedByBossModifier={
@@ -2085,6 +2180,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                               }
                               compact
                               compactLayout="slot"
+                              lang={lang}
                             />
                           </div>
                         </button>
@@ -2246,7 +2342,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                 : shotPhase === 'combo'
                 ? '¡COMBO ACTIVADO!'
                 : shotPhase === 'perks'
-                ? 'MULTIPLICANDO PERKS...'
+                ? 'MULTIPLICANDO TALENTOS...'
                 : shotPhase === 'impact'
                 ? '¡DISPARO EJECUTADO!'
                 : liveSelectedCards.length < minRequired
@@ -2277,17 +2373,21 @@ export const GameArena: React.FC<GameArenaProps> = ({
         </div>
 
         {/* Overlay Persistente Aislado (React.memo + Portal) de Impacto tras completar secuencia */}
-        {shotPhase === 'impact' && impactRecord && impactOverlayReady && !paloFreeze && (
-          <ShotImpactOverlay
-            impactRecord={impactRecord}
-            scorerCard={
-              shotSnapshot?.chain[shotSnapshot.chain.length - 1] ??
-              impactRecord.chain[impactRecord.chain.length - 1]
-            }
-            golesUsuario={matchState.golesUsuario}
-            onDismiss={finishImpactCycle}
-          />
-        )}
+        {shotPhase === 'impact' &&
+          impactRecord &&
+          !impactRecord.isExtraTime &&
+          impactOverlayReady &&
+          !paloFreeze && (
+            <ShotImpactOverlay
+              impactRecord={impactRecord}
+              scorerCard={
+                shotSnapshot?.chain[shotSnapshot.chain.length - 1] ??
+                impactRecord.chain[impactRecord.chain.length - 1]
+              }
+              golesUsuario={matchState.golesUsuario}
+              onDismiss={finishImpactCycle}
+            />
+          )}
       </section>
 
       {/* 5. ZONA DEL PULGAR: PLANTILLA EN CUADRÍCULA 3-COL (< pc) / 6-COL (PC) CON AGOTADAS AL FINAL */}
@@ -2406,28 +2506,31 @@ export const GameArena: React.FC<GameArenaProps> = ({
                 opponent.bossModifier === 'BARRO_FISICO_60' &&
                 card.attributes.fisico < 60;
               const pos = POSITION_BANNER[card.position];
+              const posLabels = POSITION_LABELS_I18N[lang][card.position];
               const isMaldito = card.edition === 'MALDITO';
               const isFoil = card.edition === 'FOIL';
               const isHolo = card.edition === 'HOLOGRAFICO';
               const isCanterano = card.edition === 'CANTERANO';
-              const { editionLabel, filteredTags } = getCardDisplayMeta(card);
+              const { editionLabel, filteredTags } = getCardDisplayMeta(card, lang);
               const limitForCard = getMaxCardsAllowedForAttack(matchState, card.id);
               const selectionOrder = selectedIds.indexOf(card.id) + 1;
               const isBeingDraggedFromSquad =
                 dragSession?.source === 'squad' && dragSession.card.id === card.id;
               const mobileStatusBadge = isReviveCandidate
                 ? {
-                    text: isRevivePicked ? 'ELEG' : 'REV',
+                    text: isRevivePicked
+                      ? cardTexts.revivePickShort
+                      : cardTexts.reviveShort,
                     tone: 'emerald' as const,
                   }
                 : isExhausted
-                ? { text: 'AGOT', tone: 'sky' as const }
+                ? { text: cardTexts.exhaustedShort, tone: 'sky' as const }
                 : isSelected
                 ? {
                     text:
                       selectedIds.length >= 2 &&
                       selectionOrder === selectedIds.length
-                        ? `${selectionOrder}º REM`
+                        ? `${selectionOrder}º ${cardTexts.finisherShort}`
                         : `${selectionOrder}º`,
                     tone: 'gold' as const,
                   }
@@ -2490,47 +2593,51 @@ export const GameArena: React.FC<GameArenaProps> = ({
                     compact
                     compactLayout="squad"
                     compactStatusBadge={mobileStatusBadge}
+                    lang={lang}
                   />
                 </div>
 
                 {/* Escritorio (pc >= 1025px): Franja de Posición + Cuerpo completo de Carta en mano */}
-                <div className="hidden pc:flex pc:flex-col pc:justify-between pc:h-full pc:w-full">
+                <div className="hidden pc:flex pc:flex-col pc:justify-between pc:h-full pc:w-full min-w-0">
                   <div
-                    className={`${pos.bg} ${pos.text} px-2.5 py-1 flex items-center justify-between border-b ${pos.border}`}
+                    title={`${posLabels.label} (${posLabels.fullName})${card.nationalityCode ? ` · ${card.nationalityCode}` : ''}`}
+                    className={`${pos.bg} ${pos.text} px-2.5 py-1 flex items-center justify-between gap-1.5 border-b ${pos.border} min-w-0`}
                   >
-                    <div className="font-display text-sm font-bold tracking-wider leading-none inline-flex items-center gap-1.5">
-                      <span>{pos.label}</span>
+                    <div className="font-display text-sm font-bold tracking-wider leading-none inline-flex items-center gap-1.5 shrink-0">
+                      <span>{posLabels.label}</span>
                       {card.nationalityCode && (
                         <span className="opacity-90">{card.nationalityCode}</span>
                       )}
                     </div>
                     {isReviveCandidate ? (
-                      <span className="inline-flex items-center gap-0.5 font-mono-tabular text-[9px] font-extrabold bg-emerald-950 text-[#34d399] px-1.5 py-0.5 rounded">
+                      <span className="inline-flex items-center gap-0.5 font-mono-tabular text-[9px] font-extrabold bg-emerald-950 text-[#34d399] px-1.5 py-0.5 rounded shrink-0">
                         <Syringe className="w-2.5 h-2.5" aria-hidden="true" />
-                        {isRevivePicked ? 'ELEGIDO' : 'REVIVIR'}
+                        {isRevivePicked
+                          ? cardTexts.revivePickFull
+                          : cardTexts.reviveFull}
                       </span>
                     ) : isExhausted ? (
-                      <span className="inline-flex items-center gap-0.5 font-mono-tabular text-[9px] font-extrabold bg-slate-950/90 text-sky-200 px-1.5 py-0.5 rounded">
+                      <span className="inline-flex items-center gap-0.5 font-mono-tabular text-[9px] font-extrabold bg-slate-950/90 text-sky-200 px-1.5 py-0.5 rounded shrink-0">
                         <Droplets className="w-2.5 h-2.5" aria-hidden="true" />
-                        AGOTADO
+                        {cardTexts.exhaustedFull}
                       </span>
                     ) : isSelected ? (
-                      <span className="font-mono-tabular text-[10px] font-extrabold bg-slate-950 text-[#ffd700] px-1.5 py-0.5 rounded">
+                      <span className="font-mono-tabular text-[10px] font-extrabold bg-slate-950 text-[#ffd700] px-1.5 py-0.5 rounded truncate min-w-0">
                         {selectionOrder === 1
-                          ? '1º SALIDA'
+                          ? `1º ${cardTexts.leadOutFull}`
                           : selectedIds.length >= 2 &&
                             selectionOrder === selectedIds.length
-                          ? `${selectionOrder}º REMATE`
-                          : `${selectionOrder}º PASE`}
+                          ? `${selectionOrder}º ${cardTexts.finisherFull}`
+                          : `${selectionOrder}º ${cardTexts.passFull}`}
                       </span>
                     ) : editionLabel ? (
-                      <span className="font-mono-tabular text-[10px] font-bold opacity-90">
+                      <span className="font-mono-tabular text-[10px] font-bold opacity-90 truncate min-w-0">
                         {editionLabel.split(' ')[0]}
                       </span>
                     ) : null}
                   </div>
 
-                  <div className="p-2.5 space-y-1.5">
+                  <div className="p-2.5 space-y-1.5 min-w-0">
                     <div
                       className={`font-display text-base font-bold leading-tight truncate ${
                         isExhausted || isSelected
@@ -2546,20 +2653,16 @@ export const GameArena: React.FC<GameArenaProps> = ({
                     {isExhausted ? (
                       <div className="text-[10px] font-semibold text-sky-200 leading-tight">
                         {isReviveCandidate
-                          ? 'Toca para recuperar energía'
-                          : 'Sin energía este partido'}
+                          ? cardTexts.tapToRevive
+                          : cardTexts.noEnergyMatch}
                       </div>
                     ) : (
                       <CardMetaLine
                         tags={filteredTags}
                         trait={card.trait}
-                        className={`text-[10px] font-semibold leading-snug ${
-                          isSelected
-                            ? 'text-emerald-200'
-                            : isMaldito
-                            ? 'text-[#00f0ff]/90'
-                            : 'text-emerald-800'
-                        }`}
+                        isMaldito={isMaldito}
+                        isDarkSurface={isSelected}
+                        blockedByBossModifier={blockedByBarro}
                       />
                     )}
 
@@ -2567,7 +2670,9 @@ export const GameArena: React.FC<GameArenaProps> = ({
                       <span
                         className={
                           blockedByBarro
-                            ? 'line-through text-rose-500 font-bold'
+                            ? isMaldito || isSelected
+                              ? 'line-through text-rose-400 font-bold'
+                              : 'line-through text-rose-600 font-bold'
                             : isExhausted
                             ? 'text-slate-300'
                             : isSelected || isMaldito
@@ -2580,7 +2685,9 @@ export const GameArena: React.FC<GameArenaProps> = ({
                       <span
                         className={
                           blockedByBarro
-                            ? 'text-rose-500 font-bold'
+                            ? isMaldito || isSelected
+                              ? 'text-rose-400 font-bold'
+                              : 'text-rose-600 font-bold'
                             : isExhausted || isSelected || isMaldito
                             ? 'text-slate-300'
                             : 'text-slate-700'
@@ -2625,7 +2732,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
               : shotPhase === 'combo'
               ? '¡COMBO!'
               : shotPhase === 'perks'
-              ? 'PERKS...'
+              ? 'TALENTOS...'
               : shotPhase === 'impact'
               ? '¡DISPARADO!'
               : liveSelectedCards.length < minRequired
@@ -2674,6 +2781,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
               isFinisher={false}
               compact
               compactLayout="slot"
+              lang={lang}
             />
           </div>
         </div>

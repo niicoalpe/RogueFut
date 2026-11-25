@@ -323,7 +323,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
               <div>
                 <div className="flex items-center justify-between gap-2 mb-3">
                   <span className="text-xs font-bold uppercase tracking-wider text-emerald-200">
-                    Perk Táctico
+                    Talento Táctico
                   </span>
                   {shop.perk && (
                     <span
@@ -353,7 +353,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                     </div>
                   </div>
                 ) : (
-                  <p className="text-xs text-slate-400">Sin perks disponibles.</p>
+                  <p className="text-xs text-slate-400">Sin talentos disponibles.</p>
                 )}
               </div>
 
@@ -529,7 +529,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
               <button
                 type="button"
                 onClick={() => setPendingPerkReplace(false)}
-                aria-label="Cerrar selector de perk"
+                aria-label="Cerrar selector de talento"
                 className="p-1 text-slate-300 hover:text-white cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" aria-hidden="true" />
@@ -537,7 +537,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
             </div>
             <div className="p-3.5 sm:p-5 space-y-3 overflow-y-auto">
               <p className="text-xs text-slate-300">
-                Sustituye uno de tus {maxPerkSlots} perks actuales por{' '}
+                Sustituye uno de tus {maxPerkSlots} talentos actuales por{' '}
                 <strong className="text-[#ffd700]">{shop.perk.perk.name}</strong>.
               </p>
               <div className="space-y-2">

@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import {
   FORMATIONS,
+  SQUAD_SIZE,
   getDivisionInfo,
   getMatchesInDivision,
   resolveRivalTheme,
@@ -19,8 +20,66 @@ import {
 import { FormationId, RunState } from '../core/types';
 import { RivalCrest } from './RivalCrest';
 
+export type PreMatchLang = 'es' | 'en';
+
+export const YOUR_XI_TEXTS: Record<
+  PreMatchLang,
+  {
+    title: string;
+    formationPrefix: string;
+    cardsUnit: string;
+    positions: Record<
+      'POR' | 'DEF' | 'MED' | 'DEL',
+      { short: string; full: string }
+    >;
+  }
+> = {
+  es: {
+    title: 'Tu Once',
+    formationPrefix: 'Formación',
+    cardsUnit: 'cromos',
+    positions: {
+      POR: { short: 'POR', full: 'Porteros' },
+      DEF: { short: 'DEF', full: 'Defensas' },
+      MED: { short: 'MED', full: 'Medios' },
+      DEL: { short: 'DEL', full: 'Delanteros' },
+    },
+  },
+  en: {
+    title: 'Your XI',
+    formationPrefix: 'Formation',
+    cardsUnit: 'cards',
+    positions: {
+      POR: { short: 'GK', full: 'Goalkeepers' },
+      DEF: { short: 'DEF', full: 'Defenders' },
+      MED: { short: 'MID', full: 'Midfielders' },
+      DEL: { short: 'FWD', full: 'Forwards' },
+    },
+  },
+};
+
+const LINE_BADGE_CONFIG = [
+  {
+    pos: 'POR' as const,
+    badgeClass: 'bg-yellow-300 text-slate-950 border border-yellow-100/80',
+  },
+  {
+    pos: 'DEF' as const,
+    badgeClass: 'bg-blue-600 text-white border border-blue-400/75',
+  },
+  {
+    pos: 'MED' as const,
+    badgeClass: 'bg-amber-500 text-slate-950 border border-amber-200/80',
+  },
+  {
+    pos: 'DEL' as const,
+    badgeClass: 'bg-red-600 text-white border border-red-400/75',
+  },
+] as const;
+
 interface PreMatchStrategyProps {
   run: RunState;
+  lang?: PreMatchLang;
   onSelectFormation: (formation: FormationId) => void;
   onStartMatch: () => void;
   onOpenAlbum?: () => void;
@@ -47,21 +106,27 @@ const parseGolesHint = (hint: string) => {
 
 export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
   run,
+  lang = 'es',
   onSelectFormation,
   onStartMatch,
   onOpenAlbum,
 }) => {
+  const xiTexts = YOUR_XI_TEXTS[lang];
   const { opponent, matchState, squad, formation } = run;
   const divisionInfo = getDivisionInfo(run.division);
   const aptosFisico = squad.filter((c) => c.attributes.fisico >= 60).length;
   const rivalTheme = resolveRivalTheme(opponent);
   const golesData = parseGolesHint(opponent.golesRivalHint);
 
-  const countByPos = {
-    POR: squad.filter((c) => c.position === 'POR').length,
-    DEF: squad.filter((c) => c.position === 'DEF').length,
-    MED: squad.filter((c) => c.position === 'MED').length,
-    DEL: squad.filter((c) => c.position === 'DEL').length,
+  const [defCount = 0, medCount = 0, delCount = 0] = FORMATIONS[formation].id
+    .split('-')
+    .map(Number);
+
+  const countByPos: Record<'POR' | 'DEF' | 'MED' | 'DEL', number> = {
+    POR: Math.max(0, SQUAD_SIZE - defCount - medCount - delCount),
+    DEF: defCount,
+    MED: medCount,
+    DEL: delCount,
   };
 
   const divisionTag = run.isInfiniteMode
@@ -231,7 +296,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
             <div className="shrink-0">
               <div className="text-xs font-semibold text-emerald-200 flex items-center gap-1.5 mb-1">
                 <Zap className="w-3.5 h-3.5 text-[#ffd700] shrink-0" aria-hidden="true" />
-                <span>Tus perks ({run.perks.length}/{run.maxPerkSlots}):</span>
+                <span>Tus talentos ({run.perks.length}/{run.maxPerkSlots}):</span>
               </div>
               <div className="flex flex-wrap gap-1.5 items-center">
                 {run.perks.map((perk, idx) => (
@@ -417,23 +482,41 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
             </div>
           </div>
 
-          <div className="p-3 rounded-xl bg-black/35 border border-white/15 min-w-0">
-            <div className="text-xs font-semibold text-emerald-200 flex items-center gap-1 leading-tight whitespace-nowrap">
-              <Layers className="w-4 h-4 text-[#00f0ff] shrink-0" aria-hidden="true" />
-              <span>Tu Once</span>
+          <div className="p-3 pc:p-4 rounded-xl bg-black/35 border border-white/15 min-w-0 flex flex-col justify-between gap-2 pc:gap-2.5">
+            <div className="text-xs pc:text-sm font-semibold text-emerald-200 flex items-center gap-1.5 leading-tight whitespace-nowrap">
+              <Layers className="w-4 h-4 pc:w-4.5 pc:h-4.5 text-[#00f0ff] shrink-0" aria-hidden="true" />
+              <span>{xiTexts.title}</span>
             </div>
-            <div className="flex flex-nowrap items-center justify-start gap-1 mt-1 font-mono-tabular text-xs font-extrabold">
-              <span className="px-1 py-0.5 rounded bg-yellow-400 text-slate-950 leading-none">
-                {countByPos.POR}P
+
+            <div className="grid grid-cols-2 gap-1 pc:flex pc:flex-nowrap pc:items-center pc:gap-1.5 font-mono-tabular font-extrabold">
+              {LINE_BADGE_CONFIG.map((line, index) => (
+                <React.Fragment key={line.pos}>
+                  {index > 0 && (
+                    <span
+                      aria-hidden="true"
+                      className="hidden pc:block w-px h-5 bg-white/20 shrink-0"
+                    />
+                  )}
+                  <span
+                    title={`${countByPos[line.pos]} ${xiTexts.positions[line.pos].full}`}
+                    aria-label={`${countByPos[line.pos]} ${xiTexts.positions[line.pos].full}`}
+                    className={`inline-flex items-center justify-center gap-1 min-h-[24px] pc:min-h-[30px] pc:flex-1 px-1.5 pc:px-2 py-0.5 pc:py-1 rounded-md pc:rounded-lg text-[11px] pc:text-[13px] leading-none whitespace-nowrap ${line.badgeClass}`}
+                  >
+                    <span>{countByPos[line.pos]}</span>
+                    <span>{xiTexts.positions[line.pos].short}</span>
+                  </span>
+                </React.Fragment>
+              ))}
+            </div>
+
+            <div className="text-[11px] pc:text-xs text-emerald-100/85 font-mono-tabular leading-tight flex items-center justify-between gap-1.5 min-w-0">
+              <span className="truncate">
+                <span className="hidden pc:inline">{xiTexts.formationPrefix} </span>
+                <strong className="text-[#00f0ff] font-bold">{formation}</strong>
               </span>
-              <span className="px-1 py-0.5 rounded bg-blue-500 text-white leading-none">
-                {countByPos.DEF}D
-              </span>
-              <span className="px-1 py-0.5 rounded bg-amber-500 text-slate-950 leading-none">
-                {countByPos.MED}M
-              </span>
-              <span className="px-1 py-0.5 rounded bg-red-500 text-white leading-none">
-                {countByPos.DEL}A
+              <span className="shrink-0 tabular-nums text-emerald-100/80">
+                {squad.length}/{SQUAD_SIZE}
+                <span className="hidden pc:inline"> {xiTexts.cardsUnit}</span>
               </span>
             </div>
           </div>
