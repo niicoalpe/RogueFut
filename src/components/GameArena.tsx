@@ -42,6 +42,7 @@ import {
   playShopCoinFx,
   playShotKickFx,
 } from '../utils/audio';
+import { isCoarsePointer } from '../utils/device';
 import { CardDetailSheet } from './CardDetailSheet';
 import {
   CardLang,
@@ -214,8 +215,8 @@ const BASE_COMBO_DURATION_MS = 350;
 const BASE_PERK_STEP_MS = 190;
 const BASE_POST_COMBO_PAUSE_MS = 140;
 
-// Constantes ajustables de la cámara al chutar en PC y tablet horizontal (>= 1025px)
-const PC_CAMERA_BREAKPOINT_PX = 1025;
+// Constantes ajustables de la cámara al chutar en PC y tablet horizontal (>= 1024px)
+const PC_CAMERA_BREAKPOINT_PX = 1024;
 const PC_CAMERA_TO_COMBOS_MS = 500;
 const PC_CAMERA_HOLD_COMBOS_MS = 220;
 const PC_CAMERA_TO_GOAL_MS = 600;
@@ -862,7 +863,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
     if (!insidePlay) return null;
 
     const activeSlotRefs =
-      typeof window !== 'undefined' && window.innerWidth >= 1025
+      typeof window !== 'undefined' && window.innerWidth >= 1024
         ? pcPlaySlotRefs.current
         : mobilePlaySlotRefs.current;
 
@@ -1122,7 +1123,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
   }, []);
 
   const startInspectLongPress = (e: React.PointerEvent, card: PlayerCard) => {
-    if (!isMobileVerticalViewport()) return;
+    if (!isMobileVerticalViewport() && !isCoarsePointer()) return;
     if (e.button !== 0 && e.pointerType === 'mouse') return;
 
     if (suppressClickTimerRef.current !== null) {
@@ -2778,6 +2779,9 @@ export const GameArena: React.FC<GameArenaProps> = ({
                           type="button"
                           disabled={shotPhase !== 'idle'}
                           onPointerDown={(e) => handleStartPlaySlotDrag(e, card, idx)}
+                          onContextMenu={(e) => {
+                            if (isCoarsePointer()) e.preventDefault();
+                          }}
                           onClick={() => handleCardTap(card)}
                           title={
                             shotPhase === 'idle'
@@ -3298,9 +3302,15 @@ export const GameArena: React.FC<GameArenaProps> = ({
                           ? !isExhausted
                           : isExhausted || (!isSelected && selectedIds.length >= limitForCard))
                       }
-                      onPointerDown={(e) => handleStartSquadLongPressDrag(e, card)}
+                      onPointerDown={(e) => {
+                        startInspectLongPress(e, card);
+                        handleStartSquadLongPressDrag(e, card);
+                      }}
                       onContextMenu={(e) => {
-                        if (typeof window !== 'undefined' && window.innerWidth < 768) {
+                        if (
+                          (typeof window !== 'undefined' && window.innerWidth < 768) ||
+                          isCoarsePointer()
+                        ) {
                           e.preventDefault();
                         }
                       }}

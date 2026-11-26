@@ -84,8 +84,10 @@ import type { PreviousBestStats } from './components/GameOverSummary';
 import { PreMatchStrategy } from './components/PreMatchStrategy';
 import type { HallOfFameEntry } from './components/RankingsModal';
 import { SettingsModal } from './components/SettingsModal';
+import { TabletPortraitOverlay } from './components/TabletPortraitOverlay';
 import { backend, buildSubmittedRunFromState, RankingScope } from './services/backend';
 import { playPerkShiftFx, playShopCoinFx } from './utils/audio';
+import { useTabletOrientation } from './utils/device';
 
 const HALL_OF_FAME_KEY = 'roguefut_hall_of_fame_v1';
 const SOUND_ENABLED_KEY = 'roguefut_sound_enabled_v1';
@@ -350,6 +352,7 @@ function formatGoalTargetText(golesUsuario: number, golesRival: number): string 
 export default function App() {
   const [appView, setAppView] = useState<'menu' | 'game'>('menu');
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => loadSoundEnabled());
+  const { isTabletPortrait } = useTabletOrientation();
 
   useEffect(() => {
     try {
@@ -1109,6 +1112,8 @@ export default function App() {
           hasActiveRun={hasSavedRun}
           onAbandonRun={handleAbandonRun}
         />
+
+        <TabletPortraitOverlay visible={isTabletPortrait} lang="es" />
       </>
     );
   }
@@ -1132,7 +1137,7 @@ export default function App() {
     (runState.matchState.selectedCardIds?.length ?? 0) === 0;
 
   return (
-    <div className="h-[100dvh] max-h-[100dvh] overflow-hidden pc:h-auto pc:max-h-none pc:min-h-screen pc:overflow-visible stadium-felt-bg text-slate-100 flex flex-col relative overflow-x-hidden">
+    <div className="h-[100dvh] max-h-[100dvh] overflow-hidden pc:h-auto pc:max-h-none pc:min-h-[100dvh] pc:overflow-visible pc:pl-[env(safe-area-inset-left)] pc:pr-[env(safe-area-inset-right)] pc:pb-[env(safe-area-inset-bottom)] stadium-felt-bg text-slate-100 flex flex-col relative overflow-x-hidden">
       {/* Viñeta de peligro carmesí al perder la vida única */}
       {dangerVignette && (
         <div
@@ -1145,7 +1150,7 @@ export default function App() {
       <StadiumBackground />
 
       {/* BARRA SUPERIOR DE JUEGO LIMPIA Y ENFOCADA */}
-      <header className="relative z-10 border-b-2 border-white/15 bg-black/85 shrink-0">
+      <header className="relative z-10 border-b-2 border-white/15 bg-black/85 shrink-0 pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
         <div className="mobile-landscape-header max-w-[1280px] mx-auto px-1.5 md:px-4 py-1 md:py-1.5 pc:py-2 flex items-center justify-between gap-1 md:gap-2 pc:gap-4 flex-nowrap">
           {/* Zona 1: Logo Arcade limpio (visible en tablet/PC sin hueco en móvil) */}
           <div className="hidden md:flex items-center shrink-0">
@@ -1456,6 +1461,8 @@ export default function App() {
           onContinue={() => setAcknowledgedExtraTimeSeed(runState.matchState.config.seed)}
         />
       )}
+
+      <TabletPortraitOverlay visible={isTabletPortrait} lang="es" />
     </div>
   );
 }

@@ -3,7 +3,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --breakpoint-pc: 64.0625rem;
+  --breakpoint-pc: 64rem;
 }
 
 @layer base {
@@ -11,6 +11,13 @@
     --font-display: 'Barlow Condensed', system-ui, sans-serif;
     --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  }
+
+  html,
+  body {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: contain;
   }
 
   body {
@@ -1352,13 +1359,13 @@
   display: none;
 }
 
-@media (min-width: 1025px) {
+@media (min-width: 1024px) {
   .play-fan-card {
     transform: translate3d(0, var(--fan-y, 0px), 0) rotate(var(--fan-rot, 0deg));
   }
 }
 
-@media (max-width: 1024px) {
+@media (max-width: 1023px) {
   .mobile-arena-stack,
   .mobile-arena-upper {
     gap: clamp(5px, 1.1dvh, 10px);
@@ -1378,8 +1385,8 @@
   }
 }
 
-/* Tablet consola vertical (768-1024px con alto normal > 520px): sin cambios */
-@media (min-width: 768px) and (max-width: 1024px) and (min-height: 521px) {
+/* Tablet consola vertical (< 1024px con alto normal > 520px): fallback sin cambios */
+@media (min-width: 768px) and (max-width: 1023px) and (min-height: 521px) {
   .mobile-slot-mini-view {
     display: none !important;
   }
@@ -1555,8 +1562,8 @@
   }
 }
 
-/* Móvil apaisado (640x360, 844x390: <= 1024px ancho y <= 520px alto; excluye Tablet) */
-@media (max-width: 1024px) and (max-height: 520px) {
+/* Móvil apaisado (640x360, 844x390: <= 1023px ancho y <= 520px alto; excluye Tablet) */
+@media (max-width: 1023px) and (max-height: 520px) {
   .mobile-slot-tablet-view {
     display: none !important;
   }
@@ -1726,7 +1733,7 @@
   }
 }
 
-@media (min-width: 720px) and (max-width: 1024px) and (max-height: 520px) {
+@media (min-width: 720px) and (max-width: 1023px) and (max-height: 520px) {
   .mobile-squad-grid {
     grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
   }
@@ -1816,6 +1823,10 @@
   .animate-sheet-up {
     opacity: 1;
     transform: none;
+  }
+
+  .animate-tablet-rotate {
+    animation: none;
   }
 
   .animate-talent-gold-flash,
@@ -2192,4 +2203,41 @@
 
 .arcade-btn-slate:active:not(:disabled) {
   transform: translate3d(0, 1px, 0);
+}
+
+/* Animación de icono para aviso de giro en tablet */
+@keyframes tablet-rotate-hint {
+  0%,
+  20% {
+    transform: rotate(0deg);
+  }
+  55%,
+  75% {
+    transform: rotate(-90deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+.animate-tablet-rotate {
+  animation: tablet-rotate-hint 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  will-change: transform;
+}
+
+/* Adaptaciones táctiles para tablet en diseño PC (lado corto >= 600px y pointer: coarse) */
+@media (pointer: coarse) and (min-width: 1024px) {
+  .menu-side-panel {
+    opacity: 1;
+  }
+
+  header button,
+  .tablet-touch-target,
+  .arcade-btn-emerald,
+  .arcade-btn-gold,
+  .arcade-btn-crimson,
+  .arcade-btn-slate {
+    min-height: 44px;
+    min-width: 44px;
+  }
 }

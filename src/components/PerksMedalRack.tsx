@@ -877,7 +877,7 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
                             onClick={() => onReorderPerks?.(idx, idx - 1)}
                             aria-label={t.moveLeftAria(perk.name)}
                             title={t.moveLeftAria(perk.name)}
-                            className="p-0.5 pc:p-1 rounded hover:bg-white/15 text-slate-300 hover:text-white disabled:opacity-25 disabled:pointer-events-none cursor-pointer"
+                            className="tablet-touch-target inline-flex items-center justify-center p-0.5 pc:p-1 rounded hover:bg-white/15 text-slate-300 hover:text-white disabled:opacity-25 disabled:pointer-events-none cursor-pointer"
                           >
                             <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
                           </button>
@@ -887,7 +887,7 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
                             onClick={() => onReorderPerks?.(idx, idx + 1)}
                             aria-label={t.moveRightAria(perk.name)}
                             title={t.moveRightAria(perk.name)}
-                            className="p-0.5 pc:p-1 rounded hover:bg-white/15 text-slate-300 hover:text-white disabled:opacity-25 disabled:pointer-events-none cursor-pointer"
+                            className="tablet-touch-target inline-flex items-center justify-center p-0.5 pc:p-1 rounded hover:bg-white/15 text-slate-300 hover:text-white disabled:opacity-25 disabled:pointer-events-none cursor-pointer"
                           >
                             <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
                           </button>
