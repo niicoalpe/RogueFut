@@ -38,6 +38,7 @@ import {
   CardLang,
   EDITION_META,
   EDITION_META_I18N,
+  getCardDisplayMeta,
   PitchCollectibleCard,
   POSITION_BANNER,
   POSITION_LABELS_I18N,
@@ -96,6 +97,7 @@ const SHOP_TEXTS: Record<
     shopTitle: string;
     interestShort: (n: number) => string;
     tacticsShort: (f: string) => string;
+    tacticsCompact: string;
     rerollShort: (cost: number) => string;
     skipShort: string;
     nextMatchBtn: string;
@@ -119,16 +121,21 @@ const SHOP_TEXTS: Record<
     packCardsBadge: string;
     packTitle: string;
     packDesc: string;
+    packShortDesc: string;
     openShort: string;
     opened: string;
     openFor: (price: number) => string;
     revulsivoLabel: string;
+    revulsivosSection: string;
     usedBadge: string;
     readyBadge: string;
     restockShort: string;
     restockFor: (cost: number) => string;
+    trainingSection: string;
+    trainingShortHint: string;
     trainingHint: string;
     maxed: string;
+    levelUpShort: string;
     levelUpFor: (cost: number) => string;
     closeAria: string;
     closeBtn: string;
@@ -138,6 +145,7 @@ const SHOP_TEXTS: Record<
     shopTitle: 'La Tienda del Míster',
     interestShort: (n) => `+${n} MON interés`,
     tacticsShort: (f) => `Táctica (${f})`,
+    tacticsCompact: 'Táctica',
     rerollShort: (cost) => `Refrescar (${cost})`,
     skipShort: 'Saltar',
     nextMatchBtn: 'Siguiente Partido',
@@ -169,16 +177,21 @@ const SHOP_TEXTS: Record<
     packTitle: 'Sobre Clásico (3 Cromos)',
     packDesc:
       'Abre un sobre y elige 1 de entre 3 cromos generados para reforzar tu Once Titular.',
+    packShortDesc: 'Elige 1 de 3 cromos para reforzar tu Once.',
     openShort: 'Abrir',
     opened: 'ABIERTO',
     openFor: (price) => `Abrir Sobre (${price} MON)`,
     revulsivoLabel: 'Revulsivo',
+    revulsivosSection: 'Revulsivos',
     usedBadge: 'Usado',
     readyBadge: 'LISTO',
     restockShort: 'Reponer',
     restockFor: (cost) => `Reponer (${cost} MON)`,
+    trainingSection: 'Entrenamiento',
+    trainingShortHint: '+5 CAL · 5/8 MON',
     trainingHint: '+5 Calidad · 5 MON base / 8 MON si CAL ≥ 35',
     maxed: 'MÁX',
+    levelUpShort: '+5 CAL',
     levelUpFor: (cost) => `+5 CAL (${cost} MON)`,
     closeAria: 'Cerrar detalle',
     closeBtn: 'Cerrar',
@@ -187,6 +200,7 @@ const SHOP_TEXTS: Record<
     shopTitle: "Mister's Shop",
     interestShort: (n) => `+${n} MON interest`,
     tacticsShort: (f) => `Tactics (${f})`,
+    tacticsCompact: 'Tactics',
     rerollShort: (cost) => `Reroll (${cost})`,
     skipShort: 'Skip',
     nextMatchBtn: 'Next Match',
@@ -218,16 +232,21 @@ const SHOP_TEXTS: Record<
     packTitle: 'Classic Pack (3 Cards)',
     packDesc:
       'Open a pack and pick 1 of 3 generated cards to strengthen your Starting XI.',
+    packShortDesc: 'Pick 1 of 3 cards for your Starting XI.',
     openShort: 'Open',
     opened: 'OPENED',
     openFor: (price) => `Open Pack (${price} MON)`,
     revulsivoLabel: 'Super-Sub',
+    revulsivosSection: 'Super-Subs',
     usedBadge: 'Used',
     readyBadge: 'READY',
     restockShort: 'Restock',
     restockFor: (cost) => `Restock (${cost} MON)`,
+    trainingSection: 'Training',
+    trainingShortHint: '+5 QUA · 5/8 MON',
     trainingHint: '+5 Quality · 5 MON base / 8 MON if QUA ≥ 35',
     maxed: 'MAX',
+    levelUpShort: '+5 QUA',
     levelUpFor: (cost) => `+5 QUA (${cost} MON)`,
     closeAria: 'Close details',
     closeBtn: 'Close',
@@ -391,10 +410,506 @@ export const MisterShop: React.FC<MisterShopProps> = ({
       ? shop.cards.find((c) => c.offerId === inspectedItem.offerId) ?? null
       : null;
 
-  const renderMobileShop = () => (
+  const perkOffers = shop.perk ? [shop.perk] : [];
+
+  const renderMobilePortraitShop = () => (
     <section
       aria-label={t.shopTitle}
-      className="pc:hidden flex-1 min-h-0 flex flex-col dugout-shelf border-2 border-[#ffd700]/45 rounded-2xl overflow-hidden"
+      className="md:hidden flex-1 min-h-0 flex flex-col dugout-shelf border-2 border-[#ffd700]/45 rounded-2xl overflow-hidden"
+    >
+      {/* Cabecera compacta en una fila (sin píldora duplicada de monedas) */}
+      <div className="shrink-0 bg-black/40 border-b border-white/15 px-2 py-1.5 flex items-center justify-between gap-1.5 min-w-0">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <div className="w-7 h-7 rounded-lg bg-gradient-to-b from-[#fde047] to-[#eab308] text-slate-950 flex items-center justify-center shadow-[0_2px_8px_rgba(250,204,21,0.35)] shrink-0">
+            <ShoppingBag className="w-4 h-4" aria-hidden="true" />
+          </div>
+          <div className="min-w-0">
+            <h2 className="font-display text-[15px] font-bold text-white leading-none whitespace-nowrap">
+              {t.shopTitle}
+            </h2>
+            <p className="text-[10.5px] text-emerald-200/85 font-mono-tabular leading-tight mt-0.5 whitespace-nowrap">
+              {t.interestShort(interestPreview)}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1 shrink-0">
+          {onChangeFormation && onMoveSquadCard && (
+            <button
+              type="button"
+              onClick={() => setShowTacticsModal(true)}
+              aria-label={t.tacticsShort(run.formation)}
+              title={t.tacticsShort(run.formation)}
+              className="arcade-btn-slate inline-flex flex-col items-center justify-center gap-0.5 px-1.5 py-1 min-w-[44px] min-h-[38px] text-[10px] font-bold leading-none rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Users className="w-3.5 h-3.5 text-[#34d399]" aria-hidden="true" />
+              <span>{t.tacticsCompact}</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            disabled={coins < shop.rerollCost}
+            onClick={() => {
+              playShopCoinFx(soundEnabled);
+              onRerollShop();
+            }}
+            className="arcade-btn-slate inline-flex flex-col items-center justify-center gap-0.5 px-1.5 py-1 min-w-[44px] min-h-[38px] text-[10px] font-bold leading-none rounded-lg disabled:opacity-40 disabled:pointer-events-none whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5 text-[#00f0ff]" aria-hidden="true" />
+            <span className="font-mono-tabular">{t.rerollShort(shop.rerollCost)}</span>
+          </button>
+
+          {skipAllowed && (
+            <button
+              type="button"
+              onClick={() => {
+                setPickingFoilTarget(false);
+                setShowSkipModal(true);
+              }}
+              className="arcade-btn-slate inline-flex flex-col items-center justify-center gap-0.5 px-1.5 py-1 min-w-[44px] min-h-[38px] text-[10px] font-bold leading-none rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <FastForward className="w-3.5 h-3.5 text-[#ffd700]" aria-hidden="true" />
+              <span>{t.skipShort}</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Escaparate completo sin pestañas, con scroll vertical suave solo en mercancía */}
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-2 space-y-2.5">
+        {/* 1. Cromos (2 columnas compactas) */}
+        <div className="space-y-1">
+          <h3 className="text-[11px] font-bold uppercase tracking-wider text-emerald-200 px-0.5">
+            {t.tabs.cards}
+          </h3>
+          <div className="grid grid-cols-2 gap-1.5">
+            {shop.cards.map((offer, idx) => {
+              const hasMatchingPosition =
+                getEligibleSquadIndicesForPosition(squad, offer.card.position).length > 0;
+              const pos = POSITION_BANNER[offer.card.position];
+              const canBuy = !offer.sold && coins >= offer.price && hasMatchingPosition;
+              const { editionLabel, filteredTags } = getCardDisplayMeta(offer.card, lang);
+              const primaryTrait = offer.card.trait?.trim() || null;
+              const primaryTag = filteredTags[0] ?? null;
+              const traitOrTag =
+                primaryTrait && primaryTag
+                  ? `${primaryTrait} · ${primaryTag}`
+                  : primaryTrait || primaryTag || EDITION_META_I18N[lang][offer.card.edition].effect;
+
+              return (
+                <div
+                  key={offer.offerId}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() =>
+                    setInspectedItem({ kind: 'card', offerId: offer.offerId, orderIndex: idx })
+                  }
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setInspectedItem({ kind: 'card', offerId: offer.offerId, orderIndex: idx });
+                    }
+                  }}
+                  className={`p-2 rounded-xl bg-black/40 border text-left flex flex-col justify-between gap-1.5 transition-colors cursor-pointer min-w-0 ${
+                    offer.sold
+                      ? 'opacity-50 border-white/10'
+                      : offer.rarity === 'RARA'
+                      ? 'border-[#00f0ff]/45 hover:border-[#00f0ff]'
+                      : 'border-white/15 hover:border-[#ffd700]/60'
+                  }`}
+                >
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex items-center justify-between gap-1 min-w-0">
+                      <span
+                        className={`px-1.5 py-0.5 rounded text-[10px] font-mono-tabular font-bold shrink-0 ${pos.bg} ${pos.text}`}
+                      >
+                        {POSITION_LABELS_I18N[lang][offer.card.position].label}
+                      </span>
+                      <span
+                        className={`px-1.5 py-0.5 rounded border text-[9px] font-mono-tabular font-bold truncate ${
+                          offer.rarity === 'RARA' ? RARITY_BADGE.RARA : RARITY_BADGE.COMUN
+                        }`}
+                      >
+                        {editionLabel
+                          ? editionLabel
+                          : offer.rarity === 'RARA'
+                          ? RARITY_LABEL_I18N[lang].RARA
+                          : RARITY_LABEL_I18N[lang].COMUN}
+                      </span>
+                    </div>
+
+                    <div className="font-display text-[15px] font-bold text-white leading-tight truncate">
+                      {offer.card.name}
+                    </div>
+
+                    <div className="flex items-center justify-between text-[10px] font-mono-tabular text-slate-300 bg-black/35 rounded-lg px-1.5 py-0.5">
+                      <span>
+                        CAL <strong className="text-[#00f0ff]">{offer.card.attributes.calidad}</strong>
+                      </span>
+                      <span>
+                        FIS <strong>{offer.card.attributes.fisico}</strong>
+                      </span>
+                      <span>
+                        MEN <strong>{offer.card.attributes.mentalidad}</strong>
+                      </span>
+                    </div>
+
+                    <div
+                      className={`text-[10.5px] leading-tight truncate ${
+                        primaryTrait ? 'text-amber-200/90' : 'text-emerald-200/85'
+                      }`}
+                    >
+                      {traitOrTag}
+                    </div>
+                  </div>
+
+                  <div className="pt-1 border-t border-white/10 flex items-center justify-between gap-1.5">
+                    {offer.sold ? (
+                      <span className="w-full text-center py-0.5 rounded-lg bg-emerald-950/60 border border-emerald-500/30 text-[10.5px] font-mono-tabular font-black text-emerald-300">
+                        {t.signed}
+                      </span>
+                    ) : (
+                      <>
+                        <span className="inline-flex items-center gap-0.5 font-mono-tabular text-xs font-black text-[#ffd700] shrink-0">
+                          <Coins className="w-3 h-3" aria-hidden="true" />
+                          {offer.price}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={!canBuy}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setPendingCardOfferId(offer.offerId);
+                          }}
+                          className="arcade-btn-gold px-2.5 py-1 min-h-[28px] text-[11px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none cursor-pointer truncate"
+                        >
+                          {!hasMatchingPosition ? t.noPosShort(offer.card.position) : t.signShort}
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* 2. Talentos (tarjetas horizontales a ancho completo, apilables) */}
+        <div className="space-y-1">
+          <h3 className="text-[11px] font-bold uppercase tracking-wider text-emerald-200 px-0.5">
+            {t.tabs.perk}
+          </h3>
+          {perkOffers.length > 0 ? (
+            <div className="space-y-1.5">
+              {perkOffers.map((perkOffer) => {
+                const rarityTextClass =
+                  perkOffer.rarity === 'LEGENDARIA'
+                    ? 'text-[#ffd700]'
+                    : perkOffer.rarity === 'RARA'
+                    ? 'text-[#00f0ff]'
+                    : 'text-slate-300';
+                return (
+                  <div
+                    key={perkOffer.offerId}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setInspectedItem({ kind: 'perk' })}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setInspectedItem({ kind: 'perk' });
+                      }
+                    }}
+                    className={`w-full min-h-[64px] px-2.5 py-1.5 rounded-xl bg-black/40 border flex items-center gap-2.5 cursor-pointer transition-colors ${
+                      perkOffer.sold
+                        ? 'opacity-50 border-white/10'
+                        : 'border-white/15 hover:border-[#ffd700]/60'
+                    }`}
+                  >
+                    <div className="w-10 h-10 rounded-xl bg-slate-950/90 border border-white/20 flex items-center justify-center p-1.5 shrink-0">
+                      <PerkIllustration perk={perkOffer.perk} className="w-full h-full" />
+                    </div>
+
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-1 min-w-0">
+                        <span className="font-display text-[15px] font-bold text-white leading-tight truncate">
+                          {perkOffer.perk.name}
+                        </span>
+                        <span
+                          className={`text-[10px] font-mono-tabular font-bold shrink-0 ${rarityTextClass}`}
+                        >
+                          · {RARITY_LABEL_I18N[lang][perkOffer.rarity]}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-300 leading-snug line-clamp-2 mt-0.5">
+                        {perkOffer.perk.description}
+                      </p>
+                    </div>
+
+                    <div className="shrink-0 flex flex-col items-end justify-center gap-1">
+                      {perkOffer.sold ? (
+                        <span className="px-2 py-1 rounded-lg bg-emerald-950/60 border border-emerald-500/35 text-[10.5px] font-mono-tabular font-black text-emerald-300">
+                          {t.equipped}
+                        </span>
+                      ) : (
+                        <>
+                          <span className="inline-flex items-center gap-0.5 font-mono-tabular text-xs font-black text-[#ffd700]">
+                            <Coins className="w-3 h-3" aria-hidden="true" />
+                            {perkOffer.price}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={coins < perkOffer.price}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (perks.length < maxPerkSlots) {
+                                playShopCoinFx(soundEnabled);
+                                onBuyPerk(null);
+                              } else {
+                                setPendingPerkReplace(true);
+                              }
+                            }}
+                            className="arcade-btn-emerald px-2.5 py-1 min-h-[28px] text-[11px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none cursor-pointer whitespace-nowrap"
+                          >
+                            {perks.length < maxPerkSlots ? t.buyShort : t.replaceShort}
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="text-xs text-slate-400 px-1">{t.noTalents}</p>
+          )}
+        </div>
+
+        {/* 3. Sobres (tarjeta horizontal a ancho completo) */}
+        <div className="space-y-1">
+          <h3 className="text-[11px] font-bold uppercase tracking-wider text-[#00f0ff] px-0.5">
+            {t.tabs.pack}
+          </h3>
+          <div
+            role="button"
+            tabIndex={0}
+            onClick={() => setInspectedItem({ kind: 'pack' })}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                setInspectedItem({ kind: 'pack' });
+              }
+            }}
+            className={`w-full min-h-[64px] px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-[#1e1b4b]/90 to-[#0f172a] border border-[#00f0ff]/60 flex items-center gap-2.5 cursor-pointer transition-colors ${
+              shop.packBought ? 'opacity-50' : ''
+            }`}
+          >
+            <div className="w-10 h-10 rounded-xl bg-[#00f0ff]/20 border border-[#00f0ff]/50 flex items-center justify-center text-[#00f0ff] shrink-0">
+              <PackageOpen className="w-5 h-5" aria-hidden="true" />
+            </div>
+
+            <div className="flex-1 min-w-0">
+              <div className="font-display text-[15px] font-bold text-white leading-tight truncate">
+                {t.packTitle}
+              </div>
+              <p className="text-[11px] text-slate-300 leading-snug line-clamp-2 mt-0.5">
+                {t.packShortDesc}
+              </p>
+            </div>
+
+            <div className="shrink-0 flex flex-col items-end justify-center gap-1">
+              {shop.packBought ? (
+                <span className="px-2 py-1 rounded-lg bg-sky-950/60 border border-sky-400/35 text-[10.5px] font-mono-tabular font-black text-sky-200">
+                  {t.opened}
+                </span>
+              ) : (
+                <>
+                  <span className="inline-flex items-center gap-0.5 font-mono-tabular text-xs font-black text-[#ffd700]">
+                    <Coins className="w-3 h-3" aria-hidden="true" />
+                    {shop.packPrice}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={coins < shop.packPrice}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      playShopCoinFx(soundEnabled);
+                      onBuyBoosterPack();
+                    }}
+                    className="arcade-btn-gold px-2.5 py-1 min-h-[28px] text-[11px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none cursor-pointer whitespace-nowrap"
+                  >
+                    {t.openShort}
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* 4. Revulsivos (tarjetas horizontales a ancho completo, apiladas) */}
+        <div className="space-y-1">
+          <h3 className="text-[11px] font-bold uppercase tracking-wider text-emerald-200 px-0.5">
+            {t.revulsivosSection}
+          </h3>
+          <div className="space-y-1.5">
+            {revulsivos.map((rev, idx) => (
+              <div
+                key={rev.id}
+                role="button"
+                tabIndex={0}
+                onClick={() => setInspectedItem({ kind: 'revulsivo', rev, idx })}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setInspectedItem({ kind: 'revulsivo', rev, idx });
+                  }
+                }}
+                className="w-full min-h-[60px] px-2.5 py-1.5 rounded-xl bg-black/40 border border-white/15 hover:border-[#ffd700]/60 flex items-center gap-2.5 cursor-pointer transition-colors"
+              >
+                <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-[#ffd700]/40 flex items-center justify-center text-[#ffd700] shrink-0">
+                  <Zap className="w-4 h-4" aria-hidden="true" />
+                </div>
+
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-1 min-w-0">
+                    <span className="font-display text-[14.5px] font-bold text-white leading-tight truncate">
+                      {rev.name}
+                    </span>
+                    <span
+                      className={`text-[10px] font-mono-tabular font-bold shrink-0 ${
+                        rev.used ? 'text-amber-300' : 'text-emerald-300'
+                      }`}
+                    >
+                      · {rev.used ? t.usedBadge : t.readyBadge}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-300 leading-snug line-clamp-2 mt-0.5">
+                    {rev.description}
+                  </p>
+                </div>
+
+                <div className="shrink-0 flex flex-col items-end justify-center gap-1">
+                  {rev.used ? (
+                    <>
+                      <span className="inline-flex items-center gap-0.5 font-mono-tabular text-xs font-black text-[#ffd700]">
+                        <Coins className="w-3 h-3" aria-hidden="true" />
+                        {REVULSIVO_RESTOCK_COST}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={coins < REVULSIVO_RESTOCK_COST}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          playShopCoinFx(soundEnabled);
+                          onRestockRevulsivo(idx);
+                        }}
+                        className="arcade-btn-slate px-2.5 py-1 min-h-[28px] text-[11px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none cursor-pointer whitespace-nowrap"
+                      >
+                        {t.restockShort}
+                      </button>
+                    </>
+                  ) : (
+                    <span className="px-2 py-1 rounded-lg bg-emerald-950/60 border border-emerald-500/35 text-[10.5px] font-mono-tabular font-black text-emerald-300">
+                      {t.readyBadge}
+                    </span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* 5. Entrenamiento / Mejoras (+5 CAL en plantilla) */}
+        <div className="space-y-1">
+          <div className="flex items-center justify-between gap-2 px-0.5">
+            <h3 className="text-[11px] font-bold uppercase tracking-wider text-emerald-200 flex items-center gap-1">
+              <TrendingUp className="w-3.5 h-3.5 text-[#34d399]" aria-hidden="true" />
+              <span>{t.trainingSection}</span>
+            </h3>
+            <span className="text-[10px] font-mono-tabular text-slate-300/85">
+              {t.trainingShortHint}
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            {squad.map((card, idx) => {
+              const cost = getCardLevelUpCost(card);
+              const maxed = card.attributes.calidad >= 99;
+              const pos = POSITION_BANNER[card.position];
+              return (
+                <div
+                  key={card.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setInspectedItem({ kind: 'training', card, idx })}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setInspectedItem({ kind: 'training', card, idx });
+                    }
+                  }}
+                  className="p-2 rounded-xl bg-black/40 border border-white/12 hover:border-[#34d399]/60 flex flex-col justify-between gap-1.5 cursor-pointer min-w-0"
+                >
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex items-center justify-between gap-1">
+                      <span
+                        className={`px-1.5 py-0.5 rounded text-[9px] font-mono-tabular font-bold shrink-0 ${pos.bg} ${pos.text}`}
+                      >
+                        {POSITION_LABELS_I18N[lang][card.position].label}
+                      </span>
+                      <span className="text-[10px] font-mono-tabular text-slate-300 truncate">
+                        CAL <strong className="text-[#00f0ff]">{card.attributes.calidad}</strong> · FIS{' '}
+                        <strong className={card.attributes.fisico < 60 ? 'text-amber-300' : ''}>
+                          {card.attributes.fisico}
+                        </strong>
+                      </span>
+                    </div>
+                    <div className="text-xs font-bold text-white truncate">{card.name}</div>
+                  </div>
+
+                  <div className="pt-1 border-t border-white/10 flex items-center justify-between gap-1">
+                    <span className="inline-flex items-center gap-0.5 font-mono-tabular text-[11px] font-black text-[#ffd700] shrink-0">
+                      <Coins className="w-3 h-3" aria-hidden="true" />
+                      {maxed ? '—' : cost}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={maxed || coins < cost}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        playShopCoinFx(soundEnabled);
+                        onLevelUpCard(idx);
+                      }}
+                      className="arcade-btn-emerald px-2 py-1 text-[10px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none cursor-pointer shrink-0"
+                    >
+                      {maxed ? t.maxed : t.levelUpShort}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* Barra inferior fija con CTA principal siempre a mano */}
+      <div className="shrink-0 px-2.5 py-2 border-t border-white/15 bg-black/50 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+        <button
+          type="button"
+          onClick={onProceedToNextMatch}
+          className="arcade-btn-emerald w-full min-h-[44px] py-2 px-4 text-sm font-bold rounded-xl flex items-center justify-center gap-2 transition-colors cursor-pointer"
+        >
+          <span>{t.nextMatchBtn}</span>
+          <ArrowRight className="w-4 h-4" aria-hidden="true" />
+        </button>
+      </div>
+    </section>
+  );
+
+  const renderTabletShop = () => (
+    <section
+      aria-label={t.shopTitle}
+      className="hidden md:flex pc:hidden flex-1 min-h-0 flex-col dugout-shelf border-2 border-[#ffd700]/45 rounded-2xl overflow-hidden"
     >
       {/* Cabecera fija y compacta */}
       <div className="shrink-0 bg-black/40 border-b border-white/15">
@@ -1131,7 +1646,8 @@ export const MisterShop: React.FC<MisterShopProps> = ({
 
   return (
     <div className="flex-1 min-h-0 flex flex-col pc:block pc:space-y-6">
-      {renderMobileShop()}
+      {renderMobilePortraitShop()}
+      {renderTabletShop()}
 
       {/* Cabecera de La Tienda del Míster (PC sin cambios) */}
       <section
