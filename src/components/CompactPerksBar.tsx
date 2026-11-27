@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Coins, Droplets, Plus, Syringe, X } from 'lucide-react';
+import { Coins, Droplets, Plus, Star, Syringe, X } from 'lucide-react';
 import { getPerkSellPrice } from '../core';
 import { BossModifierId, Perk, PerkRarity } from '../core/types';
 import { PerkIllustration } from './PerkIllustration';
@@ -10,6 +10,7 @@ interface CompactPerksBarProps {
   perks: Perk[];
   maxSlots: number;
   lang?: TalentsLang;
+  variant?: 'default' | 'chip';
   activePerkIndex?: number;
   pulseActive?: boolean;
   locked?: boolean;
@@ -25,10 +26,36 @@ interface CompactPerksBarProps {
   onSellPerk?: (slotIndex: number) => void;
 }
 
+const COMPACT_PERKS_EXTRA_I18N: Record<
+  TalentsLang,
+  {
+    cancelInyeccion: string;
+    activateInyeccion: string;
+    cancelSuero: string;
+    activateSuero: string;
+    coinShort: string;
+  }
+> = {
+  es: {
+    cancelInyeccion: 'Cancelar Inyección',
+    activateInyeccion: 'Activar Inyección (Revivir 2)',
+    cancelSuero: 'Cancelar Suero',
+    activateSuero: 'Activar Suero (Revivir 1)',
+    coinShort: 'MON',
+  },
+  en: {
+    cancelInyeccion: 'Cancel Injection',
+    activateInyeccion: 'Activate Injection (Revive 2)',
+    cancelSuero: 'Cancel Serum',
+    activateSuero: 'Activate Serum (Revive 1)',
+    coinShort: 'COINS',
+  },
+};
+
 const COMPACT_RARITY_BORDER: Record<PerkRarity, string> = {
-  COMUN: 'border-slate-400/50 hover:border-slate-300/80 bg-slate-950',
-  RARA: 'border-[#00f0ff]/65 hover:border-[#00f0ff] bg-[#041d26]',
-  LEGENDARIA: 'border-[#ffd700]/80 hover:border-[#fde047] bg-[#1c1303]',
+  COMUN: 'border-slate-400/60 hover:border-slate-300/90 bg-[#0b1b13]',
+  RARA: 'border-[#00f0ff]/75 hover:border-[#00f0ff] bg-[#041d26]',
+  LEGENDARIA: 'border-[#ffd700]/85 hover:border-[#fde047] bg-[#1c1303]',
 };
 
 export const CompactPerksBar: React.FC<CompactPerksBarProps> = React.memo(
@@ -36,6 +63,7 @@ export const CompactPerksBar: React.FC<CompactPerksBarProps> = React.memo(
     perks,
     maxSlots,
     lang = 'es',
+    variant = 'default',
     activePerkIndex = -1,
     locked = false,
     inyeccionUsed = false,
@@ -48,6 +76,7 @@ export const CompactPerksBar: React.FC<CompactPerksBarProps> = React.memo(
     onSellPerk,
   }) => {
     const t = TALENTS_I18N[lang];
+    const extraT = COMPACT_PERKS_EXTRA_I18N[lang];
     const [inspectedIdx, setInspectedIdx] = useState<number | null>(null);
     const activePerks = perks.slice(0, maxSlots);
     const activeIdsSignature = activePerks.map((p) => p.id).join('|');
@@ -191,7 +220,7 @@ export const CompactPerksBar: React.FC<CompactPerksBarProps> = React.memo(
                   className="w-full arcade-btn-emerald py-2 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Syringe className="w-4 h-4" />
-                  {revivingKind === 'inyeccion' ? 'Cancelar Inyección' : 'Activar Inyección (Revivir 2)'}
+                  {revivingKind === 'inyeccion' ? extraT.cancelInyeccion : extraT.activateInyeccion}
                 </button>
               )}
 
@@ -209,7 +238,7 @@ export const CompactPerksBar: React.FC<CompactPerksBarProps> = React.memo(
                   className="w-full arcade-btn-emerald py-2 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Droplets className="w-4 h-4" />
-                  {revivingKind === 'suero' ? 'Cancelar Suero' : 'Activar Suero (Revivir 1)'}
+                  {revivingKind === 'suero' ? extraT.cancelSuero : extraT.activateSuero}
                 </button>
               )}
 
@@ -249,7 +278,7 @@ export const CompactPerksBar: React.FC<CompactPerksBarProps> = React.memo(
               {onSellPerk && !locked ? (
                 <div className="flex items-center gap-2 flex-1 min-w-0">
                   <span className="text-[11px] font-mono-tabular text-[#ffd700] truncate">
-                    +{getPerkSellPrice(inspectedPerk)} MON
+                    +{getPerkSellPrice(inspectedPerk)} {extraT.coinShort}
                   </span>
                   <button
                     type="button"
@@ -280,10 +309,38 @@ export const CompactPerksBar: React.FC<CompactPerksBarProps> = React.memo(
         </div>
       ) : null;
 
+    const isChip = variant === 'chip';
+    const slotSizeClass = isChip
+      ? maxSlots >= 5
+        ? 'w-[17px] h-[17px]'
+        : maxSlots === 4
+        ? 'w-[19px] h-[19px]'
+        : 'w-[22px] h-[22px]'
+      : 'w-8 h-8';
+    const plusSizeClass = isChip ? 'w-3 h-3' : 'w-5 h-5';
+    const slotGapClass = isChip ? (maxSlots > 3 ? 'gap-0.5' : 'gap-1') : 'gap-1.5';
+
     return (
       <>
-        {/* Fila compacta de iconos de perk */}
-        <div className="flex items-center gap-0.5 sm:gap-1.5 shrink-0">
+        {/* Fila compacta de iconos redondos de talento */}
+        <div
+          className={
+            isChip
+              ? `w-full h-8 px-1.5 rounded-xl bg-[#051d10]/85 border border-white/15 flex items-center justify-center ${slotGapClass} min-w-0`
+              : 'flex items-center gap-1.5 shrink-0'
+          }
+          role="group"
+          aria-label={t.sectionAria}
+          title={isChip ? t.title : undefined}
+        >
+          {isChip && (
+            <Star
+              className={`${
+                maxSlots >= 5 ? 'w-3.5 h-3.5' : 'w-[18px] h-[18px]'
+              } text-[#ffd700] shrink-0`}
+              aria-hidden="true"
+            />
+          )}
           {Array.from({ length: maxSlots }).map((_, idx) => {
             const perk = activePerks[idx];
             if (!perk) {
@@ -291,9 +348,10 @@ export const CompactPerksBar: React.FC<CompactPerksBarProps> = React.memo(
                 <div
                   key={`empty-${idx}`}
                   title={`${t.slotPrefix} #${idx + 1} · ${t.emptySlot}`}
-                  className="w-5 h-5 sm:w-7 sm:h-7 rounded-md sm:rounded-lg border border-dashed border-white/25 bg-black/35 hover:border-[#ffd700]/55 active:border-[#ffd700]/65 flex items-center justify-center text-slate-400/65 transition-colors shrink-0"
+                  aria-label={`${t.slotPrefix} #${idx + 1} · ${t.emptySlot}`}
+                  className={`${slotSizeClass} rounded-full border border-dashed border-white/25 bg-[#072916]/65 hover:border-[#ffd700]/55 active:border-[#ffd700]/65 flex items-center justify-center text-slate-400/65 transition-colors shrink-0`}
                 >
-                  <Plus className="w-2.5 h-2.5 sm:w-3 sm:h-3" aria-hidden="true" />
+                  <Plus className={plusSizeClass} aria-hidden="true" />
                 </div>
               );
             }
@@ -317,13 +375,16 @@ export const CompactPerksBar: React.FC<CompactPerksBarProps> = React.memo(
                   if (!locked) setInspectedIdx(idx);
                 }}
                 title={t.inspectTooltip(perk.name)}
-                className={`gpu-layer relative w-5 h-5 sm:w-7 sm:h-7 rounded-md sm:rounded-lg p-0.5 border flex items-center justify-center transition-transform shrink-0 ${
+                aria-label={t.inspectAria(perk.name)}
+                className={`gpu-layer relative ${slotSizeClass} rounded-full ${
+                  isChip ? 'p-0.5' : 'p-1'
+                } border flex items-center justify-center transition-transform shrink-0 ${
                   locked ? 'cursor-default' : 'cursor-pointer'
                 } ${isNewlyEquipped ? 'animate-talent-equip' : ''} ${
                   isLit
-                    ? 'border-[#ffd700] ring-2 ring-[#ffd700] scale-110 z-10 bg-slate-900'
+                    ? 'border-[#ffd700] ring-2 ring-[#ffd700] scale-110 z-10 bg-[#0b2a19]'
                     : isRevivingActive
-                    ? 'border-[#34d399] ring-2 ring-[#34d399] scale-105 bg-slate-900'
+                    ? 'border-[#34d399] ring-2 ring-[#34d399] scale-105 bg-[#0b2a19]'
                     : isSpent
                     ? 'border-rose-500/40 opacity-45 bg-slate-950'
                     : COMPACT_RARITY_BORDER[rarity]

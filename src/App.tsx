@@ -94,6 +94,56 @@ const SOUND_ENABLED_KEY = 'roguefut_sound_enabled_v1';
 const BEST_RECORD_KEY = 'roguefut_best_record_v1';
 const UI_RUN_META_KEY = 'roguefut_ui_run_meta_v1';
 
+const HEADER_I18N: Record<
+  'es' | 'en',
+  {
+    settingsAria: string;
+    settingsTitle: string;
+    homeAria: string;
+    homeTitle: string;
+    menuLabel: string;
+    scoreUserLabel: string;
+    scoreRivalLabel: string;
+    scoreAria: (userGoals: number, rivalGoals: number) => string;
+    coinsAria: (coins: number) => string;
+    divisionShort: (division: number, match: number, total: number) => string;
+    infiniteShort: (season: number, match: number, total: number) => string;
+    divisionMatchAria: (division: number, match: number, total: number) => string;
+    infiniteMatchAria: (season: number, match: number, total: number) => string;
+  }
+> = {
+  es: {
+    settingsAria: 'Abrir ajustes',
+    settingsTitle: 'Ajustes',
+    homeAria: 'Volver al Menú Principal',
+    homeTitle: 'Menú',
+    menuLabel: 'Menú',
+    scoreUserLabel: 'TÚ',
+    scoreRivalLabel: 'RIVAL',
+    scoreAria: (u, r) => `Resultado: ${u} a ${r}`,
+    coinsAria: (c) => `${c} monedas`,
+    divisionShort: (d, m, t) => `Div. ${d} · P${m}/${t}`,
+    infiniteShort: (s, m, t) => `ÉT${s} · P${m}/${t}`,
+    divisionMatchAria: (d, m, t) => `División ${d}, Partido ${m} de ${t}`,
+    infiniteMatchAria: (s, m, t) => `Élite Infinita Temporada ${s}, Partido ${m} de ${t}`,
+  },
+  en: {
+    settingsAria: 'Open settings',
+    settingsTitle: 'Settings',
+    homeAria: 'Return to Main Menu',
+    homeTitle: 'Menu',
+    menuLabel: 'Menu',
+    scoreUserLabel: 'YOU',
+    scoreRivalLabel: 'RIVAL',
+    scoreAria: (u, r) => `Score: ${u} to ${r}`,
+    coinsAria: (c) => `${c} coins`,
+    divisionShort: (d, m, t) => `Div. ${d} · M${m}/${t}`,
+    infiniteShort: (s, m, t) => `IS${s} · M${m}/${t}`,
+    divisionMatchAria: (d, m, t) => `Division ${d}, Match ${m} of ${t}`,
+    infiniteMatchAria: (s, m, t) => `Infinite Elite Season ${s}, Match ${m} of ${t}`,
+  },
+};
+
 interface BestRecordStorage {
   bestMatchesWon: number;
   previousBestBeforeRun: number;
@@ -420,9 +470,15 @@ export default function App() {
   } | null>(null);
   const [dangerVignette, setDangerVignette] = useState(false);
   const [coinHudPop, setCoinHudPop] = useState(false);
+  const [scoreHudPop, setScoreHudPop] = useState(false);
 
   const prevLivesRef = useRef<number>(initialSetup.readyRun.lives);
   const prevCoinsRef = useRef<number>(initialSetup.readyRun.coins);
+  const prevScoreRef = useRef<{ user: number; rival: number; seed: string }>({
+    user: initialSetup.readyRun.matchState.golesUsuario,
+    rival: initialSetup.readyRun.matchState.golesRival,
+    seed: initialSetup.readyRun.matchState.config.seed,
+  });
   const soundEnabledRef = useRef<boolean>(soundEnabled);
   soundEnabledRef.current = soundEnabled;
   const runStateRef = useRef<RunState>(initialSetup.readyRun);
@@ -563,6 +619,28 @@ export default function App() {
       if (coinTimer) window.clearTimeout(coinTimer);
     };
   }, [runState.coins]);
+
+  useEffect(() => {
+    const seed = runState.matchState.config.seed;
+    const user = runState.matchState.golesUsuario;
+    const rival = runState.matchState.golesRival;
+    let scoreTimer: number | undefined;
+    if (
+      prevScoreRef.current.seed === seed &&
+      (user !== prevScoreRef.current.user || rival !== prevScoreRef.current.rival)
+    ) {
+      setScoreHudPop(true);
+      scoreTimer = window.setTimeout(() => setScoreHudPop(false), 420);
+    }
+    prevScoreRef.current = { user, rival, seed };
+    return () => {
+      if (scoreTimer) window.clearTimeout(scoreTimer);
+    };
+  }, [
+    runState.matchState.config.seed,
+    runState.matchState.golesUsuario,
+    runState.matchState.golesRival,
+  ]);
 
   const handleRestartRun = useCallback(() => {
     const nextSeed = createRandomRunSeed();
@@ -1150,101 +1228,235 @@ export default function App() {
       <StadiumBackground />
 
       {/* BARRA SUPERIOR DE JUEGO LIMPIA Y ENFOCADA */}
-      <header className="relative z-10 border-b-2 border-white/15 bg-black/85 shrink-0 pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
-        <div className="mobile-landscape-header max-w-[1280px] mx-auto px-1.5 md:px-4 py-1 md:py-1.5 pc:py-2 flex items-center justify-between gap-1 md:gap-2 pc:gap-4 flex-nowrap">
-          {/* Zona 1: Logo Arcade limpio (visible en tablet/PC sin hueco en móvil) */}
-          <div className="hidden md:flex items-center shrink-0">
-            <ArcadeLogo />
-          </div>
+      {(() => {
+        const headerTexts = HEADER_I18N.es;
+        const totalMatchesInDiv = getMatchesInDivision(runState.division);
+        const perksBarLocked = inPostSummary || showingArenaImpact || showingGoldenGoalIntro;
+        return (
+          <header className="relative z-10 border-b border-[#ffd700]/30 md:border-b-2 md:border-white/15 bg-gradient-to-b from-[#072916]/95 via-[#051d10]/95 to-black/95 md:bg-none md:bg-black/85 shrink-0 pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
+            {/* Móvil (< 768px): barra compacta (~83 px), simétrica y alineada con tarjetas inferiores (px-2) */}
+            <div className="mobile-landscape-header md:hidden max-w-[1280px] mx-auto px-2 py-[3px] flex flex-col gap-1">
+              {/* Fila 1 (40 px): Inicio a la izquierda, Marcador protagonista en el centro, Ajustes a la derecha */}
+              <div className="h-10 flex items-center justify-between gap-2 min-w-0">
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setAppView('menu')}
+                    aria-label={headerTexts.homeAria}
+                    title={headerTexts.homeTitle}
+                    className="w-10 h-10 min-w-[40px] min-h-[40px] rounded-xl bg-[#051d10]/85 hover:bg-[#0b3d22] active:scale-95 border border-[#ffd700]/30 hover:border-[#ffd700]/60 text-[#ffd700] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                  >
+                    <Home className="w-5 h-5" aria-hidden="true" />
+                  </button>
+                  {dailyStreakHeaderSlot ? (
+                    <div className="shrink-0" data-streak-slot="header">
+                      {dailyStreakHeaderSlot}
+                    </div>
+                  ) : null}
+                </div>
 
-          {/* Zona 2: División + Marcador (en partido) + Monedas + Perks (solo < 768px) */}
-          <div className="flex items-center gap-1 md:gap-2.5 pc:gap-3 min-w-0">
-            {/* División */}
-            <div className="inline-flex items-center gap-0.5 md:gap-1.5 text-[10px] md:text-xs font-bold text-white whitespace-nowrap min-w-0">
-              <Trophy
-                className={`w-3 h-3 md:w-3.5 md:h-3.5 shrink-0 ${
-                  runState.hasContinentalTrophy ? 'text-[#00f0ff]' : 'text-[#ffd700]'
-                }`}
-                aria-hidden="true"
-              />
-              <span className="md:hidden">
-                {runState.isInfiniteMode
-                  ? `ÉT${runState.infiniteSeason}·P${runState.matchNumber}`
-                  : `D${runState.division}·P${runState.matchNumber}`}
-              </span>
-              <span className="hidden md:inline truncate">
-                {runState.isInfiniteMode
-                  ? `Élite Infinita T${runState.infiniteSeason} · PARTIDO ${runState.matchNumber}/${getMatchesInDivision(runState.division)}`
-                  : `${divisionInfo.tierLabel}: ${divisionInfo.name} · PARTIDO ${runState.matchNumber}/${getMatchesInDivision(runState.division)}`}
-              </span>
-            </div>
+                {inGameArena ? (
+                  <div
+                    aria-label={headerTexts.scoreAria(matchState.golesUsuario, matchState.golesRival)}
+                    className={`gpu-layer flex items-center justify-center gap-2.5 min-w-0 ${
+                      scoreHudPop ? 'animate-score-pop' : ''
+                    }`}
+                  >
+                    <div className="flex flex-col items-center leading-none">
+                      <span className="text-[11px] leading-none font-bold tracking-wider uppercase text-[#34d399]/85">
+                        {headerTexts.scoreUserLabel}
+                      </span>
+                      <span className="font-display text-[25px] leading-[1.05] font-black tabular-nums text-[#34d399]">
+                        {matchState.golesUsuario}
+                      </span>
+                    </div>
+                    <span className="font-display text-xl leading-none font-bold text-slate-400 pt-2">
+                      –
+                    </span>
+                    <div className="flex flex-col items-center leading-none">
+                      <span className="text-[11px] leading-none font-bold tracking-wider uppercase text-[#ff6b6b]/85">
+                        {headerTexts.scoreRivalLabel}
+                      </span>
+                      <span className="font-display text-[25px] leading-[1.05] font-black tabular-nums text-[#ff6b6b]">
+                        {matchState.golesRival}
+                      </span>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex-1" />
+                )}
 
-            {/* Marcador compacto en partido */}
-            {inGameArena && (
-              <div className="inline-flex items-center gap-0.5 md:gap-1 px-1 md:px-1.5 py-0.5 rounded-md md:rounded-lg bg-black/60 border border-white/20 font-display text-xs md:text-sm pc:text-base font-black tabular-nums whitespace-nowrap shrink-0">
-                <span className="text-[#34d399]">{matchState.golesUsuario}</span>
-                <span className="text-slate-500">-</span>
-                <span className="text-[#ff6b6b]">{matchState.golesRival}</span>
+                <div className="flex items-center justify-end shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setSettingsOpen(true)}
+                    aria-label={headerTexts.settingsAria}
+                    title={headerTexts.settingsTitle}
+                    className="w-10 h-10 min-w-[40px] min-h-[40px] rounded-xl bg-[#051d10]/85 hover:bg-[#0b3d22] active:scale-95 border border-white/15 hover:border-[#ffd700]/50 text-slate-200 hover:text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                  >
+                    <Settings className="w-5 h-5" aria-hidden="true" />
+                  </button>
+                </div>
               </div>
-            )}
 
-            {/* Monedero */}
-            <div
-              className={`gpu-layer inline-flex items-center gap-0.5 md:gap-1 px-1.5 md:px-2 py-0.5 rounded-md md:rounded-lg bg-gradient-to-b from-[#facc15] to-[#eab308] text-slate-950 font-mono-tabular text-[10px] md:text-xs font-black whitespace-nowrap shrink-0 ${
-                coinHudPop ? 'animate-coin-pop' : ''
-              }`}
-            >
-              <Coins className="w-3 h-3 md:w-3.5 md:h-3.5" aria-hidden="true" />
-              <span>{runState.coins}</span>
-            </div>
+              {/* Fila 2 (32 px): 3 chips iguales repartidos sobre todo el ancho con separación de 6 px */}
+              <div className="h-8 grid grid-cols-3 gap-1.5 min-w-0">
+                <div
+                  aria-label={
+                    runState.isInfiniteMode
+                      ? headerTexts.infiniteMatchAria(
+                          runState.infiniteSeason,
+                          runState.matchNumber,
+                          totalMatchesInDiv
+                        )
+                      : headerTexts.divisionMatchAria(
+                          runState.division,
+                          runState.matchNumber,
+                          totalMatchesInDiv
+                        )
+                  }
+                  className="h-8 px-1.5 rounded-xl bg-[#051d10]/85 border border-white/15 flex items-center justify-center gap-1 text-xs font-bold text-white whitespace-nowrap min-w-0"
+                >
+                  <Trophy
+                    className={`w-[18px] h-[18px] shrink-0 ${
+                      runState.hasContinentalTrophy ? 'text-[#00f0ff]' : 'text-[#ffd700]'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {runState.isInfiniteMode
+                      ? headerTexts.infiniteShort(
+                          runState.infiniteSeason,
+                          runState.matchNumber,
+                          totalMatchesInDiv
+                        )
+                      : headerTexts.divisionShort(
+                          runState.division,
+                          runState.matchNumber,
+                          totalMatchesInDiv
+                        )}
+                  </span>
+                </div>
 
-            {/* Perks como iconos compactos expandibles (móvil < 768px y móvil apaisado; en tablet/PC se ven en su estante en el campo) */}
-            <div className="mobile-landscape-compact-perks md:hidden shrink-0">
-              <CompactPerksBar
-                perks={runState.perks}
-                maxSlots={runState.maxPerkSlots}
-                locked={inPostSummary || showingArenaImpact || showingGoldenGoalIntro}
-                isHomeGame={runState.opponent?.isHomeGame}
-                inyeccionUsed={Boolean(matchState.inyeccionUsedThisMatch)}
-                sueroUsed={Boolean(matchState.sueroUsedThisMatch)}
-                exhaustedCount={matchState.exhaustedCardIds?.length ?? 0}
-                onTriggerInyeccion={handleActivateInyeccion}
-                onTriggerSuero={handleActivateSuero}
-                onReorderPerks={handleShopMovePerk}
-                onSellPerk={handleSellPerk}
-              />
-            </div>
-          </div>
+                <div
+                  aria-label={headerTexts.coinsAria(runState.coins)}
+                  className={`gpu-layer h-8 px-1.5 rounded-xl bg-[#051d10]/85 border border-[#ffd700]/35 flex items-center justify-center gap-1 font-mono-tabular text-xs font-black text-[#ffd700] whitespace-nowrap min-w-0 ${
+                    coinHudPop ? 'animate-coin-pop' : ''
+                  }`}
+                >
+                  <Coins className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
+                  <span>{runState.coins}</span>
+                </div>
 
-          {/* Zona 3: Hueco reservado racha 🔥 (3.11) + Ajustes y Menú Principal */}
-          <div className="flex items-center justify-end gap-1 shrink-0">
-            {dailyStreakHeaderSlot ? (
-              <div className="shrink-0" data-streak-slot="header">
-                {dailyStreakHeaderSlot}
+                <div className="h-8 min-w-0 flex items-center">
+                  <CompactPerksBar
+                    variant="chip"
+                    perks={runState.perks}
+                    maxSlots={runState.maxPerkSlots}
+                    lang="es"
+                    locked={perksBarLocked}
+                    isHomeGame={runState.opponent?.isHomeGame}
+                    inyeccionUsed={Boolean(matchState.inyeccionUsedThisMatch)}
+                    sueroUsed={Boolean(matchState.sueroUsedThisMatch)}
+                    exhaustedCount={matchState.exhaustedCardIds?.length ?? 0}
+                    onTriggerInyeccion={handleActivateInyeccion}
+                    onTriggerSuero={handleActivateSuero}
+                    onReorderPerks={handleShopMovePerk}
+                    onSellPerk={handleSellPerk}
+                  />
+                </div>
               </div>
-            ) : null}
-            <button
-              type="button"
-              onClick={() => setSettingsOpen(true)}
-              aria-label="Abrir ajustes"
-              title="Ajustes"
-              className="p-1 md:px-2 md:py-1 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white cursor-pointer"
-            >
-              <Settings className="w-3.5 h-3.5" aria-hidden="true" />
-            </button>
+            </div>
 
-            <button
-              type="button"
-              onClick={() => setAppView('menu')}
-              aria-label="Volver al Menú Principal"
-              className="p-1 md:px-2.5 md:py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[#ffd700] font-bold text-xs cursor-pointer flex items-center gap-1"
-            >
-              <Home className="w-3.5 h-3.5" aria-hidden="true" />
-              <span className="hidden md:inline">Menú</span>
-            </button>
-          </div>
-        </div>
-      </header>
+            {/* Tablet (>= 768px) y PC (>= 1024px): diseño panorámico sin cambios */}
+            <div className="mobile-landscape-header hidden md:flex max-w-[1280px] mx-auto px-4 py-1.5 pc:py-2 items-center justify-between gap-2 pc:gap-4 flex-nowrap">
+              {/* Zona 1: Logo Arcade limpio */}
+              <div className="flex items-center shrink-0">
+                <ArcadeLogo />
+              </div>
+
+              {/* Zona 2: División + Marcador (en partido) + Monedas + Perks (solo móvil apaisado >= 768px) */}
+              <div className="flex items-center gap-2.5 pc:gap-3 min-w-0">
+                <div className="inline-flex items-center gap-1.5 text-xs font-bold text-white whitespace-nowrap min-w-0">
+                  <Trophy
+                    className={`w-3.5 h-3.5 shrink-0 ${
+                      runState.hasContinentalTrophy ? 'text-[#00f0ff]' : 'text-[#ffd700]'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span className="truncate">
+                    {runState.isInfiniteMode
+                      ? `Élite Infinita T${runState.infiniteSeason} · PARTIDO ${runState.matchNumber}/${totalMatchesInDiv}`
+                      : `${divisionInfo.tierLabel}: ${divisionInfo.name} · PARTIDO ${runState.matchNumber}/${totalMatchesInDiv}`}
+                  </span>
+                </div>
+
+                {inGameArena && (
+                  <div className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg bg-black/60 border border-white/20 font-display text-sm pc:text-base font-black tabular-nums whitespace-nowrap shrink-0">
+                    <span className="text-[#34d399]">{matchState.golesUsuario}</span>
+                    <span className="text-slate-500">-</span>
+                    <span className="text-[#ff6b6b]">{matchState.golesRival}</span>
+                  </div>
+                )}
+
+                <div
+                  className={`gpu-layer inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-gradient-to-b from-[#facc15] to-[#eab308] text-slate-950 font-mono-tabular text-xs font-black whitespace-nowrap shrink-0 ${
+                    coinHudPop ? 'animate-coin-pop' : ''
+                  }`}
+                >
+                  <Coins className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{runState.coins}</span>
+                </div>
+
+                <div className="mobile-landscape-compact-perks hidden shrink-0">
+                  <CompactPerksBar
+                    perks={runState.perks}
+                    maxSlots={runState.maxPerkSlots}
+                    lang="es"
+                    locked={perksBarLocked}
+                    isHomeGame={runState.opponent?.isHomeGame}
+                    inyeccionUsed={Boolean(matchState.inyeccionUsedThisMatch)}
+                    sueroUsed={Boolean(matchState.sueroUsedThisMatch)}
+                    exhaustedCount={matchState.exhaustedCardIds?.length ?? 0}
+                    onTriggerInyeccion={handleActivateInyeccion}
+                    onTriggerSuero={handleActivateSuero}
+                    onReorderPerks={handleShopMovePerk}
+                    onSellPerk={handleSellPerk}
+                  />
+                </div>
+              </div>
+
+              {/* Zona 3: Hueco reservado racha 🔥 (3.11) + Ajustes y Menú Principal */}
+              <div className="flex items-center justify-end gap-1 shrink-0">
+                {dailyStreakHeaderSlot ? (
+                  <div className="shrink-0" data-streak-slot="header">
+                    {dailyStreakHeaderSlot}
+                  </div>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => setSettingsOpen(true)}
+                  aria-label={headerTexts.settingsAria}
+                  title={headerTexts.settingsTitle}
+                  className="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white cursor-pointer"
+                >
+                  <Settings className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setAppView('menu')}
+                  aria-label={headerTexts.homeAria}
+                  className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[#ffd700] font-bold text-xs cursor-pointer flex items-center gap-1"
+                >
+                  <Home className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{headerTexts.menuLabel}</span>
+                </button>
+              </div>
+            </div>
+          </header>
+        );
+      })()}
 
       {/* CONTENEDOR DEL ESTADIO (Consola Arcade Vertical Centrada en Tablet 768-1024px) */}
       <div className="mobile-landscape-outer relative z-10 flex-1 min-h-0 w-full flex flex-col items-center md:justify-center md:px-6 md:py-4 pc:block pc:p-0">
@@ -1382,8 +1594,8 @@ export default function App() {
 
         {/* LA TIENDA DEL MÍSTER */}
         {runState.phase === 'SHOP' && (
-          <div className="space-y-1.5 md:space-y-2 pc:space-y-4">
-            <div className="hidden md:block">
+          <div className="flex-1 min-h-0 flex flex-col gap-1.5 md:gap-2 pc:block pc:space-y-4">
+            <div className="hidden md:block shrink-0">
               <PerksMedalRack
                 perks={runState.perks}
                 maxSlots={runState.maxPerkSlots}
