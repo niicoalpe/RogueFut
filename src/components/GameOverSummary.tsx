@@ -18,7 +18,7 @@ import {
   resolveRivalTheme,
 } from '../core';
 import { RunState } from '../core/types';
-import { RankingScope } from '../services/backend';
+import { RankingScope, SubmitRunStatus } from '../services/backend';
 import { playGameOverSummaryFx } from '../utils/audio';
 import {
   DefeatLang,
@@ -37,7 +37,9 @@ export interface PreviousBestStats {
 
 export interface AvailableRankInfo {
   scope: RankingScope;
-  rank: number;
+  rank: number | null;
+  submitStatus?: SubmitRunStatus;
+  isPersonalBest?: boolean;
 }
 
 export interface GameOverSummaryProps {
@@ -99,6 +101,8 @@ const GAME_OVER_TEXTS = {
           : 'Mundial';
       return `Posición en Ranking ${scopeName}: #${rank}`;
     },
+    careerNewPersonalBest: '¡Nuevo récord personal!',
+    careerNotPersonalBest: 'No supera tu mejor run',
     buttons: {
       newRun: 'NUEVA PARTIDA',
       rankings: 'Rankings',
@@ -144,6 +148,8 @@ const GAME_OVER_TEXTS = {
           : 'Global';
       return `${scopeName} Ranking Position: #${rank}`;
     },
+    careerNewPersonalBest: 'New personal best!',
+    careerNotPersonalBest: 'Does not beat your best run',
     buttons: {
       newRun: 'NEW RUN',
       rankings: 'Rankings',
@@ -312,7 +318,10 @@ export const GameOverSummary: React.FC<GameOverSummaryProps> = ({
     },
   ];
 
-  const hasValidRank = Boolean(availableRank && availableRank.rank >= 1);
+  const hasValidRank = Boolean(
+    availableRank && typeof availableRank.rank === 'number' && availableRank.rank >= 1
+  );
+  const careerSubmitStatus = !run.isDailyChallenge ? availableRank?.submitStatus : undefined;
 
   return (
     <section
@@ -524,8 +533,22 @@ export const GameOverSummary: React.FC<GameOverSummaryProps> = ({
           );
         })()}
 
+        {/* Estado del récord en Ranking de Carrera (una sola mejor run por jugador) */}
+        {careerSubmitStatus === 'NEW_PERSONAL_BEST' && (
+          <div className="flex items-center gap-2 text-xs sm:text-[13px] font-mono-tabular text-[#fde047] font-bold">
+            <Trophy className="w-3.5 h-3.5 text-[#ffd700] shrink-0" aria-hidden="true" />
+            <span>{t.careerNewPersonalBest}</span>
+          </div>
+        )}
+        {careerSubmitStatus === 'NOT_PERSONAL_BEST' && (
+          <div className="flex items-center gap-2 text-xs sm:text-[13px] font-mono-tabular text-slate-300">
+            <Medal className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
+            <span>{t.careerNotPersonalBest}</span>
+          </div>
+        )}
+
         {/* Posición en el ranking: solo si ya está disponible sin nuevas llamadas de red */}
-        {hasValidRank && availableRank && (
+        {hasValidRank && availableRank && availableRank.rank !== null && (
           <div className="flex items-center gap-2 text-xs sm:text-[13px] font-mono-tabular text-cyan-200">
             <Medal className="w-3.5 h-3.5 text-[#00f0ff] shrink-0" aria-hidden="true" />
             <span>{t.rankLine(availableRank.scope, availableRank.rank)}</span>

@@ -26,6 +26,7 @@ const CATEGORIES: readonly CategoryFilter[] = [
   'Cola',
   'Fórmulas',
   'Partido',
+  'Rankings',
 ];
 
 const CATEGORY_LABELS: Record<CategoryFilter, string> = {
@@ -35,6 +36,7 @@ const CATEGORY_LABELS: Record<CategoryFilter, string> = {
   Cola: 'Cola',
   Fórmulas: 'Fórmulas',
   Partido: 'Partido',
+  Rankings: 'Rankings',
 };
 
 interface UnitTestsConsoleProps {

@@ -83,10 +83,23 @@ export interface RankingsResponse {
   currentUserEntry: LeaderboardEntry | null;
   totalParticipants: number;
   updatedAtIso: string;
+  /** True cuando Supabase falló/estaba sin conexión y se devolvió el respaldo local */
+  isOfflineFallback?: boolean;
+  /** Mensaje técnico/informativo opcional si ocurrió un fallo de red */
+  errorMessage?: string | null;
 }
+
+export type SubmitRunStatus =
+  | 'NEW_PERSONAL_BEST'
+  | 'NOT_PERSONAL_BEST'
+  | 'DAILY_ACCEPTED'
+  | 'DAILY_ALREADY_PLAYED';
 
 export interface SubmitRunResult {
   accepted: boolean;
+  isPersonalBest: boolean;
+  status: SubmitRunStatus;
+  message: string;
   entry: LeaderboardEntry;
   profile: PlayerProfile;
   ranks: Record<RankingScope, number | null>;
@@ -701,8 +714,37 @@ function generateDeterministicDailyRivals(
   return rivals;
 }
 
-function compareCareerEntries(a: LeaderboardEntry, b: LeaderboardEntry): number {
-  // Ordenado por divisiones o temporadas superadas y desempate por Peligro total
+export type CareerComparableRun = Pick<
+  SubmittedRun,
+  'divisionReached' | 'totalScore' | 'matchesWon' | 'timestamp'
+>;
+
+/**
+ * Devuelve true únicamente si `candidate` supera estrictamente a `existing`
+ * según el criterio oficial de Carrera:
+ *   1. Mayor divisionReached
+ *   2. Mayor totalScore
+ *   3. Mayor matchesWon
+ *   4. Mayor antigüedad (menor timestamp) en caso de empate exacto
+ */
+export function isBetterCareerRun(
+  candidate: CareerComparableRun,
+  existing: CareerComparableRun
+): boolean {
+  if (candidate.divisionReached !== existing.divisionReached) {
+    return candidate.divisionReached > existing.divisionReached;
+  }
+  if (candidate.totalScore !== existing.totalScore) {
+    return candidate.totalScore > existing.totalScore;
+  }
+  if (candidate.matchesWon !== existing.matchesWon) {
+    return candidate.matchesWon > existing.matchesWon;
+  }
+  return candidate.timestamp < existing.timestamp;
+}
+
+export function compareCareerEntries(a: LeaderboardEntry, b: LeaderboardEntry): number {
+  // Ordenado por divisiones o temporadas superadas y desempate por Peligro total, victorias y antigüedad
   if (b.divisionReached !== a.divisionReached) {
     return b.divisionReached - a.divisionReached;
   }
@@ -715,7 +757,7 @@ function compareCareerEntries(a: LeaderboardEntry, b: LeaderboardEntry): number 
   return a.timestamp - b.timestamp;
 }
 
-function compareDailyEntries(a: LeaderboardEntry, b: LeaderboardEntry): number {
+export function compareDailyEntries(a: LeaderboardEntry, b: LeaderboardEntry): number {
   const scoreA = computeDailyCompositeScore({
     divisionsCleared: a.divisionsCleared,
     matchesWon: a.matchesWon,
@@ -733,8 +775,33 @@ function compareDailyEntries(a: LeaderboardEntry, b: LeaderboardEntry): number {
   return a.timestamp - b.timestamp;
 }
 
-function filterAndRankEntries(params: {
-  allEntries: LeaderboardEntry[];
+/**
+ * Garantiza una única entrada por jugador (userId) en el ámbito consultado,
+ * conservando siempre su mejor run según el comparador correspondiente.
+ */
+export function deduplicateBestEntriesByUser(
+  entries: readonly LeaderboardEntry[],
+  scope: RankingScope
+): LeaderboardEntry[] {
+  const comparator = scope === 'DAILY' ? compareDailyEntries : compareCareerEntries;
+  const bestByKey = new Map<string, LeaderboardEntry>();
+
+  for (const entry of entries) {
+    const key =
+      scope === 'DAILY'
+        ? `${entry.userId}::${entry.dailyDateKey ?? getDailyDateKeyUtc(new Date(entry.timestamp))}`
+        : entry.userId;
+    const prev = bestByKey.get(key);
+    if (!prev || comparator(entry, prev) < 0) {
+      bestByKey.set(key, entry);
+    }
+  }
+
+  return Array.from(bestByKey.values());
+}
+
+export function filterAndRankEntries(params: {
+  allEntries: readonly LeaderboardEntry[];
   scope: RankingScope;
   countryCode: string | null;
   dailyDateKey: string;
@@ -757,7 +824,8 @@ function filterAndRankEntries(params: {
     return true;
   });
 
-  const sorted = [...filtered].sort(
+  const uniqueByPlayer = deduplicateBestEntriesByUser(filtered, params.scope);
+  const sorted = [...uniqueByPlayer].sort(
     params.scope === 'DAILY' ? compareDailyEntries : compareCareerEntries
   );
 
@@ -766,6 +834,40 @@ function filterAndRankEntries(params: {
     rank: idx + 1,
     isCurrentUser: entry.userId === params.currentUserId,
   }));
+}
+
+/**
+ * Calcula la tabla limitada, la entrada exacta del jugador actual (aunque quede
+ * fuera del límite) y el total exacto de jugadores únicos.
+ */
+export function computeExactRankFromPool(params: {
+  allEntries: readonly LeaderboardEntry[];
+  scope: RankingScope;
+  countryCode: string | null;
+  dailyDateKey: string;
+  currentUserId: string;
+  limit: number;
+}): {
+  entries: LeaderboardEntry[];
+  currentUserEntry: LeaderboardEntry | null;
+  totalParticipants: number;
+} {
+  const ranked = filterAndRankEntries({
+    allEntries: params.allEntries,
+    scope: params.scope,
+    countryCode: params.countryCode,
+    dailyDateKey: params.dailyDateKey,
+    currentUserId: params.currentUserId,
+  });
+
+  const currentUserEntry =
+    ranked.find((entry) => entry.userId === params.currentUserId) ?? null;
+
+  return {
+    entries: ranked.slice(0, Math.max(1, params.limit)),
+    currentUserEntry,
+    totalParticipants: ranked.length,
+  };
 }
 
 function buildRunRecordId(run: SubmittedRun): string {
@@ -924,6 +1026,61 @@ export class LocalStorageBackend implements RogueFutBackend {
     }
   }
 
+  private deduplicateStoredRuns(runs: readonly SubmittedRun[]): {
+    runs: SubmittedRun[];
+    changed: boolean;
+  } {
+    const careerByUser = new Map<string, SubmittedRun>();
+    const dailyByUserDay = new Map<string, SubmittedRun>();
+    let changed = false;
+
+    for (const run of runs) {
+      if (run.mode === 'DAILY') {
+        const key = `${run.userId}::${getDailyDateKeyUtc(new Date(run.timestamp))}`;
+        const prev = dailyByUserDay.get(key);
+        if (!prev) {
+          dailyByUserDay.set(key, run);
+        } else {
+          changed = true;
+          // Conserva la más antigua o la mejor si empatan
+          if (run.timestamp < prev.timestamp) {
+            dailyByUserDay.set(key, run);
+          }
+        }
+      } else {
+        const prev = careerByUser.get(run.userId);
+        if (!prev) {
+          careerByUser.set(run.userId, run);
+        } else {
+          changed = true;
+          const prevCurrentSeason = prev.timestamp >= SUDDEN_DEATH_SEASON_START_MS;
+          const runCurrentSeason = run.timestamp >= SUDDEN_DEATH_SEASON_START_MS;
+          if (runCurrentSeason && !prevCurrentSeason) {
+            careerByUser.set(run.userId, run);
+          } else if (runCurrentSeason === prevCurrentSeason && isBetterCareerRun(run, prev)) {
+            careerByUser.set(run.userId, run);
+          }
+        }
+      }
+    }
+
+    const merged = [...careerByUser.values(), ...dailyByUserDay.values()].sort((a, b) => {
+      if (b.divisionReached !== a.divisionReached) return b.divisionReached - a.divisionReached;
+      if (b.totalScore !== a.totalScore) return b.totalScore - a.totalScore;
+      if (b.matchesWon !== a.matchesWon) return b.matchesWon - a.matchesWon;
+      return a.timestamp - b.timestamp;
+    });
+
+    if (merged.length !== runs.length) {
+      changed = true;
+    }
+
+    return {
+      runs: merged.slice(0, MAX_STORED_USER_RUNS),
+      changed,
+    };
+  }
+
   private readUserRuns(fallbackUserId: string): SubmittedRun[] {
     try {
       const raw = this.storage.getItem(BACKEND_RUNS_STORAGE_KEY);
@@ -949,11 +1106,12 @@ export class LocalStorageBackend implements RogueFutBackend {
         cleaned.push(result.run);
       }
 
-      if (needsRewrite) {
-        this.writeUserRuns(cleaned);
+      const deduped = this.deduplicateStoredRuns(cleaned);
+      if (needsRewrite || deduped.changed) {
+        this.writeUserRuns(deduped.runs);
       }
 
-      return cleaned;
+      return deduped.runs;
     } catch {
       this.writeUserRuns([]);
       return [];
@@ -968,6 +1126,45 @@ export class LocalStorageBackend implements RogueFutBackend {
       );
     } catch {
       // Ignorar errores de cuota o almacenamiento restringido
+    }
+  }
+
+  /**
+   * Sincroniza la mejor marca vigente del usuario desde Supabase en el almacén
+   * local para que siga disponible si se consultan rankings sin conexión.
+   */
+  async syncRemoteBestRun(remoteEntry: LeaderboardEntry): Promise<void> {
+    const profile = await this.getProfile();
+    const mirrored: SubmittedRun = {
+      userId: profile.guestId,
+      managerName: remoteEntry.managerName,
+      country: normalizeCountryCode(remoteEntry.country, profile.countryCode),
+      mode: remoteEntry.mode,
+      divisionReached: remoteEntry.divisionReached,
+      matchesWon: remoteEntry.matchesWon,
+      totalScore: remoteEntry.totalScore,
+      verifiedHash: remoteEntry.verifiedHash,
+      timestamp: remoteEntry.timestamp,
+    };
+
+    const existingRuns = this.readUserRuns(profile.guestId);
+    if (mirrored.mode === 'CAREER') {
+      const others = existingRuns.filter(
+        (r) => !(r.mode === 'CAREER' && r.userId === profile.guestId)
+      );
+      this.writeUserRuns([mirrored, ...others]);
+    } else {
+      const dateKey =
+        remoteEntry.dailyDateKey ?? getDailyDateKeyUtc(new Date(mirrored.timestamp));
+      const others = existingRuns.filter(
+        (r) =>
+          !(
+            r.mode === 'DAILY' &&
+            r.userId === profile.guestId &&
+            getDailyDateKeyUtc(new Date(r.timestamp)) === dateKey
+          )
+      );
+      this.writeUserRuns([mirrored, ...others]);
     }
   }
 
@@ -1086,29 +1283,77 @@ export class LocalStorageBackend implements RogueFutBackend {
       timestamp: parseTimestampMs(run.timestamp),
     };
 
-    const newEntry = toLeaderboardEntry({
-      run: normalizedRun,
-      id: buildRunRecordId(normalizedRun),
-      isCurrentUser: normalizedRun.userId === profile.guestId,
+    const existingRuns = this.readUserRuns(profile.guestId);
+    const dailyDateKey = getDailyDateKeyUtc(new Date(normalizedRun.timestamp));
+
+    let accepted = true;
+    let isPersonalBest = true;
+    let status: SubmitRunStatus =
+      normalizedRun.mode === 'DAILY' ? 'DAILY_ACCEPTED' : 'NEW_PERSONAL_BEST';
+    let message =
+      normalizedRun.mode === 'DAILY'
+        ? '¡Marca diaria registrada!'
+        : '¡Nuevo récord personal!';
+    let winningRun: SubmittedRun = normalizedRun;
+
+    if (normalizedRun.mode === 'DAILY') {
+      const existingDaily = existingRuns.find(
+        (r) =>
+          r.mode === 'DAILY' &&
+          r.userId === normalizedRun.userId &&
+          getDailyDateKeyUtc(new Date(r.timestamp)) === dailyDateKey
+      );
+      if (existingDaily) {
+        accepted = false;
+        isPersonalBest = false;
+        status = 'DAILY_ALREADY_PLAYED';
+        message = 'Ya existe una marca para hoy';
+        winningRun = existingDaily;
+      } else {
+        const updatedRuns = [normalizedRun, ...existingRuns].slice(0, MAX_STORED_USER_RUNS);
+        this.writeUserRuns(updatedRuns);
+      }
+    } else {
+      const existingCareer = existingRuns.find(
+        (r) => r.mode === 'CAREER' && r.userId === normalizedRun.userId
+      );
+
+      const shouldReplace =
+        !existingCareer ||
+        (existingCareer.timestamp < SUDDEN_DEATH_SEASON_START_MS &&
+          normalizedRun.timestamp >= SUDDEN_DEATH_SEASON_START_MS) ||
+        isBetterCareerRun(normalizedRun, existingCareer);
+
+      if (shouldReplace) {
+        const remainingRuns = existingRuns.filter(
+          (r) => !(r.mode === 'CAREER' && r.userId === normalizedRun.userId)
+        );
+        const updatedRuns = [normalizedRun, ...remainingRuns].slice(0, MAX_STORED_USER_RUNS);
+        this.writeUserRuns(updatedRuns);
+        accepted = true;
+        isPersonalBest = true;
+        status = 'NEW_PERSONAL_BEST';
+        message = '¡Nuevo récord personal!';
+        winningRun = normalizedRun;
+      } else {
+        accepted = false;
+        isPersonalBest = false;
+        status = 'NOT_PERSONAL_BEST';
+        message = 'No supera tu mejor run';
+        winningRun = existingCareer;
+      }
+    }
+
+    const targetEntry = toLeaderboardEntry({
+      run: winningRun,
+      id: buildRunRecordId(winningRun),
+      isCurrentUser: winningRun.userId === profile.guestId,
       isSimulated: false,
     });
 
-    const existingRuns = this.readUserRuns(profile.guestId);
-    const deduped = existingRuns.filter((item) => buildRunRecordId(item) !== newEntry.id);
-    const updatedRuns = [normalizedRun, ...deduped]
-      .sort((a, b) => {
-        if (b.divisionReached !== a.divisionReached) return b.divisionReached - a.divisionReached;
-        if (b.totalScore !== a.totalScore) return b.totalScore - a.totalScore;
-        if (b.matchesWon !== a.matchesWon) return b.matchesWon - a.matchesWon;
-        return b.timestamp - a.timestamp;
-      })
-      .slice(0, MAX_STORED_USER_RUNS);
-    this.writeUserRuns(updatedRuns);
-
-    const dailyDateKey = getDailyDateKeyUtc(new Date(normalizedRun.timestamp));
     const combined = this.buildCombinedPool({
       profile,
-      targetCountryCode: normalizedRun.country,
+      targetCountryCode: winningRun.country,
       dailyDateKey,
     });
 
@@ -1116,24 +1361,31 @@ export class LocalStorageBackend implements RogueFutBackend {
       const ranked = filterAndRankEntries({
         allEntries: combined,
         scope,
-        countryCode: scope === 'NACIONAL' ? normalizedRun.country : null,
+        countryCode: scope === 'NACIONAL' ? winningRun.country : null,
         dailyDateKey,
-        currentUserId: profile.guestId,
+        currentUserId: winningRun.userId,
       });
-      return ranked.find((e) => e.id === newEntry.id)?.rank ?? null;
+      return ranked.find((e) => e.userId === winningRun.userId)?.rank ?? null;
     };
 
+    const dailyRank = normalizedRun.mode === 'DAILY' ? findRank('DAILY') : null;
+    const mundialRank = normalizedRun.mode === 'CAREER' ? findRank('MUNDIAL') : null;
+    const nacionalRank = normalizedRun.mode === 'CAREER' ? findRank('NACIONAL') : null;
+
     const primaryRank =
-      normalizedRun.mode === 'DAILY' ? findRank('DAILY') : findRank('MUNDIAL');
+      normalizedRun.mode === 'DAILY' ? dailyRank : mundialRank;
 
     return {
-      accepted: true,
-      entry: { ...newEntry, rank: primaryRank ?? 1 },
+      accepted,
+      isPersonalBest,
+      status,
+      message,
+      entry: { ...targetEntry, rank: primaryRank ?? 1 },
       profile,
       ranks: {
-        DAILY: findRank('DAILY'),
-        MUNDIAL: findRank('MUNDIAL'),
-        NACIONAL: findRank('NACIONAL'),
+        DAILY: dailyRank,
+        MUNDIAL: mundialRank,
+        NACIONAL: nacionalRank,
       },
     };
   }
@@ -1154,25 +1406,23 @@ export class LocalStorageBackend implements RogueFutBackend {
       dailyDateKey,
     });
 
-    const ranked = filterAndRankEntries({
+    const summary = computeExactRankFromPool({
       allEntries: combined,
       scope: query.scope,
       countryCode: filterCountryCode,
       dailyDateKey,
       currentUserId: profile.guestId,
+      limit,
     });
-
-    const currentUserEntry =
-      ranked.find((entry) => entry.userId === profile.guestId) ?? null;
 
     return {
       scope: query.scope,
       mode: query.scope === 'DAILY' ? 'DAILY' : 'CAREER',
       filterCountryCode,
       dailyDateKey: query.scope === 'DAILY' ? dailyDateKey : null,
-      entries: ranked.slice(0, limit),
-      currentUserEntry,
-      totalParticipants: ranked.length,
+      entries: summary.entries,
+      currentUserEntry: summary.currentUserEntry,
+      totalParticipants: summary.totalParticipants,
       updatedAtIso: new Date().toISOString(),
     };
   }
@@ -1201,6 +1451,11 @@ interface SupabaseRunRow {
   verified_hash: string | null;
   daily_date: string | null;
   created_at: string;
+}
+
+interface SupabaseSubmitCareerRpcRow extends SupabaseRunRow {
+  accepted: boolean;
+  is_personal_best: boolean;
 }
 
 function isUserGoogleLinked(user: User | null | undefined): boolean {
@@ -1446,6 +1701,71 @@ export class SupabaseBackend implements RogueFutBackend {
     }
   }
 
+  private async getExactRankForRow(params: {
+    scope: RankingScope;
+    row: Pick<
+      SupabaseRunRow,
+      'user_id' | 'country' | 'division_reached' | 'matches_won' | 'total_score' | 'daily_date' | 'created_at'
+    >;
+    countryCode?: string | null;
+    dailyDateKey?: string | null;
+  }): Promise<number | null> {
+    if (!this.client) return null;
+
+    const div = Math.max(1, Math.round(params.row.division_reached || 1));
+    const won = Math.max(0, Math.round(params.row.matches_won || 0));
+    const score = Number(params.row.total_score) || 0;
+    const createdAtIso = params.row.created_at;
+    const tsQuoted = `"${createdAtIso}"`;
+
+    let countQuery = this.client
+      .from('runs')
+      .select('id', { count: 'exact', head: true })
+      .neq('user_id', params.row.user_id);
+
+    if (params.scope === 'DAILY') {
+      const targetDate = params.dailyDateKey ?? params.row.daily_date ?? getDailyDateKeyUtc();
+      countQuery = countQuery
+        .eq('mode', 'DAILY')
+        .eq('daily_date', targetDate)
+        .or(
+          [
+            `division_reached.gt.${div}`,
+            `and(division_reached.eq.${div},matches_won.gt.${won})`,
+            `and(division_reached.eq.${div},matches_won.eq.${won},total_score.gt.${score})`,
+            `and(division_reached.eq.${div},matches_won.eq.${won},total_score.eq.${score},created_at.lt.${tsQuoted})`,
+          ].join(',')
+        );
+    } else {
+      countQuery = countQuery
+        .eq('mode', 'CAREER')
+        .gte('created_at', SUDDEN_DEATH_SEASON_START_ISO);
+
+      const targetCountry =
+        params.scope === 'NACIONAL'
+          ? normalizeCountryCode(params.countryCode ?? params.row.country, DEFAULT_COUNTRY_CODE)
+          : null;
+      if (targetCountry) {
+        countQuery = countQuery.eq('country', targetCountry);
+      }
+
+      countQuery = countQuery.or(
+        [
+          `division_reached.gt.${div}`,
+          `and(division_reached.eq.${div},total_score.gt.${score})`,
+          `and(division_reached.eq.${div},total_score.eq.${score},matches_won.gt.${won})`,
+          `and(division_reached.eq.${div},total_score.eq.${score},matches_won.eq.${won},created_at.lt.${tsQuoted})`,
+        ].join(',')
+      );
+    }
+
+    const { count, error } = await countQuery;
+    if (error || typeof count !== 'number') {
+      return null;
+    }
+    return count + 1;
+  }
+
   async submitRun(run: SubmittedRun): Promise<SubmitRunResult> {
     if (!this.client) {
       return this.fallback.submitRun(run);
@@ -1481,95 +1801,137 @@ export class SupabaseBackend implements RogueFutBackend {
         timestamp,
       };
 
-      const { data: insertedRow, error: insertError } = await this.client
-        .from('runs')
-        .insert({
-          user_id: user.id,
-          manager_name: normalizedRun.managerName,
-          country: normalizedRun.country,
-          mode: normalizedRun.mode,
-          division_reached: normalizedRun.divisionReached,
-          matches_won: normalizedRun.matchesWon,
-          total_score: normalizedRun.totalScore,
-          verified_hash: normalizedRun.verifiedHash,
-          daily_date: dailyDate,
-        })
-        .select(
-          'id, user_id, manager_name, country, mode, division_reached, matches_won, total_score, verified_hash, daily_date, created_at'
-        )
-        .single<SupabaseRunRow>();
-
       let accepted = true;
+      let isPersonalBest = true;
+      let status: SubmitRunStatus =
+        mode === 'DAILY' ? 'DAILY_ACCEPTED' : 'NEW_PERSONAL_BEST';
+      let message =
+        mode === 'DAILY' ? '¡Marca diaria registrada!' : '¡Nuevo récord personal!';
+      let targetRow: SupabaseRunRow;
       let targetEntry: LeaderboardEntry;
 
-      if (insertError) {
-        // 23505 = índice único (una sola run DAILY por usuario y día)
-        if (insertError.code === '23505' && mode === 'DAILY' && dailyDate) {
-          accepted = false;
-          const { data: existingDaily } = await this.client
-            .from('runs')
-            .select(
-              'id, user_id, manager_name, country, mode, division_reached, matches_won, total_score, verified_hash, daily_date, created_at'
-            )
-            .eq('user_id', user.id)
-            .eq('mode', 'DAILY')
-            .eq('daily_date', dailyDate)
-            .maybeSingle<SupabaseRunRow>();
+      if (mode === 'CAREER') {
+        const { data: rpcData, error: rpcError } = await this.client.rpc(
+          'submit_career_run',
+          {
+            p_manager_name: normalizedRun.managerName,
+            p_country: normalizedRun.country,
+            p_division_reached: normalizedRun.divisionReached,
+            p_matches_won: normalizedRun.matchesWon,
+            p_total_score: normalizedRun.totalScore,
+            p_verified_hash: normalizedRun.verifiedHash,
+          }
+        );
 
-          targetEntry = existingDaily
-            ? this.mapRunRowToLeaderboardEntry(existingDaily, user.id)
-            : toLeaderboardEntry({
-                run: normalizedRun,
-                id: buildRunRecordId(normalizedRun),
-                isCurrentUser: true,
-                isSimulated: false,
-              });
-        } else {
-          throw insertError;
+        if (rpcError) {
+          throw rpcError;
         }
-      } else if (!insertedRow) {
-        throw new Error('No se recibió la fila insertada desde Supabase.');
+
+        const rpcRow = (
+          Array.isArray(rpcData) ? rpcData[0] : rpcData
+        ) as SupabaseSubmitCareerRpcRow | null | undefined;
+
+        if (!rpcRow) {
+          throw new Error('No se recibió respuesta de submit_career_run.');
+        }
+
+        accepted = Boolean(rpcRow.accepted);
+        isPersonalBest = Boolean(rpcRow.is_personal_best);
+        status = isPersonalBest ? 'NEW_PERSONAL_BEST' : 'NOT_PERSONAL_BEST';
+        message = isPersonalBest
+          ? '¡Nuevo récord personal!'
+          : 'No supera tu mejor run';
+        targetRow = rpcRow;
+        targetEntry = this.mapRunRowToLeaderboardEntry(rpcRow, user.id);
       } else {
-        targetEntry = this.mapRunRowToLeaderboardEntry(insertedRow, user.id);
+        const { data: insertedRow, error: insertError } = await this.client
+          .from('runs')
+          .insert({
+            user_id: user.id,
+            manager_name: normalizedRun.managerName,
+            country: normalizedRun.country,
+            mode: 'DAILY',
+            division_reached: normalizedRun.divisionReached,
+            matches_won: normalizedRun.matchesWon,
+            total_score: normalizedRun.totalScore,
+            verified_hash: normalizedRun.verifiedHash,
+            daily_date: dailyDate,
+          })
+          .select(
+            'id, user_id, manager_name, country, mode, division_reached, matches_won, total_score, verified_hash, daily_date, created_at'
+          )
+          .single<SupabaseRunRow>();
+
+        if (insertError) {
+          // 23505 = índice único (una sola run DAILY por usuario y día)
+          if (insertError.code === '23505' && dailyDate) {
+            accepted = false;
+            isPersonalBest = false;
+            status = 'DAILY_ALREADY_PLAYED';
+            message = 'Ya existe una marca para hoy';
+            const { data: existingDaily } = await this.client
+              .from('runs')
+              .select(
+                'id, user_id, manager_name, country, mode, division_reached, matches_won, total_score, verified_hash, daily_date, created_at'
+              )
+              .eq('user_id', user.id)
+              .eq('mode', 'DAILY')
+              .eq('daily_date', dailyDate)
+              .maybeSingle<SupabaseRunRow>();
+
+            if (!existingDaily) {
+              throw insertError;
+            }
+            targetRow = existingDaily;
+            targetEntry = this.mapRunRowToLeaderboardEntry(existingDaily, user.id);
+          } else {
+            throw insertError;
+          }
+        } else if (!insertedRow) {
+          throw new Error('No se recibió la fila insertada desde Supabase.');
+        } else {
+          targetRow = insertedRow;
+          targetEntry = this.mapRunRowToLeaderboardEntry(insertedRow, user.id);
+        }
       }
 
-      const [dailyRes, mundialRes, nacionalRes] = await Promise.all([
+      // Reflejar la marca vigente en el respaldo local para consultas sin conexión
+      try {
+        await this.fallback.syncRemoteBestRun(targetEntry);
+      } catch {
+        // Ignorar errores de almacenamiento local
+      }
+
+      const [dailyRank, mundialRank, nacionalRank] = await Promise.all([
         mode === 'DAILY'
-          ? this.getRankings({
+          ? this.getExactRankForRow({
               scope: 'DAILY',
-              dailyDateKey: dailyDate ?? undefined,
-              limit: 200,
+              row: targetRow,
+              dailyDateKey: dailyDate,
             })
           : Promise.resolve(null),
         mode === 'CAREER'
-          ? this.getRankings({ scope: 'MUNDIAL', limit: 200 })
+          ? this.getExactRankForRow({
+              scope: 'MUNDIAL',
+              row: targetRow,
+            })
           : Promise.resolve(null),
         mode === 'CAREER'
-          ? this.getRankings({
+          ? this.getExactRankForRow({
               scope: 'NACIONAL',
-              countryCode: normalizedRun.country,
-              limit: 200,
+              row: targetRow,
+              countryCode: targetEntry.country,
             })
           : Promise.resolve(null),
       ]);
-
-      const dailyRank =
-        dailyRes?.entries.find((e) => e.id === targetEntry.id)?.rank ??
-        dailyRes?.currentUserEntry?.rank ??
-        null;
-      const mundialRank =
-        mundialRes?.entries.find((e) => e.id === targetEntry.id)?.rank ??
-        mundialRes?.currentUserEntry?.rank ??
-        null;
-      const nacionalRank =
-        nacionalRes?.entries.find((e) => e.id === targetEntry.id)?.rank ??
-        nacionalRes?.currentUserEntry?.rank ??
-        null;
 
       const primaryRank = mode === 'DAILY' ? dailyRank : mundialRank;
 
       return {
         accepted,
+        isPersonalBest,
+        status,
+        message,
         entry: { ...targetEntry, rank: primaryRank ?? 1 },
         profile,
         ranks: {
@@ -1628,7 +1990,7 @@ export class SupabaseBackend implements RogueFutBackend {
           .order('matches_won', { ascending: false })
           .order('total_score', { ascending: false })
           .order('created_at', { ascending: true })
-          .limit(Math.max(limit, 200));
+          .limit(limit);
       } else {
         // TODO: Sustituir .gte('created_at', SUDDEN_DEATH_SEASON_START_ISO) por un filtro
         // de columna `rules_version` cuando se actualice el esquema de Supabase.
@@ -1643,7 +2005,7 @@ export class SupabaseBackend implements RogueFutBackend {
           .order('total_score', { ascending: false })
           .order('matches_won', { ascending: false })
           .order('created_at', { ascending: true })
-          .limit(Math.max(limit, 200));
+          .limit(limit);
       }
 
       const { data: rows, error, count } = await dbQuery;
@@ -1655,7 +2017,8 @@ export class SupabaseBackend implements RogueFutBackend {
         this.mapRunRowToLeaderboardEntry(row, currentUserId)
       );
 
-      const sorted = [...mapped].sort(
+      const deduped = deduplicateBestEntriesByUser(mapped, query.scope);
+      const sorted = [...deduped].sort(
         query.scope === 'DAILY' ? compareDailyEntries : compareCareerEntries
       );
 
@@ -1668,8 +2031,8 @@ export class SupabaseBackend implements RogueFutBackend {
         ? ranked.find((entry) => entry.userId === currentUserId) ?? null
         : null;
 
-      // Si el usuario tiene una marca fuera del bloque obtenido, consultarla directamente
-      if (currentUserId && !currentUserEntry && (count ?? ranked.length) > ranked.length) {
+      // Si el usuario tiene una marca fuera del bloque visible, consultarla y contar su posición exacta
+      if (currentUserId && !currentUserEntry) {
         let userQuery = this.client
           .from('runs')
           .select(
@@ -1681,9 +2044,6 @@ export class SupabaseBackend implements RogueFutBackend {
           userQuery = userQuery
             .eq('mode', 'DAILY')
             .eq('daily_date', dailyDateKey)
-            .order('division_reached', { ascending: false })
-            .order('matches_won', { ascending: false })
-            .order('total_score', { ascending: false })
             .limit(1);
         } else {
           userQuery = userQuery
@@ -1696,15 +2056,30 @@ export class SupabaseBackend implements RogueFutBackend {
             .order('division_reached', { ascending: false })
             .order('total_score', { ascending: false })
             .order('matches_won', { ascending: false })
+            .order('created_at', { ascending: true })
             .limit(1);
         }
 
         const { data: userRow } = await userQuery.maybeSingle<SupabaseRunRow>();
         if (userRow) {
+          const exactRank = await this.getExactRankForRow({
+            scope: query.scope,
+            row: userRow,
+            countryCode: filterCountryCode,
+            dailyDateKey,
+          });
           currentUserEntry = {
             ...this.mapRunRowToLeaderboardEntry(userRow, currentUserId),
-            rank: ranked.length + 1,
+            rank: exactRank ?? ranked.length + 1,
           };
+        }
+      }
+
+      if (currentUserEntry) {
+        try {
+          await this.fallback.syncRemoteBestRun(currentUserEntry);
+        } catch {
+          // Ignorar errores de almacenamiento local
         }
       }
 
@@ -1717,9 +2092,16 @@ export class SupabaseBackend implements RogueFutBackend {
         currentUserEntry,
         totalParticipants: count ?? ranked.length,
         updatedAtIso: new Date().toISOString(),
+        isOfflineFallback: false,
+        errorMessage: null,
       };
     } catch {
-      return this.fallback.getRankings(query);
+      const offlineRes = await this.fallback.getRankings(query);
+      return {
+        ...offlineRes,
+        isOfflineFallback: true,
+        errorMessage: 'Sin conexión con el servidor de rankings.',
+      };
     }
   }
 
@@ -1880,6 +2262,16 @@ export async function linkAccountWithGoogle(): Promise<GoogleLinkResult> {
     };
   }
   return supabaseBackendInstance.linkWithGoogle();
+}
+
+export function getLocalRankingsSnapshot(
+  query: RankingsQuery
+): Promise<RankingsResponse> {
+  return localFallbackBackend.getRankings(query);
+}
+
+export function getLocalProfileSnapshot(): Promise<PlayerProfile> {
+  return localFallbackBackend.getProfile();
 }
 
 export const backend: RogueFutBackend =

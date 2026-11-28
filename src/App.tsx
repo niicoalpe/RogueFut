@@ -85,7 +85,12 @@ import { PreMatchStrategy } from './components/PreMatchStrategy';
 import type { HallOfFameEntry } from './components/RankingsModal';
 import { SettingsModal } from './components/SettingsModal';
 import { TabletPortraitOverlay } from './components/TabletPortraitOverlay';
-import { backend, buildSubmittedRunFromState, RankingScope } from './services/backend';
+import {
+  backend,
+  buildSubmittedRunFromState,
+  RankingScope,
+  SubmitRunStatus,
+} from './services/backend';
 import { playPerkShiftFx, playShopCoinFx } from './utils/audio';
 import { useTabletOrientation } from './utils/device';
 
@@ -466,7 +471,9 @@ export default function App() {
   const [lastSubmittedRank, setLastSubmittedRank] = useState<{
     runSeed: string;
     scope: RankingScope;
-    rank: number;
+    rank: number | null;
+    submitStatus: SubmitRunStatus;
+    isPersonalBest: boolean;
   } | null>(null);
   const [dangerVignette, setDangerVignette] = useState(false);
   const [coinHudPop, setCoinHudPop] = useState(false);
@@ -791,13 +798,16 @@ export default function App() {
               ? 'DAILY'
               : 'MUNDIAL';
             const rankValue = submitResult.ranks[targetScope];
-            if (typeof rankValue === 'number' && rankValue >= 1) {
-              setLastSubmittedRank({
-                runSeed: finalRun.runSeed,
-                scope: targetScope,
-                rank: rankValue,
-              });
-            }
+            setLastSubmittedRank({
+              runSeed: finalRun.runSeed,
+              scope: targetScope,
+              rank:
+                typeof rankValue === 'number' && rankValue >= 1
+                  ? rankValue
+                  : null,
+              submitStatus: submitResult.status,
+              isPersonalBest: submitResult.isPersonalBest,
+            });
           } catch {
             // Ignorar fallos de almacenamiento local
           }
@@ -1179,6 +1189,20 @@ export default function App() {
           isOpen={rankingsOpen}
           onClose={() => setRankingsOpen(false)}
           initialTab={rankingsInitialTab}
+          lang="es"
+          hasSavedCareerRun={hasSavedRun || hasObsoleteSavedRun}
+          onPlayCareer={() => {
+            setRankingsOpen(false);
+            handleNewCareer();
+          }}
+          onPlayDaily={() => {
+            setRankingsOpen(false);
+            if (!dailyLockoutRecord) {
+              handleStartDailyChallenge();
+            } else {
+              setDailyModalOpen(true);
+            }
+          }}
         />
 
         <SettingsModal
@@ -1573,7 +1597,12 @@ export default function App() {
             discoveredPerkIds={discoveredPerkIds}
             availableRank={
               lastSubmittedRank && lastSubmittedRank.runSeed === runState.runSeed
-                ? { scope: lastSubmittedRank.scope, rank: lastSubmittedRank.rank }
+                ? {
+                    scope: lastSubmittedRank.scope,
+                    rank: lastSubmittedRank.rank,
+                    submitStatus: lastSubmittedRank.submitStatus,
+                    isPersonalBest: lastSubmittedRank.isPersonalBest,
+                  }
                 : null
             }
             onProceedPostMatch={handleProceedPostMatch}
@@ -1654,6 +1683,20 @@ export default function App() {
         isOpen={rankingsOpen}
         onClose={() => setRankingsOpen(false)}
         initialTab={rankingsInitialTab}
+        lang="es"
+        hasSavedCareerRun={hasSavedRun || hasObsoleteSavedRun}
+        onPlayCareer={() => {
+          setRankingsOpen(false);
+          handleNewCareer();
+        }}
+        onPlayDaily={() => {
+          setRankingsOpen(false);
+          if (!dailyLockoutRecord) {
+            handleStartDailyChallenge();
+          } else {
+            setDailyModalOpen(true);
+          }
+        }}
       />
 
       <SettingsModal
