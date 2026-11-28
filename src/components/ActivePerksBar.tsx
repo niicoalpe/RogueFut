@@ -8,7 +8,11 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { computePeligro, evaluatePerksLeftToRight } from '../core';
+import {
+  computePeligro,
+  evaluatePerksLeftToRight,
+  getScaledPerkValue,
+} from '../core';
 import { PERK_CATALOG } from '../core/data';
 import { Perk, PerkOperation, PerkRarity } from '../core/types';
 import { PegadaIcon } from './PegadaIcon';
@@ -31,6 +35,7 @@ interface ActivePerksBarProps {
   campaignMode?: boolean;
   locked?: boolean;
   lang?: TalentsLang;
+  totalRunGoals?: number;
   onChangeMaxSlots: (slots: number) => void;
   onMovePerk: (fromIndex: number, toIndex: number) => void;
   onRemovePerk: (index: number) => void;
@@ -100,6 +105,7 @@ export const ActivePerksBar: React.FC<ActivePerksBarProps> = ({
   campaignMode = false,
   locked = false,
   lang = 'es',
+  totalRunGoals = 0,
   onChangeMaxSlots,
   onMovePerk,
   onRemovePerk,
@@ -137,7 +143,8 @@ export const ActivePerksBar: React.FC<ActivePerksBarProps> = ({
     activePerks,
     previewBaseFichas,
     previewBaseMult,
-    previewBaseRivalPct
+    previewBaseRivalPct,
+    { totalRunGoals }
   );
   const previewPeligro = computePeligro(evaluation.fichas, evaluation.mult);
   const availableToAdd = PERK_CATALOG.filter(
@@ -286,7 +293,7 @@ export const ActivePerksBar: React.FC<ActivePerksBarProps> = ({
                   <div
                     className={`inline-block mt-2 px-2 py-0.5 rounded border font-mono-tabular text-[11px] font-bold ${style.badge}`}
                   >
-                    {formatOperationLabel(perk.operation, perk.value)}
+                    {formatOperationLabel(perk.operation, getScaledPerkValue(perk, totalRunGoals))}
                   </div>
                 </div>
 

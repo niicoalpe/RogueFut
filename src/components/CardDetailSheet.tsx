@@ -365,7 +365,7 @@ export const CardDetailSheet: React.FC<CardDetailSheetProps> = ({
           >
             <div className="text-center px-1">
               <div
-                className={`text-[10px] font-bold uppercase tracking-wider ${
+                className={`text-[10px] mland:text-[11px] font-bold uppercase tracking-wider ${
                   isMaldito ? 'text-purple-200' : 'text-slate-600'
                 }`}
               >
@@ -383,7 +383,7 @@ export const CardDetailSheet: React.FC<CardDetailSheetProps> = ({
                 {card.attributes.calidad}
               </div>
               <div
-                className={`text-[10px] leading-tight ${
+                className={`text-[10px] mland:text-[11px] leading-tight ${
                   isMaldito ? 'text-purple-200/75' : 'text-slate-500'
                 }`}
               >
@@ -393,7 +393,7 @@ export const CardDetailSheet: React.FC<CardDetailSheetProps> = ({
 
             <div className="text-center px-1 border-x border-current/15">
               <div
-                className={`text-[10px] font-bold uppercase tracking-wider ${
+                className={`text-[10px] mland:text-[11px] font-bold uppercase tracking-wider ${
                   isMaldito ? 'text-purple-200' : 'text-slate-600'
                 }`}
               >
@@ -411,7 +411,7 @@ export const CardDetailSheet: React.FC<CardDetailSheetProps> = ({
                 {card.attributes.fisico}
               </div>
               <div
-                className={`text-[10px] leading-tight ${
+                className={`text-[10px] mland:text-[11px] leading-tight ${
                   isMaldito ? 'text-purple-200/75' : 'text-slate-500'
                 }`}
               >
@@ -421,7 +421,7 @@ export const CardDetailSheet: React.FC<CardDetailSheetProps> = ({
 
             <div className="text-center px-1">
               <div
-                className={`text-[10px] font-bold uppercase tracking-wider ${
+                className={`text-[10px] mland:text-[11px] font-bold uppercase tracking-wider ${
                   isMaldito ? 'text-purple-200' : 'text-slate-600'
                 }`}
               >
@@ -435,7 +435,7 @@ export const CardDetailSheet: React.FC<CardDetailSheetProps> = ({
                 {card.attributes.mentalidad}
               </div>
               <div
-                className={`text-[10px] leading-tight ${
+                className={`text-[10px] mland:text-[11px] leading-tight ${
                   isMaldito ? 'text-purple-200/75' : 'text-slate-500'
                 }`}
               >
@@ -591,7 +591,7 @@ export const CardDetailSheet: React.FC<CardDetailSheetProps> = ({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[70] flex items-end justify-center"
+      className="fixed inset-0 z-[70] flex items-end md:items-center mland:items-center justify-center md:p-4 mland:p-2 overlay-safe-padding"
       role="dialog"
       aria-modal="true"
       aria-label={t.sheetLabel}
@@ -603,13 +603,13 @@ export const CardDetailSheet: React.FC<CardDetailSheetProps> = ({
         className="animate-sheet-backdrop fixed inset-0 bg-black/75 backdrop-blur-[2px]"
       />
 
-      {/* Hoja Inferior */}
+      {/* Hoja Inferior (móvil) / Modal Centrado (tablet & PC & móvil apaisado) */}
       <div
         ref={sheetRef}
         onPointerMove={handleSheetPointerMove}
         onPointerUp={handleSheetPointerEnd}
         onPointerCancel={handleSheetPointerEnd}
-        className="gpu-layer animate-sheet-up relative z-10 w-full max-w-[480px] max-h-[86dvh] rounded-t-3xl border-t-2 border-x-2 border-[#ffd700]/55 bg-[#0b1914] shadow-[0_-16px_44px_rgba(0,0,0,0.85)] flex flex-col overflow-hidden"
+        className="gpu-layer animate-sheet-up relative z-10 w-full max-w-[480px] mland:max-w-[540px] max-h-[86dvh] md:max-h-[90dvh] mland:max-h-[92dvh] rounded-t-3xl md:rounded-3xl mland:rounded-2xl border-t-2 border-x-2 md:border-2 mland:border-2 border-[#ffd700]/55 bg-[#0b1914] shadow-[0_-16px_44px_rgba(0,0,0,0.85)] flex flex-col overflow-hidden"
       >
         {/* Cabecera de arrastre + cerrar */}
         <div
@@ -656,7 +656,7 @@ export const CardDetailSheet: React.FC<CardDetailSheetProps> = ({
                 onRemove();
                 onClose();
               }}
-              className="arcade-btn-crimson flex-1 min-h-[46px] px-4 py-2 rounded-xl font-display text-base font-bold tracking-wide inline-flex items-center justify-center gap-2 cursor-pointer"
+              className="tablet-touch-target arcade-btn-crimson flex-1 min-h-[46px] px-4 py-2 rounded-xl font-display text-base font-bold tracking-wide inline-flex items-center justify-center gap-2 cursor-pointer"
             >
               <Trash2 className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>{t.removeBtn}</span>
@@ -664,7 +664,7 @@ export const CardDetailSheet: React.FC<CardDetailSheetProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="arcade-btn-slate min-h-[46px] px-4 py-2 rounded-xl font-display text-base font-bold cursor-pointer border border-white/15"
+              className="tablet-touch-target arcade-btn-slate min-h-[46px] px-4 py-2 rounded-xl font-display text-base font-bold cursor-pointer border border-white/15"
             >
               {t.closeBtn}
             </button>

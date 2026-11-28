@@ -326,21 +326,22 @@ export const GameOverSummary: React.FC<GameOverSummaryProps> = ({
   return (
     <section
       aria-label={t.ariaLabel}
-      className="dugout-shelf border-2 border-[#ef4444]/75 rounded-2xl pc:rounded-3xl w-full max-w-2xl max-h-[92dvh] overflow-y-auto overflow-x-hidden scroll-smooth p-3.5 sm:p-5 pc:p-7 text-center shadow-[0_20px_48px_rgba(0,0,0,0.82)]"
+      className="dugout-shelf border-2 border-[#ef4444]/75 rounded-2xl pc:rounded-3xl w-full max-w-2xl mland:max-w-[780px] max-h-[92dvh] flex flex-col overflow-hidden p-3.5 mland:p-3 sm:p-5 pc:p-5 text-center shadow-[0_20px_48px_rgba(0,0,0,0.82)]"
     >
+      <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden no-scrollbar pr-0.5">
       {/* Cabecera: Icono con rebote + Causa + Titular 3.3d + Rival */}
       <div className="flex flex-col items-center">
         <div
-          className={`w-11 h-11 sm:w-14 sm:h-14 pc:w-16 pc:h-16 rounded-2xl bg-gradient-to-b from-[#f87171] to-[#dc2626] text-white flex items-center justify-center mx-auto shadow-[0_6px_18px_rgba(239,68,68,0.4)] ${
+          className={`w-11 h-11 mland:w-9 mland:h-9 sm:w-14 sm:h-14 pc:w-12 pc:h-12 rounded-2xl bg-gradient-to-b from-[#f87171] to-[#dc2626] text-white flex items-center justify-center mx-auto shadow-[0_6px_18px_rgba(239,68,68,0.4)] ${
             reducedMotion ? '' : 'gpu-layer animate-gameover-icon-bounce'
           }`}
         >
-          <HeartCrack className="w-6 h-6 sm:w-7 sm:h-7 pc:w-9 pc:h-9" aria-hidden="true" />
+          <HeartCrack className="w-6 h-6 sm:w-7 sm:h-7 pc:w-7 pc:h-7" aria-hidden="true" />
         </div>
 
         <div
           style={staggerStyle(60)}
-          className={`mt-2 pc:mt-2.5 text-[11px] pc:text-xs font-mono-tabular font-bold tracking-[0.14em] uppercase ${
+          className={`mt-2 pc:mt-1.5 text-[11px] pc:text-xs font-mono-tabular font-bold tracking-[0.14em] uppercase ${
             run.isDailyChallenge ? 'text-[#ffd700]' : 'text-rose-300'
           } ${reducedMotion ? 'opacity-100' : 'gpu-layer animate-gameover-title'}`}
         >
@@ -354,7 +355,7 @@ export const GameOverSummary: React.FC<GameOverSummaryProps> = ({
             ...staggerStyle(90),
             textWrap: 'balance',
           }}
-          className={`mt-0.5 font-display text-2xl sm:text-3xl pc:text-4xl font-black text-white leading-tight tracking-tight ${
+          className={`mt-0.5 font-display text-2xl sm:text-3xl pc:text-3xl font-black text-white leading-tight tracking-tight ${
             reducedMotion ? 'opacity-100' : 'gpu-layer animate-gameover-title'
           }`}
         >
@@ -414,14 +415,14 @@ export const GameOverSummary: React.FC<GameOverSummaryProps> = ({
       </div>
 
       {/* 4 tarjetas escalonadas con contador animado y destaque del mejor dato relativo */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-2.5 pc:gap-3 my-3 sm:my-4 pc:my-5 text-left">
+      <div className="grid grid-cols-2 mland:grid-cols-4 md:grid-cols-4 gap-2 sm:gap-2.5 pc:gap-2.5 my-3 mland:my-2 sm:my-4 pc:my-3 text-left">
         {statCards.map((card) => {
           const isBestRelative = bestRelativeInfo.key === card.key;
           return (
             <div
               key={card.key}
               style={staggerStyle(card.delayMs)}
-              className={`rounded-xl px-2.5 py-2 sm:p-3 pc:p-3.5 min-w-0 transition-colors ${
+              className={`rounded-xl px-2.5 py-2 mland:py-1.5 sm:p-3 pc:p-2.5 min-w-0 transition-colors ${
                 isBestRelative
                   ? 'bg-gradient-to-b from-[#ffd700]/16 to-black/55 border-2 border-[#ffd700]/85 shadow-[0_0_18px_rgba(255,215,0,0.2)]'
                   : 'bg-black/45 border border-white/12'
@@ -432,7 +433,7 @@ export const GameOverSummary: React.FC<GameOverSummaryProps> = ({
                   {card.label}
                 </span>
                 {isBestRelative && (
-                  <span className="text-[9px] font-mono-tabular font-black tracking-wider uppercase text-[#fde047] shrink-0">
+                  <span className="text-[9px] mland:text-[11px] font-mono-tabular font-black tracking-wider uppercase text-[#fde047] shrink-0">
                     {bestRelativeInfo.beatRecord
                       ? t.surpassedRecordBadge
                       : t.bestRelativeBadge}
@@ -556,28 +557,30 @@ export const GameOverSummary: React.FC<GameOverSummaryProps> = ({
         )}
       </div>
 
-      {/* Botones de acción: Jerarquía clara (columna full-width en móvil, fila en tablet/PC) */}
+      </div>
+
+      {/* Botones de acción siempre visibles abajo */}
       <div
         style={staggerStyle(560)}
-        className={`mt-3.5 sm:mt-4 pc:mt-5 flex flex-col gap-2.5 ${staggerClass}`}
+        className={`shrink-0 mt-3.5 mland:mt-2 mland:pt-2 mland:border-t mland:border-white/10 sm:mt-4 pc:mt-3.5 flex flex-col gap-2 ${staggerClass}`}
       >
-        <div className="flex flex-col md:flex-row items-stretch gap-2 sm:gap-2.5 pc:gap-3">
+        <div className="flex flex-col mland:flex-row md:flex-row items-stretch gap-2 sm:gap-2.5 pc:gap-2.5">
           {/* a) Principal: NUEVA PARTIDA */}
           <button
             type="button"
             onClick={onRestartRun}
-            className="arcade-btn-gold w-full md:flex-[1.35] min-h-[48px] pc:min-h-[54px] px-5 py-2.5 rounded-xl font-display text-base sm:text-lg pc:text-xl font-black uppercase tracking-wider inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-white"
+            className="tablet-touch-target arcade-btn-gold w-full mland:flex-[1.35] md:flex-[1.35] min-h-[48px] mland:min-h-[42px] pc:min-h-[48px] px-5 py-2 rounded-xl font-display text-base mland:text-sm sm:text-lg pc:text-xl font-black uppercase tracking-wider inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-white"
           >
             <RotateCcw className="w-5 h-5 shrink-0" aria-hidden="true" />
             <span>{t.buttons.newRun}</span>
           </button>
 
-          {/* b) Secundario: Rankings (único icono SVG Trophy, sin emoji, borde cian de alto contraste) */}
+          {/* b) Secundario: Rankings */}
           {onOpenRankings && (
             <button
               type="button"
               onClick={() => onOpenRankings(run.isDailyChallenge ? 'DAILY' : 'MUNDIAL')}
-              className="arcade-btn-slate w-full md:flex-1 min-h-[48px] pc:min-h-[54px] px-4 py-2.5 rounded-xl border-2 border-[#00f0ff]/85 border-b-4 border-b-[#0891b2] bg-gradient-to-b from-[#0f293a] to-[#081926] text-white font-display text-sm sm:text-base pc:text-lg font-extrabold tracking-wide inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap shadow-[0_4px_14px_rgba(0,240,255,0.18)] focus-visible:outline-2 focus-visible:outline-[#00f0ff]"
+              className="tablet-touch-target arcade-btn-slate w-full mland:flex-1 md:flex-1 min-h-[48px] mland:min-h-[42px] pc:min-h-[48px] px-4 py-2 rounded-xl border-2 border-[#00f0ff]/85 border-b-4 border-b-[#0891b2] bg-gradient-to-b from-[#0f293a] to-[#081926] text-white font-display text-sm sm:text-base pc:text-lg font-extrabold tracking-wide inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap shadow-[0_4px_14px_rgba(0,240,255,0.18)] focus-visible:outline-2 focus-visible:outline-[#00f0ff]"
             >
               <Trophy className="w-5 h-5 text-[#00f0ff] shrink-0" aria-hidden="true" />
               <span>{t.buttons.rankings}</span>
@@ -589,7 +592,7 @@ export const GameOverSummary: React.FC<GameOverSummaryProps> = ({
             <button
               type="button"
               onClick={onBackToMenu}
-              className="arcade-btn-slate w-full md:flex-1 min-h-[48px] pc:min-h-[54px] px-4 py-2.5 rounded-xl border border-white/25 hover:border-white/45 bg-slate-900/90 hover:bg-slate-800 text-slate-100 text-sm sm:text-base font-bold inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-white"
+              className="tablet-touch-target arcade-btn-slate w-full mland:flex-1 md:flex-1 min-h-[48px] mland:min-h-[42px] pc:min-h-[48px] px-4 py-2 rounded-xl border border-white/25 hover:border-white/45 bg-slate-900/90 hover:bg-slate-800 text-slate-100 text-sm sm:text-base mland:text-xs font-bold inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-white"
             >
               <Home className="w-4 h-4 sm:w-5 sm:h-5 text-slate-200 shrink-0" aria-hidden="true" />
               <span>{t.buttons.backToMenu}</span>
@@ -602,7 +605,7 @@ export const GameOverSummary: React.FC<GameOverSummaryProps> = ({
           <button
             type="button"
             onClick={onOpenDailyVerification}
-            className="arcade-btn-emerald w-full md:w-auto md:self-center min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-white"
+            className="tablet-touch-target arcade-btn-emerald w-full mland:w-auto mland:self-center md:w-auto md:self-center min-h-[44px] mland:min-h-[40px] px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-white"
           >
             <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>{t.buttons.dailyCertificate}</span>

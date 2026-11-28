@@ -437,7 +437,8 @@ function buildMatchConfigForRun(
   retryCount: number,
   formation: FormationId,
   maxPerkSlots: number,
-  dailyModifierId: DailyModifierId | null = null
+  dailyModifierId: DailyModifierId | null = null,
+  runGoalsBeforeMatch = 0
 ): { config: MatchConfig; opponent: MatchOpponentMeta } {
   const opponent = getOpponentMeta(division, matchNumber, runSeed);
   const seed = `${runSeed}-D${division}-P${matchNumber}-R${retryCount}`;
@@ -456,6 +457,7 @@ function buildMatchConfigForRun(
       rivalName: opponent.rivalName,
       isHomeGame: opponent.isHomeGame,
       infiniteSeason: getInfiniteSeason(division),
+      runGoalsBeforeMatch,
     },
   };
 }
@@ -607,7 +609,8 @@ export function startRunMatch(run: RunState): RunState {
     run.retryCount,
     run.formation,
     run.maxPerkSlots,
-    run.dailyChallenge?.modifierId ?? null
+    run.dailyChallenge?.modifierId ?? null,
+    run.totalGoalsScored
   );
   const matchRng = new RogueFutRng(config.seed);
   const matchState = createMatchState(
@@ -761,12 +764,28 @@ export function runEmergencyLastBreath(run: RunState): RunState {
   };
 }
 
+function incrementShopScalingPerks(
+  perks: readonly Perk[],
+  maxSlots: number
+): Perk[] {
+  return perks.map((perk, idx) => {
+    if (idx >= maxSlots) return perk;
+    if (perk.specialEffect === 'CLAUSULA_RESCISION_SHOP_MULT') {
+      return { ...perk, scalingStacks: (perk.scalingStacks ?? 0) + 1 };
+    }
+    return perk;
+  });
+}
+
 export function runResolveDuel(
   run: RunState,
   matchRng: RogueFutRng
 ): RunState {
   if (run.phase !== 'IN_MATCH') return run;
   const nextMatch = resolvePendingDuel(run.matchState, matchRng);
+  const syncedPerks = run.perks.map((p, idx) =>
+    idx < nextMatch.perks.length ? nextMatch.perks[idx] : p
+  );
   const lastRecord = nextMatch.history[nextMatch.history.length - 1];
   const instantCoins = lastRecord?.instantCoinsEarned ?? 0;
   const shotPeligro = lastRecord?.calculation.peligro ?? 0;
@@ -780,6 +799,7 @@ export function runResolveDuel(
       ...run,
       coins: coinsAfterGoal,
       squad: nextMatch.squad,
+      perks: syncedPerks,
       revulsivos: nextMatch.revulsivos,
       matchState: nextMatch,
       lastRewards: rewards,
@@ -798,6 +818,7 @@ export function runResolveDuel(
       coins: coinsAfterGoal,
       lives: nextMatch.lives,
       squad: nextMatch.squad,
+      perks: syncedPerks,
       revulsivos: nextMatch.revulsivos,
       matchState: nextMatch,
       lastRewards: rewards,
@@ -811,6 +832,7 @@ export function runResolveDuel(
   return {
     ...run,
     coins: coinsAfterGoal,
+    perks: syncedPerks,
     totalCoinsEarned: totalEarnedWithInstant,
     totalPeligro: nextTotalPeligro,
     matchState: nextMatch,
@@ -905,7 +927,8 @@ export function advanceFromShopToNextMatch(run: RunState): RunState {
     0,
     run.formation,
     run.maxPerkSlots,
-    run.dailyChallenge?.modifierId ?? null
+    run.dailyChallenge?.modifierId ?? null,
+    run.totalGoalsScored
   );
   const freshRng = new RogueFutRng(config.seed);
   const matchState = createMatchState(
@@ -976,11 +999,13 @@ export function buyShopCardAndReplace(
   const nextCards = run.shop.cards.map((c) =>
     c.offerId === offerId ? { ...c, sold: true } : c
   );
+  const nextPerks = incrementShopScalingPerks(run.perks, run.maxPerkSlots);
 
   return {
     ...run,
     coins: run.coins - offer.price,
     squad: nextSquad,
+    perks: nextPerks,
     shop: { ...run.shop, cards: nextCards, hasPurchased: true },
   };
 }
@@ -1071,9 +1096,11 @@ export function pickCardFromBoosterPack(
   );
 
   const wasSkipPack = run.activePack.source === 'SKIP_REWARD';
+  const nextPerks = incrementShopScalingPerks(run.perks, run.maxPerkSlots);
   const nextRun: RunState = {
     ...run,
     squad: nextSquad,
+    perks: nextPerks,
     activePack: null,
   };
 
@@ -1129,10 +1156,13 @@ export function levelUpCardInShop(run: RunState, squadIndex: number): RunState {
       : c
   );
 
+  const nextPerks = incrementShopScalingPerks(run.perks, run.maxPerkSlots);
+
   return {
     ...run,
     coins: run.coins - cost,
     squad: nextSquad,
+    perks: nextPerks,
     shop: {
       ...run.shop,
       hasPurchased: true,
@@ -1178,9 +1208,11 @@ export function applySkipShopReward(
     const nextSquad: PlayerCard[] = run.squad.map((c, idx) =>
       idx === foilTargetSquadIndex ? { ...c, edition: 'FOIL' } : c
     );
+    const nextPerks = incrementShopScalingPerks(run.perks, run.maxPerkSlots);
     return advanceFromShopToNextMatch({
       ...run,
       squad: nextSquad,
+      perks: nextPerks,
     });
   }
 

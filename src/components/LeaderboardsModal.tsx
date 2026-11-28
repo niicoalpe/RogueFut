@@ -322,12 +322,12 @@ const LeaderboardRow: React.FC<LeaderboardRowProps> = React.memo(
                 {entry.countryFlag}
               </span>
               {entry.isCurrentUser && (
-                <span className="text-[10px] font-mono-tabular font-black text-[#00f0ff] shrink-0">
+                <span className="text-[10px] mland:text-[11px] font-mono-tabular font-black text-[#00f0ff] shrink-0">
                   {t.youTag}
                 </span>
               )}
             </div>
-            <div className="text-[10px] font-mono-tabular text-slate-300/85 truncate">
+            <div className="text-[10px] mland:text-[11px] font-mono-tabular text-slate-300/85 truncate">
               {scope === 'DAILY'
                 ? `${victoriesText} · ${divisionText}`
                 : `${divisionText} · ${victoriesText}`}
@@ -339,7 +339,7 @@ const LeaderboardRow: React.FC<LeaderboardRowProps> = React.memo(
               <div className="text-xs font-black text-[#ffd700] leading-tight">
                 {scoreText}
               </div>
-              <div className="text-[9px] text-slate-400 leading-tight">{t.scoreUnit}</div>
+              <div className="text-[9px] mland:text-[11px] text-slate-400 leading-tight">{t.scoreUnit}</div>
             </div>
             <span
               className="text-xs shrink-0 w-4 text-center"
@@ -381,7 +381,7 @@ const LeaderboardRow: React.FC<LeaderboardRowProps> = React.memo(
                 {entry.countryFlag}
               </span>
               {entry.isCurrentUser && (
-                <span className="text-[10px] font-mono-tabular font-black text-[#00f0ff] shrink-0">
+                <span className="text-[10px] mland:text-[11px] font-mono-tabular font-black text-[#00f0ff] shrink-0">
                   {t.youTag}
                 </span>
               )}
@@ -399,7 +399,7 @@ const LeaderboardRow: React.FC<LeaderboardRowProps> = React.memo(
           {/* Peligro total */}
           <div className="text-right font-mono-tabular tabular-nums">
             <div className="text-sm font-black text-[#ffd700]">{scoreText}</div>
-            <div className="text-[10px] text-slate-400">{t.scoreUnit}</div>
+            <div className="text-[10px] mland:text-[11px] text-slate-400">{t.scoreUnit}</div>
           </div>
 
           {/* Sello de verificación */}
@@ -582,22 +582,22 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="leaderboards-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:p-5 bg-black/85 backdrop-blur-sm animate-fade-in"
+      className="fixed inset-0 z-50 flex items-center justify-center p-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] overlay-safe-padding sm:p-5 bg-black/85 backdrop-blur-sm animate-fade-in"
     >
-      <div className="relative w-full max-w-2xl max-h-[92dvh] flex flex-col rounded-2xl sm:rounded-3xl border-2 border-[#ffd700]/70 bg-gradient-to-b from-[#0b3d22] via-[#072916] to-[#041a0d] shadow-[0_20px_50px_rgba(0,0,0,0.85)] overflow-hidden">
+      <div className="relative w-full max-w-2xl mland:max-w-[740px] max-h-[92dvh] flex flex-col rounded-2xl sm:rounded-3xl border-2 border-[#ffd700]/70 bg-gradient-to-b from-[#0b3d22] via-[#072916] to-[#041a0d] shadow-[0_20px_50px_rgba(0,0,0,0.85)] overflow-hidden">
         {/* Cabecera */}
-        <header className="px-3.5 py-2.5 sm:px-5 sm:py-3.5 border-b border-white/15 bg-black/55 flex items-center justify-between gap-2 shrink-0">
+        <header className="px-3.5 py-2.5 mland:py-1.5 sm:px-5 sm:py-3.5 border-b border-white/15 bg-black/55 flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-b from-[#ffd700] to-[#b45309] text-slate-950 flex items-center justify-center shrink-0">
               <Trophy className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <div className="text-[10px] font-mono-tabular font-bold text-[#ffd700] truncate">
+              <div className="text-[10px] mland:text-[11px] font-mono-tabular font-bold text-[#ffd700] truncate">
                 {t.eyebrow}
               </div>
               <h2
                 id="leaderboards-title"
-                className="font-display text-xl sm:text-3xl font-extrabold text-white tracking-wide leading-tight truncate"
+                className="font-display text-xl mland:text-lg sm:text-3xl font-extrabold text-white tracking-wide leading-tight truncate"
               >
                 {t.title}
               </h2>
@@ -608,7 +608,7 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label={t.closeAria}
-            className="w-11 h-11 rounded-xl bg-slate-900/85 border border-white/20 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff]"
+            className="w-11 h-11 mland:w-10 mland:h-10 rounded-xl bg-slate-900/85 border border-white/20 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff]"
           >
             <X className="w-5 h-5" aria-hidden="true" />
           </button>
@@ -617,13 +617,13 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
         {/* Pestañas de Clasificación (3 tabs) */}
         <nav
           aria-label={t.tabsAria}
-          className="px-2.5 sm:px-4 py-2 bg-black/35 border-b border-white/10 grid grid-cols-3 gap-1.5 sm:gap-2 shrink-0"
+          className="px-2.5 sm:px-4 py-2 mland:py-1.5 bg-black/35 border-b border-white/10 grid grid-cols-3 gap-1.5 sm:gap-2 shrink-0"
         >
           <button
             type="button"
             onClick={() => setActiveTab('DAILY')}
             aria-pressed={activeTab === 'DAILY'}
-            className={`min-h-[44px] px-1.5 sm:px-3 py-1.5 rounded-xl font-display text-[11px] sm:text-sm font-extrabold flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff] ${
+            className={`min-h-[44px] mland:min-h-[40px] px-1.5 sm:px-3 py-1.5 rounded-xl font-display text-[11px] sm:text-sm font-extrabold flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff] ${
               activeTab === 'DAILY'
                 ? 'bg-gradient-to-b from-[#ffd700] to-[#eab308] text-slate-950'
                 : 'bg-black/45 text-slate-200 hover:bg-black/65 border border-white/10'
@@ -637,7 +637,7 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
             type="button"
             onClick={() => setActiveTab('MUNDIAL')}
             aria-pressed={activeTab === 'MUNDIAL'}
-            className={`min-h-[44px] px-1.5 sm:px-3 py-1.5 rounded-xl font-display text-[11px] sm:text-sm font-extrabold flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff] ${
+            className={`min-h-[44px] mland:min-h-[40px] px-1.5 sm:px-3 py-1.5 rounded-xl font-display text-[11px] sm:text-sm font-extrabold flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff] ${
               activeTab === 'MUNDIAL'
                 ? 'bg-gradient-to-b from-[#ffd700] to-[#eab308] text-slate-950'
                 : 'bg-black/45 text-slate-200 hover:bg-black/65 border border-white/10'
@@ -651,7 +651,7 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
             type="button"
             onClick={() => setActiveTab('NACIONAL')}
             aria-pressed={activeTab === 'NACIONAL'}
-            className={`min-h-[44px] px-1.5 sm:px-3 py-1.5 rounded-xl font-display text-[11px] sm:text-sm font-extrabold flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff] ${
+            className={`min-h-[44px] mland:min-h-[40px] px-1.5 sm:px-3 py-1.5 rounded-xl font-display text-[11px] sm:text-sm font-extrabold flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff] ${
               activeTab === 'NACIONAL'
                 ? 'bg-gradient-to-b from-[#ffd700] to-[#eab308] text-slate-950'
                 : 'bg-black/45 text-slate-200 hover:bg-black/65 border border-white/10'
@@ -663,7 +663,7 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
         </nav>
 
         {/* Banda contextual del ámbito activo */}
-        <div className="px-3 sm:px-5 py-2 bg-black/25 border-b border-white/10 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div className="px-3 sm:px-5 py-2 mland:py-1 bg-black/25 border-b border-white/10 flex flex-wrap items-center justify-between gap-2 shrink-0">
           {activeTab === 'DAILY' && (
             <>
               <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#00f0ff]/15 border border-[#00f0ff]/45 text-[11px] sm:text-xs font-mono-tabular font-bold text-[#00f0ff]">
@@ -707,7 +707,7 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
         </div>
 
         {/* Cabecera de columnas (escritorio) */}
-        <div className="hidden sm:grid sm:grid-cols-[64px_34px_minmax(0,1.3fr)_minmax(0,1fr)_96px_32px] items-center gap-2.5 px-7 py-1.5 bg-black/30 border-b border-white/10 text-[10px] font-mono-tabular font-bold text-slate-400 shrink-0">
+        <div className="hidden sm:grid sm:grid-cols-[64px_34px_minmax(0,1.3fr)_minmax(0,1fr)_96px_32px] items-center gap-2.5 px-7 py-1.5 bg-black/30 border-b border-white/10 text-[10px] mland:text-[11px] font-mono-tabular font-bold text-slate-400 shrink-0">
           <div className="text-center">{t.cols.rank}</div>
           <div className="text-center">{t.cols.club}</div>
           <div>{t.cols.manager}</div>
@@ -732,7 +732,7 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
               <button
                 type="button"
                 onClick={() => void loadRankings(activeTab)}
-                className="arcade-btn-slate px-2.5 py-1.5 text-[11px] font-bold rounded-lg inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                className="tablet-touch-target arcade-btn-slate px-2.5 py-1.5 text-[11px] font-bold rounded-lg inline-flex items-center gap-1 shrink-0 cursor-pointer"
               >
                 <RefreshCw className="w-3 h-3" aria-hidden="true" />
                 <span>{t.retryBtn}</span>
@@ -754,7 +754,7 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
               <button
                 type="button"
                 onClick={() => void loadRankings(activeTab)}
-                className="arcade-btn-slate px-4 py-2 text-xs font-bold rounded-xl cursor-pointer inline-flex items-center gap-1.5"
+                className="tablet-touch-target arcade-btn-slate px-4 py-2 text-xs font-bold rounded-xl cursor-pointer inline-flex items-center gap-1.5"
               >
                 <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{t.retryBtn}</span>
@@ -784,7 +784,7 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
         </div>
 
         {/* Pie fijo siempre visible: Apartado «Tu posición» + botón Cerrar */}
-        <footer className="shrink-0 border-t-2 border-[#00f0ff]/35 bg-[#04180d]/95 backdrop-blur-sm pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:px-4 sm:pb-3 space-y-2">
+        <footer className="shrink-0 border-t-2 border-[#00f0ff]/35 bg-[#04180d]/95 backdrop-blur-sm pt-2.5 mland:pt-1.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] mland:pb-2 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:px-4 sm:pb-3 space-y-2 mland:space-y-1.5">
           {loading ? (
             <div
               aria-hidden="true"
@@ -815,18 +815,18 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
 
                     <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                       {activeTab === 'NACIONAL' && (
-                        <span className="px-1.5 py-0.5 rounded-md bg-emerald-950/90 border border-emerald-400/40 text-[10px] font-mono-tabular font-semibold text-emerald-200 whitespace-nowrap">
+                        <span className="px-1.5 py-0.5 rounded-md bg-emerald-950/90 border border-emerald-400/40 text-[10px] mland:text-[11px] font-mono-tabular font-semibold text-emerald-200 whitespace-nowrap">
                           {countryFlag} {countryName} ({countryCode})
                         </span>
                       )}
                       {isOffline && (
-                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-950/90 border border-amber-400/60 text-[10px] font-mono-tabular font-bold text-amber-200 uppercase whitespace-nowrap">
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-950/90 border border-amber-400/60 text-[10px] mland:text-[11px] font-mono-tabular font-bold text-amber-200 uppercase whitespace-nowrap">
                           <WifiOff className="w-3 h-3 shrink-0" aria-hidden="true" />
                           <span>{t.offlineBadge}</span>
                         </span>
                       )}
                       {userInDisplayedEntries && (
-                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[#00f0ff]/15 border border-[#00f0ff]/45 text-[10px] font-mono-tabular font-bold text-[#00f0ff] whitespace-nowrap">
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[#00f0ff]/15 border border-[#00f0ff]/45 text-[10px] mland:text-[11px] font-mono-tabular font-bold text-[#00f0ff] whitespace-nowrap">
                           <LocateFixed className="w-3 h-3 shrink-0" aria-hidden="true" />
                           <span>{t.locateInList}</span>
                         </span>
@@ -864,7 +864,7 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
                       <div className="text-sm sm:text-base font-black text-[#ffd700] leading-tight">
                         {scoreFmt}
                       </div>
-                      <div className="text-[10px] text-slate-400 leading-tight">
+                      <div className="text-[10px] mland:text-[11px] text-slate-400 leading-tight">
                         {t.scoreUnit}
                       </div>
                     </div>
@@ -878,7 +878,7 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
                     type="button"
                     onClick={handleScrollToUserRow}
                     aria-label={t.locateAria}
-                    className="w-full rounded-xl border border-[#00f0ff]/70 bg-emerald-950/75 hover:bg-emerald-900/75 px-3 py-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff]"
+                    className="w-full rounded-xl border border-[#00f0ff]/70 bg-emerald-950/75 hover:bg-emerald-900/75 px-3 py-2 mland:py-1.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff]"
                   >
                     {summaryCardInner}
                   </button>
@@ -886,25 +886,25 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
               }
 
               return (
-                <div className="w-full rounded-xl border border-[#00f0ff]/60 bg-emerald-950/60 px-3 py-2">
+                <div className="w-full rounded-xl border border-[#00f0ff]/60 bg-emerald-950/60 px-3 py-2 mland:py-1.5">
                   {summaryCardInner}
                 </div>
               );
             })()
           ) : (
-            <div className="rounded-xl border border-white/15 bg-black/45 px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 min-w-0">
+            <div className="rounded-xl border border-white/15 bg-black/45 px-3 py-2 mland:py-1.5 flex flex-col mland:flex-row sm:flex-row sm:items-center justify-between gap-2 min-w-0">
               <div className="min-w-0 space-y-0.5">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[10px] font-mono-tabular font-black tracking-wider uppercase text-slate-400">
+                  <span className="text-[10px] mland:text-[11px] font-mono-tabular font-black tracking-wider uppercase text-slate-400">
                     {t.yourPositionHeader}
                   </span>
                   {activeTab === 'NACIONAL' && (
-                    <span className="px-1.5 py-0.5 rounded bg-emerald-950/80 border border-emerald-400/35 text-[10px] font-mono-tabular text-emerald-200">
+                    <span className="px-1.5 py-0.5 rounded bg-emerald-950/80 border border-emerald-400/35 text-[10px] mland:text-[11px] font-mono-tabular text-emerald-200">
                       {t.countryFilterLabel(countryFlag, countryName, countryCode)}
                     </span>
                   )}
                   {isOffline && (
-                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-950/90 border border-amber-400/60 text-[10px] font-mono-tabular font-bold text-amber-200 uppercase">
+                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-950/90 border border-amber-400/60 text-[10px] mland:text-[11px] font-mono-tabular font-bold text-amber-200 uppercase">
                       <WifiOff className="w-3 h-3 shrink-0" aria-hidden="true" />
                       <span>{t.offlineBadge}</span>
                     </span>
@@ -924,7 +924,7 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
               <button
                 type="button"
                 onClick={handleEmptyAction}
-                className="arcade-btn-gold min-h-[40px] px-3.5 py-1.5 rounded-xl font-display text-xs sm:text-sm font-black uppercase tracking-wide inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                className="tablet-touch-target arcade-btn-gold min-h-[40px] px-3.5 py-1.5 rounded-xl font-display text-xs sm:text-sm font-black uppercase tracking-wide inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
               >
                 {activeTab !== 'DAILY' && hasSavedCareerRun ? (
                   <RotateCcw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -948,7 +948,7 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="arcade-btn-slate min-h-[40px] px-4 py-1.5 text-xs font-bold rounded-xl cursor-pointer shrink-0 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff]"
+              className="tablet-touch-target arcade-btn-slate min-h-[40px] px-4 py-1.5 text-xs font-bold rounded-xl cursor-pointer shrink-0 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff]"
             >
               {t.closeBtn}
             </button>

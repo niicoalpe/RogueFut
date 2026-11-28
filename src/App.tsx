@@ -92,7 +92,7 @@ import {
   SubmitRunStatus,
 } from './services/backend';
 import { playPerkShiftFx, playShopCoinFx } from './utils/audio';
-import { useTabletOrientation } from './utils/device';
+import { useMobileLandscape, useTabletOrientation } from './utils/device';
 
 const HALL_OF_FAME_KEY = 'roguefut_hall_of_fame_v1';
 const SOUND_ENABLED_KEY = 'roguefut_sound_enabled_v1';
@@ -408,6 +408,7 @@ export default function App() {
   const [appView, setAppView] = useState<'menu' | 'game'>('menu');
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => loadSoundEnabled());
   const { isTabletPortrait } = useTabletOrientation();
+  const isMobileLandscape = useMobileLandscape();
 
   useEffect(() => {
     try {
@@ -1238,8 +1239,103 @@ export default function App() {
     acknowledgedExtraTimeSeed !== runState.matchState.config.seed &&
     (runState.matchState.selectedCardIds?.length ?? 0) === 0;
 
+  const headerTexts = HEADER_I18N.es;
+  const totalMatchesInDiv = getMatchesInDivision(runState.division);
+  const perksBarLocked = inPostSummary || showingArenaImpact || showingGoldenGoalIntro;
+  const activeDailyMod =
+    runState.isDailyChallenge && runState.dailyChallenge
+      ? getDailyModifierTexts(runState.dailyChallenge.modifierId, 'es')
+      : null;
+
+  const landscapeTopBar =
+    isMobileLandscape && inGameArena ? (
+      <div className="h-[42px] shrink-0 rounded-xl border border-[#ffd700]/30 bg-black/80 px-1.5 flex items-center justify-between gap-1.5 min-w-0">
+        <div className="flex items-center gap-1 shrink-0 min-w-0">
+          <button
+            type="button"
+            onClick={() => setAppView('menu')}
+            aria-label={headerTexts.homeAria}
+            title={headerTexts.homeTitle}
+            className="w-10 h-10 min-w-[40px] min-h-[40px] rounded-xl bg-[#051d10]/85 hover:bg-[#0b3d22] active:scale-95 border border-[#ffd700]/35 hover:border-[#ffd700]/65 text-[#ffd700] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+          >
+            <Home className="w-4 h-4" aria-hidden="true" />
+          </button>
+
+          <div
+            aria-label={headerTexts.scoreAria(matchState.golesUsuario, matchState.golesRival)}
+            className={`gpu-layer inline-flex items-center gap-1 px-2 h-9 rounded-lg bg-[#051d10]/90 border border-white/20 font-display text-sm font-black tabular-nums whitespace-nowrap shrink-0 ${
+              scoreHudPop ? 'animate-score-pop' : ''
+            }`}
+          >
+            <span className="hidden min-[760px]:inline text-[11px] font-bold tracking-wider text-[#34d399]/85 mr-0.5">
+              {headerTexts.scoreUserLabel}
+            </span>
+            <span className="text-[#34d399]">{matchState.golesUsuario}</span>
+            <span className="text-slate-400">–</span>
+            <span className="text-[#ff6b6b]">{matchState.golesRival}</span>
+            <span className="hidden min-[760px]:inline text-[11px] font-bold tracking-wider text-[#ff6b6b]/85 ml-0.5">
+              {headerTexts.scoreRivalLabel}
+            </span>
+          </div>
+
+          <div
+            aria-label={headerTexts.coinsAria(runState.coins)}
+            className={`gpu-layer inline-flex items-center gap-1 px-2 h-9 rounded-lg bg-[#051d10]/90 border border-[#ffd700]/35 font-mono-tabular text-xs font-black text-[#ffd700] whitespace-nowrap shrink-0 ${
+              coinHudPop ? 'animate-coin-pop' : ''
+            }`}
+          >
+            <Coins className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>{runState.coins}</span>
+          </div>
+
+          {activeDailyMod && (
+            <span
+              title={`${activeDailyMod.title} · ${activeDailyMod.description}`}
+              className="hidden min-[800px]:inline-flex items-center gap-1 px-1.5 h-7 rounded-md bg-[#00f0ff] text-slate-950 font-mono-tabular font-black text-[11px] shrink-0"
+            >
+              DIARIO
+            </span>
+          )}
+        </div>
+
+        <div className="flex-1 min-w-0 flex items-center justify-start min-[780px]:justify-center overflow-x-auto no-scrollbar">
+          <CompactPerksBar
+            perks={runState.perks}
+            maxSlots={runState.maxPerkSlots}
+            lang="es"
+            locked={perksBarLocked}
+            isHomeGame={runState.opponent?.isHomeGame}
+            inyeccionUsed={Boolean(matchState.inyeccionUsedThisMatch)}
+            sueroUsed={Boolean(matchState.sueroUsedThisMatch)}
+            exhaustedCount={matchState.exhaustedCardIds?.length ?? 0}
+            totalRunGoals={runState.totalGoalsScored + (inGameArena ? matchState.golesUsuario : 0)}
+            onTriggerInyeccion={handleActivateInyeccion}
+            onTriggerSuero={handleActivateSuero}
+            onReorderPerks={handleShopMovePerk}
+            onSellPerk={handleSellPerk}
+          />
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setSettingsOpen(true)}
+          aria-label={headerTexts.settingsAria}
+          title={headerTexts.settingsTitle}
+          className="w-10 h-10 min-w-[40px] min-h-[40px] rounded-xl bg-[#051d10]/85 hover:bg-[#0b3d22] active:scale-95 border border-white/15 hover:border-[#ffd700]/50 text-slate-200 hover:text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
+        >
+          <Settings className="w-4 h-4" aria-hidden="true" />
+        </button>
+      </div>
+    ) : null;
+
   return (
-    <div className="h-[100dvh] max-h-[100dvh] overflow-hidden pc:h-auto pc:max-h-none pc:min-h-[100dvh] pc:overflow-visible pc:pl-[env(safe-area-inset-left)] pc:pr-[env(safe-area-inset-right)] pc:pb-[env(safe-area-inset-bottom)] stadium-felt-bg text-slate-100 flex flex-col relative overflow-x-hidden">
+    <div
+      className={`pc-viewport-lock h-[100dvh] max-h-[100dvh] overflow-hidden pc:h-[100dvh] pc:max-h-[100dvh] pc:overflow-hidden ${
+        isMobileLandscape
+          ? 'pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)]'
+          : 'pc:pl-[env(safe-area-inset-left)] pc:pr-[env(safe-area-inset-right)] pc:pb-[env(safe-area-inset-bottom)]'
+      } stadium-felt-bg text-slate-100 flex flex-col relative overflow-x-hidden`}
+    >
       {/* Viñeta de peligro carmesí al perder la vida única */}
       {dangerVignette && (
         <div
@@ -1252,97 +1348,24 @@ export default function App() {
       <StadiumBackground />
 
       {/* BARRA SUPERIOR DE JUEGO LIMPIA Y ENFOCADA */}
-      {(() => {
-        const headerTexts = HEADER_I18N.es;
-        const totalMatchesInDiv = getMatchesInDivision(runState.division);
-        const perksBarLocked = inPostSummary || showingArenaImpact || showingGoldenGoalIntro;
-        return (
-          <header className="relative z-10 border-b border-[#ffd700]/30 md:border-b-2 md:border-white/15 bg-gradient-to-b from-[#072916]/95 via-[#051d10]/95 to-black/95 md:bg-none md:bg-black/85 shrink-0 pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
-            {/* Móvil (< 768px): barra compacta (~83 px), simétrica y alineada con tarjetas inferiores (px-2) */}
-            <div className="mobile-landscape-header md:hidden max-w-[1280px] mx-auto px-2 py-[3px] flex flex-col gap-1">
-              {/* Fila 1 (40 px): Inicio a la izquierda, Marcador protagonista en el centro, Ajustes a la derecha */}
-              <div className="h-10 flex items-center justify-between gap-2 min-w-0">
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setAppView('menu')}
-                    aria-label={headerTexts.homeAria}
-                    title={headerTexts.homeTitle}
-                    className="w-10 h-10 min-w-[40px] min-h-[40px] rounded-xl bg-[#051d10]/85 hover:bg-[#0b3d22] active:scale-95 border border-[#ffd700]/30 hover:border-[#ffd700]/60 text-[#ffd700] flex items-center justify-center transition-colors cursor-pointer shrink-0"
-                  >
-                    <Home className="w-5 h-5" aria-hidden="true" />
-                  </button>
-                  {dailyStreakHeaderSlot ? (
-                    <div className="shrink-0" data-streak-slot="header">
-                      {dailyStreakHeaderSlot}
-                    </div>
-                  ) : null}
-                </div>
-
-                {inGameArena ? (
-                  <div
-                    aria-label={headerTexts.scoreAria(matchState.golesUsuario, matchState.golesRival)}
-                    className={`gpu-layer flex items-center justify-center gap-2.5 min-w-0 ${
-                      scoreHudPop ? 'animate-score-pop' : ''
-                    }`}
-                  >
-                    <div className="flex flex-col items-center leading-none">
-                      <span className="text-[11px] leading-none font-bold tracking-wider uppercase text-[#34d399]/85">
-                        {headerTexts.scoreUserLabel}
-                      </span>
-                      <span className="font-display text-[25px] leading-[1.05] font-black tabular-nums text-[#34d399]">
-                        {matchState.golesUsuario}
-                      </span>
-                    </div>
-                    <span className="font-display text-xl leading-none font-bold text-slate-400 pt-2">
-                      –
-                    </span>
-                    <div className="flex flex-col items-center leading-none">
-                      <span className="text-[11px] leading-none font-bold tracking-wider uppercase text-[#ff6b6b]/85">
-                        {headerTexts.scoreRivalLabel}
-                      </span>
-                      <span className="font-display text-[25px] leading-[1.05] font-black tabular-nums text-[#ff6b6b]">
-                        {matchState.golesRival}
-                      </span>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="flex-1" />
-                )}
-
-                <div className="flex items-center justify-end shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setSettingsOpen(true)}
-                    aria-label={headerTexts.settingsAria}
-                    title={headerTexts.settingsTitle}
-                    className="w-10 h-10 min-w-[40px] min-h-[40px] rounded-xl bg-[#051d10]/85 hover:bg-[#0b3d22] active:scale-95 border border-white/15 hover:border-[#ffd700]/50 text-slate-200 hover:text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
-                  >
-                    <Settings className="w-5 h-5" aria-hidden="true" />
-                  </button>
-                </div>
-              </div>
-
-              {/* Fila 2 (32 px): 3 chips iguales repartidos sobre todo el ancho con separación de 6 px */}
-              <div className="h-8 grid grid-cols-3 gap-1.5 min-w-0">
-                <div
-                  aria-label={
-                    runState.isInfiniteMode
-                      ? headerTexts.infiniteMatchAria(
-                          runState.infiniteSeason,
-                          runState.matchNumber,
-                          totalMatchesInDiv
-                        )
-                      : headerTexts.divisionMatchAria(
-                          runState.division,
-                          runState.matchNumber,
-                          totalMatchesInDiv
-                        )
-                  }
-                  className="h-8 px-1.5 rounded-xl bg-[#051d10]/85 border border-white/15 flex items-center justify-center gap-1 text-xs font-bold text-white whitespace-nowrap min-w-0"
+      {isMobileLandscape ? (
+        !inGameArena ? (
+          <header className="relative z-10 h-[44px] shrink-0 border-b border-[#ffd700]/30 bg-black/85 pt-[env(safe-area-inset-top)]">
+            <div className="h-full px-2 flex items-center justify-between gap-2 min-w-0">
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setAppView('menu')}
+                  aria-label={headerTexts.homeAria}
+                  title={headerTexts.homeTitle}
+                  className="w-10 h-10 min-w-[40px] min-h-[40px] rounded-xl bg-[#051d10]/85 hover:bg-[#0b3d22] active:scale-95 border border-[#ffd700]/35 text-[#ffd700] flex items-center justify-center transition-colors cursor-pointer shrink-0"
                 >
+                  <Home className="w-4 h-4" aria-hidden="true" />
+                </button>
+
+                <div className="inline-flex items-center gap-1.5 px-2 h-8 rounded-lg bg-[#051d10]/85 border border-white/15 text-xs font-bold text-white whitespace-nowrap shrink-0">
                   <Trophy
-                    className={`w-[18px] h-[18px] shrink-0 ${
+                    className={`w-3.5 h-3.5 shrink-0 ${
                       runState.hasContinentalTrophy ? 'text-[#00f0ff]' : 'text-[#ffd700]'
                     }`}
                     aria-hidden="true"
@@ -1363,192 +1386,344 @@ export default function App() {
                 </div>
 
                 <div
-                  aria-label={headerTexts.coinsAria(runState.coins)}
-                  className={`gpu-layer h-8 px-1.5 rounded-xl bg-[#051d10]/85 border border-[#ffd700]/35 flex items-center justify-center gap-1 font-mono-tabular text-xs font-black text-[#ffd700] whitespace-nowrap min-w-0 ${
+                  className={`gpu-layer inline-flex items-center gap-1 px-2 h-8 rounded-lg bg-[#051d10]/85 border border-[#ffd700]/35 font-mono-tabular text-xs font-black text-[#ffd700] whitespace-nowrap shrink-0 ${
                     coinHudPop ? 'animate-coin-pop' : ''
                   }`}
                 >
-                  <Coins className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
+                  <Coins className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>{runState.coins}</span>
                 </div>
-
-                <div className="h-8 min-w-0 flex items-center">
-                  <CompactPerksBar
-                    variant="chip"
-                    perks={runState.perks}
-                    maxSlots={runState.maxPerkSlots}
-                    lang="es"
-                    locked={perksBarLocked}
-                    isHomeGame={runState.opponent?.isHomeGame}
-                    inyeccionUsed={Boolean(matchState.inyeccionUsedThisMatch)}
-                    sueroUsed={Boolean(matchState.sueroUsedThisMatch)}
-                    exhaustedCount={matchState.exhaustedCardIds?.length ?? 0}
-                    onTriggerInyeccion={handleActivateInyeccion}
-                    onTriggerSuero={handleActivateSuero}
-                    onReorderPerks={handleShopMovePerk}
-                    onSellPerk={handleSellPerk}
-                  />
-                </div>
               </div>
+
+              <div className="flex-1 min-w-0 flex items-center justify-start min-[760px]:justify-center overflow-x-auto no-scrollbar">
+                <CompactPerksBar
+                  perks={runState.perks}
+                  maxSlots={runState.maxPerkSlots}
+                  lang="es"
+                  locked={perksBarLocked}
+                  isHomeGame={runState.opponent?.isHomeGame}
+                  inyeccionUsed={Boolean(matchState.inyeccionUsedThisMatch)}
+                  sueroUsed={Boolean(matchState.sueroUsedThisMatch)}
+                  exhaustedCount={matchState.exhaustedCardIds?.length ?? 0}
+                  totalRunGoals={runState.totalGoalsScored + (inGameArena ? matchState.golesUsuario : 0)}
+                  onTriggerInyeccion={handleActivateInyeccion}
+                  onTriggerSuero={handleActivateSuero}
+                  onReorderPerks={handleShopMovePerk}
+                  onSellPerk={handleSellPerk}
+                />
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setSettingsOpen(true)}
+                aria-label={headerTexts.settingsAria}
+                title={headerTexts.settingsTitle}
+                className="w-10 h-10 min-w-[40px] min-h-[40px] rounded-xl bg-[#051d10]/85 hover:bg-[#0b3d22] active:scale-95 border border-white/15 text-slate-200 hover:text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
+              >
+                <Settings className="w-4 h-4" aria-hidden="true" />
+              </button>
             </div>
-
-            {/* Tablet (>= 768px) y PC (>= 1024px): diseño panorámico sin cambios */}
-            <div className="mobile-landscape-header hidden md:flex max-w-[1280px] mx-auto px-4 py-1.5 pc:py-2 items-center justify-between gap-2 pc:gap-4 flex-nowrap">
-              {/* Zona 1: Logo Arcade limpio */}
-              <div className="flex items-center shrink-0">
-                <ArcadeLogo />
-              </div>
-
-              {/* Zona 2: División + Marcador (en partido) + Monedas + Perks (solo móvil apaisado >= 768px) */}
-              <div className="flex items-center gap-2.5 pc:gap-3 min-w-0">
-                <div className="inline-flex items-center gap-1.5 text-xs font-bold text-white whitespace-nowrap min-w-0">
-                  <Trophy
-                    className={`w-3.5 h-3.5 shrink-0 ${
-                      runState.hasContinentalTrophy ? 'text-[#00f0ff]' : 'text-[#ffd700]'
-                    }`}
-                    aria-hidden="true"
-                  />
-                  <span className="truncate">
-                    {runState.isInfiniteMode
-                      ? `Élite Infinita T${runState.infiniteSeason} · PARTIDO ${runState.matchNumber}/${totalMatchesInDiv}`
-                      : `${divisionInfo.tierLabel}: ${divisionInfo.name} · PARTIDO ${runState.matchNumber}/${totalMatchesInDiv}`}
-                  </span>
-                </div>
-
-                {inGameArena && (
-                  <div className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg bg-black/60 border border-white/20 font-display text-sm pc:text-base font-black tabular-nums whitespace-nowrap shrink-0">
-                    <span className="text-[#34d399]">{matchState.golesUsuario}</span>
-                    <span className="text-slate-500">-</span>
-                    <span className="text-[#ff6b6b]">{matchState.golesRival}</span>
-                  </div>
-                )}
-
-                <div
-                  className={`gpu-layer inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-gradient-to-b from-[#facc15] to-[#eab308] text-slate-950 font-mono-tabular text-xs font-black whitespace-nowrap shrink-0 ${
-                    coinHudPop ? 'animate-coin-pop' : ''
-                  }`}
+          </header>
+        ) : null
+      ) : (
+        <header className="relative z-10 border-b border-[#ffd700]/30 md:border-b-2 md:border-white/15 bg-gradient-to-b from-[#072916]/95 via-[#051d10]/95 to-black/95 md:bg-none md:bg-black/85 shrink-0 pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
+          {/* Móvil (< 768px): barra compacta (~83 px), simétrica y alineada con tarjetas inferiores (px-2) */}
+          <div className="mobile-landscape-header md:hidden max-w-[1280px] mx-auto px-2 py-[3px] flex flex-col gap-1">
+            {/* Fila 1 (40 px): Inicio a la izquierda, Marcador protagonista en el centro, Ajustes a la derecha */}
+            <div className="h-10 flex items-center justify-between gap-2 min-w-0">
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setAppView('menu')}
+                  aria-label={headerTexts.homeAria}
+                  title={headerTexts.homeTitle}
+                  className="w-10 h-10 min-w-[40px] min-h-[40px] rounded-xl bg-[#051d10]/85 hover:bg-[#0b3d22] active:scale-95 border border-[#ffd700]/30 hover:border-[#ffd700]/60 text-[#ffd700] flex items-center justify-center transition-colors cursor-pointer shrink-0"
                 >
-                  <Coins className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{runState.coins}</span>
-                </div>
-
-                <div className="mobile-landscape-compact-perks hidden shrink-0">
-                  <CompactPerksBar
-                    perks={runState.perks}
-                    maxSlots={runState.maxPerkSlots}
-                    lang="es"
-                    locked={perksBarLocked}
-                    isHomeGame={runState.opponent?.isHomeGame}
-                    inyeccionUsed={Boolean(matchState.inyeccionUsedThisMatch)}
-                    sueroUsed={Boolean(matchState.sueroUsedThisMatch)}
-                    exhaustedCount={matchState.exhaustedCardIds?.length ?? 0}
-                    onTriggerInyeccion={handleActivateInyeccion}
-                    onTriggerSuero={handleActivateSuero}
-                    onReorderPerks={handleShopMovePerk}
-                    onSellPerk={handleSellPerk}
-                  />
-                </div>
-              </div>
-
-              {/* Zona 3: Hueco reservado racha 🔥 (3.11) + Ajustes y Menú Principal */}
-              <div className="flex items-center justify-end gap-1 shrink-0">
+                  <Home className="w-5 h-5" aria-hidden="true" />
+                </button>
                 {dailyStreakHeaderSlot ? (
                   <div className="shrink-0" data-streak-slot="header">
                     {dailyStreakHeaderSlot}
                   </div>
                 ) : null}
+              </div>
+
+              {inGameArena ? (
+                <div
+                  aria-label={headerTexts.scoreAria(matchState.golesUsuario, matchState.golesRival)}
+                  className={`gpu-layer flex items-center justify-center gap-2.5 min-w-0 ${
+                    scoreHudPop ? 'animate-score-pop' : ''
+                  }`}
+                >
+                  <div className="flex flex-col items-center leading-none">
+                    <span className="text-[11px] leading-none font-bold tracking-wider uppercase text-[#34d399]/85">
+                      {headerTexts.scoreUserLabel}
+                    </span>
+                    <span className="font-display text-[25px] leading-[1.05] font-black tabular-nums text-[#34d399]">
+                      {matchState.golesUsuario}
+                    </span>
+                  </div>
+                  <span className="font-display text-xl leading-none font-bold text-slate-400 pt-2">
+                    –
+                  </span>
+                  <div className="flex flex-col items-center leading-none">
+                    <span className="text-[11px] leading-none font-bold tracking-wider uppercase text-[#ff6b6b]/85">
+                      {headerTexts.scoreRivalLabel}
+                    </span>
+                    <span className="font-display text-[25px] leading-[1.05] font-black tabular-nums text-[#ff6b6b]">
+                      {matchState.golesRival}
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex-1" />
+              )}
+
+              <div className="flex items-center justify-end shrink-0">
                 <button
                   type="button"
                   onClick={() => setSettingsOpen(true)}
                   aria-label={headerTexts.settingsAria}
                   title={headerTexts.settingsTitle}
-                  className="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white cursor-pointer"
+                  className="w-10 h-10 min-w-[40px] min-h-[40px] rounded-xl bg-[#051d10]/85 hover:bg-[#0b3d22] active:scale-95 border border-white/15 hover:border-[#ffd700]/50 text-slate-200 hover:text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
                 >
-                  <Settings className="w-3.5 h-3.5" aria-hidden="true" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setAppView('menu')}
-                  aria-label={headerTexts.homeAria}
-                  className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[#ffd700] font-bold text-xs cursor-pointer flex items-center gap-1"
-                >
-                  <Home className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{headerTexts.menuLabel}</span>
+                  <Settings className="w-5 h-5" aria-hidden="true" />
                 </button>
               </div>
             </div>
-          </header>
-        );
-      })()}
 
-      {/* CONTENEDOR DEL ESTADIO (Consola Arcade Vertical Centrada en Tablet 768-1024px) */}
-      <div className="mobile-landscape-outer relative z-10 flex-1 min-h-0 w-full flex flex-col items-center md:justify-center md:px-6 md:py-4 pc:block pc:p-0">
-        <main className="mobile-landscape-shell w-full h-full flex-1 min-h-0 overflow-y-auto no-scrollbar px-2 py-1 flex flex-col gap-1 md:max-w-[440px] md:max-h-[840px] md:rounded-3xl md:border-2 md:border-[#ffd700]/45 md:bg-[#072916]/88 md:shadow-[0_0_0_4px_rgba(0,0,0,0.55),0_24px_60px_rgba(0,0,0,0.8)] md:px-2.5 md:py-2 pc:h-auto pc:flex-none pc:overflow-visible pc:max-w-[1200px] pc:max-h-none pc:rounded-none pc:border-0 pc:bg-transparent pc:shadow-none pc:mx-auto pc:px-4 pc:py-3 pc:block pc:space-y-3">
-          {/* BANNER ACTIVO DE RETO DIARIO */}
-          {runState.isDailyChallenge && runState.dailyChallenge && (() => {
-            const activeDailyMod = getDailyModifierTexts(
-              runState.dailyChallenge.modifierId,
-              'es'
-            );
-            return (
-              <section
-                aria-label="Banner de Reto Diario Activo"
-                title={activeDailyMod.description}
-                className="shrink-0 rounded-xl border border-[#00f0ff]/65 bg-gradient-to-r from-[#1e1b4b]/95 via-[#0f172a]/95 to-[#1e1b4b]/95 px-2 pc:px-4 py-0.5 pc:py-1.5 flex items-center justify-between gap-1.5 text-xs"
+            {/* Fila 2 (32 px): 3 chips iguales repartidos sobre todo el ancho con separación de 6 px */}
+            <div className="h-8 grid grid-cols-3 gap-1.5 min-w-0">
+              <div
+                aria-label={
+                  runState.isInfiniteMode
+                    ? headerTexts.infiniteMatchAria(
+                        runState.infiniteSeason,
+                        runState.matchNumber,
+                        totalMatchesInDiv
+                      )
+                    : headerTexts.divisionMatchAria(
+                        runState.division,
+                        runState.matchNumber,
+                        totalMatchesInDiv
+                      )
+                }
+                className="h-8 px-1.5 rounded-xl bg-[#051d10]/85 border border-white/15 flex items-center justify-center gap-1 text-xs font-bold text-white whitespace-nowrap min-w-0"
               >
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-[#00f0ff] text-slate-950 font-mono-tabular font-black text-[9px] shrink-0">
-                    DIARIO · {runState.dailyChallenge.dateKey}
+                <Trophy
+                  className={`w-[18px] h-[18px] shrink-0 ${
+                    runState.hasContinentalTrophy ? 'text-[#00f0ff]' : 'text-[#ffd700]'
+                  }`}
+                  aria-hidden="true"
+                />
+                <span>
+                  {runState.isInfiniteMode
+                    ? headerTexts.infiniteShort(
+                        runState.infiniteSeason,
+                        runState.matchNumber,
+                        totalMatchesInDiv
+                      )
+                    : headerTexts.divisionShort(
+                        runState.division,
+                        runState.matchNumber,
+                        totalMatchesInDiv
+                      )}
+                </span>
+              </div>
+
+              <div
+                aria-label={headerTexts.coinsAria(runState.coins)}
+                className={`gpu-layer h-8 px-1.5 rounded-xl bg-[#051d10]/85 border border-[#ffd700]/35 flex items-center justify-center gap-1 font-mono-tabular text-xs font-black text-[#ffd700] whitespace-nowrap min-w-0 ${
+                  coinHudPop ? 'animate-coin-pop' : ''
+                }`}
+              >
+                <Coins className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
+                <span>{runState.coins}</span>
+              </div>
+
+              <div className="h-8 min-w-0 flex items-center">
+                <CompactPerksBar
+                  variant="chip"
+                  perks={runState.perks}
+                  maxSlots={runState.maxPerkSlots}
+                  lang="es"
+                  locked={perksBarLocked}
+                  isHomeGame={runState.opponent?.isHomeGame}
+                  inyeccionUsed={Boolean(matchState.inyeccionUsedThisMatch)}
+                  sueroUsed={Boolean(matchState.sueroUsedThisMatch)}
+                  exhaustedCount={matchState.exhaustedCardIds?.length ?? 0}
+                  totalRunGoals={runState.totalGoalsScored + (inGameArena ? matchState.golesUsuario : 0)}
+                  onTriggerInyeccion={handleActivateInyeccion}
+                  onTriggerSuero={handleActivateSuero}
+                  onReorderPerks={handleShopMovePerk}
+                  onSellPerk={handleSellPerk}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Tablet (>= 768px) y PC (>= 1024px): diseño panorámico compacto */}
+          <div className="mobile-landscape-header hidden md:flex w-full min-w-0 max-w-[1440px] mx-auto px-3 xl:px-4 py-1.5 pc:py-1 items-center justify-between gap-2 pc:gap-3 flex-nowrap overflow-hidden">
+            {/* Zona 1: Logo Arcade limpio */}
+            <div className="flex items-center shrink-0">
+              <ArcadeLogo />
+            </div>
+
+            {/* Zona 2: División + Marcador integrado (en partido) + Monedas + Perks */}
+            <div className="flex items-center justify-center gap-2 pc:gap-2.5 min-w-0 flex-1">
+              <div className="inline-flex items-center gap-1.5 text-xs font-bold text-white whitespace-nowrap min-w-0">
+                <Trophy
+                  className={`w-3.5 h-3.5 shrink-0 ${
+                    runState.hasContinentalTrophy ? 'text-[#00f0ff]' : 'text-[#ffd700]'
+                  }`}
+                  aria-hidden="true"
+                />
+                <span className="truncate">
+                  {runState.isInfiniteMode
+                    ? `Élite Infinita T${runState.infiniteSeason} · PARTIDO ${runState.matchNumber}/${totalMatchesInDiv}`
+                    : `${divisionInfo.tierLabel}: ${divisionInfo.name} · PARTIDO ${runState.matchNumber}/${totalMatchesInDiv}`}
+                </span>
+              </div>
+
+              {inGameArena && (
+                <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-black/70 border border-white/20 font-display text-sm pc:text-[15px] font-black tabular-nums whitespace-nowrap shrink-0">
+                  <span className="text-[#34d399]">
+                    <span className="hidden pc:inline text-[11px] font-bold tracking-wider mr-1 text-emerald-200/80">
+                      TÚ
+                    </span>
+                    {matchState.golesUsuario}
                   </span>
-                  <span className="inline-flex items-center gap-1 font-bold text-[#ffd700] text-[10px] pc:text-[11px] truncate">
-                    <Flame className="w-3 h-3 text-[#fb923c] shrink-0" aria-hidden="true" />
-                    <span className="truncate">{activeDailyMod.title}</span>
+                  <span className="text-slate-500">-</span>
+                  <span className="text-[#ff6b6b]">
+                    {matchState.golesRival}
+                    <span className="hidden pc:inline text-[11px] font-bold tracking-wider ml-1 text-rose-200/80">
+                      RIVAL
+                    </span>
+                  </span>
+                  <span className="hidden pc:inline-flex items-center pl-1.5 ml-0.5 border-l border-white/15 font-mono-tabular text-[11px] font-bold text-[#ffd700] tracking-normal">
+                    {formatGoalTargetText(matchState.golesUsuario, matchState.golesRival)}
                   </span>
                 </div>
+              )}
 
-                <div className="flex items-center gap-1.5 pc:gap-2 font-mono-tabular text-[10px] pc:text-[11px] font-bold shrink-0 whitespace-nowrap">
-                  <span className="text-[#00f0ff]">
-                    Peligro: {Math.round(runState.totalPeligro ?? 0)}
-                  </span>
-                </div>
-              </section>
-            );
-          })()}
+              <div
+                className={`gpu-layer inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-gradient-to-b from-[#facc15] to-[#eab308] text-slate-950 font-mono-tabular text-xs font-black whitespace-nowrap shrink-0 ${
+                  coinHudPop ? 'animate-coin-pop' : ''
+                }`}
+              >
+                <Coins className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{runState.coins}</span>
+              </div>
 
-        {/* MARCADOR DEL ESTADIO (solo PC >= 1025px) */}
-        {inGameArena && (
-          <section
-            aria-label="Marcador del Partido"
-            className="hidden pc:flex dugout-shelf border-2 border-white/20 rounded-2xl px-5 py-2.5 items-center justify-between gap-4"
-          >
-            <div className="flex items-center gap-3">
-              <div className="font-display text-3xl font-extrabold tracking-wide text-white tabular-nums flex items-center gap-2">
-                <span className="text-[#34d399]">TÚ {matchState.golesUsuario}</span>
-                <span className="text-slate-400 text-xl">-</span>
-                <span className="text-[#ff6b6b]">{matchState.golesRival} RIVAL</span>
+              <div className="mobile-landscape-compact-perks hidden shrink-0">
+                <CompactPerksBar
+                  perks={runState.perks}
+                  maxSlots={runState.maxPerkSlots}
+                  lang="es"
+                  locked={perksBarLocked}
+                  isHomeGame={runState.opponent?.isHomeGame}
+                  inyeccionUsed={Boolean(matchState.inyeccionUsedThisMatch)}
+                  sueroUsed={Boolean(matchState.sueroUsedThisMatch)}
+                  exhaustedCount={matchState.exhaustedCardIds?.length ?? 0}
+                  totalRunGoals={runState.totalGoalsScored + (inGameArena ? matchState.golesUsuario : 0)}
+                  onTriggerInyeccion={handleActivateInyeccion}
+                  onTriggerSuero={handleActivateSuero}
+                  onReorderPerks={handleShopMovePerk}
+                  onSellPerk={handleSellPerk}
+                />
               </div>
             </div>
 
-            <div className="font-display text-xl font-bold text-[#ffd700] tracking-wide">
-              {formatGoalTargetText(matchState.golesUsuario, matchState.golesRival)}
+            {/* Zona 3: Hueco reservado racha 🔥 (3.11) + Ajustes y Menú Principal */}
+            <div className="flex items-center justify-end gap-1 shrink-0">
+              {dailyStreakHeaderSlot ? (
+                <div className="shrink-0" data-streak-slot="header">
+                  {dailyStreakHeaderSlot}
+                </div>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => setSettingsOpen(true)}
+                aria-label={headerTexts.settingsAria}
+                title={headerTexts.settingsTitle}
+                className="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white cursor-pointer"
+              >
+                <Settings className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setAppView('menu')}
+                aria-label={headerTexts.homeAria}
+                className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[#ffd700] font-bold text-xs cursor-pointer flex items-center gap-1"
+              >
+                <Home className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{headerTexts.menuLabel}</span>
+              </button>
             </div>
-          </section>
-        )}
+          </div>
+        </header>
+      )}
+
+      {/* CONTENEDOR DEL ESTADIO (Consola Arcade Vertical Centrada en Tablet 768-1024px; Grid 100dvh en PC >= 1024px y Móvil Horizontal) */}
+      <div
+        className={
+          isMobileLandscape
+            ? 'relative z-10 flex-1 min-h-0 w-full flex flex-col items-stretch justify-start p-0 overflow-hidden'
+            : 'mobile-landscape-outer pc-main-lock relative z-10 flex-1 min-h-0 w-full flex flex-col items-center md:justify-center md:px-6 md:py-4 pc:items-stretch pc:justify-start pc:p-0 pc:overflow-visible'
+        }
+      >
+        <main
+          className={
+            isMobileLandscape
+              ? 'w-full h-full flex-1 min-h-0 overflow-hidden px-1.5 py-0.5 flex flex-col gap-1'
+              : 'mobile-landscape-shell pc-main-lock w-full h-full flex-1 min-h-0 overflow-y-auto no-scrollbar px-2 py-1 flex flex-col gap-1 md:max-w-[440px] md:max-h-[840px] md:rounded-3xl md:border-2 md:border-[#ffd700]/45 md:bg-[#072916]/88 md:shadow-[0_0_0_4px_rgba(0,0,0,0.55),0_24px_60px_rgba(0,0,0,0.8)] md:px-2.5 md:py-2 pc:h-full pc:max-h-full pc:overflow-visible pc:max-w-[1440px] pc:rounded-none pc:border-0 pc:bg-transparent pc:shadow-none pc:mx-auto pc:px-3 pc:py-1.5 pc:flex pc:flex-col pc:gap-1.5'
+          }
+        >
+          {/* BANNER ACTIVO DE RETO DIARIO */}
+          {activeDailyMod && !(isMobileLandscape && inGameArena) && runState.dailyChallenge && (
+            <section
+              aria-label="Banner de Reto Diario Activo"
+              title={activeDailyMod.description}
+              className="shrink-0 rounded-xl border border-[#00f0ff]/65 bg-gradient-to-r from-[#1e1b4b]/95 via-[#0f172a]/95 to-[#1e1b4b]/95 px-2 pc:px-3 py-0.5 pc:py-1 flex items-center justify-between gap-2 text-xs min-w-0"
+            >
+              <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-[#00f0ff] text-slate-950 font-mono-tabular font-black text-[9px] mland:text-[11px] shrink-0">
+                  DIARIO · {runState.dailyChallenge.dateKey}
+                </span>
+                <span className="inline-flex items-center gap-1 font-bold text-[#ffd700] text-[10px] mland:text-[11px] pc:text-[11px] shrink-0 max-w-full truncate">
+                  <Flame className="w-3 h-3 text-[#fb923c] shrink-0" aria-hidden="true" />
+                  <span className="truncate">{activeDailyMod.title}</span>
+                </span>
+                <span className="hidden xl:inline text-[11px] text-cyan-100/80 truncate min-w-0">
+                  · {activeDailyMod.description}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-1.5 pc:gap-2 font-mono-tabular text-[10px] mland:text-[11px] pc:text-[11px] font-bold shrink-0 whitespace-nowrap">
+                <span className="text-[#00f0ff]">
+                  Peligro: {Math.round(runState.totalPeligro ?? 0)}
+                </span>
+              </div>
+            </section>
+          )}
 
         {/* PREPARACIÓN PRE-PARTIDO: FORMACIÓN TÁCTICA Y PERKS */}
         {runState.phase === 'PRE_MATCH' && (
-          <div className="flex-1 min-h-0 flex flex-col md:block md:space-y-2 pc:space-y-4">
-            <div className="hidden md:block">
-              <PerksMedalRack
-                perks={runState.perks}
-                maxSlots={runState.maxPerkSlots}
-                isHomeGame={runState.opponent.isHomeGame}
-                bossModifier={runState.opponent.bossModifier}
-                onReorderPerks={handleShopMovePerk}
-                onSellPerk={handleSellPerk}
-              />
-            </div>
+          <div className="pc-screen-lock flex-1 min-h-0 flex flex-col md:block md:space-y-2 pc:flex pc:flex-col pc:gap-2 pc:space-y-0 pc:overflow-hidden">
+            {!isMobileLandscape && (
+              <div className="hidden md:block shrink-0">
+                <PerksMedalRack
+                  perks={runState.perks}
+                  maxSlots={runState.maxPerkSlots}
+                  isHomeGame={runState.opponent.isHomeGame}
+                  bossModifier={runState.opponent.bossModifier}
+                  totalRunGoals={runState.totalGoalsScored}
+                  onReorderPerks={handleShopMovePerk}
+                  onSellPerk={handleSellPerk}
+                />
+              </div>
+            )}
             <PreMatchStrategy
               run={runState}
               onSelectFormation={handleSelectPreMatchFormation}
@@ -1565,6 +1740,7 @@ export default function App() {
           <GameArena
             run={runState}
             soundEnabled={soundEnabled}
+            landscapeTopBar={landscapeTopBar}
             onToggleCard={handleToggleCard}
             onInsertCardAt={handleInsertCardAt}
             onSwapSelectedCards={handleSwapSelectedCards}
@@ -1623,15 +1799,18 @@ export default function App() {
 
         {/* LA TIENDA DEL MÍSTER */}
         {runState.phase === 'SHOP' && (
-          <div className="flex-1 min-h-0 flex flex-col gap-1.5 md:gap-2 pc:block pc:space-y-4">
-            <div className="hidden md:block shrink-0">
-              <PerksMedalRack
-                perks={runState.perks}
-                maxSlots={runState.maxPerkSlots}
-                onReorderPerks={handleShopMovePerk}
-                onSellPerk={handleSellPerk}
-              />
-            </div>
+          <div className="pc-screen-lock flex-1 min-h-0 flex flex-col gap-1.5 md:gap-2 pc:flex pc:flex-col pc:gap-2 pc:space-y-0 pc:overflow-hidden">
+            {!isMobileLandscape && (
+              <div className="hidden md:block shrink-0">
+                <PerksMedalRack
+                  perks={runState.perks}
+                  maxSlots={runState.maxPerkSlots}
+                  totalRunGoals={runState.totalGoalsScored}
+                  onReorderPerks={handleShopMovePerk}
+                  onSellPerk={handleSellPerk}
+                />
+              </div>
+            )}
             <MisterShop
               run={runState}
               soundEnabled={soundEnabled}

@@ -18,6 +18,7 @@ import {
   resolveRivalTheme,
 } from '../core';
 import { FormationId, RunState } from '../core/types';
+import { useMobileLandscape } from '../utils/device';
 import { PerksMedalRack } from './PerksMedalRack';
 import { RivalCrest } from './RivalCrest';
 
@@ -116,6 +117,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
   onReorderPerks,
   onSellPerk,
 }) => {
+  const isMobileLandscape = useMobileLandscape();
   const xiTexts = YOUR_XI_TEXTS[lang];
   const { opponent, matchState, squad, formation } = run;
   const divisionInfo = getDivisionInfo(run.division);
@@ -143,12 +145,235 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
   return (
     <section
       aria-label="Estrategia Pre-Partido"
-      className="relative flex-1 min-h-0 flex flex-col justify-between rounded-2xl border-2 border-white/25 bg-[#0b3d22]/90 shadow-[0_14px_32px_rgba(0,0,0,0.5)] overflow-hidden md:flex-initial md:block"
+      className={
+        isMobileLandscape
+          ? 'relative flex-1 min-h-0 flex flex-col justify-between rounded-2xl border-2 border-white/25 bg-[#0b3d22]/90 shadow-[0_14px_32px_rgba(0,0,0,0.5)] overflow-hidden'
+          : 'relative flex-1 min-h-0 flex flex-col justify-between rounded-2xl border-2 border-white/25 bg-[#0b3d22]/90 shadow-[0_14px_32px_rgba(0,0,0,0.5)] overflow-hidden md:flex-initial md:block pc:flex-1 pc:min-h-0 pc:flex pc:flex-col pc:justify-between'
+      }
     >
-      {/* ============================================================== */}
-      {/* VISTA MÓVIL VERTICAL (Elástica, 100% altura bajo cabecera)     */}
-      {/* ============================================================== */}
-      <div className="flex-1 min-h-0 flex flex-col justify-between md:hidden">
+      {isMobileLandscape ? (
+        /* ============================================================== */
+        /* VISTA MÓVIL HORIZONTAL (2 columnas, scroll interno, CTA fijo)  */
+        /* ============================================================== */
+        <div className="flex-1 min-h-0 grid grid-cols-[minmax(0,45fr)_minmax(0,55fr)] overflow-hidden">
+          {/* Columna Izquierda: Rival, datos clave y modificador de jefe */}
+          <div className="min-h-0 flex flex-col justify-between gap-2 p-2.5 border-r border-white/15 bg-black/25 overflow-y-auto overscroll-contain no-scrollbar">
+            <div className="flex items-center gap-2.5 min-w-0 shrink-0">
+              <div
+                className="w-12 h-12 rounded-xl bg-slate-950/85 border-2 flex items-center justify-center shrink-0"
+                style={{
+                  borderColor: rivalTheme.primaryColor,
+                  boxShadow: `0 0 14px ${rivalTheme.primaryColor}44`,
+                }}
+              >
+                <RivalCrest
+                  theme={rivalTheme}
+                  isBoss={opponent.matchType === 'jefe'}
+                  size={34}
+                  idPrefix="prematch-crest-mland"
+                />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="text-[11px] font-mono-tabular font-bold uppercase tracking-wider text-[#ffd700] truncate">
+                  {previaHeaderLabel}
+                </div>
+                <h2 className="font-display text-lg font-black text-white leading-tight truncate">
+                  {opponent.rivalName}
+                </h2>
+                <p className="text-[11px] text-emerald-100/90 font-mono-tabular flex flex-wrap items-center gap-1 leading-tight">
+                  <span>{MATCH_TYPE_SPANISH[opponent.matchType]}</span>
+                  <span aria-hidden="true">·</span>
+                  <span style={{ color: rivalTheme.primaryColor }} className="font-bold">
+                    {rivalTheme.elementLabel}
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span>{opponent.isHomeGame ? 'Local' : 'Visitante'}</span>
+                </p>
+              </div>
+            </div>
+
+            {/* 3 tarjetas de datos en horizontal */}
+            <div className="grid grid-cols-3 gap-1.5 shrink-0 items-stretch">
+              <div className="p-2 rounded-xl bg-black/40 border border-white/15 flex flex-col justify-between gap-0.5 min-w-0">
+                <div className="text-[11px] font-semibold text-emerald-200 flex items-center gap-1 leading-tight">
+                  <Swords className="w-3.5 h-3.5 text-[#ffd700] shrink-0" aria-hidden="true" />
+                  <span className="truncate">Barra</span>
+                </div>
+                <div className="font-display text-xl font-black tabular-nums text-[#ffd700] leading-none my-0.5">
+                  {Math.round(matchState.barraRivalBase)}
+                </div>
+                <div className="text-[11px] text-emerald-100/75 font-mono-tabular leading-tight truncate">
+                  {matchState.maletinApplied ? 'Maletín' : '±10% var.'}
+                </div>
+              </div>
+
+              <div className="p-2 rounded-xl bg-black/40 border border-white/15 flex flex-col justify-between gap-0.5 min-w-0">
+                <div className="text-[11px] font-semibold text-emerald-200 flex items-center gap-1 leading-tight">
+                  <Shield className="w-3.5 h-3.5 text-[#ff6b6b] shrink-0" aria-hidden="true" />
+                  <span className="truncate">Goles</span>
+                </div>
+                <div className="font-display text-xl font-black tabular-nums text-[#ff6b6b] leading-none my-0.5">
+                  {golesData.score}
+                </div>
+                <div className="text-[11px] text-emerald-100/75 font-mono-tabular leading-tight truncate">
+                  {golesData.label || '4 ocasiones'}
+                </div>
+              </div>
+
+              <div className="p-2 rounded-xl bg-black/40 border border-white/15 flex flex-col justify-between gap-0.5 min-w-0">
+                <div className="text-[11px] font-semibold text-emerald-200 flex items-center gap-1 leading-tight">
+                  <Layers className="w-3.5 h-3.5 text-[#00f0ff] shrink-0" aria-hidden="true" />
+                  <span className="truncate">{xiTexts.title}</span>
+                </div>
+                <div className="grid grid-cols-2 gap-0.5 font-mono-tabular text-[11px] font-extrabold my-0.5">
+                  <span className="px-0.5 py-0.5 rounded bg-yellow-400 text-slate-950 text-center leading-none">
+                    {countByPos.POR}P
+                  </span>
+                  <span className="px-0.5 py-0.5 rounded bg-blue-500 text-white text-center leading-none">
+                    {countByPos.DEF}D
+                  </span>
+                  <span className="px-0.5 py-0.5 rounded bg-amber-500 text-slate-950 text-center leading-none">
+                    {countByPos.MED}M
+                  </span>
+                  <span className="px-0.5 py-0.5 rounded bg-red-500 text-white text-center leading-none">
+                    {countByPos.DEL}A
+                  </span>
+                </div>
+                <div className="text-[11px] text-emerald-100/75 font-mono-tabular leading-tight truncate">
+                  11 titular
+                </div>
+              </div>
+            </div>
+
+            {/* Talentos equipados o Modificador de Jefe */}
+            {opponent.bossModifier !== 'NONE' && (
+              <div className="px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-[#4c1d95]/75 via-[#7c2d12]/65 to-[#4c1d95]/75 border border-amber-400/50 flex items-start gap-2 shrink-0">
+                <div className="w-5 h-5 rounded-md bg-[#ffd700] text-slate-950 flex items-center justify-center shrink-0 mt-0.5">
+                  <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="font-display text-xs font-bold text-[#ffd700] leading-tight">
+                      {opponent.bossModifierTitle}
+                    </span>
+                    {opponent.bossModifier === 'BARRO_FISICO_60' && (
+                      <span className="font-mono-tabular text-[11px] text-emerald-200 shrink-0">
+                        Aptos:{' '}
+                        <strong className={aptosFisico >= 9 ? 'text-[#34d399]' : 'text-[#ffd700]'}>
+                          {aptosFisico}/11
+                        </strong>
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-white/90 leading-snug">
+                    {opponent.bossModifierDescription}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            <div className="shrink-0">
+              <PerksMedalRack
+                perks={run.perks}
+                maxSlots={run.maxPerkSlots}
+                lang={lang}
+                compactEmbedded
+                isHomeGame={opponent.isHomeGame}
+                bossModifier={opponent.bossModifier}
+                totalRunGoals={run.totalGoalsScored}
+                onReorderPerks={onReorderPerks}
+                onSellPerk={onSellPerk}
+              />
+            </div>
+          </div>
+
+          {/* Columna Derecha: Formación 2x2 desplazable + Botones siempre visibles */}
+          <div className="min-h-0 flex flex-col justify-between p-2.5 gap-2 overflow-hidden">
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-[#ffd700] shrink-0" aria-hidden="true" />
+                  <h3 className="font-display text-sm font-bold text-white leading-none">
+                    Formación Táctica
+                  </h3>
+                </div>
+                <span className="text-[11px] font-mono-tabular text-emerald-200/85">
+                  Activa: <strong className="text-[#00f0ff]">{formation}</strong>
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-1.5">
+                {FORMATION_ORDER.map((fId) => {
+                  const spec = FORMATIONS[fId];
+                  const isSelected = formation === fId;
+                  const icon =
+                    fId === '5-3-2' ? (
+                      <Shield className="w-3.5 h-3.5 text-sky-400 shrink-0" aria-hidden="true" />
+                    ) : fId === '4-3-3' ? (
+                      <Swords className="w-3.5 h-3.5 text-rose-400 shrink-0" aria-hidden="true" />
+                    ) : fId === '3-5-2' ? (
+                      <Zap className="w-3.5 h-3.5 text-amber-400 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <Layers className="w-3.5 h-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                    );
+
+                  return (
+                    <button
+                      key={fId}
+                      type="button"
+                      onClick={() => onSelectFormation(fId)}
+                      className={`gpu-layer text-left px-2.5 py-2 rounded-xl border-2 transition-[transform,border-color,background-color] duration-150 cursor-pointer flex flex-col justify-start min-h-[64px] min-w-0 ${
+                        isSelected
+                          ? 'bg-emerald-950/95 border-[#ffd700] ring-1 ring-[#ffd700]/70 shadow-[0_0_12px_rgba(255,215,0,0.2)]'
+                          : 'bg-slate-950/75 border-white/15 hover:border-white/40'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-1 w-full">
+                        <span className="inline-flex items-center gap-1 font-display text-xs font-bold text-white leading-tight">
+                          {icon}
+                          <span>{spec.label}</span>
+                        </span>
+                        {isSelected && (
+                          <CheckCircle2 className="w-4 h-4 text-[#ffd700] shrink-0" aria-hidden="true" />
+                        )}
+                      </div>
+                      <div className="text-[11px] font-medium text-emerald-100/90 mt-1 leading-snug break-words">
+                        {spec.summary}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="shrink-0 pt-2 border-t border-white/15 flex items-center gap-2">
+              {onOpenAlbum && (
+                <button
+                  type="button"
+                  onClick={onOpenAlbum}
+                  className="min-h-[42px] px-3 py-2 rounded-xl border-2 border-[#ffd700] bg-gradient-to-b from-[#422006] via-[#2b1806] to-[#1a0f04] text-[#fde047] font-bold text-xs inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer shadow-[0_3px_10px_rgba(0,0,0,0.45)] active:scale-95 transition-transform"
+                >
+                  <BookOpen className="w-4 h-4 text-[#ffd700]" aria-hidden="true" />
+                  <span>Álbum</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onStartMatch}
+                className="arcade-btn-emerald flex-1 min-h-[42px] px-4 py-2 rounded-xl text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer shadow-[0_4px_16px_rgba(16,185,129,0.35)] active:scale-[0.98] transition-transform whitespace-nowrap"
+              >
+                <Play className="w-4 h-4 fill-current" aria-hidden="true" />
+                <span>Jugar Partido</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <>
+          {/* ============================================================== */}
+          {/* VISTA MÓVIL VERTICAL (Elástica, 100% altura bajo cabecera)     */}
+          {/* ============================================================== */}
+          <div className="flex-1 min-h-0 flex flex-col justify-between md:hidden">
         {/* ZONA 1: RIVAL (Arriba) */}
         <div className="shrink-0 pt-2 px-2.5 flex flex-col items-center text-center">
           {/* Etiqueta superior */}
@@ -305,6 +530,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
               compactEmbedded
               isHomeGame={opponent.isHomeGame}
               bossModifier={opponent.bossModifier}
+              totalRunGoals={run.totalGoalsScored}
               onReorderPerks={onReorderPerks}
               onSellPerk={onSellPerk}
             />
@@ -388,14 +614,14 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
       </div>
 
       {/* ============================================================== */}
-      {/* VISTA TABLET Y PC (Conserva exactamente el diseño existente)    */}
+      {/* VISTA TABLET Y PC (Escala fluida dentro de 100dvh sin scroll)   */}
       {/* ============================================================== */}
-      <div className="hidden md:block">
+      <div className="hidden md:flex md:flex-col pc:flex-1 pc:min-h-0 pc:justify-between pc:overflow-y-auto pc:no-scrollbar pc-scroll-pane-fallback">
         {/* Cabecera Rival y Botón de Salto al Césped */}
-        <div className="px-4 pc:px-6 py-3 pc:py-4 border-b border-white/20 bg-black/40 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5 min-w-0 max-w-full">
+        <div className="px-4 pc:px-5 py-3 pc:py-[clamp(8px,1.25dvh,14px)] border-b border-white/20 bg-black/40 flex items-center justify-between gap-4 shrink-0">
+          <div className="flex items-center gap-3 min-w-0 max-w-full">
             <div
-              className="w-12 h-12 pc:w-14 pc:h-14 rounded-2xl bg-slate-950 border-2 flex items-center justify-center shrink-0"
+              className="w-12 h-12 pc:w-12 pc:h-12 rounded-2xl bg-slate-950 border-2 flex items-center justify-center shrink-0"
               style={{
                 borderColor: rivalTheme.primaryColor,
               }}
@@ -403,7 +629,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
               <RivalCrest
                 theme={rivalTheme}
                 isBoss={opponent.matchType === 'jefe'}
-                size={34}
+                size={32}
                 idPrefix="prematch-crest-desktop"
               />
             </div>
@@ -415,7 +641,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
                   : `${divisionInfo.tierLabel}`}{' '}
                 · P{run.matchNumber}/{getMatchesInDivision(run.division)}
               </div>
-              <h2 className="font-display text-2xl pc:text-3xl font-bold text-white leading-tight truncate">
+              <h2 className="font-display text-2xl pc:text-[clamp(1.35rem,2.4dvh,1.75rem)] font-bold text-white leading-tight truncate">
                 {opponent.rivalName}
               </h2>
               <p className="text-xs text-emerald-100/85 font-mono-tabular flex items-center gap-1.5 leading-tight truncate">
@@ -435,7 +661,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
               <button
                 type="button"
                 onClick={onOpenAlbum}
-                className="gpu-layer relative overflow-hidden inline-flex items-center justify-center gap-1.5 px-4 py-3 text-sm font-extrabold rounded-xl border-2 border-[#ffd700] bg-gradient-to-b from-[#422006] via-[#2b1806] to-[#1a0f04] text-[#fde047] shadow-[0_3px_10px_rgba(0,0,0,0.45)] cursor-pointer whitespace-nowrap shrink-0 hover:opacity-95"
+                className="tablet-touch-target gpu-layer relative overflow-hidden inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-sm font-extrabold rounded-xl border-2 border-[#ffd700] bg-gradient-to-b from-[#422006] via-[#2b1806] to-[#1a0f04] text-[#fde047] shadow-[0_3px_10px_rgba(0,0,0,0.45)] cursor-pointer whitespace-nowrap shrink-0 hover:opacity-95"
               >
                 <BookOpen className="w-4 h-4 text-[#ffd700]" aria-hidden="true" />
                 <span>Álbum del Míster</span>
@@ -444,7 +670,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
             <button
               type="button"
               onClick={onStartMatch}
-              className="arcade-btn-emerald inline-flex items-center justify-center gap-2 px-6 py-3 text-base font-bold rounded-xl cursor-pointer whitespace-nowrap shrink-0"
+              className="tablet-touch-target arcade-btn-emerald inline-flex items-center justify-center gap-2 px-6 py-2.5 text-base font-bold rounded-xl cursor-pointer whitespace-nowrap shrink-0"
             >
               <Play className="w-5 h-5 fill-current" aria-hidden="true" />
               <span>Jugar Partido</span>
@@ -453,13 +679,13 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
         </div>
 
         {/* Informe del Rival + Plantilla (3 columnas) */}
-        <div className="p-4 pc:p-5 grid grid-cols-3 gap-3.5 border-b border-white/15 bg-black/20">
-          <div className="p-3 rounded-xl bg-black/35 border border-white/15">
+        <div className="p-4 pc:px-5 pc:py-[clamp(8px,1.25dvh,16px)] grid grid-cols-3 gap-3 border-b border-white/15 bg-black/20 shrink-0">
+          <div className="p-3 pc:px-3.5 pc:py-[clamp(8px,1.15dvh,14px)] rounded-xl bg-black/35 border border-white/15">
             <div className="text-xs font-semibold text-emerald-200 flex items-center gap-1 leading-tight whitespace-nowrap">
               <Swords className="w-4 h-4 text-[#ffd700] shrink-0" aria-hidden="true" />
               <span>Barra Rival</span>
             </div>
-            <div className="font-display text-2xl pc:text-3xl font-bold tabular-nums text-[#ffd700] leading-tight mt-0.5">
+            <div className="font-display text-2xl pc:text-[clamp(1.45rem,2.7dvh,1.9rem)] font-bold tabular-nums text-[#ffd700] leading-tight mt-0.5">
               {Math.round(matchState.barraRivalBase)}
             </div>
             <div className="text-[11px] text-emerald-100/80 mt-0.5 font-mono-tabular">
@@ -467,12 +693,12 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
             </div>
           </div>
 
-          <div className="p-3 rounded-xl bg-black/35 border border-white/15">
+          <div className="p-3 pc:px-3.5 pc:py-[clamp(8px,1.15dvh,14px)] rounded-xl bg-black/35 border border-white/15">
             <div className="text-xs font-semibold text-emerald-200 flex items-center gap-1 leading-tight whitespace-nowrap">
               <Shield className="w-4 h-4 text-[#ff6b6b] shrink-0" aria-hidden="true" />
               <span>Goles Rival</span>
             </div>
-            <div className="font-display text-2xl pc:text-3xl font-bold tabular-nums text-[#ff6b6b] leading-tight mt-0.5">
+            <div className="font-display text-2xl pc:text-[clamp(1.45rem,2.7dvh,1.9rem)] font-bold tabular-nums text-[#ff6b6b] leading-tight mt-0.5">
               {opponent.golesRivalHint}
             </div>
             <div className="text-[11px] text-emerald-100/80 mt-0.5 font-mono-tabular">
@@ -480,7 +706,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
             </div>
           </div>
 
-          <div className="p-3 pc:p-4 rounded-xl bg-black/35 border border-white/15 min-w-0 flex flex-col justify-between gap-2 pc:gap-2.5">
+          <div className="p-3 pc:px-3.5 pc:py-[clamp(8px,1.15dvh,14px)] rounded-xl bg-black/35 border border-white/15 min-w-0 flex flex-col justify-between gap-1.5">
             <div className="text-xs pc:text-sm font-semibold text-emerald-200 flex items-center gap-1.5 leading-tight whitespace-nowrap">
               <Layers className="w-4 h-4 pc:w-4.5 pc:h-4.5 text-[#00f0ff] shrink-0" aria-hidden="true" />
               <span>{xiTexts.title}</span>
@@ -498,7 +724,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
                   <span
                     title={`${countByPos[line.pos]} ${xiTexts.positions[line.pos].full}`}
                     aria-label={`${countByPos[line.pos]} ${xiTexts.positions[line.pos].full}`}
-                    className={`inline-flex items-center justify-center gap-1 min-h-[24px] pc:min-h-[30px] pc:flex-1 px-1.5 pc:px-2 py-0.5 pc:py-1 rounded-md pc:rounded-lg text-[11px] pc:text-[13px] leading-none whitespace-nowrap ${line.badgeClass}`}
+                    className={`inline-flex items-center justify-center gap-1 min-h-[24px] pc:min-h-[28px] pc:flex-1 px-1.5 pc:px-2 py-0.5 rounded-md pc:rounded-lg text-[11px] pc:text-[12.5px] leading-none whitespace-nowrap ${line.badgeClass}`}
                   >
                     <span>{countByPos[line.pos]}</span>
                     <span>{xiTexts.positions[line.pos].short}</span>
@@ -521,11 +747,11 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
         </div>
 
         {/* Selector de Formación Táctica (4 columnas) */}
-        <div className="p-4 pc:p-5 bg-black/30 space-y-3">
-          <div className="flex items-center justify-between gap-2">
+        <div className="p-4 pc:px-5 pc:py-[clamp(8px,1.25dvh,16px)] bg-black/30 space-y-2 pc:flex-1 pc:min-h-0 pc:flex pc:flex-col pc:justify-center">
+          <div className="flex items-center justify-between gap-2 shrink-0">
             <div className="flex items-center gap-1.5 min-w-0">
               <Sparkles className="w-3.5 h-3.5 text-[#ffd700] shrink-0" aria-hidden="true" />
-              <h3 className="font-display text-xl pc:text-2xl font-bold text-white leading-none">
+              <h3 className="font-display text-xl pc:text-[clamp(1.15rem,2.1dvh,1.45rem)] font-bold text-white leading-none">
                 Formación Táctica
               </h3>
             </div>
@@ -534,7 +760,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
             </span>
           </div>
 
-          <div className="grid grid-cols-4 gap-3">
+          <div className="grid grid-cols-4 gap-2.5 pc:gap-3">
             {FORMATION_ORDER.map((fId) => {
               const spec = FORMATIONS[fId];
               const isSelected = formation === fId;
@@ -554,7 +780,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
                   key={fId}
                   type="button"
                   onClick={() => onSelectFormation(fId)}
-                  className={`gpu-layer text-left p-3 rounded-xl border-2 transition-[transform,border-color,background-color] duration-150 cursor-pointer flex flex-col justify-between gap-2 min-w-0 ${
+                  className={`tablet-touch-target gpu-layer text-left p-3 pc:p-[clamp(9px,1.2dvh,14px)] rounded-xl border-2 transition-[transform,border-color,background-color] duration-150 cursor-pointer flex flex-col justify-between gap-1.5 min-w-0 ${
                     isSelected
                       ? 'bg-emerald-950/90 border-[#ffd700] ring-2 ring-[#ffd700]/70'
                       : 'bg-slate-950/75 border-white/15 hover:border-white/40'
@@ -562,7 +788,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
                 >
                   <div className="min-w-0">
                     <div className="flex items-center justify-between gap-1">
-                      <span className="inline-flex items-center gap-1 font-display text-lg pc:text-2xl font-extrabold text-white leading-none whitespace-nowrap">
+                      <span className="inline-flex items-center gap-1 font-display text-lg pc:text-[clamp(1.15rem,2.1dvh,1.45rem)] font-extrabold text-white leading-none whitespace-nowrap">
                         {icon}
                         {fId}
                       </span>
@@ -576,7 +802,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
                     <div className="text-xs font-bold text-[#00f0ff] mt-0.5 truncate">
                       {spec.label.replace(`${fId} `, '').replace(/[()]/g, '')}
                     </div>
-                    <p className="text-xs text-slate-300 mt-1 leading-snug">
+                    <p className="text-[11.5px] pc:text-xs text-slate-300 mt-1 leading-snug">
                       {spec.summary}
                     </p>
                   </div>
@@ -588,29 +814,31 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
 
         {/* Anuncio de Modificador de Jefe */}
         {opponent.bossModifier !== 'NONE' && (
-          <div className="p-4 bg-gradient-to-r from-[#4c1d95]/65 via-[#7c2d12]/55 to-[#4c1d95]/65 border-t border-amber-400/50 flex items-center justify-between gap-4">
+          <div className="p-4 pc:px-5 pc:py-[clamp(6px,1.05dvh,12px)] bg-gradient-to-r from-[#4c1d95]/65 via-[#7c2d12]/55 to-[#4c1d95]/65 border-t border-amber-400/50 flex items-center justify-between gap-4 shrink-0">
             <div className="flex items-center gap-3 min-w-0 flex-1">
-              <div className="w-10 h-10 rounded-xl bg-[#ffd700] text-slate-950 flex items-center justify-center shrink-0">
-                <AlertTriangle className="w-6 h-6" aria-hidden="true" />
+              <div className="w-9 h-9 rounded-xl bg-[#ffd700] text-slate-950 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-5 h-5" aria-hidden="true" />
               </div>
               <div className="min-w-0 flex-1">
-                <div className="font-display text-xl pc:text-2xl font-bold text-[#ffd700] leading-tight truncate">
+                <div className="font-display text-xl pc:text-[clamp(1.1rem,2dvh,1.35rem)] font-bold text-[#ffd700] leading-tight truncate">
                   {opponent.bossModifierTitle}
                 </div>
-                <p className="text-sm font-semibold text-white leading-tight mt-0.5">
+                <p className="text-xs pc:text-[13px] font-semibold text-white leading-tight mt-0.5">
                   {opponent.bossModifierDescription}
                 </p>
               </div>
             </div>
 
             {opponent.bossModifier === 'BARRO_FISICO_60' && (
-              <div className="px-3 py-1.5 rounded-xl bg-black/45 border border-white/20 font-mono-tabular text-xs shrink-0">
+              <div className="px-3 py-1 rounded-xl bg-black/45 border border-white/20 font-mono-tabular text-xs shrink-0">
                 Aptos: <strong className={aptosFisico >= 9 ? 'text-[#34d399]' : 'text-[#ffd700]'}>{aptosFisico}/11</strong>
               </div>
             )}
           </div>
         )}
       </div>
+        </>
+      )}
     </section>
   );
 };

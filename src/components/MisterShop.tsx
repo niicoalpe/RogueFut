@@ -34,6 +34,7 @@ import {
   SkipRewardType,
 } from '../core/types';
 import { playShopCoinFx } from '../utils/audio';
+import { useMobileLandscape } from '../utils/device';
 import {
   CardLang,
   EDITION_META,
@@ -282,6 +283,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
   const [showTacticsModal, setShowTacticsModal] = useState(false);
   const [activeTab, setActiveTab] = useState<ShopTab>('cards');
   const [inspectedItem, setInspectedItem] = useState<InspectedShopItem | null>(null);
+  const isMobileLandscape = useMobileLandscape();
 
   useEffect(() => {
     if (!inspectedItem) return;
@@ -320,20 +322,20 @@ export const MisterShop: React.FC<MisterShopProps> = ({
       .filter(({ card }) => !requiredPosition || card.position === requiredPosition);
 
     return (
-      <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-2.5 sm:p-4">
+      <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-2.5 sm:p-4 overlay-safe-padding">
         <div className="dugout-shelf border-2 border-[#ffd700]/70 rounded-2xl max-w-2xl w-full max-h-[92dvh] flex flex-col overflow-hidden shadow-[0_12px_28px_rgba(0,0,0,0.75)]">
           <div className="px-3.5 py-3 sm:px-5 sm:py-4 border-b border-white/15 flex items-center justify-between gap-3 bg-black/35 shrink-0">
             <div className="min-w-0">
-              <h3 className="font-display text-xl sm:text-2xl font-bold text-white leading-tight">
+              <h3 className="font-display text-xl mland:text-lg sm:text-2xl font-bold text-white leading-tight">
                 {title}
               </h3>
-              <p className="text-xs text-emerald-200/85 mt-0.5">{subtitle}</p>
+              <p className="text-xs mland:text-[11px] text-emerald-200/85 mt-0.5">{subtitle}</p>
             </div>
             <button
               type="button"
               onClick={onCancel}
               aria-label="Cerrar selector"
-              className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/15 cursor-pointer shrink-0"
+              className="tablet-touch-target mland:min-w-[40px] mland:min-h-[40px] p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/15 cursor-pointer shrink-0 flex items-center justify-center"
             >
               <X className="w-5 h-5" aria-hidden="true" />
             </button>
@@ -347,13 +349,13 @@ export const MisterShop: React.FC<MisterShopProps> = ({
               <button
                 type="button"
                 onClick={onCancel}
-                className="arcade-btn-slate px-4 py-2 text-xs font-bold rounded-xl cursor-pointer"
+                className="arcade-btn-slate mland:min-h-[40px] px-4 py-2 text-xs font-bold rounded-xl cursor-pointer"
               >
                 Volver a la tienda
               </button>
             </div>
           ) : (
-            <div className="p-3 sm:p-4 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div className="p-3 sm:p-4 overflow-y-auto grid grid-cols-1 mland:grid-cols-2 sm:grid-cols-2 gap-2.5">
               {candidates.map(({ card: c, idx }) => {
                 const pos = POSITION_BANNER[c.position];
                 return (
@@ -361,11 +363,11 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                     key={c.id}
                     type="button"
                     onClick={() => onSelectIndex(idx)}
-                    className="p-3 rounded-xl bg-black/40 hover:bg-emerald-500/20 border border-white/15 hover:border-[#ffd700] text-left transition-colors cursor-pointer"
+                    className="p-3 mland:p-2.5 mland:min-h-[44px] rounded-xl bg-black/40 hover:bg-emerald-500/20 border border-white/15 hover:border-[#ffd700] text-left transition-colors cursor-pointer"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span
-                        className={`px-1.5 py-0.5 rounded text-[10px] font-mono-tabular font-bold ${pos.bg} ${pos.text}`}
+                        className={`px-1.5 py-0.5 rounded text-[10px] mland:text-[11px] font-mono-tabular font-bold ${pos.bg} ${pos.text}`}
                       >
                         {pos.label}
                       </span>
@@ -373,7 +375,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                         {EDITION_META[c.edition].label}
                       </span>
                     </div>
-                    <div className="font-display text-lg font-bold text-white mt-1">
+                    <div className="font-display text-lg mland:text-base font-bold text-white mt-1">
                       {c.name}
                     </div>
                     <div className="text-xs font-mono-tabular text-slate-300 mt-1">
@@ -1406,6 +1408,461 @@ export const MisterShop: React.FC<MisterShopProps> = ({
     </section>
   );
 
+  const renderMobileLandscapeShop = () => (
+    <section
+      aria-label={t.shopTitle}
+      className="flex-1 min-h-0 flex flex-col dugout-shelf border-2 border-[#ffd700]/45 rounded-2xl overflow-hidden"
+    >
+      {/* Cabecera compacta en una fila con utilidades y CTA principal siempre visible */}
+      <div className="shrink-0 bg-black/45 border-b border-white/15 px-2.5 py-1.5 flex items-center justify-between gap-2 min-w-0">
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="w-7 h-7 rounded-lg bg-gradient-to-b from-[#fde047] to-[#eab308] text-slate-950 flex items-center justify-center shadow-[0_2px_8px_rgba(250,204,21,0.35)] shrink-0">
+            <ShoppingBag className="w-4 h-4" aria-hidden="true" />
+          </div>
+          <div className="min-w-0">
+            <h2 className="font-display text-sm sm:text-base font-bold text-white leading-none truncate">
+              {t.shopTitle}
+            </h2>
+            <p className="text-[11px] text-emerald-200/85 font-mono-tabular leading-tight truncate">
+              {t.interestShort(interestPreview)}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          {onChangeFormation && onMoveSquadCard && (
+            <button
+              type="button"
+              onClick={() => setShowTacticsModal(true)}
+              className="arcade-btn-slate min-h-[40px] inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-xl whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Users className="w-3.5 h-3.5 text-[#34d399]" aria-hidden="true" />
+              <span>{t.tacticsCompact}</span>
+              <span className="hidden sm:inline font-mono-tabular text-[#00f0ff]">({run.formation})</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            disabled={coins < shop.rerollCost}
+            onClick={() => {
+              playShopCoinFx(soundEnabled);
+              onRerollShop();
+            }}
+            className="arcade-btn-slate min-h-[40px] inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-xl disabled:opacity-40 disabled:pointer-events-none whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5 text-[#00f0ff]" aria-hidden="true" />
+            <span className="font-mono-tabular">{t.rerollShort(shop.rerollCost)}</span>
+          </button>
+
+          {skipAllowed && (
+            <button
+              type="button"
+              onClick={() => {
+                setPickingFoilTarget(false);
+                setShowSkipModal(true);
+              }}
+              className="arcade-btn-slate min-h-[40px] inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-xl whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <FastForward className="w-3.5 h-3.5 text-[#ffd700]" aria-hidden="true" />
+              <span>{t.skipShort}</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={onProceedToNextMatch}
+            className="arcade-btn-emerald min-h-[40px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <span>{t.nextMatchBtn}</span>
+            <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+
+      {/* Contenido en 2 columnas independientes con scroll vertical interno */}
+      <div className="flex-1 min-h-0 grid grid-cols-[minmax(0,54fr)_minmax(0,46fr)] overflow-hidden">
+        {/* Columna Izquierda: Cromos en Mercado + Talento + Sobre */}
+        <div className="min-h-0 overflow-y-auto overscroll-contain p-2 space-y-2 border-r border-white/15">
+          {/* Cromos */}
+          <div className="space-y-1">
+            <h3 className="text-[11px] font-bold uppercase tracking-wider text-emerald-200 px-0.5">
+              {t.tabs.cards}
+            </h3>
+            <div className="grid grid-cols-2 gap-1.5">
+              {shop.cards.map((offer, idx) => {
+                const hasMatchingPosition =
+                  getEligibleSquadIndicesForPosition(squad, offer.card.position).length > 0;
+                const pos = POSITION_BANNER[offer.card.position];
+                const canBuy = !offer.sold && coins >= offer.price && hasMatchingPosition;
+                const { editionLabel, filteredTags } = getCardDisplayMeta(offer.card, lang);
+                const primaryTrait = offer.card.trait?.trim() || null;
+                const primaryTag = filteredTags[0] ?? null;
+                const traitOrTag =
+                  primaryTrait && primaryTag
+                    ? `${primaryTrait} · ${primaryTag}`
+                    : primaryTrait || primaryTag || EDITION_META_I18N[lang][offer.card.edition].effect;
+
+                return (
+                  <div
+                    key={offer.offerId}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() =>
+                      setInspectedItem({ kind: 'card', offerId: offer.offerId, orderIndex: idx })
+                    }
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setInspectedItem({ kind: 'card', offerId: offer.offerId, orderIndex: idx });
+                      }
+                    }}
+                    className={`p-2 rounded-xl bg-black/40 border text-left flex flex-col justify-between gap-1.5 transition-colors cursor-pointer min-w-0 ${
+                      offer.sold
+                        ? 'opacity-50 border-white/10'
+                        : offer.rarity === 'RARA'
+                        ? 'border-[#00f0ff]/45 hover:border-[#00f0ff]'
+                        : 'border-white/15 hover:border-[#ffd700]/60'
+                    }`}
+                  >
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex items-center justify-between gap-1 min-w-0">
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-[11px] font-mono-tabular font-bold shrink-0 leading-none ${pos.bg} ${pos.text}`}
+                        >
+                          {POSITION_LABELS_I18N[lang][offer.card.position].label}
+                        </span>
+                        <span
+                          className={`px-1.5 py-0.5 rounded border text-[11px] font-mono-tabular font-bold truncate leading-none ${
+                            offer.rarity === 'RARA' ? RARITY_BADGE.RARA : RARITY_BADGE.COMUN
+                          }`}
+                        >
+                          {editionLabel
+                            ? editionLabel
+                            : offer.rarity === 'RARA'
+                            ? RARITY_LABEL_I18N[lang].RARA
+                            : RARITY_LABEL_I18N[lang].COMUN}
+                        </span>
+                      </div>
+
+                      <div className="font-display text-sm font-bold text-white leading-tight truncate">
+                        {offer.card.name}
+                      </div>
+
+                      <div className="flex items-center justify-between text-[11px] font-mono-tabular text-slate-300 bg-black/35 rounded-lg px-1.5 py-0.5">
+                        <span>
+                          C <strong className="text-[#00f0ff]">{offer.card.attributes.calidad}</strong>
+                        </span>
+                        <span>
+                          F <strong>{offer.card.attributes.fisico}</strong>
+                        </span>
+                        <span>
+                          M <strong>{offer.card.attributes.mentalidad}</strong>
+                        </span>
+                      </div>
+
+                      <div
+                        className={`text-[11px] leading-tight truncate ${
+                          primaryTrait ? 'text-amber-200/90' : 'text-emerald-200/85'
+                        }`}
+                      >
+                        {traitOrTag}
+                      </div>
+                    </div>
+
+                    <div className="pt-1 border-t border-white/10 flex items-center justify-between gap-1.5">
+                      {offer.sold ? (
+                        <span className="w-full text-center min-h-[40px] inline-flex items-center justify-center rounded-lg bg-emerald-950/60 border border-emerald-500/30 text-[11px] font-mono-tabular font-black text-emerald-300">
+                          {t.signed}
+                        </span>
+                      ) : (
+                        <>
+                          <span className="inline-flex items-center gap-0.5 font-mono-tabular text-xs font-black text-[#ffd700] shrink-0">
+                            <Coins className="w-3.5 h-3.5" aria-hidden="true" />
+                            {offer.price}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={!canBuy}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setPendingCardOfferId(offer.offerId);
+                            }}
+                            className="arcade-btn-gold px-2.5 min-h-[40px] text-[11px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none cursor-pointer truncate"
+                          >
+                            {!hasMatchingPosition ? t.noPosShort(offer.card.position) : t.signShort}
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Talento + Sobre */}
+          <div className="grid grid-cols-1 gap-1.5">
+            {perkOffers.map((perkOffer) => {
+              const rarityTextClass =
+                perkOffer.rarity === 'LEGENDARIA'
+                  ? 'text-[#ffd700]'
+                  : perkOffer.rarity === 'RARA'
+                  ? 'text-[#00f0ff]'
+                  : 'text-slate-300';
+              return (
+                <div
+                  key={perkOffer.offerId}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setInspectedItem({ kind: 'perk' })}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setInspectedItem({ kind: 'perk' });
+                    }
+                  }}
+                  className={`w-full px-2.5 py-2 rounded-xl bg-black/40 border flex items-center gap-2 cursor-pointer transition-colors ${
+                    perkOffer.sold
+                      ? 'opacity-50 border-white/10'
+                      : 'border-white/15 hover:border-[#ffd700]/60'
+                  }`}
+                >
+                  <div className="w-10 h-10 rounded-xl bg-slate-950/90 border border-white/20 flex items-center justify-center p-1.5 shrink-0">
+                    <PerkIllustration perk={perkOffer.perk} className="w-full h-full" />
+                  </div>
+
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-1 min-w-0">
+                      <span className="font-display text-sm font-bold text-white leading-tight truncate">
+                        {perkOffer.perk.name}
+                      </span>
+                      <span className={`text-[11px] font-mono-tabular font-bold shrink-0 ${rarityTextClass}`}>
+                        · {RARITY_LABEL_I18N[lang][perkOffer.rarity]}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-300 leading-snug line-clamp-2 mt-0.5">
+                      {perkOffer.perk.description}
+                    </p>
+                  </div>
+
+                  <div className="shrink-0 flex items-center gap-1.5">
+                    {perkOffer.sold ? (
+                      <span className="px-2.5 min-h-[40px] inline-flex items-center rounded-lg bg-emerald-950/60 border border-emerald-500/35 text-[11px] font-mono-tabular font-black text-emerald-300">
+                        {t.equipped}
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={coins < perkOffer.price}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (perks.length < maxPerkSlots) {
+                            playShopCoinFx(soundEnabled);
+                            onBuyPerk(null);
+                          } else {
+                            setPendingPerkReplace(true);
+                          }
+                        }}
+                        className="arcade-btn-emerald px-2.5 min-h-[40px] text-[11px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none cursor-pointer whitespace-nowrap inline-flex items-center gap-1"
+                      >
+                        <span>{perks.length < maxPerkSlots ? t.buyShort : t.replaceShort}</span>
+                        <span className="font-mono-tabular text-[#ffd700]">({perkOffer.price})</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+
+            {/* Sobre */}
+            <div
+              role="button"
+              tabIndex={0}
+              onClick={() => setInspectedItem({ kind: 'pack' })}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setInspectedItem({ kind: 'pack' });
+                }
+              }}
+              className={`w-full px-2.5 py-2 rounded-xl bg-gradient-to-r from-[#1e1b4b]/90 to-[#0f172a] border border-[#00f0ff]/60 flex items-center gap-2 cursor-pointer transition-colors ${
+                shop.packBought ? 'opacity-50' : ''
+              }`}
+            >
+              <div className="w-10 h-10 rounded-xl bg-[#00f0ff]/20 border border-[#00f0ff]/50 flex items-center justify-center text-[#00f0ff] shrink-0">
+                <PackageOpen className="w-5 h-5" aria-hidden="true" />
+              </div>
+
+              <div className="flex-1 min-w-0">
+                <div className="font-display text-sm font-bold text-white leading-tight truncate">
+                  {t.packTitle}
+                </div>
+                <p className="text-[11px] text-slate-300 leading-snug line-clamp-1 mt-0.5">
+                  {t.packShortDesc}
+                </p>
+              </div>
+
+              <div className="shrink-0">
+                {shop.packBought ? (
+                  <span className="px-2.5 min-h-[40px] inline-flex items-center rounded-lg bg-sky-950/60 border border-sky-400/35 text-[11px] font-mono-tabular font-black text-sky-200">
+                    {t.opened}
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={coins < shop.packPrice}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      playShopCoinFx(soundEnabled);
+                      onBuyBoosterPack();
+                    }}
+                    className="arcade-btn-gold px-2.5 min-h-[40px] text-[11px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none cursor-pointer whitespace-nowrap inline-flex items-center gap-1"
+                  >
+                    <span>{t.openShort}</span>
+                    <span className="font-mono-tabular">({shop.packPrice})</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Columna Derecha: Revulsivos + Entrenamiento (+5 CAL) */}
+        <div className="min-h-0 overflow-y-auto overscroll-contain p-2 space-y-2">
+          {/* Revulsivos */}
+          <div className="space-y-1">
+            <h3 className="text-[11px] font-bold uppercase tracking-wider text-emerald-200 px-0.5 flex items-center gap-1">
+              <Zap className="w-3.5 h-3.5 text-[#ffd700]" aria-hidden="true" />
+              <span>{t.revulsivosSection}</span>
+            </h3>
+            <div className="space-y-1.5">
+              {revulsivos.map((rev, idx) => (
+                <div
+                  key={rev.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setInspectedItem({ kind: 'revulsivo', rev, idx })}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setInspectedItem({ kind: 'revulsivo', rev, idx });
+                    }
+                  }}
+                  className="w-full px-2.5 py-1.5 rounded-xl bg-black/40 border border-white/15 hover:border-[#ffd700]/60 flex items-center gap-2 cursor-pointer transition-colors"
+                >
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-1 min-w-0">
+                      <span className="font-display text-sm font-bold text-white leading-tight truncate">
+                        {rev.name}
+                      </span>
+                      <span
+                        className={`text-[11px] font-mono-tabular font-bold shrink-0 ${
+                          rev.used ? 'text-amber-300' : 'text-emerald-300'
+                        }`}
+                      >
+                        · {rev.used ? t.usedBadge : t.readyBadge}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-300 leading-snug line-clamp-1">
+                      {rev.description}
+                    </p>
+                  </div>
+
+                  <div className="shrink-0">
+                    {rev.used ? (
+                      <button
+                        type="button"
+                        disabled={coins < REVULSIVO_RESTOCK_COST}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          playShopCoinFx(soundEnabled);
+                          onRestockRevulsivo(idx);
+                        }}
+                        className="arcade-btn-slate px-2.5 min-h-[40px] text-[11px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none cursor-pointer whitespace-nowrap"
+                      >
+                        {t.restockShort} ({REVULSIVO_RESTOCK_COST})
+                      </button>
+                    ) : (
+                      <span className="px-2.5 min-h-[40px] inline-flex items-center rounded-lg bg-emerald-950/60 border border-emerald-500/35 text-[11px] font-mono-tabular font-black text-emerald-300">
+                        {t.readyBadge}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Entrenamiento (+5 CAL) */}
+          <div className="space-y-1">
+            <div className="flex items-center justify-between gap-2 px-0.5">
+              <h3 className="text-[11px] font-bold uppercase tracking-wider text-emerald-200 flex items-center gap-1">
+                <TrendingUp className="w-3.5 h-3.5 text-[#34d399]" aria-hidden="true" />
+                <span>{t.trainingSection}</span>
+              </h3>
+              <span className="text-[11px] font-mono-tabular text-slate-300/85">
+                {t.trainingShortHint}
+              </span>
+            </div>
+            <div className="space-y-1.5">
+              {squad.map((card, idx) => {
+                const cost = getCardLevelUpCost(card);
+                const maxed = card.attributes.calidad >= 99;
+                const pos = POSITION_BANNER[card.position];
+                return (
+                  <div
+                    key={card.id}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setInspectedItem({ kind: 'training', card, idx })}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setInspectedItem({ kind: 'training', card, idx });
+                      }
+                    }}
+                    className="px-2.5 py-1.5 rounded-xl bg-black/40 border border-white/12 hover:border-[#34d399]/60 flex items-center justify-between gap-2 cursor-pointer min-w-0"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-[11px] font-mono-tabular font-bold shrink-0 leading-none ${pos.bg} ${pos.text}`}
+                        >
+                          {POSITION_LABELS_I18N[lang][card.position].label}
+                        </span>
+                        <span className="text-xs font-bold text-white truncate">{card.name}</span>
+                      </div>
+                      <div className="text-[11px] font-mono-tabular text-slate-300 mt-0.5">
+                        CAL <strong className="text-[#00f0ff]">{card.attributes.calidad}</strong> · FIS{' '}
+                        <strong className={card.attributes.fisico < 60 ? 'text-amber-300' : ''}>
+                          {card.attributes.fisico}
+                        </strong>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={maxed || coins < cost}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        playShopCoinFx(soundEnabled);
+                        onLevelUpCard(idx);
+                      }}
+                      className="arcade-btn-emerald px-2.5 min-h-[40px] text-[11px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none cursor-pointer shrink-0 whitespace-nowrap"
+                    >
+                      {maxed ? t.maxed : `${t.levelUpShort} (${cost})`}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+
   const renderInspectedSheet = () => {
     if (!inspectedItem) return null;
 
@@ -1413,14 +1870,14 @@ export const MisterShop: React.FC<MisterShopProps> = ({
       <div
         role="dialog"
         aria-modal="true"
-        className="fixed inset-0 z-[60] bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-4"
+        className="fixed inset-0 z-[60] bg-black/75 flex items-end mland:items-center sm:items-center justify-center p-0 mland:p-2 sm:p-4 overlay-safe-padding"
         onClick={() => setInspectedItem(null)}
       >
         <div
-          className="dugout-shelf border-t-2 sm:border-2 border-[#ffd700]/70 rounded-t-2xl sm:rounded-2xl w-full max-w-md max-h-[88dvh] flex flex-col overflow-hidden shadow-[0_-10px_30px_rgba(0,0,0,0.8)]"
+          className="dugout-shelf border-t-2 mland:border-2 sm:border-2 border-[#ffd700]/70 rounded-t-2xl mland:rounded-2xl sm:rounded-2xl w-full max-w-md mland:max-w-[460px] max-h-[88dvh] mland:max-h-[92dvh] flex flex-col overflow-hidden shadow-[0_-10px_30px_rgba(0,0,0,0.8)]"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="px-4 py-3 border-b border-white/15 bg-black/40 flex items-center justify-between gap-2 shrink-0">
+          <div className="px-4 py-3 mland:py-2 border-b border-white/15 bg-black/40 flex items-center justify-between gap-2 shrink-0">
             <span className="inline-flex items-center gap-1.5 font-mono-tabular text-xs font-black text-[#ffd700]">
               <Coins className="w-4 h-4" aria-hidden="true" />
               {coins} MON
@@ -1429,13 +1886,13 @@ export const MisterShop: React.FC<MisterShopProps> = ({
               type="button"
               onClick={() => setInspectedItem(null)}
               aria-label={t.closeAria}
-              className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/15 cursor-pointer"
+              className="tablet-touch-target mland:min-w-[40px] mland:min-h-[40px] p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/15 cursor-pointer flex items-center justify-center"
             >
               <X className="w-5 h-5" aria-hidden="true" />
             </button>
           </div>
 
-          <div className="p-4 overflow-y-auto space-y-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <div className="p-4 mland:p-3 overflow-y-auto space-y-3 pb-[max(1rem,env(safe-area-inset-bottom))] mland:pb-3">
             {inspectedItem.kind === 'card' && inspectedCardOffer && (() => {
               const hasMatchingPosition =
                 getEligibleSquadIndicesForPosition(squad, inspectedCardOffer.card.position).length > 0;
@@ -1645,36 +2102,41 @@ export const MisterShop: React.FC<MisterShopProps> = ({
   };
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col pc:block pc:space-y-6">
-      {renderMobilePortraitShop()}
-      {renderTabletShop()}
+    <div className="flex-1 min-h-0 flex flex-col">
+      {isMobileLandscape ? (
+        renderMobileLandscapeShop()
+      ) : (
+        <>
+          {renderMobilePortraitShop()}
+          {renderTabletShop()}
 
-      {/* Cabecera de La Tienda del Míster (PC sin cambios) */}
-      <section
-        aria-label="La Tienda del Míster"
-        className="hidden pc:block dugout-shelf border-2 border-[#ffd700]/45 rounded-2xl overflow-hidden"
-      >
-        <div className="px-3 py-2.5 pc:px-6 pc:py-4 border-b border-white/15 bg-black/35 flex flex-wrap items-center justify-between gap-2.5 pc:gap-4">
-          <div className="flex items-center gap-2.5 pc:gap-3 min-w-0">
-            <div className="w-10 h-10 pc:w-11 pc:h-11 rounded-xl bg-gradient-to-b from-[#fde047] to-[#eab308] text-slate-950 flex items-center justify-center shadow-[0_4px_14px_rgba(250,204,21,0.4)] shrink-0">
-              <ShoppingBag className="w-5 h-5 pc:w-6 pc:h-6" aria-hidden="true" />
+          {/* Tienda del Míster (PC y Tablet Horizontal >= 1024px: 100dvh sin scroll de página) */}
+          <section
+            aria-label="La Tienda del Míster"
+            className="hidden pc:flex pc:flex-col pc:flex-1 pc:min-h-0 dugout-shelf border-2 border-[#ffd700]/45 rounded-2xl overflow-hidden pc-scroll-pane-fallback"
+          >
+        {/* Cabecera compacta */}
+        <div className="shrink-0 px-4 py-2 border-b border-white/15 bg-black/35 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-b from-[#fde047] to-[#eab308] text-slate-950 flex items-center justify-center shadow-[0_4px_14px_rgba(250,204,21,0.4)] shrink-0">
+              <ShoppingBag className="w-5 h-5" aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <h2 className="font-display text-2xl pc:text-3xl font-bold text-white leading-none">
+              <h2 className="font-display text-xl xl:text-2xl font-bold text-white leading-none truncate">
                 La Tienda del Míster
               </h2>
-              <p className="text-[11px] pc:text-xs text-emerald-200/85 mt-1 font-mono-tabular">
+              <p className="text-[11px] xl:text-xs text-emerald-200/85 mt-0.5 font-mono-tabular truncate">
                 Monedero: <strong className="text-[#ffd700]">{coins} MON</strong> · Interés próximo partido: +{interestPreview} MON (máx +5)
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 pc:gap-2.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             {onChangeFormation && onMoveSquadCard && (
               <button
                 type="button"
                 onClick={() => setShowTacticsModal(true)}
-                className="arcade-btn-slate inline-flex items-center gap-1.5 pc:gap-2 px-2.5 pc:px-4 py-2 pc:py-2.5 text-xs font-bold rounded-xl transition-colors cursor-pointer"
+                className="tablet-touch-target arcade-btn-slate inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl transition-colors cursor-pointer"
               >
                 <Users className="w-4 h-4 text-[#34d399]" aria-hidden="true" />
                 Táctica y Once ({run.formation})
@@ -1688,7 +2150,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                 playShopCoinFx(soundEnabled);
                 onRerollShop();
               }}
-              className="arcade-btn-slate inline-flex items-center gap-1.5 pc:gap-2 px-2.5 pc:px-4 py-2 pc:py-2.5 text-xs font-bold rounded-xl disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer"
+              className="tablet-touch-target arcade-btn-slate inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer"
             >
               <RefreshCw className="w-4 h-4 text-[#00f0ff]" aria-hidden="true" />
               Refrescar ({shop.rerollCost} MON)
@@ -1701,7 +2163,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                   setPickingFoilTarget(false);
                   setShowSkipModal(true);
                 }}
-                className="arcade-btn-slate inline-flex items-center gap-1.5 pc:gap-2 px-2.5 pc:px-4 py-2 pc:py-2.5 text-xs font-bold rounded-xl transition-colors cursor-pointer"
+                className="tablet-touch-target arcade-btn-slate inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl transition-colors cursor-pointer"
               >
                 <FastForward className="w-4 h-4 text-[#ffd700]" aria-hidden="true" />
                 Saltar Tienda
@@ -1711,7 +2173,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
             <button
               type="button"
               onClick={onProceedToNextMatch}
-              className="arcade-btn-emerald inline-flex items-center gap-1.5 pc:gap-2 px-3.5 pc:px-5 py-2 pc:py-2.5 text-xs pc:text-sm font-bold rounded-xl transition-colors cursor-pointer"
+              className="tablet-touch-target arcade-btn-emerald inline-flex items-center gap-1.5 px-4 py-1.5 text-xs xl:text-sm font-bold rounded-xl transition-colors cursor-pointer"
             >
               Siguiente Partido
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -1719,73 +2181,133 @@ export const MisterShop: React.FC<MisterShopProps> = ({
           </div>
         </div>
 
-        {/* Inventario Principal: 2 Cromos, 1 Perk, 1 Sobre */}
-        <div className="p-3 pc:p-6 grid grid-cols-1 pc:grid-cols-12 gap-4 pc:gap-6 border-b border-white/15">
-          {/* 2 Cromos Procedurales */}
-          <div className="pc:col-span-6 space-y-3">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-200">
-              Cromos en Mercado (Fichar y Sustituir)
-            </h3>
-            <div className="grid grid-cols-1 pc:grid-cols-2 gap-4">
-              {shop.cards.map((offer, idx) => {
-                const hasMatchingPosition =
-                  getEligibleSquadIndicesForPosition(squad, offer.card.position).length > 0;
-                return (
-                  <div key={offer.offerId} className="flex flex-col gap-2.5">
-                    <div className="flex items-center justify-between text-xs font-mono-tabular px-1">
-                      <span className="text-slate-300 font-semibold">
-                        {offer.rarity === 'RARA' ? 'Cromo Raro' : 'Cromo Común'}
-                      </span>
-                      <span className="inline-flex items-center gap-1 text-[#ffd700] font-bold">
-                        <Coins className="w-3.5 h-3.5" aria-hidden="true" />
-                        {offer.price} MON
-                      </span>
-                    </div>
-                    <div className={offer.sold ? 'opacity-35 pointer-events-none' : ''}>
-                      <PitchCollectibleCard
-                        card={offer.card}
-                        orderNumber={idx + 1}
-                        isFinisher={false}
-                      />
-                    </div>
-                    {!offer.sold && !hasMatchingPosition && (
-                      <p
-                        role="status"
-                        className="text-[11px] text-amber-200 bg-amber-500/15 border border-amber-400/40 rounded-lg px-2.5 py-1.5 leading-snug"
+        {/* Cuadrícula unificada en 12 columnas dentro de 100dvh */}
+        <div className="flex-1 min-h-0 p-2.5 xl:p-3.5 grid grid-cols-12 gap-2.5 xl:gap-3.5 overflow-hidden pc-scroll-pane-fallback">
+          {/* Columna Izquierda (5 cols): 2 Cromos + Reponer Revulsivos */}
+          <div className="col-span-5 flex flex-col min-h-0 gap-2.5 overflow-y-auto no-scrollbar pr-0.5 pc-scroll-pane-fallback">
+            <div className="space-y-1.5 shrink-0">
+              <h3 className="text-[11px] font-bold uppercase tracking-wider text-emerald-200 flex items-center justify-between gap-2">
+                <span>Cromos en Mercado (Fichar y Sustituir)</span>
+                <span className="text-[10px] font-normal text-slate-300/80 normal-case">
+                  Clic en cromo para detalle
+                </span>
+              </h3>
+              <div className="grid grid-cols-2 gap-2.5">
+                {shop.cards.map((offer, idx) => {
+                  const hasMatchingPosition =
+                    getEligibleSquadIndicesForPosition(squad, offer.card.position).length > 0;
+                  return (
+                    <div key={offer.offerId} className="flex flex-col gap-1.5 min-w-0">
+                      <div className="flex items-center justify-between text-[11px] font-mono-tabular px-0.5">
+                        <span className="text-slate-300 font-semibold truncate">
+                          {offer.rarity === 'RARA' ? 'Cromo Raro' : 'Cromo Común'}
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-[#ffd700] font-bold shrink-0">
+                          <Coins className="w-3 h-3" aria-hidden="true" />
+                          {offer.price} MON
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setInspectedItem({ kind: 'card', offerId: offer.offerId, orderIndex: idx })
+                        }
+                        aria-label={`Ver detalle de ${offer.card.name}`}
+                        className={`text-left rounded-2xl cursor-pointer focus-visible:outline-2 focus-visible:outline-[#ffd700] transition-opacity ${
+                          offer.sold ? 'opacity-35' : 'hover:ring-2 hover:ring-[#ffd700]/70'
+                        }`}
                       >
-                        No tienes ningún jugador <strong>{offer.card.position}</strong> en tu plantilla para intercambiar. Compra bloqueada.
-                      </p>
-                    )}
+                        <PitchCollectibleCard
+                          card={offer.card}
+                          orderNumber={idx + 1}
+                          isFinisher={false}
+                        />
+                      </button>
+                      {!offer.sold && !hasMatchingPosition && (
+                        <p
+                          role="status"
+                          className="text-[10px] text-amber-200 bg-amber-500/15 border border-amber-400/40 rounded-lg px-2 py-1 leading-tight"
+                        >
+                          Sin <strong>{offer.card.position}</strong> en plantilla.
+                        </p>
+                      )}
+                      <button
+                        type="button"
+                        disabled={offer.sold || coins < offer.price || !hasMatchingPosition}
+                        onClick={() => setPendingCardOfferId(offer.offerId)}
+                        className="tablet-touch-target arcade-btn-gold py-1.5 px-2.5 text-xs font-bold rounded-xl disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer"
+                      >
+                        {offer.sold
+                          ? 'FICHADO'
+                          : !hasMatchingPosition
+                          ? `Sin ${offer.card.position}`
+                          : `Fichar (${offer.price} MON)`}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Banquillo de Revulsivos */}
+            <div className="space-y-1.5 shrink-0">
+              <h3 className="text-[11px] font-bold uppercase tracking-wider text-emerald-200 flex items-center gap-1.5">
+                <Zap className="w-3.5 h-3.5 text-[#ffd700]" aria-hidden="true" />
+                Reponer Revulsivos ({REVULSIVO_RESTOCK_COST} MON c/u)
+              </h3>
+              <div className="space-y-1.5">
+                {revulsivos.map((rev, idx) => (
+                  <div
+                    key={rev.id}
+                    onClick={() => setInspectedItem({ kind: 'revulsivo', rev, idx })}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setInspectedItem({ kind: 'revulsivo', rev, idx });
+                      }
+                    }}
+                    className="px-2.5 py-1.5 rounded-xl bg-black/35 border border-white/12 hover:border-[#ffd700]/55 flex items-center justify-between gap-2 cursor-pointer transition-colors"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-display text-sm xl:text-base font-bold text-white leading-tight truncate">
+                        {rev.name}
+                      </div>
+                      <div className="text-[11px] text-slate-300 leading-tight line-clamp-1">
+                        {rev.description}
+                      </div>
+                    </div>
                     <button
                       type="button"
-                      disabled={offer.sold || coins < offer.price || !hasMatchingPosition}
-                      onClick={() => setPendingCardOfferId(offer.offerId)}
-                      className="arcade-btn-gold py-2.5 px-4 text-xs font-bold rounded-xl disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer"
+                      disabled={!rev.used || coins < REVULSIVO_RESTOCK_COST}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        playShopCoinFx(soundEnabled);
+                        onRestockRevulsivo(idx);
+                      }}
+                      className="tablet-touch-target arcade-btn-slate px-2.5 py-1.5 text-[11px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none shrink-0 cursor-pointer"
                     >
-                      {offer.sold
-                        ? 'FICHADO'
-                        : !hasMatchingPosition
-                        ? `Sin ${offer.card.position} en tu plantilla`
-                        : `Fichar por ${offer.price} MON`}
+                      {rev.used ? `Reponer (${REVULSIVO_RESTOCK_COST} MON)` : 'LISTO'}
                     </button>
                   </div>
-                );
-              })}
+                ))}
+              </div>
             </div>
           </div>
 
-          {/* 1 Perk + 1 Sobre de Cromos */}
-          <div className="pc:col-span-6 grid grid-cols-1 pc:grid-cols-2 gap-4">
-            {/* 1 Perk */}
-            <div className="flex flex-col justify-between p-4 rounded-2xl bg-black/35 border border-white/15">
-              <div>
-                <div className="flex items-center justify-between gap-2 mb-3">
-                  <span className="text-xs font-bold uppercase tracking-wider text-emerald-200">
+          {/* Columna Central (3 cols): Talento Táctico + Sobre de Cromos apilados */}
+          <div className="col-span-3 flex flex-col min-h-0 gap-2.5 overflow-y-auto no-scrollbar pc-scroll-pane-fallback">
+            {/* Talento Táctico */}
+            <div className="flex-1 min-h-0 flex flex-col justify-between p-3 rounded-2xl bg-black/35 border border-white/15">
+              <div className="min-h-0">
+                <div className="flex items-center justify-between gap-1.5 mb-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-200 truncate">
                     Talento Táctico
                   </span>
                   {shop.perk && (
                     <span
-                      className={`px-2 py-0.5 rounded border text-[10px] font-mono-tabular font-bold ${
+                      className={`px-1.5 py-0.5 rounded border text-[9.5px] font-mono-tabular font-bold shrink-0 ${
                         RARITY_BADGE[shop.perk.rarity]
                       }`}
                     >
@@ -1796,19 +2318,23 @@ export const MisterShop: React.FC<MisterShopProps> = ({
 
                 {shop.perk ? (
                   <div className={shop.perk.sold ? 'opacity-40' : ''}>
-                    <div className="w-16 h-16 rounded-2xl bg-slate-950/90 border border-white/20 flex items-center justify-center p-2 mb-3 shadow-[0_8px_20px_rgba(0,0,0,0.45)]">
-                      <PerkIllustration perk={shop.perk.perk} className="w-full h-full" />
+                    <div className="flex items-center gap-2.5 mb-2">
+                      <div className="w-11 h-11 rounded-xl bg-slate-950/90 border border-white/20 flex items-center justify-center p-1.5 shrink-0 shadow-[0_6px_16px_rgba(0,0,0,0.45)]">
+                        <PerkIllustration perk={shop.perk.perk} className="w-full h-full" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="font-display text-lg xl:text-xl font-bold text-white leading-tight">
+                          {shop.perk.perk.name}
+                        </div>
+                        <div className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-mono-tabular text-[#ffd700] font-bold">
+                          <Coins className="w-3 h-3" aria-hidden="true" />
+                          {shop.perk.price} MON
+                        </div>
+                      </div>
                     </div>
-                    <div className="font-display text-2xl font-bold text-white">
-                      {shop.perk.perk.name}
-                    </div>
-                    <p className="text-xs text-slate-300 mt-1.5 leading-relaxed">
+                    <p className="text-xs text-slate-300 leading-snug">
                       {shop.perk.perk.description}
                     </p>
-                    <div className="mt-3 inline-flex items-center gap-1 text-xs font-mono-tabular text-[#ffd700] font-bold">
-                      <Coins className="w-3.5 h-3.5" aria-hidden="true" />
-                      Precio: {shop.perk.price} MON
-                    </div>
                   </div>
                 ) : (
                   <p className="text-xs text-slate-400">Sin talentos disponibles.</p>
@@ -1827,38 +2353,39 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                       setPendingPerkReplace(true);
                     }
                   }}
-                  className="arcade-btn-emerald mt-4 py-2.5 px-4 text-xs font-bold rounded-xl disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer"
+                  className="tablet-touch-target arcade-btn-emerald mt-2.5 py-2 px-3 text-xs font-bold rounded-xl disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer shrink-0"
                 >
                   {shop.perk.sold
                     ? 'EQUIPADO'
                     : perks.length < maxPerkSlots
                     ? `Comprar (${shop.perk.price} MON)`
-                    : `Comprar y Sustituir (${shop.perk.price} MON)`}
+                    : `Sustituir (${shop.perk.price} MON)`}
                 </button>
               )}
             </div>
 
-            {/* 1 Sobre de Cromos (5 MON) */}
-            <div className="flex flex-col justify-between p-4 rounded-2xl bg-gradient-to-b from-[#1e1b4b]/90 to-[#0f172a] border-2 border-[#00f0ff]/60">
-              <div>
-                <div className="flex items-center justify-between gap-2 mb-3">
-                  <span className="text-xs font-bold uppercase tracking-wider text-[#00f0ff]">
+            {/* Sobre de Cromos */}
+            <div className="flex-1 min-h-0 flex flex-col justify-between p-3 rounded-2xl bg-gradient-to-b from-[#1e1b4b]/90 to-[#0f172a] border-2 border-[#00f0ff]/60">
+              <div className="min-h-0">
+                <div className="flex items-center justify-between gap-1.5 mb-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#00f0ff] truncate">
                     Sobre de Cromos
                   </span>
-                  <span className="inline-flex items-center gap-1 font-mono-tabular text-xs font-bold text-[#ffd700]">
-                    <Coins className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span className="inline-flex items-center gap-1 font-mono-tabular text-[11px] font-bold text-[#ffd700] shrink-0">
+                    <Coins className="w-3 h-3" aria-hidden="true" />
                     {shop.packPrice} MON
                   </span>
                 </div>
 
-                <div className="w-12 h-12 rounded-xl bg-[#00f0ff]/20 border border-[#00f0ff]/50 flex items-center justify-center text-[#00f0ff] mb-3">
-                  <PackageOpen className="w-7 h-7" aria-hidden="true" />
+                <div className="flex items-center gap-2.5 mb-2">
+                  <div className="w-10 h-10 rounded-xl bg-[#00f0ff]/20 border border-[#00f0ff]/50 flex items-center justify-center text-[#00f0ff] shrink-0">
+                    <PackageOpen className="w-5 h-5" aria-hidden="true" />
+                  </div>
+                  <div className="font-display text-lg xl:text-xl font-bold text-white leading-tight">
+                    Sobre Clásico (3 Cromos)
+                  </div>
                 </div>
-
-                <div className="font-display text-2xl font-bold text-white">
-                  Sobre Clásico (3 Cromos)
-                </div>
-                <p className="text-xs text-slate-300 mt-1.5 leading-relaxed">
+                <p className="text-xs text-slate-300 leading-snug">
                   Abre un sobre y elige 1 de entre 3 cromos generados para reforzar tu Once Titular.
                 </p>
               </div>
@@ -1870,7 +2397,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                   playShopCoinFx(soundEnabled);
                   onBuyBoosterPack();
                 }}
-                className="arcade-btn-gold mt-4 py-2.5 px-4 text-xs font-bold rounded-xl disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer"
+                className="tablet-touch-target arcade-btn-gold mt-2.5 py-2 px-3 text-xs font-bold rounded-xl disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer shrink-0"
               >
                 {shop.packBought
                   ? 'SOBRE ABIERTO'
@@ -1878,64 +2405,50 @@ export const MisterShop: React.FC<MisterShopProps> = ({
               </button>
             </div>
           </div>
-        </div>
 
-        {/* Fila Inferior: Revulsivos + Entrenamiento (+5 Calidad) */}
-        <div className="p-3 pc:p-6 grid grid-cols-1 pc:grid-cols-12 gap-4 pc:gap-6 bg-black/20">
-          {/* Banquillo de Revulsivos */}
-          <div className="pc:col-span-5 space-y-3">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-200 flex items-center gap-1.5">
-              <Zap className="w-4 h-4 text-[#ffd700]" aria-hidden="true" />
-              Reponer Revulsivos ({REVULSIVO_RESTOCK_COST} MON c/u)
-            </h3>
-            <div className="space-y-2.5">
-              {revulsivos.map((rev, idx) => (
-                <div
-                  key={rev.id}
-                  className="p-2.5 pc:p-3 rounded-xl bg-black/35 border border-white/12 flex items-center justify-between gap-2.5 pc:gap-3"
-                >
-                  <div className="min-w-0">
-                    <div className="font-display text-lg font-bold text-white leading-none">
-                      {rev.name}
-                    </div>
-                    <div className="text-xs text-slate-300 mt-1">{rev.description}</div>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={!rev.used || coins < REVULSIVO_RESTOCK_COST}
-                    onClick={() => {
-                      playShopCoinFx(soundEnabled);
-                      onRestockRevulsivo(idx);
-                    }}
-                    className="arcade-btn-slate px-3 py-2 text-xs font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none shrink-0 cursor-pointer"
-                  >
-                    {rev.used ? `Reponer (${REVULSIVO_RESTOCK_COST} MON)` : 'LISTO'}
-                  </button>
-                </div>
-              ))}
+          {/* Columna Derecha (4 cols): Entrenamiento (+5 Calidad) a altura completa con scroll interno */}
+          <div className="col-span-4 flex flex-col min-h-0 p-3 rounded-2xl bg-black/25 border border-white/12">
+            <div className="shrink-0 mb-2 flex items-center justify-between gap-2">
+              <h3 className="text-[11px] font-bold uppercase tracking-wider text-emerald-200 flex items-center gap-1.5 min-w-0">
+                <TrendingUp className="w-3.5 h-3.5 text-[#34d399] shrink-0" aria-hidden="true" />
+                <span className="truncate">Entrenamiento (+5 CAL)</span>
+              </h3>
+              <span className="text-[10px] font-mono-tabular text-slate-300/80 shrink-0">
+                5 / 8 MON (CAL &ge; 35)
+              </span>
             </div>
-          </div>
 
-          {/* Entrenamiento de Cromos (+5 Calidad) */}
-          <div className="pc:col-span-7 space-y-3">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-200 flex items-center gap-1.5">
-              <TrendingUp className="w-4 h-4 text-[#34d399]" aria-hidden="true" />
-              Entrenamiento (+5 Calidad · 5 MON base / 8 MON si CAL &ge; 35)
-            </h3>
-            <div className="grid grid-cols-1 pc:grid-cols-2 gap-2 max-h-[260px] overflow-y-auto pr-1">
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1 space-y-1.5">
               {squad.map((card, idx) => {
                 const cost = getCardLevelUpCost(card);
                 const maxed = card.attributes.calidad >= 99;
+                const pos = POSITION_BANNER[card.position];
                 return (
                   <div
                     key={card.id}
-                    className="px-3 py-2 rounded-xl bg-black/35 border border-white/12 flex items-center justify-between gap-2"
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setInspectedItem({ kind: 'training', card, idx })}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setInspectedItem({ kind: 'training', card, idx });
+                      }
+                    }}
+                    className="px-2.5 py-1.5 rounded-xl bg-black/40 border border-white/12 hover:border-[#34d399]/60 flex items-center justify-between gap-2 cursor-pointer transition-colors"
                   >
                     <div className="min-w-0">
-                      <div className="text-sm font-semibold text-white truncate">
-                        {card.position} · {card.name}
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-[9px] font-mono-tabular font-bold shrink-0 ${pos.bg} ${pos.text}`}
+                        >
+                          {card.position}
+                        </span>
+                        <span className="text-xs xl:text-sm font-semibold text-white truncate">
+                          {card.name}
+                        </span>
                       </div>
-                      <div className="text-[11px] font-mono-tabular text-slate-300">
+                      <div className="text-[11px] font-mono-tabular text-slate-300 mt-0.5">
                         CAL <strong className="text-[#00f0ff]">{card.attributes.calidad}</strong> · FIS{' '}
                         <strong className={card.attributes.fisico < 60 ? 'text-amber-300' : ''}>
                           {card.attributes.fisico}
@@ -1946,11 +2459,12 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                     <button
                       type="button"
                       disabled={maxed || coins < cost}
-                      onClick={() => {
+                      onClick={(e) => {
+                        e.stopPropagation();
                         playShopCoinFx(soundEnabled);
                         onLevelUpCard(idx);
                       }}
-                      className="arcade-btn-emerald px-2.5 py-1.5 text-[11px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none shrink-0 cursor-pointer"
+                      className="tablet-touch-target arcade-btn-emerald px-2.5 py-1.5 text-[11px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none shrink-0 cursor-pointer"
                     >
                       {maxed ? 'MÁX' : `+5 CAL (${cost} MON)`}
                     </button>
@@ -1961,6 +2475,8 @@ export const MisterShop: React.FC<MisterShopProps> = ({
           </div>
         </div>
       </section>
+        </>
+      )}
 
       {/* Modal: Sustituir Cromo al Comprar en Tienda */}
       {pendingCardOffer &&
@@ -1978,7 +2494,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
 
       {/* Modal: Sustituir Perk si los Huecos están Llenos */}
       {pendingPerkReplace && shop.perk && (
-        <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-2.5 sm:p-4">
+        <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-2.5 sm:p-4 overlay-safe-padding">
           <div className="dugout-shelf border-2 border-[#ffd700]/70 rounded-2xl max-w-lg w-full max-h-[92dvh] flex flex-col overflow-hidden shadow-[0_12px_28px_rgba(0,0,0,0.75)]">
             <div className="px-4 py-3 sm:px-5 sm:py-4 border-b border-white/15 bg-black/35 flex items-center justify-between gap-2 shrink-0">
               <h3 className="font-display text-xl sm:text-2xl font-bold text-white leading-tight">
@@ -1988,7 +2504,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                 type="button"
                 onClick={() => setPendingPerkReplace(false)}
                 aria-label="Cerrar selector de talento"
-                className="p-1 text-slate-300 hover:text-white cursor-pointer shrink-0"
+                className="tablet-touch-target mland:min-w-[40px] mland:min-h-[40px] p-1 text-slate-300 hover:text-white cursor-pointer shrink-0 flex items-center justify-center"
               >
                 <X className="w-5 h-5" aria-hidden="true" />
               </button>
@@ -2062,14 +2578,14 @@ export const MisterShop: React.FC<MisterShopProps> = ({
 
       {/* Modal: Saltar Tienda (1 de 3 Etiquetas de Recompensa) */}
       {showSkipModal && skipAllowed && !pickingFoilTarget && (
-        <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-2.5 sm:p-4">
-          <div className="dugout-shelf border-2 border-[#ffd700] rounded-2xl max-w-2xl w-full max-h-[92dvh] overflow-y-auto p-4 sm:p-6 space-y-3.5 sm:space-y-5 shadow-[0_12px_28px_rgba(0,0,0,0.75)]">
+        <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-2.5 sm:p-4 overlay-safe-padding">
+          <div className="dugout-shelf border-2 border-[#ffd700] rounded-2xl max-w-2xl w-full max-h-[92dvh] overflow-y-auto p-4 mland:p-3 sm:p-6 space-y-3.5 mland:space-y-2.5 sm:space-y-5 shadow-[0_12px_28px_rgba(0,0,0,0.75)]">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <h3 className="font-display text-2xl sm:text-3xl font-bold text-white leading-tight">
+                <h3 className="font-display text-2xl mland:text-xl sm:text-3xl font-bold text-white leading-tight">
                   Saltar Tienda · Elige 1 Recompensa
                 </h3>
-                <p className="text-xs text-slate-300 mt-1">
+                <p className="text-xs mland:text-[11px] text-slate-300 mt-1">
                   Renuncia a comprar en la tienda a cambio de una ventaja instantánea antes del siguiente partido.
                 </p>
               </div>
@@ -2077,13 +2593,13 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                 type="button"
                 onClick={() => setShowSkipModal(false)}
                 aria-label="Volver a la tienda"
-                className="p-1.5 text-slate-300 hover:text-white cursor-pointer shrink-0"
+                className="tablet-touch-target mland:min-w-[40px] mland:min-h-[40px] p-1.5 text-slate-300 hover:text-white cursor-pointer shrink-0 flex items-center justify-center"
               >
                 <X className="w-5 h-5" aria-hidden="true" />
               </button>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3.5">
+            <div className="grid grid-cols-1 mland:grid-cols-3 sm:grid-cols-3 gap-2.5 sm:gap-3.5">
               {shop.skipChoices.map((choice) => (
                 <button
                   key={choice.id}
@@ -2145,14 +2661,14 @@ export const MisterShop: React.FC<MisterShopProps> = ({
 
       {/* Modal: Táctica, Formación y Orden del Once / Medallas */}
       {showTacticsModal && onChangeFormation && onMoveSquadCard && (
-        <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-2.5 sm:p-4">
+        <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-2.5 sm:p-4 overlay-safe-padding">
           <div className="dugout-shelf border-2 border-white/25 rounded-2xl max-w-3xl w-full max-h-[92dvh] flex flex-col overflow-hidden shadow-[0_12px_28px_rgba(0,0,0,0.75)]">
-            <div className="px-3.5 py-3 sm:px-5 sm:py-4 border-b border-white/15 flex items-center justify-between gap-3 bg-black/35 shrink-0">
+            <div className="px-3.5 py-3 mland:py-2 sm:px-5 sm:py-4 border-b border-white/15 flex items-center justify-between gap-3 bg-black/35 shrink-0">
               <div className="min-w-0">
-                <h3 className="font-display text-xl sm:text-2xl font-bold text-white leading-tight">
+                <h3 className="font-display text-xl mland:text-lg sm:text-2xl font-bold text-white leading-tight">
                   Pizarra Táctica del Míster
                 </h3>
-                <p className="text-xs text-emerald-200/85 mt-0.5">
+                <p className="text-xs mland:text-[11px] text-emerald-200/85 mt-0.5">
                   Ajusta tu dibujo táctico y el orden de salida antes del siguiente partido.
                 </p>
               </div>
@@ -2160,13 +2676,13 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                 type="button"
                 onClick={() => setShowTacticsModal(false)}
                 aria-label="Cerrar pizarra táctica"
-                className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/15 cursor-pointer shrink-0"
+                className="tablet-touch-target mland:min-w-[40px] mland:min-h-[40px] p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/15 cursor-pointer shrink-0 flex items-center justify-center"
               >
                 <X className="w-5 h-5" aria-hidden="true" />
               </button>
             </div>
 
-            <div className="p-3.5 sm:p-5 overflow-y-auto space-y-4 sm:space-y-5">
+            <div className="p-3.5 mland:p-3 sm:p-5 overflow-y-auto space-y-4 mland:space-y-3 sm:space-y-5">
               {/* Formación */}
               <div>
                 <div className="text-xs font-bold uppercase tracking-wider text-emerald-200 mb-2">
@@ -2178,7 +2694,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                       key={fId}
                       type="button"
                       onClick={() => onChangeFormation(fId)}
-                      className={`py-2 px-1.5 sm:px-3 text-xs font-mono-tabular font-bold rounded-xl cursor-pointer ${
+                      className={`tablet-touch-target mland:min-h-[40px] py-2 px-1.5 sm:px-3 text-xs font-mono-tabular font-bold rounded-xl cursor-pointer ${
                         run.formation === fId ? 'arcade-btn-emerald' : 'arcade-btn-slate'
                       }`}
                     >
@@ -2194,7 +2710,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                   <div className="text-xs font-bold uppercase tracking-wider text-emerald-200 mb-2">
                     Orden de Medallas (Izquierda a Derecha)
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 mland:grid-cols-2 sm:grid-cols-2 gap-2">
                     {perks.slice(0, maxPerkSlots).map((perk, idx) => (
                       <div
                         key={`${perk.id}-${idx}`}
@@ -2209,7 +2725,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                             disabled={idx === 0}
                             onClick={() => onMovePerk(idx, idx - 1)}
                             aria-label={`Mover ${perk.name} a la izquierda`}
-                            className="p-1 rounded bg-slate-800 text-slate-200 disabled:opacity-30 cursor-pointer"
+                            className="tablet-touch-target mland:min-w-[40px] mland:min-h-[40px] p-1 rounded bg-slate-800 text-slate-200 disabled:opacity-30 cursor-pointer flex items-center justify-center"
                           >
                             <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
                           </button>
@@ -2218,7 +2734,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                             disabled={idx === perks.length - 1}
                             onClick={() => onMovePerk(idx, idx + 1)}
                             aria-label={`Mover ${perk.name} a la derecha`}
-                            className="p-1 rounded bg-slate-800 text-slate-200 disabled:opacity-30 cursor-pointer"
+                            className="tablet-touch-target mland:min-w-[40px] mland:min-h-[40px] p-1 rounded bg-slate-800 text-slate-200 disabled:opacity-30 cursor-pointer flex items-center justify-center"
                           >
                             <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                           </button>
@@ -2247,7 +2763,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                             #{String(idx + 1).padStart(2, '0')}
                           </span>
                           <span
-                            className={`px-1.5 py-0.5 rounded text-[10px] font-mono-tabular font-bold shrink-0 ${pos.bg} ${pos.text}`}
+                            className={`px-1.5 py-0.5 rounded text-[10px] mland:text-[11px] font-mono-tabular font-bold shrink-0 ${pos.bg} ${pos.text}`}
                           >
                             {pos.label}
                           </span>
@@ -2264,7 +2780,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                             disabled={idx === 0}
                             onClick={() => onMoveSquadCard(idx, idx - 1)}
                             aria-label={`Subir a ${card.name}`}
-                            className="p-1 rounded bg-slate-800 text-slate-200 disabled:opacity-30 cursor-pointer"
+                            className="tablet-touch-target mland:min-w-[40px] mland:min-h-[40px] p-1 rounded bg-slate-800 text-slate-200 disabled:opacity-30 cursor-pointer flex items-center justify-center"
                           >
                             <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" />
                           </button>
@@ -2273,7 +2789,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                             disabled={idx === squad.length - 1}
                             onClick={() => onMoveSquadCard(idx, idx + 1)}
                             aria-label={`Bajar a ${card.name}`}
-                            className="p-1 rounded bg-slate-800 text-slate-200 disabled:opacity-30 cursor-pointer"
+                            className="tablet-touch-target mland:min-w-[40px] mland:min-h-[40px] p-1 rounded bg-slate-800 text-slate-200 disabled:opacity-30 cursor-pointer flex items-center justify-center"
                           >
                             <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
                           </button>

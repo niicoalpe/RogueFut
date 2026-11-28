@@ -4,6 +4,8 @@ import { PERK_CATALOG } from './data/perksData';
 export {
   getPerkPurchasePrice,
   getPerkSellPrice,
+  getScaledPerkValue,
+  PERK_BALANCE,
   PERK_CATALOG,
   PERK_CATALOG_STATS,
   PERK_RARITY_PRICE,

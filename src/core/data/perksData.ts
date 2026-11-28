@@ -1,10 +1,78 @@
-import { Perk, PerkRarity } from '../types';
+import { BuildArchetype, Perk, PerkRarity } from '../types';
 
 export const PERK_RARITY_PRICE: Record<PerkRarity, number> = {
   COMUN: 6,
   RARA: 9,
   LEGENDARIA: 14,
 };
+
+export const PERK_BALANCE = {
+  RONDO_ETERNO: {
+    rarity: 'COMUN' as PerkRarity,
+    archetype: 'TIKI_TAKA' as BuildArchetype,
+    initialChips: 10,
+    stepChips: 12,
+  },
+  CAZAGOLES_CONTRA: {
+    rarity: 'RARA' as PerkRarity,
+    archetype: 'CONTRAGOLPE' as BuildArchetype,
+    initialMult: 0,
+    multPerGoal: 0.12,
+  },
+  FORTIN_INEXPUGNABLE: {
+    rarity: 'RARA' as PerkRarity,
+    archetype: 'MURO' as BuildArchetype,
+    initialChips: 15,
+    stepChips: 12,
+    minDefInPlay: 2,
+  },
+  CLAUSULA_RESCISION: {
+    rarity: 'RARA' as PerkRarity,
+    archetype: 'ESTRELLAS' as BuildArchetype,
+    initialMult: 0,
+    stepMult: 0.08,
+  },
+} as const;
+
+export function getScaledPerkValue(
+  perk: Pick<Perk, 'specialEffect' | 'value' | 'scalingStacks'>,
+  totalRunGoals = 0
+): number {
+  const stacks = Math.max(0, perk.scalingStacks ?? 0);
+  switch (perk.specialEffect) {
+    case 'RONDO_ETERNO_PARED_CONTROL':
+      return (
+        PERK_BALANCE.RONDO_ETERNO.initialChips +
+        stacks * PERK_BALANCE.RONDO_ETERNO.stepChips
+      );
+    case 'CAZAGOLES_CONTRA_GOALS_MULT':
+      return (
+        Math.round(
+          (PERK_BALANCE.CAZAGOLES_CONTRA.initialMult +
+            Math.max(0, totalRunGoals) *
+              PERK_BALANCE.CAZAGOLES_CONTRA.multPerGoal +
+            Number.EPSILON) *
+            100
+        ) / 100
+      );
+    case 'FORTIN_INEXPUGNABLE_2DEF_WIN':
+      return (
+        PERK_BALANCE.FORTIN_INEXPUGNABLE.initialChips +
+        stacks * PERK_BALANCE.FORTIN_INEXPUGNABLE.stepChips
+      );
+    case 'CLAUSULA_RESCISION_SHOP_MULT':
+      return (
+        Math.round(
+          (PERK_BALANCE.CLAUSULA_RESCISION.initialMult +
+            stacks * PERK_BALANCE.CLAUSULA_RESCISION.stepMult +
+            Number.EPSILON) *
+            100
+        ) / 100
+      );
+    default:
+      return perk.value;
+  }
+}
 
 export function getPerkPurchasePrice(perk: Pick<Perk, 'rarity'>): number {
   const rarity: PerkRarity = perk.rarity ?? 'COMUN';
@@ -16,7 +84,7 @@ export function getPerkSellPrice(perk: Pick<Perk, 'rarity'>): number {
 }
 
 /**
- * Catálogo completo de 40 Perks (20 Comunes, 14 Raros, 6 Legendarios).
+ * Catálogo completo de 44 Perks (21 Comunes, 17 Raros, 6 Legendarios).
  * Se conservan los índices base [0, 1, 2, 5, 11] por compatibilidad de inicio y pruebas.
  */
 export const PERK_CATALOG: readonly Perk[] = [
@@ -414,6 +482,52 @@ export const PERK_CATALOG: readonly Perk[] = [
     value: 0,
     rarity: 'LEGENDARIA',
     specialEffect: 'MANO_DE_DIOS_PALO_GOL',
+  },
+
+  // --- ESCALABLES DE ARQUETIPO (TANDA 1) ---
+  // [40] C21 (TIKI_TAKA)
+  {
+    id: 'perk-rondo-eterno',
+    name: 'Rondo Eterno',
+    description: `Empieza en +${PERK_BALANCE.RONDO_ETERNO.initialChips} PEGADA y gana +${PERK_BALANCE.RONDO_ETERNO.stepChips} PEGADA permanente cada vez que se activa Pared Rápida o el combo Control Total.`,
+    operation: '+fichas',
+    value: PERK_BALANCE.RONDO_ETERNO.initialChips,
+    rarity: PERK_BALANCE.RONDO_ETERNO.rarity,
+    archetype: PERK_BALANCE.RONDO_ETERNO.archetype,
+    specialEffect: 'RONDO_ETERNO_PARED_CONTROL',
+  },
+  // [41] R15 (CONTRAGOLPE)
+  {
+    id: 'perk-cazagoles-contra',
+    name: 'Cazagoles de Contra',
+    description: `+${PERK_BALANCE.CAZAGOLES_CONTRA.multPerGoal.toFixed(2)} Mult por cada gol marcado en esta run.`,
+    operation: '+mult',
+    value: PERK_BALANCE.CAZAGOLES_CONTRA.initialMult,
+    rarity: PERK_BALANCE.CAZAGOLES_CONTRA.rarity,
+    archetype: PERK_BALANCE.CAZAGOLES_CONTRA.archetype,
+    specialEffect: 'CAZAGOLES_CONTRA_GOALS_MULT',
+  },
+  // [42] R16 (MURO)
+  {
+    id: 'perk-fortin-inexpugnable',
+    name: 'Fortín Inexpugnable',
+    description: `Empieza en +${PERK_BALANCE.FORTIN_INEXPUGNABLE.initialChips} PEGADA y gana +${PERK_BALANCE.FORTIN_INEXPUGNABLE.stepChips} PEGADA permanente cada vez que ganas un partido habiendo usado al menos ${PERK_BALANCE.FORTIN_INEXPUGNABLE.minDefInPlay} DEF en alguna jugada.`,
+    operation: '+fichas',
+    value: PERK_BALANCE.FORTIN_INEXPUGNABLE.initialChips,
+    rarity: PERK_BALANCE.FORTIN_INEXPUGNABLE.rarity,
+    archetype: PERK_BALANCE.FORTIN_INEXPUGNABLE.archetype,
+    specialEffect: 'FORTIN_INEXPUGNABLE_2DEF_WIN',
+  },
+  // [43] R17 (ESTRELLAS)
+  {
+    id: 'perk-clausula-rescision',
+    name: 'Cláusula de Rescisión',
+    description: `Gana +${PERK_BALANCE.CLAUSULA_RESCISION.stepMult.toFixed(2)} Mult permanente cada vez que fichas, entrenas o mejoras a Foil un cromo en la tienda.`,
+    operation: '+mult',
+    value: PERK_BALANCE.CLAUSULA_RESCISION.initialMult,
+    rarity: PERK_BALANCE.CLAUSULA_RESCISION.rarity,
+    archetype: PERK_BALANCE.CLAUSULA_RESCISION.archetype,
+    specialEffect: 'CLAUSULA_RESCISION_SHOP_MULT',
   },
 ];
 

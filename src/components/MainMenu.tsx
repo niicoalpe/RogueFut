@@ -36,6 +36,7 @@ import { backend, LeaderboardEntry } from '../services/backend';
 import { PerkIllustration } from './PerkIllustration';
 import { RogueFutCrest } from './RogueFutCrest';
 import { RivalCrest } from './RivalCrest';
+import { useMobileLandscape } from '../utils/device';
 
 type MenuLang = DailyUiLang;
 
@@ -262,6 +263,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
   onOpenSettings,
   onOpenRankings,
 }) => {
+  const isMobileLandscape = useMobileLandscape();
   const dailyCardTexts = DAILY_MENU_CARD_TEXTS[lang];
   const dailyModifierText = getDailyModifierTexts(dailyMeta.modifierId, lang);
   const [isTabHidden, setIsTabHidden] = useState<boolean>(() =>
@@ -351,7 +353,11 @@ export const MainMenu: React.FC<MainMenuProps> = ({
 
   return (
     <div
-      className={`relative h-[100dvh] max-h-[100dvh] w-full overflow-y-auto overflow-x-hidden md:overflow-hidden stadium-felt-bg text-slate-100 flex flex-col items-center justify-start md:justify-center select-none md:px-6 md:py-4 lg:px-[clamp(16px,2vw,32px)] lg:py-[clamp(14px,2vh,32px)] ${
+      className={`pc-menu-lock relative h-[100dvh] max-h-[100dvh] w-full ${
+        isMobileLandscape
+          ? 'overflow-hidden px-3 py-1.5 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-[max(0.375rem,env(safe-area-inset-top))] justify-center'
+          : 'overflow-y-auto overflow-x-hidden md:overflow-hidden justify-start md:justify-center md:px-6 md:py-4 lg:px-[clamp(14px,2vw,32px)] lg:py-[clamp(10px,1.5dvh,24px)]'
+      } stadium-felt-bg text-slate-100 flex flex-col items-center select-none ${
         isTabHidden ? 'menu-animations-paused' : ''
       }`}
     >
@@ -404,17 +410,23 @@ export const MainMenu: React.FC<MainMenuProps> = ({
         ))}
       </div>
 
-      {/* CONTENEDOR PRINCIPAL: consola vertical en < 1024px; grid de 3 columnas en >= 1024px */}
-      <div className="relative z-10 w-full min-h-full md:min-h-0 md:h-full flex flex-col justify-between md:max-w-[440px] md:max-h-[820px] md:rounded-3xl md:border-2 md:border-[#ffd700]/45 md:bg-[#072916]/85 md:shadow-[0_0_0_4px_rgba(0,0,0,0.55),0_24px_60px_rgba(0,0,0,0.8)] md:overflow-hidden lg:max-w-[1600px] lg:h-auto lg:max-h-full lg:my-auto lg:mx-auto lg:rounded-none lg:border-0 lg:bg-transparent lg:shadow-none lg:overflow-visible lg:grid lg:grid-cols-[clamp(280px,24vw,380px)_minmax(0,1fr)_clamp(280px,24vw,380px)] lg:gap-x-[clamp(48px,6vw,140px)] lg:gap-y-0 lg:items-center">
+      {/* CONTENEDOR PRINCIPAL: 2 columnas en móvil apaisado; consola vertical en < 1024px; grid de 3 columnas en >= 1024px */}
+      <div
+        className={`pc-main-lock relative z-10 w-full ${
+          isMobileLandscape
+            ? 'h-full max-w-[820px] grid grid-cols-[minmax(0,44fr)_minmax(0,56fr)] grid-rows-[minmax(0,1fr)_auto] gap-x-4 gap-y-1.5 items-center'
+            : 'min-h-full md:min-h-0 md:h-full flex flex-col justify-between md:max-w-[440px] md:max-h-[820px] md:rounded-3xl md:border-2 md:border-[#ffd700]/45 md:bg-[#072916]/85 md:shadow-[0_0_0_4px_rgba(0,0,0,0.55),0_24px_60px_rgba(0,0,0,0.8)] md:overflow-hidden lg:max-w-[1600px] lg:h-full lg:max-h-full lg:my-auto lg:mx-auto lg:rounded-none lg:border-0 lg:bg-transparent lg:shadow-none lg:overflow-hidden lg:grid lg:grid-cols-[clamp(224px,22vw,370px)_minmax(310px,430px)_clamp(224px,22vw,370px)] lg:justify-center lg:gap-x-[clamp(16px,3.2vw,108px)] lg:gap-y-0 lg:items-center'
+        }`}
+      >
         {/* COLUMNA IZQUIERDA (PC >= 1024px): TU CARRERA + COLECCIÓN DEL MÍSTER */}
         <aside
           aria-label="Resumen de carrera y colección"
-          className="hidden lg:flex flex-col justify-center gap-[clamp(14px,2vh,22px)] min-w-0 max-h-full"
+          className="hidden lg:flex flex-col justify-center gap-[clamp(10px,1.5dvh,20px)] min-w-0 max-h-full overflow-y-auto no-scrollbar pc-scroll-pane-fallback"
         >
           {/* Panel: Tu carrera */}
-          <section className="menu-side-panel shrink-0 rounded-2xl border border-[#ffd700]/18 hover:border-[#ffd700]/34 bg-[#041b0f]/55 backdrop-blur-sm shadow-[0_6px_18px_rgba(0,0,0,0.22)] p-[clamp(16px,1.5vw,22px)] flex flex-col gap-[clamp(10px,1.4vh,16px)]">
+          <section className="menu-side-panel shrink-0 rounded-2xl border border-[#ffd700]/18 hover:border-[#ffd700]/34 bg-[#041b0f]/55 backdrop-blur-sm shadow-[0_6px_18px_rgba(0,0,0,0.22)] p-[clamp(12px,1.3vw,20px)] flex flex-col gap-[clamp(8px,1.1dvh,14px)]">
             <div className="flex items-baseline justify-between gap-x-2 gap-y-0.5 flex-wrap">
-              <h2 className="font-display text-[clamp(1.1rem,1.4vw,1.3rem)] font-extrabold tracking-wide text-[#ffd700] uppercase shrink-0">
+              <h2 className="font-display text-[clamp(1.05rem,1.3vw,1.25rem)] font-extrabold tracking-wide text-[#ffd700] uppercase shrink-0">
                 Tu carrera
               </h2>
               <span className="font-mono-tabular text-[12px] lg:text-[13px] font-semibold text-emerald-200 leading-snug">
@@ -543,12 +555,12 @@ export const MainMenu: React.FC<MainMenuProps> = ({
           </section>
 
           {/* Panel: Colección del Míster (sistema de descubrimiento de Álbum) */}
-          <section className="menu-side-panel shrink-0 rounded-2xl border border-white/12 hover:border-white/25 bg-[#041b0f]/55 backdrop-blur-sm shadow-[0_6px_18px_rgba(0,0,0,0.22)] p-[clamp(16px,1.5vw,22px)] flex flex-col gap-3">
+          <section className="menu-side-panel shrink-0 rounded-2xl border border-white/12 hover:border-white/25 bg-[#041b0f]/55 backdrop-blur-sm shadow-[0_6px_18px_rgba(0,0,0,0.22)] p-[clamp(12px,1.3vw,20px)] flex flex-col gap-2.5">
             <div className="flex items-baseline justify-between gap-2">
-              <h2 className="font-display text-[clamp(1.05rem,1.35vw,1.25rem)] font-extrabold tracking-wide text-white uppercase">
+              <h2 className="font-display text-[clamp(1rem,1.3vw,1.2rem)] font-extrabold tracking-wide text-white uppercase">
                 Colección del Míster
               </h2>
-              <span className="font-mono-tabular tabular-nums text-[13px] font-bold text-[#00f0ff] shrink-0">
+              <span className="font-mono-tabular tabular-nums text-[12px] lg:text-[13px] font-bold text-[#00f0ff] shrink-0">
                 {discoveryStats.discoveredCount}/{discoveryStats.totalCount} · {discoveryStats.percentage}%
               </span>
             </div>
@@ -571,12 +583,12 @@ export const MainMenu: React.FC<MainMenuProps> = ({
 
             <div className="flex items-center justify-between gap-2 pt-0.5">
               <span className="text-[12px] lg:text-[13px] font-medium text-slate-100 truncate">
-                Reliquias descubiertas en el Álbum
+                Reliquias en el Álbum
               </span>
               <button
                 type="button"
                 onClick={onOpenAlbum}
-                className="inline-flex items-center gap-1 text-[13px] font-display font-bold text-[#ffd700] hover:text-[#fef08a] transition-colors shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff] rounded"
+                className="tablet-touch-target inline-flex items-center gap-1 text-[13px] font-display font-bold text-[#ffd700] hover:text-[#fef08a] transition-colors shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff] rounded px-1.5 py-0.5"
               >
                 <span>Ver Álbum</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -586,11 +598,17 @@ export const MainMenu: React.FC<MainMenuProps> = ({
         </aside>
 
         {/* COLUMNA CENTRAL: ESCUDO, TÍTULO, BOTONES PRINCIPALES Y BARRA INFERIOR */}
-        <div className="contents lg:flex lg:flex-col lg:justify-center lg:items-center lg:justify-self-center lg:w-full lg:max-w-[440px] lg:max-h-full lg:min-w-0 lg:gap-[clamp(12px,1.7vh,18px)]">
+        <div className="contents lg:flex lg:flex-col lg:justify-center lg:items-center lg:justify-self-center lg:w-full lg:max-w-[430px] lg:max-h-full lg:min-w-0 lg:gap-[clamp(8px,1.3dvh,16px)]">
           {/* BLOQUE PRINCIPAL CENTRAL EN PC: ESCUDO + TÍTULO + BOTONES AGRUPADOS */}
           <div className="contents lg:flex lg:flex-col lg:items-center lg:w-full lg:gap-0">
             {/* SECCIÓN SUPERIOR: ESCUDO 3D LUMÍNICO Y TÍTULO ROGUEFUT */}
-            <header className="relative z-10 flex-none md:flex-1 lg:flex-none flex flex-col items-center justify-center pt-3 pb-1 [@media(min-height:740px)]:pt-5 [@media(min-height:740px)]:pb-2 md:pt-2 md:pb-1 px-3 sm:px-4 lg:p-0 min-h-0 w-full">
+            <header
+              className={`relative z-10 flex flex-col items-center justify-center min-h-0 w-full ${
+                isMobileLandscape
+                  ? 'col-start-1 row-start-1 h-full px-2 py-0'
+                  : 'flex-none md:flex-1 lg:flex-none pt-3 pb-1 [@media(min-height:740px)]:pt-5 [@media(min-height:740px)]:pb-2 md:pt-2 md:pb-1 px-3 sm:px-4 lg:p-0'
+              }`}
+            >
               {/* Hueco discreto reservado en cabecera para futura racha 🔥 (prompt 3.11) */}
               {dailyStreakSlot ? (
                 <div
@@ -602,18 +620,36 @@ export const MainMenu: React.FC<MainMenuProps> = ({
               ) : null}
               {/* Escudo SVG Principal */}
               <div className="relative flex items-center justify-center shrink-0">
-                <div className="animate-crest-glow w-20 h-20 [@media(min-height:740px)]:w-24 [@media(min-height:740px)]:h-24 sm:w-28 sm:h-28 lg:w-[clamp(124px,16vh,204px)] lg:h-[clamp(124px,16vh,204px)] transition-transform">
+                <div
+                  className={`animate-crest-glow transition-transform ${
+                    isMobileLandscape
+                      ? 'w-20 h-20 [@media(min-height:400px)]:w-24 [@media(min-height:400px)]:h-24'
+                      : 'w-20 h-20 [@media(min-height:740px)]:w-24 [@media(min-height:740px)]:h-24 sm:w-28 sm:h-28 lg:w-[clamp(96px,13.5dvh,190px)] lg:h-[clamp(96px,13.5dvh,190px)]'
+                  }`}
+                >
                   <RogueFutCrest className="w-full h-full" />
                 </div>
               </div>
 
             {/* Tipografía Arcade ROGUEFUT */}
-            <div className="text-center mt-1 sm:mt-2 lg:mt-[clamp(2px,0.5vh,6px)] max-w-full">
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/12 border border-white/20 text-[9px] sm:text-xs lg:text-[clamp(11px,1.4vh,13px)] font-mono-tabular font-bold tracking-wide sm:tracking-widest text-[#00f0ff] uppercase max-w-full">
+            <div className={`text-center max-w-full ${isMobileLandscape ? 'mt-1' : 'mt-1 sm:mt-2 lg:mt-[clamp(2px,0.4dvh,6px)]'}`}>
+              <div
+                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/12 border border-white/20 ${
+                  isMobileLandscape
+                    ? 'text-[11px]'
+                    : 'text-[9px] sm:text-xs lg:text-[clamp(10.5px,1.25dvh,12.5px)]'
+                } font-mono-tabular font-bold tracking-wide sm:tracking-widest text-[#00f0ff] uppercase max-w-full`}
+              >
                 <Sparkles className="w-3 h-3 text-[#ffd700] shrink-0" />
                 <span className="truncate">Roguelike Deckbuilder Futbolístico</span>
               </div>
-              <h1 className="relative inline-block font-display text-4xl [@media(min-height:740px)]:text-[42px] sm:text-5xl lg:text-[clamp(2.85rem,5.8vh,4.35rem)] font-black tracking-wider leading-none mt-1 drop-shadow-[0_8px_16px_rgba(0,0,0,0.58)] drop-shadow-[0_0_14px_rgba(250,204,21,0.32)]">
+              <h1
+                className={`relative inline-block font-display font-black tracking-wider leading-none mt-1 drop-shadow-[0_8px_16px_rgba(0,0,0,0.58)] drop-shadow-[0_0_14px_rgba(250,204,21,0.32)] ${
+                  isMobileLandscape
+                    ? 'text-4xl [@media(min-height:400px)]:text-[44px]'
+                    : 'text-4xl [@media(min-height:740px)]:text-[42px] sm:text-5xl lg:text-[clamp(2.45rem,5dvh,4.25rem)]'
+                }`}
+              >
                 <span
                   aria-hidden="true"
                   className="absolute left-[2px] top-[3px] text-[#041b0f] select-none"
@@ -625,20 +661,32 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                   ROGUEFUT
                 </span>
               </h1>
-              <p className="font-mono-tabular text-[10px] sm:text-xs lg:text-[clamp(11px,1.4vh,13px)] font-bold text-slate-100 tracking-wide mt-0.5">
+              <p
+                className={`font-mono-tabular ${
+                  isMobileLandscape
+                    ? 'text-[11px]'
+                    : 'text-[10px] sm:text-xs lg:text-[clamp(10.5px,1.25dvh,12.5px)]'
+                } font-bold text-slate-100 tracking-wide mt-0.5`}
+              >
                 11 VS 11 · UNIVERSO PROCEDURAL · ARCADE
               </p>
             </div>
           </header>
 
           {/* SECCIÓN CENTRAL: PILA DE ACCIONES PRIMARIAS */}
-          <main className="relative z-10 w-full max-w-sm sm:max-w-md lg:max-w-none mx-auto my-auto md:my-0 px-3 sm:px-4 lg:px-0 lg:mt-[clamp(18px,2.7vh,34px)] py-1.5 sm:py-2 lg:py-0 flex flex-col gap-2.5 [@media(min-height:740px)]:gap-3.5 sm:gap-3 lg:gap-[clamp(10px,1.25vh,14px)] shrink-0">
+          <main
+            className={`relative z-10 w-full flex flex-col ${
+              isMobileLandscape
+                ? 'col-start-2 row-start-1 h-full min-h-0 justify-center gap-1.5 overflow-y-auto no-scrollbar px-1 py-0.5'
+                : 'max-w-sm sm:max-w-md lg:max-w-none mx-auto my-auto md:my-0 px-3 sm:px-4 lg:px-0 lg:mt-[clamp(6px,1.5dvh,24px)] py-1.5 sm:py-2 lg:py-0 gap-2.5 [@media(min-height:740px)]:gap-3.5 sm:gap-3 lg:gap-[clamp(8px,1.1dvh,14px)] shrink-0'
+            }`}
+          >
             {/* Aviso de partida anterior incompatible / obsoleta */}
             {hasObsoleteSavedRun && !hasSavedRun && (
               <div
                 role="status"
                 aria-live="polite"
-                className="rounded-2xl border border-amber-400/50 bg-[#1a1305]/90 px-3 py-2.5 sm:px-3.5 sm:py-3 shadow-[0_6px_18px_rgba(0,0,0,0.45)] space-y-2"
+                className="rounded-2xl border border-amber-400/50 bg-[#1a1305]/90 px-3 py-2 sm:px-3.5 sm:py-3 shadow-[0_6px_18px_rgba(0,0,0,0.45)] space-y-1.5"
               >
                 <div className="flex items-start gap-2">
                   <AlertTriangle
@@ -653,14 +701,14 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                   <button
                     type="button"
                     onClick={onNewRun}
-                    className="arcade-btn-emerald flex-1 min-h-[34px] px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-extrabold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff]"
+                    className="arcade-btn-emerald flex-1 min-h-[40px] px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-extrabold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff]"
                   >
                     Empezar nueva carrera
                   </button>
                   <button
                     type="button"
                     onClick={onDismissObsoleteSavedRun}
-                    className="arcade-btn-slate min-h-[34px] px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff]"
+                    className="arcade-btn-slate min-h-[40px] px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff]"
                   >
                     Descartar
                   </button>
@@ -670,21 +718,35 @@ export const MainMenu: React.FC<MainMenuProps> = ({
 
             {/* BOTÓN 1: CONTINUAR RUN (si existe) o NUEVA CARRERA */}
             {hasSavedRun ? (
-              <div className="flex flex-col gap-1.5 [@media(min-height:740px)]:gap-2">
+              <div className={`flex flex-col ${isMobileLandscape ? 'gap-1.5' : 'gap-1.5 [@media(min-height:740px)]:gap-2'}`}>
                 <button
                   type="button"
                   onClick={onContinueRun}
-                  className="arcade-btn-emerald w-full py-2.5 sm:py-3.5 lg:py-[clamp(9px,1.3vh,15px)] px-3.5 sm:px-5 rounded-2xl flex items-center justify-between gap-2 shadow-[0_8px_20px_rgba(16,185,129,0.35)] cursor-pointer group"
+                  className={`arcade-btn-emerald w-full ${
+                    isMobileLandscape
+                      ? 'min-h-[46px] py-1.5 px-3.5'
+                      : 'py-2.5 sm:py-3.5 lg:py-[clamp(9px,1.3vh,15px)] px-3.5 sm:px-5'
+                  } rounded-2xl flex items-center justify-between gap-2 shadow-[0_8px_20px_rgba(16,185,129,0.35)] cursor-pointer group`}
                 >
                   <div className="flex items-center gap-2.5 sm:gap-3 text-left min-w-0">
-                    <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
+                    <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
                       <Play className="w-4 h-4 sm:w-5 sm:h-5 fill-current text-[#052e16]" />
                     </div>
                     <div className="min-w-0">
-                      <div className="font-display text-lg sm:text-2xl lg:text-[clamp(1.2rem,2.1vh,1.5rem)] font-black tracking-wide leading-tight text-[#052e16] truncate">
+                      <div
+                        className={`font-display ${
+                          isMobileLandscape
+                            ? 'text-lg'
+                            : 'text-lg sm:text-2xl lg:text-[clamp(1.2rem,2.1vh,1.5rem)]'
+                        } font-black tracking-wide leading-tight text-[#052e16] truncate`}
+                      >
                         CONTINUAR RUN
                       </div>
-                      <div className="text-[10px] sm:text-[11px] font-mono-tabular font-bold text-[#064e3b] truncate">
+                      <div
+                        className={`${
+                          isMobileLandscape ? 'text-[11px]' : 'text-[10px] sm:text-[11px]'
+                        } font-mono-tabular font-bold text-[#064e3b] truncate`}
+                      >
                         {savedRun || savedRunSummary
                           ? continueButtonSubtitle
                           : 'Partida en curso guardada'}
@@ -692,7 +754,11 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                     </div>
                   </div>
 
-                  <span className="px-2 py-0.5 rounded-lg bg-[#052e16] text-[#34d399] font-mono-tabular text-[9px] sm:text-[10px] font-black uppercase shrink-0">
+                  <span
+                    className={`px-2 py-0.5 rounded-lg bg-[#052e16] text-[#34d399] font-mono-tabular ${
+                      isMobileLandscape ? 'text-[11px]' : 'text-[9px] sm:text-[10px]'
+                    } font-black uppercase shrink-0`}
+                  >
                     EN CURSO
                   </span>
                 </button>
@@ -701,7 +767,9 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                 <button
                   type="button"
                   onClick={() => setConfirmRestartOpen(true)}
-                  className="w-full min-h-[36px] sm:min-h-[40px] py-1.5 px-3 rounded-xl border border-white/15 bg-black/35 hover:bg-rose-950/45 hover:border-rose-400/45 text-center text-[11px] sm:text-xs font-mono-tabular font-bold text-slate-200 hover:text-rose-200 transition-colors cursor-pointer flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff]"
+                  className={`tablet-touch-target w-full ${
+                    isMobileLandscape ? 'min-h-[40px] py-1' : 'min-h-[36px] sm:min-h-[40px] py-1.5'
+                  } px-3 rounded-xl border border-white/15 bg-black/35 hover:bg-rose-950/45 hover:border-rose-400/45 text-center text-[11px] sm:text-xs font-mono-tabular font-bold text-slate-200 hover:text-rose-200 transition-colors cursor-pointer flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff]`}
                 >
                   <RotateCcw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>Empezar de Cero / Nueva Partida</span>
@@ -711,17 +779,31 @@ export const MainMenu: React.FC<MainMenuProps> = ({
               <button
                 type="button"
                 onClick={onNewRun}
-                className="arcade-btn-emerald w-full py-3 sm:py-4 lg:py-[clamp(11px,1.6vh,18px)] px-3.5 sm:px-5 rounded-2xl flex items-center justify-between gap-2 shadow-[0_8px_20px_rgba(16,185,129,0.35)] cursor-pointer group"
+                className={`arcade-btn-emerald w-full ${
+                  isMobileLandscape
+                    ? 'min-h-[48px] py-2 px-3.5'
+                    : 'py-3 sm:py-4 lg:py-[clamp(11px,1.6vh,18px)] px-3.5 sm:px-5'
+                } rounded-2xl flex items-center justify-between gap-2 shadow-[0_8px_20px_rgba(16,185,129,0.35)] cursor-pointer group`}
               >
                 <div className="flex items-center gap-2.5 sm:gap-3 text-left min-w-0">
                   <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
                     <Play className="w-4 h-4 sm:w-5 sm:h-5 fill-current text-[#052e16]" />
                   </div>
                   <div className="min-w-0">
-                    <div className="font-display text-lg sm:text-2xl lg:text-[clamp(1.2rem,2.1vh,1.5rem)] font-black tracking-wide leading-tight text-[#052e16] truncate">
+                    <div
+                      className={`font-display ${
+                        isMobileLandscape
+                          ? 'text-xl'
+                          : 'text-lg sm:text-2xl lg:text-[clamp(1.2rem,2.1vh,1.5rem)]'
+                      } font-black tracking-wide leading-tight text-[#052e16] truncate`}
+                    >
                       NUEVA CARRERA
                     </div>
-                    <div className="text-[10px] sm:text-[11px] font-mono-tabular font-bold text-[#064e3b] truncate">
+                    <div
+                      className={`${
+                        isMobileLandscape ? 'text-[11px]' : 'text-[10px] sm:text-[11px]'
+                      } font-mono-tabular font-bold text-[#064e3b] truncate`}
+                    >
                       Comienza desde 3ª División (Liga del Barro)
                     </div>
                   </div>
@@ -735,7 +817,9 @@ export const MainMenu: React.FC<MainMenuProps> = ({
             <button
               type="button"
               onClick={onDailyChallenge}
-              className="gpu-layer relative w-full text-left px-3.5 py-2 sm:px-4 sm:py-2.5 rounded-2xl border-2 border-[#818cf8] bg-gradient-to-r from-[#312e81] via-[#1e1b4b] to-[#0f172a] text-indigo-100 shadow-[0_6px_16px_rgba(49,46,129,0.4)] flex flex-col gap-1 sm:gap-1.5 cursor-pointer hover:border-[#a5b4fc] hover:-translate-y-px transition-[transform,opacity] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff]"
+              className={`gpu-layer relative w-full text-left ${
+                isMobileLandscape ? 'px-3 py-1.5 gap-1' : 'px-3.5 py-2 sm:px-4 sm:py-2.5 gap-1 sm:gap-1.5'
+              } rounded-2xl border-2 border-[#818cf8] bg-gradient-to-r from-[#312e81] via-[#1e1b4b] to-[#0f172a] text-indigo-100 shadow-[0_6px_16px_rgba(49,46,129,0.4)] flex flex-col cursor-pointer hover:border-[#a5b4fc] hover:-translate-y-px transition-[transform,opacity] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff]`}
             >
               {/* Fila a): RETO DIARIO + 1 intento/día a la izquierda y JUGAR/LISTO a la derecha */}
               <div className="flex items-center justify-between gap-2 w-full min-w-0">
@@ -744,22 +828,40 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                     className="w-4 h-4 sm:w-[18px] sm:h-[18px] text-[#a5b4fc] shrink-0"
                     aria-hidden="true"
                   />
-                  <span className="font-display text-[15px] min-[380px]:text-[17px] sm:text-xl font-black tracking-wide leading-none text-white whitespace-nowrap">
+                  <span
+                    className={`font-display ${
+                      isMobileLandscape
+                        ? 'text-base'
+                        : 'text-[15px] min-[380px]:text-[17px] sm:text-xl'
+                    } font-black tracking-wide leading-none text-white whitespace-nowrap`}
+                  >
                     {dailyCardTexts.title}
                   </span>
-                  <span className="px-1.5 py-0.5 rounded bg-[#00f0ff] text-slate-950 text-[10px] font-mono-tabular font-black leading-none shrink-0 whitespace-nowrap">
+                  <span
+                    className={`px-1.5 py-0.5 rounded bg-[#00f0ff] text-slate-950 ${
+                      isMobileLandscape ? 'text-[11px]' : 'text-[10px]'
+                    } font-mono-tabular font-black leading-none shrink-0 whitespace-nowrap`}
+                  >
                     {dailyCardTexts.attemptBadge}
                   </span>
                 </div>
 
                 <div className="shrink-0">
                   {dailyLockoutRecord ? (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#34d399] text-slate-950 font-mono-tabular text-[10px] sm:text-[11px] font-black leading-tight whitespace-nowrap">
+                    <span
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#34d399] text-slate-950 font-mono-tabular ${
+                        isMobileLandscape ? 'text-[11px]' : 'text-[10px] sm:text-[11px]'
+                      } font-black leading-tight whitespace-nowrap`}
+                    >
                       <CheckCircle2 className="w-3 h-3 shrink-0" aria-hidden="true" />
                       <span>{dailyCardTexts.doneCta}</span>
                     </span>
                   ) : (
-                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-indigo-500/45 text-indigo-50 border border-indigo-300/45 font-mono-tabular text-[10px] sm:text-[11px] font-extrabold leading-tight whitespace-nowrap">
+                    <span
+                      className={`inline-flex items-center px-2.5 py-0.5 rounded-lg bg-indigo-500/45 text-indigo-50 border border-indigo-300/45 font-mono-tabular ${
+                        isMobileLandscape ? 'text-[11px]' : 'text-[10px] sm:text-[11px]'
+                      } font-extrabold leading-tight whitespace-nowrap`}
+                    >
                       {dailyCardTexts.playCta}
                     </span>
                   )}
@@ -783,8 +885,14 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                 </span>
               </div>
 
-              {/* Fila c): descripción completa con salto natural, 12-13px y sin recortes */}
-              <p className="text-[12px] sm:text-[12.5px] lg:text-[13px] leading-[1.26] font-medium text-indigo-100/95 whitespace-normal">
+              {/* Fila c): descripción completa con salto natural */}
+              <p
+                className={`text-[12px] ${
+                  isMobileLandscape
+                    ? 'line-clamp-1 leading-tight'
+                    : 'sm:text-[12.5px] lg:text-[13px] leading-[1.26] whitespace-normal'
+                } font-medium text-indigo-100/95`}
+              >
                 {dailyModifierText.description}
               </p>
             </button>
@@ -793,17 +901,31 @@ export const MainMenu: React.FC<MainMenuProps> = ({
             <button
               type="button"
               onClick={onOpenRankings}
-              className="arcade-btn-gold w-full py-2.5 sm:py-3.5 lg:py-[clamp(10px,1.45vh,16px)] px-3.5 sm:px-5 rounded-2xl flex items-center justify-between gap-2 shadow-[0_6px_16px_rgba(234,179,8,0.3)] cursor-pointer group"
+              className={`arcade-btn-gold w-full ${
+                isMobileLandscape
+                  ? 'min-h-[46px] py-1.5 px-3.5'
+                  : 'py-2.5 sm:py-3.5 lg:py-[clamp(10px,1.45vh,16px)] px-3.5 sm:px-5'
+              } rounded-2xl flex items-center justify-between gap-2 shadow-[0_6px_16px_rgba(234,179,8,0.3)] cursor-pointer group`}
             >
               <div className="flex items-center gap-2.5 sm:gap-3 text-left min-w-0">
-                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
                   <Trophy className="w-4 h-4 sm:w-5 sm:h-5 text-[#422006]" />
                 </div>
                 <div className="min-w-0">
-                  <div className="font-display text-lg sm:text-2xl lg:text-[clamp(1.2rem,2.1vh,1.5rem)] font-black tracking-wide leading-tight text-[#422006] truncate">
+                  <div
+                    className={`font-display ${
+                      isMobileLandscape
+                        ? 'text-lg'
+                        : 'text-lg sm:text-2xl lg:text-[clamp(1.2rem,2.1vh,1.5rem)]'
+                    } font-black tracking-wide leading-tight text-[#422006] truncate`}
+                  >
                     🏆 RANKINGS
                   </div>
-                  <div className="text-[10px] sm:text-[11px] font-mono-tabular font-bold text-[#713f12] truncate">
+                  <div
+                    className={`${
+                      isMobileLandscape ? 'text-[11px]' : 'text-[10px] sm:text-[11px]'
+                    } font-mono-tabular font-bold text-[#713f12] truncate`}
+                  >
                     Reto Diario · Mundial · Nacional
                   </div>
                 </div>
@@ -815,30 +937,44 @@ export const MainMenu: React.FC<MainMenuProps> = ({
           </div>
 
           {/* SECCIÓN INFERIOR: BARRA DE HERRAMIENTAS COMPACTA */}
-          <footer className="relative z-10 w-full max-w-sm sm:max-w-md lg:max-w-none mx-auto px-3 sm:px-4 lg:px-0 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-4 lg:pb-0 pt-1.5 [@media(min-height:740px)]:pt-2 lg:pt-0 shrink-0">
-            <div className="p-1.5 rounded-2xl bg-black/65 border border-white/20 backdrop-blur-md flex items-center justify-between gap-1.5">
+          <footer
+            className={`relative z-10 w-full shrink-0 ${
+              isMobileLandscape
+                ? 'col-span-2 row-start-2 max-w-[540px] mx-auto px-1 pb-0 pt-0'
+                : 'max-w-sm sm:max-w-md lg:max-w-none mx-auto px-3 sm:px-4 lg:px-0 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-4 lg:pb-0 pt-1.5 [@media(min-height:740px)]:pt-2 lg:pt-0'
+            }`}
+          >
+            <div
+              className={`${
+                isMobileLandscape ? 'p-1' : 'p-1.5'
+              } rounded-2xl bg-black/65 border border-white/20 backdrop-blur-md flex items-center justify-between gap-1.5`}
+            >
               {/* Álbum del Míster */}
               <button
                 type="button"
                 onClick={onOpenAlbum}
-                className="flex-1 py-2 px-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 transition-colors cursor-pointer"
+                className={`tablet-touch-target flex-1 ${
+                  isMobileLandscape ? 'min-h-[40px] py-1.5 flex-row gap-1.5' : 'py-2 flex-col sm:flex-row gap-1 sm:gap-1.5'
+                } px-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 flex items-center justify-center transition-colors cursor-pointer`}
               >
                 <BookOpen className="w-4 h-4 text-[#ffd700]" />
-                <span className="text-[11px] font-display font-bold">Álbum</span>
+                <span className={`${isMobileLandscape ? 'text-xs' : 'text-[11px]'} font-display font-bold`}>Álbum</span>
               </button>
 
               {/* Jukebox / Audio */}
               <button
                 type="button"
                 onClick={onToggleSound}
-                className="flex-1 py-2 px-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 transition-colors cursor-pointer"
+                className={`tablet-touch-target flex-1 ${
+                  isMobileLandscape ? 'min-h-[40px] py-1.5 flex-row gap-1.5' : 'py-2 flex-col sm:flex-row gap-1 sm:gap-1.5'
+                } px-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 flex items-center justify-center transition-colors cursor-pointer`}
               >
                 {soundEnabled ? (
                   <Volume2 className="w-4 h-4 text-[#00f0ff]" />
                 ) : (
                   <VolumeX className="w-4 h-4 text-slate-500" />
                 )}
-                <span className="text-[11px] font-display font-bold">
+                <span className={`${isMobileLandscape ? 'text-xs' : 'text-[11px]'} font-display font-bold`}>
                   {soundEnabled ? 'Audio ON' : 'Audio OFF'}
                 </span>
               </button>
@@ -847,10 +983,12 @@ export const MainMenu: React.FC<MainMenuProps> = ({
               <button
                 type="button"
                 onClick={onOpenSettings}
-                className="flex-1 py-2 px-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 transition-colors cursor-pointer"
+                className={`tablet-touch-target flex-1 ${
+                  isMobileLandscape ? 'min-h-[40px] py-1.5 flex-row gap-1.5' : 'py-2 flex-col sm:flex-row gap-1 sm:gap-1.5'
+                } px-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 flex items-center justify-center transition-colors cursor-pointer`}
               >
                 <Settings className="w-4 h-4 text-slate-300" />
-                <span className="text-[11px] font-display font-bold">Ajustes</span>
+                <span className={`${isMobileLandscape ? 'text-xs' : 'text-[11px]'} font-display font-bold`}>Ajustes</span>
               </button>
             </div>
           </footer>
@@ -859,9 +997,9 @@ export const MainMenu: React.FC<MainMenuProps> = ({
         {/* COLUMNA DERECHA (PC >= 1024px): TOP DEL RETO DIARIO + ABANICO 3D CENTRADO */}
         <aside
           aria-label="Clasificación diaria y abanico de cromos"
-          className="hidden lg:flex flex-col justify-center gap-[clamp(32px,5vh,64px)] min-w-0 max-h-full"
+          className="hidden lg:flex flex-col justify-center gap-[clamp(14px,2.8dvh,52px)] min-w-0 max-h-full overflow-y-auto no-scrollbar pc-scroll-pane-fallback"
         >
-          <section className="menu-side-panel shrink-0 rounded-2xl border border-[#818cf8]/20 hover:border-[#818cf8]/38 bg-[#041b0f]/55 backdrop-blur-sm shadow-[0_6px_18px_rgba(0,0,0,0.22)] p-[clamp(16px,1.5vw,22px)] flex flex-col gap-2.5">
+          <section className="menu-side-panel shrink-0 rounded-2xl border border-[#818cf8]/20 hover:border-[#818cf8]/38 bg-[#041b0f]/55 backdrop-blur-sm shadow-[0_6px_18px_rgba(0,0,0,0.22)] p-[clamp(12px,1.3vw,20px)] flex flex-col gap-2">
             <div className="flex items-baseline justify-between gap-2">
               <h2 className="font-display text-[clamp(1.1rem,1.4vw,1.3rem)] font-extrabold tracking-wide text-[#c7d2fe] uppercase">
                 Top del Reto Diario
@@ -924,7 +1062,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
               <button
                 type="button"
                 onClick={onOpenRankings}
-                className="inline-flex items-center gap-1 text-[13px] font-display font-bold text-[#c7d2fe] hover:text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff] rounded"
+                className="tablet-touch-target inline-flex items-center gap-1 text-[13px] font-display font-bold text-[#c7d2fe] hover:text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff] rounded px-1.5 py-0.5"
               >
                 <span>Ver clasificación</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -1045,14 +1183,14 @@ export const MainMenu: React.FC<MainMenuProps> = ({
           role="dialog"
           aria-modal="true"
           aria-labelledby="confirm-restart-title"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center overlay-safe-padding p-4 bg-black/80 backdrop-blur-sm"
           onClick={(e) => {
             if (e.target === e.currentTarget) {
               setConfirmRestartOpen(false);
             }
           }}
         >
-          <div className="w-full max-w-sm rounded-3xl border-2 border-amber-400/45 bg-gradient-to-b from-[#0b3d22] via-[#072916] to-[#041a0d] p-5 shadow-[0_20px_50px_rgba(0,0,0,0.85)] space-y-4">
+          <div className="w-full max-w-sm max-h-[90dvh] overflow-y-auto rounded-3xl border-2 border-amber-400/45 bg-gradient-to-b from-[#0b3d22] via-[#072916] to-[#041a0d] p-5 shadow-[0_20px_50px_rgba(0,0,0,0.85)] space-y-4">
             <div className="flex items-start gap-3">
               <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-300 flex items-center justify-center shrink-0">
                 <AlertTriangle className="w-5 h-5" aria-hidden="true" />

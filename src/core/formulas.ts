@@ -1,3 +1,4 @@
+import { getScaledPerkValue } from './data/perksData';
 import {
   BossModifierId,
   CardContribution,
@@ -231,6 +232,7 @@ export interface PerkEvaluationContext {
   chanceNumber?: number;
   isExtraTime?: boolean;
   falso9CardId?: string | null;
+  totalRunGoals?: number;
 }
 
 /**
@@ -258,6 +260,7 @@ export function evaluatePerksLeftToRight(
   const chanceNumber = context.chanceNumber ?? 1;
   const isExtraTime = context.isExtraTime ?? false;
   const falso9CardId = context.falso9CardId ?? null;
+  const totalRunGoals = Math.max(0, context.totalRunGoals ?? 0);
 
   const defCount = chain.filter((c) => c.position === 'DEF').length;
   const medCount = chain.filter((c) => c.position === 'MED').length;
@@ -280,6 +283,7 @@ export function evaluatePerksLeftToRight(
     const rivalBarraPctBefore = rivalBarraPct;
     const special = perk.specialEffect ?? 'NONE';
     let blockedByBossModifier = false;
+    let stepValue = perk.value;
 
     switch (special) {
       case 'MALETIN_KICKOFF_15':
@@ -469,6 +473,26 @@ export function evaluatePerksLeftToRight(
         }
         break;
 
+      case 'RONDO_ETERNO_PARED_CONTROL':
+        stepValue = getScaledPerkValue(perk, totalRunGoals);
+        fichas = round2(fichas + stepValue);
+        break;
+
+      case 'CAZAGOLES_CONTRA_GOALS_MULT':
+        stepValue = getScaledPerkValue(perk, totalRunGoals);
+        mult = round2(mult + stepValue);
+        break;
+
+      case 'FORTIN_INEXPUGNABLE_2DEF_WIN':
+        stepValue = getScaledPerkValue(perk, totalRunGoals);
+        fichas = round2(fichas + stepValue);
+        break;
+
+      case 'CLAUSULA_RESCISION_SHOP_MULT':
+        stepValue = getScaledPerkValue(perk, totalRunGoals);
+        mult = round2(mult + stepValue);
+        break;
+
       case 'NONE':
       default:
         switch (perk.operation) {
@@ -497,7 +521,7 @@ export function evaluatePerksLeftToRight(
       perkId: perk.id,
       perkName: perk.name,
       operation: perk.operation,
-      value: perk.value,
+      value: stepValue,
       fichasBefore,
       multBefore,
       rivalBarraPctBefore,
@@ -999,6 +1023,7 @@ export interface CalculateChanceInput {
   isHomeGame?: boolean;
   chanceNumber?: number;
   infiniteSeason?: number;
+  totalRunGoals?: number;
 }
 
 /**
@@ -1022,6 +1047,7 @@ export function calculateChance(input: CalculateChanceInput): ChanceCalculation 
     isHomeGame = true,
     chanceNumber = 1,
     infiniteSeason = 0,
+    totalRunGoals = 0,
   } = input;
 
   if (chain.length === 0) {
@@ -1211,6 +1237,7 @@ export function calculateChance(input: CalculateChanceInput): ChanceCalculation 
       chanceNumber,
       isExtraTime,
       falso9CardId,
+      totalRunGoals,
     }
   );
 

@@ -1,3 +1,4 @@
+import { PERK_BALANCE } from './data/perksData';
 import {
   calculateChance,
   clampAttribute,
@@ -258,6 +259,7 @@ export function generateNextChance(
     chanceNumber: nextChanceNum,
     infiniteSeason:
       state.config.infiniteSeason ?? getInfiniteSeason(state.config.division),
+    totalRunGoals: getTotalRunGoalsForMatch(state),
   });
 
   const pendingChance: PendingChance = {
@@ -305,6 +307,10 @@ export function getMaxCardsAllowedForAttack(
     ? cardById.get(candidateCardId)?.position === 'DEF'
     : false;
   return hasDefSelected || candidateIsDef ? 6 : 5;
+}
+
+function getTotalRunGoalsForMatch(state: MatchState): number {
+  return Math.max(0, (state.config.runGoalsBeforeMatch ?? 0) + state.golesUsuario);
 }
 
 function buildActivePlayPendingChance(
@@ -359,6 +365,7 @@ function buildActivePlayPendingChance(
     chanceNumber: nextChanceNum,
     infiniteSeason:
       state.config.infiniteSeason ?? getInfiniteSeason(state.config.division),
+    totalRunGoals: getTotalRunGoalsForMatch(state),
   });
 
   return {
@@ -734,6 +741,7 @@ export function selectRevulsivoForPendingChance(
     chanceNumber: state.pendingChance.chanceNumber,
     infiniteSeason:
       state.config.infiniteSeason ?? getInfiniteSeason(state.config.division),
+    totalRunGoals: getTotalRunGoalsForMatch(state),
   });
 
   return {
@@ -776,6 +784,7 @@ export function recalculatePendingChance(state: MatchState): MatchState {
     chanceNumber: state.pendingChance.chanceNumber,
     infiniteSeason:
       state.config.infiniteSeason ?? getInfiniteSeason(state.config.division),
+    totalRunGoals: getTotalRunGoalsForMatch(state),
   });
 
   return {
@@ -951,9 +960,38 @@ export function resolvePendingDuel(
     ])
   );
 
+  // Escalado permanente de perks en duelo real (nunca en vista previa)
+  const rondoTriggered = Boolean(
+    pending.calculation.tacticalSequence?.paredRapidaActive ||
+      pending.calculation.pokerCombos?.some((c) => c.id === 'CONTROL_TOTAL')
+  );
+  const fortinTriggered =
+    nextStatus === 'VICTORIA' &&
+    state.status !== 'VICTORIA' &&
+    nextHistory.some(
+      (rec) =>
+        rec.chain.filter((c) => c.position === 'DEF').length >=
+        PERK_BALANCE.FORTIN_INEXPUGNABLE.minDefInPlay
+    );
+
+  const nextPerks = state.perks.map((perk, idx) => {
+    if (idx >= state.config.maxPerkSlots) return perk;
+    if (perk.specialEffect === 'RONDO_ETERNO_PARED_CONTROL' && rondoTriggered) {
+      return { ...perk, scalingStacks: (perk.scalingStacks ?? 0) + 1 };
+    }
+    if (
+      perk.specialEffect === 'FORTIN_INEXPUGNABLE_2DEF_WIN' &&
+      fortinTriggered
+    ) {
+      return { ...perk, scalingStacks: (perk.scalingStacks ?? 0) + 1 };
+    }
+    return perk;
+  });
+
   return {
     ...state,
     squad: nextSquad,
+    perks: nextPerks,
     queueCursor: pending.queueEndCursor,
     revulsivos: nextRevulsivos,
     golesUsuario: nextGolesUsuario,

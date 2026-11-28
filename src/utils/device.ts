@@ -12,12 +12,34 @@ export function isCoarsePointer(): boolean {
 
 /**
  * Detección de tablet: lado corto >= 600 px CSS y puntero táctil (pointer: coarse).
- * Los móviles (lado corto < 600 px) quedan excluidos y mantienen su flujo vertical.
+ * Los móviles (lado corto < 600 px) quedan excluidos y nunca activan la regla de tablet.
  */
 export function isTabletViewport(): boolean {
   if (typeof window === 'undefined') return false;
   const shortSide = Math.min(window.innerWidth, window.innerHeight);
   return shortSide >= 600 && isCoarsePointer();
+}
+
+/**
+ * Devuelve true cuando un teléfono (lado corto < 600 px) está en orientación horizontal.
+ * No requiere pointer: coarse para que los viewports estrechos/emulados se comporten igual.
+ */
+export function isMobileLandscapeViewport(): boolean {
+  if (typeof window === 'undefined') return false;
+  const shortSide = Math.min(window.innerWidth, window.innerHeight);
+  return shortSide < 600 && window.innerWidth > window.innerHeight;
+}
+
+/**
+ * Devuelve true cuando la vista corresponde a móvil vertical (ancho < 768 px y no horizontal).
+ */
+export function isMobileVerticalViewport(): boolean {
+  if (typeof window === 'undefined') return false;
+  return (
+    window.innerWidth < 768 &&
+    window.innerHeight > 520 &&
+    !isMobileLandscapeViewport()
+  );
 }
 
 /**
@@ -119,4 +141,40 @@ export function useTabletOrientation(): TabletOrientationState {
   }, []);
 
   return state;
+}
+
+/**
+ * Suscribe al estado de teléfono en horizontal (lado corto < 600 px y ancho > alto)
+ * sin forzar orientación ni resetear estado al rotar.
+ */
+export function useMobileLandscape(): boolean {
+  const [isMland, setIsMland] = useState<boolean>(() => isMobileLandscapeViewport());
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const sync = () => {
+      const next = isMobileLandscapeViewport();
+      setIsMland((prev) => (prev === next ? prev : next));
+    };
+
+    sync();
+
+    window.addEventListener('resize', sync);
+    window.addEventListener('orientationchange', sync);
+
+    const landscapeMq =
+      typeof window.matchMedia === 'function'
+        ? window.matchMedia('(orientation: landscape)')
+        : null;
+    landscapeMq?.addEventListener?.('change', sync);
+
+    return () => {
+      window.removeEventListener('resize', sync);
+      window.removeEventListener('orientationchange', sync);
+      landscapeMq?.removeEventListener?.('change', sync);
+    };
+  }, []);
+
+  return isMland;
 }

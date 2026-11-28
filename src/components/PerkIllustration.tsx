@@ -826,6 +826,51 @@ export const PerkIllustration: React.FC<PerkIllustrationProps> = ({
         </svg>
       );
 
+    case 'perk-rondo-eterno':
+      return (
+        <svg viewBox="0 0 48 48" fill="none" aria-hidden="true" className={className}>
+          <circle cx="24" cy="24" r="15" stroke="#00f0ff" strokeWidth="2.8" strokeDasharray="7 4" />
+          <path d="M34 11L39 16L33 19" stroke="#34d399" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+          <circle cx="24" cy="24" r="6" fill="#fde047" stroke="#ffffff" strokeWidth="1.8" />
+          <circle cx="12" cy="18" r="3" fill="#f59e0b" />
+          <circle cx="36" cy="30" r="3" fill="#f59e0b" />
+        </svg>
+      );
+
+    case 'perk-cazagoles-contra':
+      return (
+        <svg viewBox="0 0 48 48" fill="none" aria-hidden="true" className={className}>
+          <circle cx="24" cy="24" r="15" stroke="#ff6b6b" strokeWidth="2.4" />
+          <path d="M24 6V14M24 34V42M6 24H14M34 24H42" stroke="#fde047" strokeWidth="2.4" strokeLinecap="round" />
+          <path d="M17 31L30 17" stroke="#00f0ff" strokeWidth="3" strokeLinecap="round" />
+          <circle cx="31" cy="17" r="4.5" fill="#ffffff" stroke="#0f172a" strokeWidth="1.6" />
+        </svg>
+      );
+
+    case 'perk-fortin-inexpugnable':
+      return (
+        <svg viewBox="0 0 48 48" fill="none" aria-hidden="true" className={className}>
+          <path
+            d="M11 14H17V19H21V14H27V19H31V14H37V30C37 36 30 40 24 42C18 40 11 36 11 30V14Z"
+            fill="#1e3a8a"
+            stroke="#60a5fa"
+            strokeWidth="2.2"
+            strokeLinejoin="round"
+          />
+          <path d="M18 27H30M24 22V34" stroke="#fde047" strokeWidth="2.6" strokeLinecap="round" />
+        </svg>
+      );
+
+    case 'perk-clausula-rescision':
+      return (
+        <svg viewBox="0 0 48 48" fill="none" aria-hidden="true" className={className}>
+          <rect x="11" y="8" width="26" height="32" rx="3" fill="#1e293b" stroke="#fde047" strokeWidth="2.2" />
+          <path d="M16 16H32M16 22H28M16 28H24" stroke="#94a3b8" strokeWidth="2.2" strokeLinecap="round" />
+          <circle cx="32" cy="32" r="7" fill="#f59e0b" stroke="#ffffff" strokeWidth="1.8" />
+          <path d="M29.5 32L31.5 34L35 30" stroke="#0f172a" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
+
     default:
       return (
         <svg viewBox="0 0 48 48" fill="none" aria-hidden="true" className={className}>

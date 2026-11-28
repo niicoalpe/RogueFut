@@ -289,7 +289,7 @@ export const CardMetaLine: React.FC<CardMetaLineProps> = ({
       {tags.map((tag) => (
         <span
           key={tag}
-          className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold leading-tight whitespace-normal break-words max-w-full min-w-0 ${tagChipClass}`}
+          className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] mland:text-[11px] font-semibold leading-tight whitespace-normal break-words max-w-full min-w-0 ${tagChipClass}`}
         >
           {tag}
         </span>
@@ -297,7 +297,7 @@ export const CardMetaLine: React.FC<CardMetaLineProps> = ({
       {hasTrait && (
         <span
           title={trait}
-          className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold leading-tight whitespace-normal break-words max-w-full min-w-0 ${traitChipClass}`}
+          className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] mland:text-[11px] font-semibold leading-tight whitespace-normal break-words max-w-full min-w-0 ${traitChipClass}`}
         >
           {trait}
         </span>
@@ -407,7 +407,7 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
           <span className="shrink-0 leading-none inline-flex items-center gap-0.5">
             {compactStatusBadge ? (
               <span
-                className={`inline-block px-1 py-0 rounded font-display text-[10.5px] font-black leading-none ${statusBadgeClass}`}
+                className={`inline-block px-1 py-0 rounded font-display text-[10.5px] mland:text-[11px] font-black leading-none ${statusBadgeClass}`}
               >
                 {compactStatusBadge.text}
               </span>
@@ -415,7 +415,7 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
               <>
                 {(isFinisher || isFalso9) && !blockedByBossModifier && (
                   <span
-                    className={`inline-block px-1 py-0 rounded font-display text-[10px] font-black leading-none ${
+                    className={`inline-block px-1 py-0 rounded font-display text-[10px] mland:text-[11px] font-black leading-none ${
                       isFalso9 && !isFinisher
                         ? 'bg-rose-500 text-white'
                         : 'bg-[#ffd700] text-slate-950'
@@ -429,7 +429,7 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
                 </span>
               </>
             ) : isFalso9 && !isFinisher && !blockedByBossModifier ? (
-              <span className="inline-block px-1 py-0 rounded font-display text-[10.5px] font-black leading-none bg-rose-500 text-white">
+              <span className="inline-block px-1 py-0 rounded font-display text-[10.5px] mland:text-[11px] font-black leading-none bg-rose-500 text-white">
                 {ui.false9Short}
               </span>
             ) : null}
@@ -441,7 +441,7 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
           <div className="flex flex-col gap-1 min-w-0">
             {editionLabel && (
               <span
-                className={`font-display text-[10px] min-[380px]:text-[10.5px] font-bold leading-none whitespace-nowrap truncate ${editionColorClass}`}
+                className={`font-display text-[10px] min-[380px]:text-[10.5px] mland:text-[11px] font-bold leading-none whitespace-nowrap truncate ${editionColorClass}`}
               >
                 {editionLabel}
               </span>
@@ -481,10 +481,10 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
                   : 'text-sky-800'
               }`}
             >
-              <span className="font-display text-[10px] min-[380px]:text-[11px] opacity-85 leading-none">
+              <span className="font-display text-[10px] min-[380px]:text-[11px] mland:text-[11px] opacity-85 leading-none">
                 {ui.calLabel}
               </span>
-              <span className="font-mono-tabular text-[10.5px] min-[380px]:text-[11px] leading-none">
+              <span className="font-mono-tabular text-[10.5px] min-[380px]:text-[11px] mland:text-[11px] leading-none">
                 {card.attributes.calidad}
               </span>
             </span>
@@ -499,10 +499,10 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
                   : 'text-slate-800'
               }`}
             >
-              <span className="font-display text-[10px] min-[380px]:text-[11px] opacity-85 leading-none">
+              <span className="font-display text-[10px] min-[380px]:text-[11px] mland:text-[11px] opacity-85 leading-none">
                 {ui.fisLabel}
               </span>
-              <span className="font-mono-tabular text-[10.5px] min-[380px]:text-[11px] leading-none">
+              <span className="font-mono-tabular text-[10.5px] min-[380px]:text-[11px] mland:text-[11px] leading-none">
                 {card.attributes.fisico}
               </span>
             </span>
@@ -538,17 +538,17 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
       >
         <div
           title={`${posLabels.label} (${posLabels.fullName})${card.nationalityCode ? ` · ${card.nationalityCode}` : ''}`}
-          className={`relative z-10 ${pos.bg} ${pos.text} px-1.5 py-[2px] ${
-            reserveInfoCorner ? 'pr-[22px] md:pr-1.5' : ''
+          className={`relative z-10 ${pos.bg} ${pos.text} px-1.5 mland:px-1 py-[2px] mland:py-[1px] ${
+            reserveInfoCorner ? 'pr-[22px] md:pr-1.5 mland:pr-1' : ''
           } flex items-center justify-between gap-1 border-b ${pos.border} leading-none shrink-0 min-w-0`}
         >
-          <span className="font-display text-[10.5px] font-extrabold tracking-wide leading-none shrink-0">
+          <span className="font-display text-[10.5px] mland:text-[11px] font-extrabold tracking-wide leading-none shrink-0">
             {posLabels.label}
           </span>
           <span className="shrink-0 leading-none inline-flex items-center gap-0.5">
             {(isFinisher || isFalso9) && !blockedByBossModifier && (
               <span
-                className={`inline-block px-1 py-0 rounded font-display text-[9.5px] font-black leading-none ${
+                className={`inline-block px-1 mland:px-0.5 py-0 rounded font-display text-[9.5px] mland:text-[11px] font-black leading-none ${
                   isFalso9 && !isFinisher
                     ? 'bg-rose-500 text-white'
                     : 'bg-[#ffd700] text-slate-950'
@@ -557,16 +557,16 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
                 {isFalso9 && !isFinisher ? ui.false9Short : ui.finisherShort}
               </span>
             )}
-            <span className="font-mono-tabular text-[10.5px] font-black leading-none opacity-95">
+            <span className="font-mono-tabular text-[10.5px] mland:text-[11px] font-black leading-none opacity-95">
               #{orderNumber}
             </span>
           </span>
         </div>
 
-        <div className="relative z-10 px-1.5 py-[2px] flex-1 flex flex-col justify-between gap-0.5 min-w-0">
+        <div className="relative z-10 px-1.5 mland:px-1 py-[2px] mland:py-[1px] flex-1 flex flex-col justify-between gap-0.5 mland:gap-0 min-w-0">
           <div className="flex flex-col gap-[2px] min-w-0">
             <span
-              className={`font-display font-extrabold text-[11.5px] leading-tight truncate min-w-0 ${
+              className={`font-display font-extrabold text-[11.5px] mland:text-[11px] leading-tight mland:leading-none truncate min-w-0 ${
                 isMaldito ? 'text-purple-50' : 'text-slate-950'
               }`}
             >
@@ -602,12 +602,12 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
           </div>
 
           <div
-            className={`flex items-center justify-between gap-1 pt-[2px] border-t leading-none shrink-0 ${
+            className={`flex items-center justify-between gap-1 mland:gap-0.5 pt-[2px] mland:pt-[1px] border-t leading-none shrink-0 ${
               isMaldito ? 'border-purple-400/25' : 'border-black/15'
             }`}
           >
             <span
-              className={`inline-flex items-baseline gap-0.5 font-extrabold ${
+              className={`inline-flex items-baseline gap-0.5 mland:gap-0 font-extrabold ${
                 blockedByBossModifier
                   ? isMaldito
                     ? 'line-through text-rose-400'
@@ -620,20 +620,21 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
               <span
                 className={`font-display ${
                   showSlotChips ? 'text-[10px]' : 'text-[9px]'
-                } opacity-85 leading-none`}
+                } mland:text-[11px] opacity-85 leading-none`}
               >
-                {ui.calLabel}
+                <span className="mland:hidden">{ui.calLabel}</span>
+                <span className="hidden mland:inline">C</span>
               </span>
               <span
                 className={`font-mono-tabular ${
                   showSlotChips ? 'text-[10.5px]' : 'text-[9.5px]'
-                } leading-none`}
+                } mland:text-[11px] leading-none`}
               >
                 {card.attributes.calidad}
               </span>
             </span>
             <span
-              className={`inline-flex items-baseline gap-0.5 font-bold shrink-0 ${
+              className={`inline-flex items-baseline gap-0.5 mland:gap-0 font-bold shrink-0 ${
                 blockedByBossModifier
                   ? isMaldito
                     ? 'text-rose-400'
@@ -646,14 +647,15 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
               <span
                 className={`font-display ${
                   showSlotChips ? 'text-[10px]' : 'text-[9px]'
-                } opacity-85 leading-none`}
+                } mland:text-[11px] opacity-85 leading-none`}
               >
-                {ui.fisLabel}
+                <span className="mland:hidden">{ui.fisLabel}</span>
+                <span className="hidden mland:inline">F</span>
               </span>
               <span
                 className={`font-mono-tabular ${
                   showSlotChips ? 'text-[10.5px]' : 'text-[9.5px]'
-                } leading-none`}
+                } mland:text-[11px] leading-none`}
               >
                 {card.attributes.fisico}
               </span>
@@ -706,28 +708,44 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
         {/* Cabecera de Posición */}
         <div
           title={`${posLabels.label} (${posLabels.fullName})${card.nationalityCode ? ` · ${card.nationalityCode}` : ''}`}
-          className={`relative z-10 ${pos.bg} ${pos.text} px-2.5 @[220px]:px-3 py-1.5 flex items-center justify-between gap-1.5 border-b-2 ${pos.border} min-w-0`}
+          className={`relative z-10 ${pos.bg} ${pos.text} px-1.5 @[155px]:px-2.5 @[220px]:px-3 py-1 @[175px]:py-1.5 ${
+            reserveInfoCorner ? 'mland:pr-7 pc:pr-2.5' : ''
+          } flex items-center justify-between gap-1 border-b-2 ${pos.border} min-w-0`}
         >
-          <div className="font-display text-base @[220px]:text-lg font-bold tracking-wide @[220px]:tracking-wider leading-none inline-flex items-center gap-1.5 @[220px]:gap-2 min-w-0">
+          <div className="font-display text-xs @[145px]:text-sm @[185px]:text-base @[220px]:text-lg font-bold tracking-wide @[220px]:tracking-wider leading-none inline-flex items-center gap-1 @[220px]:gap-2 min-w-0">
             <span className="shrink-0">{posLabels.label}</span>
             <span className="hidden @[220px]:inline truncate">
               · {posLabels.fullName}
             </span>
             {card.nationalityCode && (
-              <span className="opacity-90 shrink-0">{card.nationalityCode}</span>
+              <span className="opacity-90 shrink-0 text-[10px] mland:text-[11px] @[175px]:text-xs">{card.nationalityCode}</span>
             )}
           </div>
-          <span className="font-mono-tabular text-[11px] font-bold opacity-90 shrink-0">
-            #{orderNumber}
-          </span>
+          {compactStatusBadge ? (
+            <span
+              className={`font-mono-tabular text-[10px] mland:text-[11px] font-extrabold px-1.5 py-0.5 rounded shrink-0 whitespace-nowrap leading-none ${
+                compactStatusBadge.tone === 'gold'
+                  ? 'bg-slate-950 text-[#ffd700]'
+                  : compactStatusBadge.tone === 'emerald'
+                  ? 'bg-emerald-950 text-[#34d399]'
+                  : 'bg-slate-950/90 text-sky-200'
+              }`}
+            >
+              {compactStatusBadge.text}
+            </span>
+          ) : orderNumber > 0 ? (
+            <span className="font-mono-tabular text-[9.5px] mland:text-[11px] @[165px]:text-[11px] font-bold opacity-90 shrink-0">
+              #{orderNumber}
+            </span>
+          ) : null}
         </div>
 
         {/* Cuerpo del Cromo */}
-        <div className="relative z-10 p-3 flex-1 flex flex-col justify-between gap-2.5 min-w-0">
+        <div className="relative z-10 p-1.5 @[155px]:p-2 @[190px]:p-2.5 @[225px]:p-3 flex-1 flex flex-col justify-between gap-1 @[165px]:gap-1.5 @[210px]:gap-2.5 min-w-0">
           <div className="min-w-0">
-            <div className="flex items-start justify-between gap-1.5 min-w-0">
+            <div className="flex mland:flex-wrap items-start justify-between gap-1 min-w-0">
               <h4
-                className={`font-display text-lg font-bold leading-tight min-w-0 break-words ${
+                className={`font-display text-[13px] @[150px]:text-[15px] @[195px]:text-lg font-bold leading-tight min-w-0 break-words ${
                   isMaldito ? 'text-purple-50' : 'text-slate-900'
                 }`}
               >
@@ -742,7 +760,7 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
                       ? ui.finisher50Title
                       : ui.finisher25Title
                   }
-                  className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-mono-tabular text-[10px] font-bold shrink-0 ${
+                  className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-mono-tabular text-[10px] mland:text-[11px] font-bold shrink-0 ${
                     isFalso9 && !isFinisher
                       ? 'bg-rose-500 text-white'
                       : 'bg-[#ffd700] text-slate-950'
@@ -762,7 +780,7 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
             </div>
 
             {blockedByBossModifier ? (
-              <div className="mt-1 px-1.5 py-0.5 rounded bg-rose-600 text-white font-mono-tabular text-[10px] font-bold inline-block">
+              <div className="mt-1 px-1.5 py-0.5 rounded bg-rose-600 text-white font-mono-tabular text-[10px] mland:text-[11px] font-bold inline-block">
                 {ui.blockedBadge}
               </div>
             ) : (
@@ -779,7 +797,7 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
 
           {/* Atributos CAL / FIS / MEN */}
           <div
-            className={`grid grid-cols-3 gap-1 rounded-lg p-1.5 border ${
+            className={`grid grid-cols-3 gap-0.5 @[165px]:gap-1 rounded-lg p-1 @[175px]:p-1.5 border ${
               isMaldito
                 ? 'bg-purple-950/60 border-purple-400/30'
                 : 'bg-slate-900/5 border-slate-900/10'
@@ -787,14 +805,14 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
           >
             <div className="text-center" title={ui.calTitle}>
               <div
-                className={`text-[9px] font-bold uppercase tracking-wider ${
+                className={`text-[8px] @[165px]:text-[9px] mland:text-[11px] mland:@[165px]:text-[11px] font-bold uppercase tracking-wider ${
                   isMaldito ? 'text-purple-200' : 'text-slate-500'
                 }`}
               >
                 {ui.calLabel}
               </div>
               <div
-                className={`font-mono-tabular text-sm font-bold ${
+                className={`font-mono-tabular text-xs @[165px]:text-sm font-bold ${
                   blockedByBossModifier
                     ? isMaldito
                       ? 'line-through text-rose-400'
@@ -809,14 +827,14 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
             </div>
             <div className="text-center border-x border-current/10" title={ui.fisTitle}>
               <div
-                className={`text-[9px] font-bold uppercase tracking-wider ${
+                className={`text-[8px] @[165px]:text-[9px] mland:text-[11px] mland:@[165px]:text-[11px] font-bold uppercase tracking-wider ${
                   isMaldito ? 'text-purple-200' : 'text-slate-500'
                 }`}
               >
                 {ui.fisLabel}
               </div>
               <div
-                className={`font-mono-tabular text-sm font-bold ${
+                className={`font-mono-tabular text-xs @[165px]:text-sm font-bold ${
                   blockedByBossModifier
                     ? isMaldito
                       ? 'text-rose-400'
@@ -831,14 +849,14 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
             </div>
             <div className="text-center" title={ui.menTitle}>
               <div
-                className={`text-[9px] font-bold uppercase tracking-wider ${
+                className={`text-[8px] @[165px]:text-[9px] mland:text-[11px] mland:@[165px]:text-[11px] font-bold uppercase tracking-wider ${
                   isMaldito ? 'text-purple-200' : 'text-slate-500'
                 }`}
               >
                 {ui.menLabel}
               </div>
               <div
-                className={`font-mono-tabular text-sm font-bold ${
+                className={`font-mono-tabular text-xs @[165px]:text-sm font-bold ${
                   isMaldito ? 'text-purple-100' : 'text-slate-800'
                 }`}
               >
@@ -848,7 +866,7 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
           </div>
 
           {/* Sello de Edición y Aporte */}
-          <div className="flex flex-wrap items-center justify-between gap-x-1.5 gap-y-0.5 pt-1 border-t border-current/10 text-[10.5px] @[220px]:text-[11px] font-mono-tabular min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-x-1 gap-y-0.5 pt-0.5 @[175px]:pt-1 border-t border-current/10 text-[9.5px] @[165px]:text-[10.5px] @[220px]:text-[11px] mland:text-[11px] mland:@[165px]:text-[11px] font-mono-tabular min-w-0">
             {editionLabel ? (
               <span
                 className={`inline-flex items-center gap-1 font-bold shrink-0 ${

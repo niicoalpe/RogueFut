@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));
+@custom-variant mland (@media (max-width: 1023px) and (max-height: 599px) and (orientation: landscape));
 
 @theme {
   --breakpoint-pc: 64rem;
@@ -1406,15 +1407,15 @@
   }
 }
 
-/* Tablet consola vertical (< 1024px con alto normal > 520px): fallback sin cambios */
-@media (min-width: 768px) and (max-width: 1023px) and (min-height: 521px) {
+/* Tablet consola vertical (< 1024px con lado corto >= 600 px): fallback sin cambios */
+@media (min-width: 768px) and (max-width: 1023px) and (min-height: 600px) {
   .mobile-slot-mini-view {
     display: none !important;
   }
 }
 
-/* Móvil (< 768px): base compartida con móvil vertical y reglas compactas */
-@media (max-width: 767px) {
+/* Móvil vertical (< 768px y orientación vertical): base compartida con móvil vertical y reglas compactas */
+@media (max-width: 767px) and (orientation: portrait) {
   .mobile-slot-tablet-view {
     display: none !important;
   }
@@ -1438,7 +1439,7 @@
 }
 
 /* Móvil vertical (< 768px y alto > 520px): Tu Plantilla en fila horizontal completa y casillas ampliadas */
-@media (max-width: 767px) and (min-height: 521px) {
+@media (max-width: 767px) and (min-height: 521px) and (orientation: portrait) {
   .mobile-play-section-flex {
     flex: 1 1 auto;
     display: flex;
@@ -1583,180 +1584,45 @@
   }
 }
 
-/* Móvil apaisado (640x360, 844x390: <= 1023px ancho y <= 520px alto; excluye Tablet) */
-@media (max-width: 1023px) and (max-height: 520px) {
+/* Móvil apaisado (667x375..932x430: lado corto < 600px en horizontal; excluye Tablet y PC) */
+@media (max-width: 1023px) and (max-height: 599px) and (orientation: landscape) {
   .mobile-slot-tablet-view {
     display: none !important;
   }
 
-  .mobile-landscape-header {
-    padding-top: 0.125rem;
-    padding-bottom: 0.125rem;
+  .mobile-slot-mini-view {
+    display: flex !important;
   }
 
-  .mobile-landscape-compact-perks {
-    display: block !important;
-  }
-
-  .mobile-landscape-hide-rack,
-  .mobile-landscape-hide-formation-bar,
-  .mobile-landscape-hide-squad-filters,
-  .mobile-landscape-hide-info,
-  .mobile-landscape-hide-right-fade,
   .mobile-slot-mini-chips {
     display: none !important;
   }
 
-  .mobile-play-title-mobile {
-    display: inline !important;
-  }
-
-  .mobile-play-title-tablet {
-    display: none !important;
-  }
-
-  .mobile-landscape-outer {
-    padding: 0 !important;
-    justify-content: flex-start !important;
-  }
-
-  .mobile-landscape-shell {
-    max-width: 100% !important;
-    max-height: 100% !important;
-    border-radius: 0 !important;
-    border-width: 0 !important;
-    background: transparent !important;
-    box-shadow: none !important;
-    padding: 0.15rem 0.5rem !important;
-    gap: 0.15rem !important;
-  }
-
-  .mobile-arena-stack,
-  .mobile-arena-upper {
-    gap: 2px !important;
-  }
-
-  .mobile-arena-upper {
-    overflow-y: auto !important;
-  }
-
-  .mobile-goal-arena {
-    padding: 0.15rem 0.45rem !important;
-  }
-
-  .mobile-goal-header {
-    margin-bottom: 0.1rem !important;
-  }
-
-  .mobile-goal-title-single {
-    display: flex !important;
-  }
-
-  .mobile-goal-title-multi,
-  .mobile-goal-gauge-crest,
-  .mobile-goal-thresholds {
-    display: none !important;
-  }
-
-  .mobile-goal-boss-banner {
-    margin-bottom: 0.1rem !important;
-    padding: 1px !important;
-  }
-
-  .mobile-goal-boss-banner > div {
-    padding-top: 1px !important;
-    padding-bottom: 1px !important;
-  }
-
-  .mobile-goal-gauge-box {
-    padding: 0.1rem 0.35rem !important;
-  }
-
-  .mobile-goal-gauge-track {
-    height: 14px !important;
-  }
-
-  .mobile-play-section {
-    padding: 0.15rem 0.35rem !important;
-  }
-
-  .mobile-play-header {
-    margin-bottom: 0.1rem !important;
-  }
-
-  .mobile-bars-strip {
-    display: grid !important;
-    grid-template-columns: 1fr 1fr;
-    gap: 0.25rem;
-    margin-bottom: 0.15rem !important;
-  }
-
-  .mobile-combo-bar,
-  .mobile-seq-bar {
-    height: 18px !important;
-  }
-
   .mobile-play-grid-5 {
     grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
-    grid-auto-rows: 44px !important;
+    grid-auto-rows: 42px !important;
     gap: 0.25rem !important;
   }
 
   .mobile-play-grid-6 {
     grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
-    grid-auto-rows: 44px !important;
+    grid-auto-rows: 42px !important;
     gap: 0.2rem !important;
   }
 
   .mobile-slot-card {
-    height: 44px !important;
-    min-height: 44px !important;
-    max-height: 44px !important;
-  }
-
-  .mobile-power-bar {
-    margin-top: 0.125rem !important;
-  }
-
-  .mobile-squad-section {
-    min-height: 35dvh !important;
-    padding: 0.2rem 0.4rem !important;
-  }
-
-  .mobile-squad-header {
-    margin-bottom: 0.125rem !important;
-  }
-
-  .mobile-squad-grid {
-    display: grid !important;
-    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
-    overflow-x: hidden !important;
-    overflow-y: auto !important;
-    padding-right: 0.125rem !important;
-  }
-
-  .mobile-squad-card-wrap {
-    display: contents !important;
+    height: 42px !important;
+    min-height: 42px !important;
+    max-height: 42px !important;
   }
 
   .mobile-squad-card {
-    height: auto;
-    min-height: 70px;
+    height: 100% !important;
+    min-height: 0 !important;
   }
 
-  .mobile-shoot-bar {
-    padding: 0.15rem 0.25rem !important;
-  }
-
-  .mobile-shoot-btn {
-    padding-top: 0.25rem !important;
-    padding-bottom: 0.25rem !important;
-  }
-}
-
-@media (min-width: 720px) and (max-width: 1023px) and (max-height: 520px) {
-  .mobile-squad-grid {
-    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  .pc-focus-active {
+    transform: translate3d(0, 0, 0) scale(1.016);
   }
 }
 
@@ -2261,5 +2127,88 @@
   .arcade-btn-slate {
     min-height: 44px;
     min-width: 44px;
+  }
+}
+
+/* Escena proporcional de portería y portero sin recortes */
+.goal-stage-container {
+  container-type: size;
+}
+
+.goal-stage-box {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  flex-shrink: 0;
+}
+
+@supports (height: 1cqh) {
+  .goal-stage-box {
+    width: min(100cqw, calc(100cqh * 640 / 212));
+    height: min(100cqh, calc(100cqw * 212 / 640));
+  }
+}
+
+/* Foco suave de cámara PC 3.4b (GPU-only transform + opacity a 60 FPS) */
+.pc-focus-zone {
+  transition:
+    transform 460ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 360ms ease-out;
+  will-change: transform, opacity;
+}
+
+.pc-focus-active {
+  transform: translate3d(0, 0, 0) scale(1.032);
+  opacity: 1;
+  position: relative;
+  z-index: 25;
+}
+
+.pc-focus-dim {
+  transform: translate3d(0, 0, 0) scale(1);
+  opacity: 0.65;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pc-focus-zone {
+    transition: opacity 180ms ease-out;
+    will-change: opacity;
+  }
+
+  .pc-focus-active {
+    transform: none !important;
+    opacity: 1;
+    outline: 2px solid rgba(255, 215, 0, 0.85);
+    outline-offset: 3px;
+    border-radius: 16px;
+  }
+
+  .pc-focus-dim {
+    transform: none !important;
+    opacity: 0.68;
+  }
+}
+
+/* Fallback de seguridad: si el alto en escritorio es menor de 600 px, vuelve el scroll de página */
+@media (min-width: 1024px) and (max-height: 599px) {
+  .pc-viewport-lock,
+  .pc-menu-lock {
+    height: auto !important;
+    max-height: none !important;
+    min-height: 100dvh !important;
+    overflow-y: auto !important;
+  }
+
+  .pc-main-lock,
+  .pc-screen-lock {
+    height: auto !important;
+    max-height: none !important;
+    flex: none !important;
+    overflow: visible !important;
+  }
+
+  .pc-scroll-pane-fallback {
+    overflow-y: visible !important;
+    max-height: none !important;
   }
 }

@@ -5,6 +5,8 @@ import {
   createProceduralStartingSquad,
   getPerkPurchasePrice,
   getPerkSellPrice,
+  getScaledPerkValue,
+  PERK_BALANCE,
   PERK_CATALOG,
   PERK_CATALOG_STATS,
 } from './data';
@@ -78,9 +80,12 @@ import {
   runActivateSuero,
   runEmergencyLastBreath,
   runInsertCardAt,
+  runRemoveSelectedCard,
   runResolveDuel,
   runSelectRevulsivo,
   runSellPerk,
+  runSwapSelectedCards,
+  runToggleCardSelection,
   startRunMatch,
   syncPreMatchEdits,
 } from './run';
@@ -1730,16 +1735,16 @@ export function getUnitTestCases(): UnitTestCase[] {
   cases.push(
     defineTest(
       '40-perk-catalog-counts-and-sell',
-      'Catálogo completo de 40 Perks (20 Comunes 6m, 14 Raros 9m, 6 Legendarios 14m) y venta al 50%',
+      'Catálogo completo de 44 Perks (21 Comunes 6m, 17 Raros 9m, 6 Legendarios 14m) y venta al 50%',
       'Perks',
       () => {
-        assert(PERK_CATALOG.length === 40, `Deben existir exactamente 40 perks (hay ${PERK_CATALOG.length})`);
-        assert(PERK_CATALOG_STATS.comun === 20, `Comunes debe ser 20 (hay ${PERK_CATALOG_STATS.comun})`);
-        assert(PERK_CATALOG_STATS.rara === 14, `Raros debe ser 14 (hay ${PERK_CATALOG_STATS.rara})`);
+        assert(PERK_CATALOG.length === 44, `Deben existir exactamente 44 perks (hay ${PERK_CATALOG.length})`);
+        assert(PERK_CATALOG_STATS.comun === 21, `Comunes debe ser 21 (hay ${PERK_CATALOG_STATS.comun})`);
+        assert(PERK_CATALOG_STATS.rara === 17, `Raros debe ser 17 (hay ${PERK_CATALOG_STATS.rara})`);
         assert(PERK_CATALOG_STATS.legendaria === 6, `Legendarios debe ser 6 (hay ${PERK_CATALOG_STATS.legendaria})`);
 
         const uniqueIds = new Set(PERK_CATALOG.map((p) => p.id));
-        assert(uniqueIds.size === 40, 'Todos los 40 perks deben tener id único');
+        assert(uniqueIds.size === 44, 'Todos los 44 perks deben tener id único');
 
         const comun = PERK_CATALOG.find((p) => p.rarity === 'COMUN')!;
         const rara = PERK_CATALOG.find((p) => p.rarity === 'RARA')!;
@@ -1759,7 +1764,7 @@ export function getUnitTestCases(): UnitTestCase[] {
           'Vender perk debe reembolsar mitad del precio y liberar su hueco'
         );
 
-        return `40 Perks (20C/14R/6L) · Venta Leg 14 -> +7 MON (coins ${run.coins}->${afterSell.coins})`;
+        return `44 Perks (21C/17R/6L) · Venta Leg 14 -> +7 MON (coins ${run.coins}->${afterSell.coins})`;
       }
     )
   );
@@ -2344,8 +2349,8 @@ export function getUnitTestCases(): UnitTestCase[] {
           resumenCliente,
         });
         assert(
-          RULES_VERSION === '2.0.0',
-          `RULES_VERSION actual debe ser 2.0.0 (fue ${RULES_VERSION})`
+          RULES_VERSION === '2.1.0',
+          `RULES_VERSION actual debe ser 2.1.0 (fue ${RULES_VERSION})`
         );
 
         const outdatedRules = verifyRun({
@@ -3048,6 +3053,453 @@ export function getUnitTestCases(): UnitTestCase[] {
     )
   );
 
+  cases.push(
+    defineTest(
+      'scaling-perks-deterministic-same-seed',
+      'Perks escalables: misma semilla genera stacks y valores idénticos en dos ejecuciones',
+      'Perks',
+      () => {
+        const rondoCatalog = PERK_CATALOG.find((p) => p.id === 'perk-rondo-eterno')!;
+        const cazagolesCatalog = PERK_CATALOG.find((p) => p.id === 'perk-cazagoles-contra')!;
+        const fortinCatalog = PERK_CATALOG.find((p) => p.id === 'perk-fortin-inexpugnable')!;
+        const clausulaCatalog = PERK_CATALOG.find((p) => p.id === 'perk-clausula-rescision')!;
+        assert(
+          Boolean(rondoCatalog && cazagolesCatalog && fortinCatalog && clausulaCatalog),
+          'Los 4 perks escalables de Tanda 1 deben existir en PERK_CATALOG'
+        );
+
+        const simulateSequence = (seed: string) => {
+          let run = createInitialRun(seed);
+          const squadWithHighStats: PlayerCard[] = run.squad.map((c, idx) => ({
+            ...c,
+            attributes: {
+              ...c.attributes,
+              calidad: 92 + (idx % 5),
+              fisico: 80,
+              mentalidad: 80,
+            },
+          }));
+          run = {
+            ...run,
+            squad: squadWithHighStats,
+            maxPerkSlots: 5,
+            perks: [
+              { ...rondoCatalog },
+              { ...cazagolesCatalog },
+              { ...fortinCatalog },
+              { ...clausulaCatalog },
+            ],
+            coins: 50,
+          };
+          run = startRunMatch(run);
+          const matchRng = new RogueFutRng(run.matchState.config.seed);
+
+          // Jugada 1: 3 MED para activar Control Total (+ Pared Rápida) -> Rondo Eterno +1 stack
+          const meds = run.squad.filter((c) => c.position === 'MED').slice(0, 3);
+          const defs = run.squad.filter((c) => c.position === 'DEF').slice(0, 2);
+          const dels = run.squad.filter((c) => c.position === 'DEL').slice(0, 1);
+
+          for (const card of meds) {
+            run = runInsertCardAt(run, card.id);
+          }
+          run = runResolveDuel(run, matchRng);
+
+          // Jugada 2: 2 DEF + 1 DEL (si el partido sigue activo) para cumplir condición de Fortín
+          if (run.phase === 'IN_MATCH') {
+            for (const card of [...defs, ...dels]) {
+              if (!run.matchState.exhaustedCardIds?.includes(card.id)) {
+                run = runInsertCardAt(run, card.id);
+              }
+            }
+            if (run.matchState.pendingChance) {
+              run = runResolveDuel(run, matchRng);
+            }
+          }
+
+          // Terminar el partido ganando con cromos disponibles
+          let guard = 0;
+          while (run.phase === 'IN_MATCH' && guard < 6) {
+            guard += 1;
+            const exhausted = new Set(run.matchState.exhaustedCardIds ?? []);
+            const avail = run.squad.filter((c) => !exhausted.has(c.id)).slice(0, 2);
+            if (avail.length < 2) break;
+            for (const c of avail) run = runInsertCardAt(run, c.id);
+            run = runResolveDuel(run, matchRng);
+          }
+
+          // Entrar en tienda y entrenar + fichar + Foil para Cláusula de Rescisión
+          const runRng = new RogueFutRng(run.runSeed);
+          if (run.phase === 'POST_MATCH') {
+            run = proceedAfterPostMatch(run, runRng);
+          }
+          if (run.phase === 'SHOP' && run.shop) {
+            run = { ...run, coins: 100 };
+            run = levelUpCardInShop(run, 0); // +1 stack Cláusula
+            const cardOffer = run.shop?.cards[0];
+            if (cardOffer) {
+              const replaceIdx = run.squad.findIndex((c) => c.position === cardOffer.card.position);
+              if (replaceIdx >= 0) {
+                run = buyShopCardAndReplace(run, cardOffer.offerId, replaceIdx); // +1 stack Cláusula
+              }
+            }
+          }
+
+          const totalGoals = run.totalGoalsScored;
+          return {
+            phase: run.phase,
+            totalGoals,
+            stacks: run.perks.map((p) => ({
+              id: p.id,
+              stacks: p.scalingStacks ?? 0,
+              scaledValue: getScaledPerkValue(p, totalGoals),
+            })),
+          };
+        };
+
+        const runA = simulateSequence('TANDA1-DET-SEED-77');
+        const runB = simulateSequence('TANDA1-DET-SEED-77');
+
+        assert(
+          JSON.stringify(runA) === JSON.stringify(runB),
+          `Dos ejecuciones con la misma semilla deben producir stacks idénticos (${JSON.stringify(runA)} vs ${JSON.stringify(runB)})`
+        );
+
+        const rondoRes = runA.stacks.find((s) => s.id === 'perk-rondo-eterno')!;
+        const cazagolesRes = runA.stacks.find((s) => s.id === 'perk-cazagoles-contra')!;
+        const fortinRes = runA.stacks.find((s) => s.id === 'perk-fortin-inexpugnable')!;
+        const clausulaRes = runA.stacks.find((s) => s.id === 'perk-clausula-rescision')!;
+
+        assert(
+          rondoRes.stacks >= 1 &&
+            rondoRes.scaledValue ===
+              PERK_BALANCE.RONDO_ETERNO.initialChips +
+                rondoRes.stacks * PERK_BALANCE.RONDO_ETERNO.stepChips,
+          `Rondo Eterno debe escalar correctamente (stacks=${rondoRes.stacks}, val=${rondoRes.scaledValue})`
+        );
+        assert(
+          runA.totalGoals > 0 &&
+            Math.abs(
+              cazagolesRes.scaledValue -
+                round2(runA.totalGoals * PERK_BALANCE.CAZAGOLES_CONTRA.multPerGoal)
+            ) < 0.001,
+          `Cazagoles de Contra debe escalar con goles de run (goles=${runA.totalGoals}, val=${cazagolesRes.scaledValue})`
+        );
+        assert(
+          fortinRes.stacks === 1 &&
+            fortinRes.scaledValue ===
+              PERK_BALANCE.FORTIN_INEXPUGNABLE.initialChips +
+                PERK_BALANCE.FORTIN_INEXPUGNABLE.stepChips,
+          `Fortín Inexpugnable debe sumar +1 stack al ganar con >=2 DEF (stacks=${fortinRes.stacks}, val=${fortinRes.scaledValue})`
+        );
+        assert(
+          clausulaRes.stacks === 2 &&
+            Math.abs(
+              clausulaRes.scaledValue -
+                round2(2 * PERK_BALANCE.CLAUSULA_RESCISION.stepMult)
+            ) < 0.001,
+          `Cláusula de Rescisión debe sumar +2 stacks tras entrenar y fichar (stacks=${clausulaRes.stacks}, val=${clausulaRes.scaledValue})`
+        );
+
+        return `Determinismo verificado: Rondo +${rondoRes.scaledValue} (${rondoRes.stacks}s) · Cazagoles +${cazagolesRes.scaledValue} (${runA.totalGoals}g) · Fortín +${fortinRes.scaledValue} (${fortinRes.stacks}s) · Cláusula +${clausulaRes.scaledValue} (${clausulaRes.stacks}s)`;
+      }
+    )
+  );
+
+  cases.push(
+    defineTest(
+      'scaling-perks-preview-no-increment',
+      'Vista previa (arrastrar/seleccionar/reordenar cartas) NUNCA incrementa scalingStacks',
+      'Perks',
+      () => {
+        const rondoCatalog = PERK_CATALOG.find((p) => p.id === 'perk-rondo-eterno')!;
+        const fortinCatalog = PERK_CATALOG.find((p) => p.id === 'perk-fortin-inexpugnable')!;
+
+        let run = createInitialRun('TANDA1-PREVIEW-CHECK');
+        run = {
+          ...run,
+          perks: [{ ...rondoCatalog }, { ...fortinCatalog }],
+        };
+        run = startRunMatch(run);
+
+        const meds = run.squad.filter((c) => c.position === 'MED').slice(0, 3);
+        const defs = run.squad.filter((c) => c.position === 'DEF').slice(0, 2);
+
+        // Construir, intercambiar y quitar cartas en vista previa repetidamente
+        for (let iter = 0; iter < 5; iter++) {
+          run = runInsertCardAt(run, meds[0].id);
+          run = runInsertCardAt(run, meds[1].id);
+          run = runInsertCardAt(run, meds[2].id);
+          assert(
+            Boolean(run.matchState.pendingChance),
+            'La vista previa de 3 MED debe generar pendingChance con Pared Rápida / Control Total'
+          );
+          assert(
+            (run.perks[0].scalingStacks ?? 0) === 0 &&
+              (run.matchState.perks[0].scalingStacks ?? 0) === 0,
+            'Insertar 3 MED en vista previa no debe incrementar stacks de Rondo Eterno'
+          );
+
+          run = runSwapSelectedCards(run, 0, 2);
+          run = runRemoveSelectedCard(run, meds[2].id);
+          run = runToggleCardSelection(run, defs[0].id);
+          run = runToggleCardSelection(run, defs[1].id);
+          assert(
+            (run.perks[0].scalingStacks ?? 0) === 0 &&
+              (run.perks[1].scalingStacks ?? 0) === 0 &&
+              (run.matchState.perks[0].scalingStacks ?? 0) === 0 &&
+              (run.matchState.perks[1].scalingStacks ?? 0) === 0,
+            'Intercambiar/quitar/añadir cartas en vista previa jamás debe mutar scalingStacks'
+          );
+
+          // Vaciar selección para siguiente iteración
+          for (const id of [...(run.matchState.selectedCardIds ?? [])]) {
+            run = runRemoveSelectedCard(run, id);
+          }
+        }
+
+        // Ahora resolver realmente una jugada de 3 MED -> SÍ debe incrementar Rondo Eterno
+        for (const m of meds) {
+          run = runInsertCardAt(run, m.id);
+        }
+        const rng = new RogueFutRng(run.matchState.config.seed);
+        run = runResolveDuel(run, rng);
+        assert(
+          (run.perks[0].scalingStacks ?? 0) === 1 &&
+            (run.matchState.perks[0].scalingStacks ?? 0) === 1,
+          `Resolver el duelo real con 3 MED debe incrementar Rondo Eterno a 1 stack (run=${run.perks[0].scalingStacks}, match=${run.matchState.perks[0].scalingStacks})`
+        );
+
+        return `5 ciclos de vista previa mantuvieron 0 stacks; resolver duelo real incrementó Rondo Eterno a 1 stack`;
+      }
+    )
+  );
+
+  cases.push(
+    defineTest(
+      'scaling-perks-sell-resets-stacks',
+      'Vender un perk escalable pierde sus stacks y recuperarlo empieza desde 0',
+      'Perks',
+      () => {
+        const clausulaCatalog = PERK_CATALOG.find((p) => p.id === 'perk-clausula-rescision')!;
+        const rondoCatalog = PERK_CATALOG.find((p) => p.id === 'perk-rondo-eterno')!;
+
+        let run = createInitialRun('TANDA1-SELL-RESET');
+        const rng = new RogueFutRng(run.runSeed);
+        const shop = generateShopState(rng, []);
+        run = {
+          ...run,
+          phase: 'SHOP',
+          shop,
+          coins: 50,
+          perks: [{ ...clausulaCatalog, scalingStacks: 0 }, { ...rondoCatalog, scalingStacks: 3 }],
+        };
+
+        // Entrenar dos veces -> Cláusula sube a 2 stacks
+        run = levelUpCardInShop(run, 0);
+        run = levelUpCardInShop(run, 1);
+        assert(
+          run.perks[0].scalingStacks === 2,
+          `Cláusula debía tener 2 stacks antes de vender (tuvo ${run.perks[0].scalingStacks})`
+        );
+        assert(
+          run.perks[1].scalingStacks === 3,
+          `Rondo debía conservar sus 3 stacks antes de vender`
+        );
+
+        // Vender Cláusula (slot 0) y Rondo (nuevo slot 0)
+        run = runSellPerk(run, 0);
+        assert(
+          run.perks.length === 1 && run.perks[0].id === rondoCatalog.id,
+          'Tras vender Cláusula solo debe quedar Rondo Eterno'
+        );
+        run = runSellPerk(run, 0);
+        assert(run.perks.length === 0, 'Tras vender ambos perks la lista debe quedar vacía');
+
+        // Re-adquirir instancias frescas desde el catálogo (como haría la tienda)
+        const freshClausula: Perk = { ...PERK_CATALOG.find((p) => p.id === 'perk-clausula-rescision')! };
+        const freshRondo: Perk = { ...PERK_CATALOG.find((p) => p.id === 'perk-rondo-eterno')! };
+        assert(
+          (freshClausula.scalingStacks ?? 0) === 0 &&
+            (freshRondo.scalingStacks ?? 0) === 0 &&
+            getScaledPerkValue(freshClausula, 0) === PERK_BALANCE.CLAUSULA_RESCISION.initialMult &&
+            getScaledPerkValue(freshRondo, 0) === PERK_BALANCE.RONDO_ETERNO.initialChips,
+          'Los perks re-adquiridos tras vender deben volver al valor inicial (0 stacks)'
+        );
+
+        return `Stacks perdidos al vender (2->0 en Cláusula, 3->0 en Rondo) · Catálogo intacto`;
+      }
+    )
+  );
+
+  cases.push(
+    defineTest(
+      'scaling-perks-verify-run-replay',
+      'verifyRun valida una run con perks escalables y reproduce stacks idénticos',
+      'Perks',
+      () => {
+        const STACK_SCALING_IDS = new Set([
+          'perk-rondo-eterno',
+          'perk-clausula-rescision',
+        ]);
+
+        // Buscar determinísticamente una semilla donde ganamos el Partido 1 y en la Tienda 1
+        // aparece un perk con scalingStacks (Rondo Eterno o Cláusula de Rescisión) para verificar
+        // que verifyRun reproduce exactamente scalingStacks > 0.
+        let foundSeed: string | null = null;
+        let recordedDecisions: AccionJugador[] = [];
+        let expectedFinalRun: RunState | null = null;
+        let targetPerkId = '';
+
+        for (let s = 1; s <= 200 && !foundSeed; s++) {
+          const candidateSeed = `TANDA1-VERIFY-${s}`;
+          let simRun = createInitialRun(candidateSeed);
+          const simRunRng = new RogueFutRng(simRun.runSeed);
+          const decisions: AccionJugador[] = [];
+
+          // Partido 1
+          simRun = startRunMatch(simRun);
+          decisions.push({ tipo: 'INICIAR_PARTIDO' });
+          let simMatchRng = new RogueFutRng(simRun.matchState.config.seed);
+
+          let guard = 0;
+          while (simRun.phase === 'IN_MATCH' && guard < 12) {
+            guard += 1;
+            const exhausted = new Set(simRun.matchState.exhaustedCardIds ?? []);
+            const avail = simRun.squad
+              .filter((c) => !exhausted.has(c.id))
+              .sort((a, b) => b.attributes.calidad - a.attributes.calidad);
+            if (avail.length < 2) break;
+            const chosen = avail.slice(0, Math.min(3, avail.length));
+            const idx = simRun.matchState.history.length + 1;
+            for (const c of chosen) {
+              simRun = runInsertCardAt(simRun, c.id);
+            }
+            simRun = runResolveDuel(simRun, simMatchRng);
+            decisions.push({
+              tipo: 'EJECUTAR_ATAQUE',
+              indiceAtaque: idx,
+              cardIds: chosen.map((c) => c.id),
+              revulsivoSlot: null,
+            });
+          }
+
+          if (simRun.phase !== 'POST_MATCH') continue;
+          simRun = proceedAfterPostMatch(simRun, simRunRng);
+          decisions.push({ tipo: 'AVANZAR_POST_PARTIDO' });
+          if (simRun.phase !== 'SHOP' || !simRun.shop) continue;
+
+          // Comprobar oferta inicial o hasta 2 rerolls si hay dinero
+          let shopMatchPerkId: string | null = null;
+          for (let rr = 0; rr <= 2; rr++) {
+            const perkOffer = simRun.shop?.perk;
+            if (
+              perkOffer &&
+              !perkOffer.sold &&
+              STACK_SCALING_IDS.has(perkOffer.perk.id) &&
+              simRun.coins >= perkOffer.price
+            ) {
+              shopMatchPerkId = perkOffer.perk.id;
+              break;
+            }
+            if (rr < 2 && simRun.shop && simRun.coins >= simRun.shop.rerollCost + 9) {
+              simRun = rerollShopInRun(simRun, simRunRng);
+              decisions.push({ tipo: 'REFRESCAR_TIENDA' });
+            } else {
+              break;
+            }
+          }
+
+          if (!shopMatchPerkId) continue;
+
+          // Comprar el perk escalable
+          simRun = buyShopPerk(simRun);
+          decisions.push({ tipo: 'COMPRAR_PERK_TIENDA', replaceSlotIndex: null });
+
+          // Si es Cláusula de Rescisión y hay MON para entrenar, entrenar 1 cromo en tienda
+          if (shopMatchPerkId === 'perk-clausula-rescision' && simRun.coins >= 5) {
+            simRun = levelUpCardInShop(simRun, 0);
+            decisions.push({ tipo: 'ENTRENAR_CROMO', squadIndex: 0 });
+          }
+
+          // Avanzar al Partido 2 y ejecutar una jugada real (con 3 MED si es Rondo)
+          simRun = advanceFromShopToNextMatch(simRun);
+          if (simRun.phase === 'PRE_MATCH') {
+            simRun = startRunMatch(simRun);
+          }
+          decisions.push({ tipo: 'SIGUIENTE_PARTIDO' });
+          simMatchRng = new RogueFutRng(simRun.matchState.config.seed);
+
+          if (simRun.phase === 'IN_MATCH') {
+            const playCards =
+              shopMatchPerkId === 'perk-rondo-eterno'
+                ? simRun.squad.filter((c) => c.position === 'MED').slice(0, 3)
+                : [...simRun.squad]
+                    .sort((a, b) => b.attributes.calidad - a.attributes.calidad)
+                    .slice(0, 3);
+            if (playCards.length >= 2) {
+              const idx = simRun.matchState.history.length + 1;
+              for (const c of playCards) {
+                simRun = runInsertCardAt(simRun, c.id);
+              }
+              simRun = runResolveDuel(simRun, simMatchRng);
+              decisions.push({
+                tipo: 'EJECUTAR_ATAQUE',
+                indiceAtaque: idx,
+                cardIds: playCards.map((c) => c.id),
+                revulsivoSlot: null,
+              });
+            }
+          }
+
+          const acquiredPerk = simRun.perks.find((p) => p.id === shopMatchPerkId);
+          if (acquiredPerk && (acquiredPerk.scalingStacks ?? 0) > 0) {
+            foundSeed = candidateSeed;
+            recordedDecisions = decisions;
+            expectedFinalRun = simRun;
+            targetPerkId = shopMatchPerkId;
+          }
+        }
+
+        assert(
+          foundSeed !== null && expectedFinalRun !== null,
+          'Debe encontrarse una semilla determinista que adquiera y escale un perk de Tanda 1'
+        );
+
+        const verification = verifyRun({
+          versionContenido: CONTENT_VERSION,
+          versionReglas: RULES_VERSION,
+          semilla: foundSeed!,
+          esRetoDiario: false,
+          decisiones: recordedDecisions,
+          resumenCliente: {
+            partidosGanados: expectedFinalRun!.matchesWon,
+            divisionesSuperadas: expectedFinalRun!.divisionsCleared ?? 0,
+            peligroAcumulado: round2(expectedFinalRun!.totalPeligro ?? 0),
+            golesTotales: expectedFinalRun!.totalGoalsScored,
+            faseFinal: expectedFinalRun!.phase,
+          },
+        });
+
+        assert(
+          verification.valida === true && verification.finalRunState !== null,
+          `verifyRun debe validar la partida con perk escalable (${verification.motivoInvalidez ?? 'sin motivo'})`
+        );
+
+        const clientPerk = expectedFinalRun!.perks.find((p) => p.id === targetPerkId)!;
+        const verifiedPerk = verification.finalRunState!.perks.find((p) => p.id === targetPerkId)!;
+        assert(
+          Boolean(verifiedPerk) &&
+            (verifiedPerk.scalingStacks ?? 0) === (clientPerk.scalingStacks ?? 0) &&
+            getScaledPerkValue(verifiedPerk, verification.finalRunState!.totalGoalsScored) ===
+              getScaledPerkValue(clientPerk, expectedFinalRun!.totalGoalsScored),
+          `verifyRun debe reproducir stacks idénticos para ${targetPerkId} (cliente=${clientPerk.scalingStacks ?? 0}, verif=${verifiedPerk?.scalingStacks ?? 0})`
+        );
+
+        return `verifyRun OK (${foundSeed}) · ${targetPerkId} stacks=${verifiedPerk.scalingStacks ?? 0} · valor=${getScaledPerkValue(verifiedPerk, verification.finalRunState!.totalGoalsScored)} · hash=${verification.hashCriptografico.slice(0, 10)}…`;
+      }
+    )
+  );
+
   return cases;
 }
 
@@ -3333,6 +3785,10 @@ function estimatePerkScore(perk: Perk): number {
   if (eff === 'PRIMA_POR_GOL_2') return 24;
   if (eff === 'ASPERSOR_2CARDS_X2_PEGADA') return 22;
   if (eff === 'LASER_VERDE_MULT3') return 20;
+  if (eff === 'RONDO_ETERNO_PARED_CONTROL') return 26;
+  if (eff === 'CAZAGOLES_CONTRA_GOALS_MULT') return 34;
+  if (eff === 'FORTIN_INEXPUGNABLE_2DEF_WIN') return 28;
+  if (eff === 'CLAUSULA_RESCISION_SHOP_MULT') return 30;
 
   switch (perk.operation) {
     case 'x_mult':
@@ -3467,6 +3923,7 @@ function calculateChanceWithSoftPetrodolares(
     isHomeGame = true,
     chanceNumber = 1,
     infiniteSeason = 0,
+    totalRunGoals = 0,
   } = input;
 
   if (bossModifier !== 'PETRODOLARES_MIN_X2') {
@@ -3639,6 +4096,7 @@ function calculateChanceWithSoftPetrodolares(
       chanceNumber,
       isExtraTime,
       falso9CardId,
+      totalRunGoals,
     }
   );
 
@@ -3783,6 +4241,7 @@ function evalChainForMatch(
     isHomeGame: matchState.config.isHomeGame ?? matchState.config.matchNumber % 2 === 1,
     chanceNumber: matchState.history.length + 1,
     infiniteSeason: matchState.config.infiniteSeason ?? 0,
+    totalRunGoals: (matchState.config.runGoalsBeforeMatch ?? 0) + matchState.golesUsuario,
   };
   if (
     variant?.softPetrodolaresFactor !== undefined &&
@@ -4353,6 +4812,7 @@ function accumulateFactorBreakdown(
     chanceNumber: calc.chanceNumber ?? rec.chanceNumber,
     isExtraTime: rec.isExtraTime,
     falso9CardId: calc.falso9CardId ?? null,
+    totalRunGoals: (matchState.config.runGoalsBeforeMatch ?? 0) + matchState.golesUsuario,
   };
 
   // Valores individuales del cálculo

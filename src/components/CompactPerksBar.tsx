@@ -4,7 +4,12 @@ import { Coins, Droplets, Plus, Star, Syringe, X } from 'lucide-react';
 import { getPerkSellPrice } from '../core';
 import { BossModifierId, Perk, PerkRarity } from '../core/types';
 import { PerkIllustration } from './PerkIllustration';
-import { RARITY_SLOT_STYLE, TALENTS_I18N, TalentsLang } from './PerksMedalRack';
+import {
+  getScaledPerkInspectorInfo,
+  RARITY_SLOT_STYLE,
+  TALENTS_I18N,
+  TalentsLang,
+} from './PerksMedalRack';
 
 interface CompactPerksBarProps {
   perks: Perk[];
@@ -20,6 +25,7 @@ interface CompactPerksBarProps {
   exhaustedCount?: number;
   revivingKind?: 'inyeccion' | 'suero' | null;
   bossModifier?: BossModifierId;
+  totalRunGoals?: number;
   onTriggerInyeccion?: () => void;
   onTriggerSuero?: () => void;
   onReorderPerks?: (fromIndex: number, toIndex: number) => void;
@@ -70,6 +76,7 @@ export const CompactPerksBar: React.FC<CompactPerksBarProps> = React.memo(
     sueroUsed = false,
     exhaustedCount = 0,
     revivingKind = null,
+    totalRunGoals = 0,
     onTriggerInyeccion,
     onTriggerSuero,
     onReorderPerks,
@@ -175,11 +182,11 @@ export const CompactPerksBar: React.FC<CompactPerksBarProps> = React.memo(
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span
-                      className={`px-1.5 py-0.2 rounded border text-[9px] font-mono-tabular font-bold uppercase ${inspectedRarityStyle.badgeClass}`}
+                      className={`px-1.5 py-0.2 rounded border text-[9px] mland:text-[11px] font-mono-tabular font-bold uppercase ${inspectedRarityStyle.badgeClass}`}
                     >
                       {t.rarity[inspectedRarity]}
                     </span>
-                    <span className="text-[10px] font-mono-tabular text-slate-400">
+                    <span className="text-[10px] mland:text-[11px] font-mono-tabular text-slate-400">
                       {t.slotPrefix} #{inspectedIdx + 1}
                     </span>
                   </div>
@@ -195,7 +202,7 @@ export const CompactPerksBar: React.FC<CompactPerksBarProps> = React.memo(
                 type="button"
                 onClick={() => setInspectedIdx(null)}
                 aria-label={t.closeInspectorAria}
-                className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 cursor-pointer shrink-0"
+                className="p-1.5 mland:min-w-[40px] mland:min-h-[40px] mland:flex mland:items-center mland:justify-center rounded-lg text-slate-300 hover:text-white hover:bg-white/10 cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" aria-hidden="true" />
               </button>
@@ -204,6 +211,28 @@ export const CompactPerksBar: React.FC<CompactPerksBarProps> = React.memo(
             <p className="text-xs text-slate-200 leading-relaxed bg-black/40 border border-white/10 rounded-xl p-3">
               {inspectedPerk.description}
             </p>
+
+            {(() => {
+              const scalingInfo = getScaledPerkInspectorInfo(
+                inspectedPerk,
+                totalRunGoals,
+                lang
+              );
+              if (!scalingInfo) return null;
+              return (
+                <div className="flex items-center justify-between gap-2 text-xs font-mono-tabular bg-black/45 px-3 py-2 rounded-xl border border-[#ffd700]/35">
+                  <span className="text-slate-300">
+                    {lang === 'en' ? 'Current value' : 'Valor actual'}:{' '}
+                    <strong className={scalingInfo.colorClass}>
+                      {scalingInfo.currentValueLabel}
+                    </strong>
+                  </span>
+                  <span className="text-slate-400">
+                    {scalingInfo.progressLabel}
+                  </span>
+                </div>
+              );
+            })()}
 
             {/* Botones de acción contextual (Inyección / Suero) */}
             {inspectedPerk.specialEffect === 'INYECCION_REVIVE_2' &&
@@ -217,7 +246,7 @@ export const CompactPerksBar: React.FC<CompactPerksBarProps> = React.memo(
                     setInspectedIdx(null);
                     onTriggerInyeccion();
                   }}
-                  className="w-full arcade-btn-emerald py-2 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="w-full arcade-btn-emerald py-2 mland:min-h-[40px] text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Syringe className="w-4 h-4" />
                   {revivingKind === 'inyeccion' ? extraT.cancelInyeccion : extraT.activateInyeccion}
@@ -235,7 +264,7 @@ export const CompactPerksBar: React.FC<CompactPerksBarProps> = React.memo(
                     setInspectedIdx(null);
                     onTriggerSuero();
                   }}
-                  className="w-full arcade-btn-emerald py-2 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="w-full arcade-btn-emerald py-2 mland:min-h-[40px] text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Droplets className="w-4 h-4" />
                   {revivingKind === 'suero' ? extraT.cancelSuero : extraT.activateSuero}
@@ -254,7 +283,7 @@ export const CompactPerksBar: React.FC<CompactPerksBarProps> = React.memo(
                       onReorderPerks(inspectedIdx, inspectedIdx - 1);
                       setInspectedIdx(inspectedIdx - 1);
                     }}
-                    className="px-2 py-1 rounded bg-white/10 text-slate-200 hover:text-white disabled:opacity-30 cursor-pointer font-bold"
+                    className="px-2 py-1 mland:min-w-[40px] mland:min-h-[40px] rounded bg-white/10 text-slate-200 hover:text-white disabled:opacity-30 cursor-pointer font-bold"
                   >
                     {t.moveLeftShort}
                   </button>
@@ -265,7 +294,7 @@ export const CompactPerksBar: React.FC<CompactPerksBarProps> = React.memo(
                       onReorderPerks(inspectedIdx, inspectedIdx + 1);
                       setInspectedIdx(inspectedIdx + 1);
                     }}
-                    className="px-2 py-1 rounded bg-white/10 text-slate-200 hover:text-white disabled:opacity-30 cursor-pointer font-bold"
+                    className="px-2 py-1 mland:min-w-[40px] mland:min-h-[40px] rounded bg-white/10 text-slate-200 hover:text-white disabled:opacity-30 cursor-pointer font-bold"
                   >
                     {t.moveRightShort}
                   </button>
@@ -287,7 +316,7 @@ export const CompactPerksBar: React.FC<CompactPerksBarProps> = React.memo(
                       setInspectedIdx(null);
                       onSellPerk(idxToSell);
                     }}
-                    className="arcade-btn-gold px-3 py-1.5 text-xs font-extrabold rounded-xl inline-flex items-center gap-1 cursor-pointer shrink-0"
+                    className="arcade-btn-gold px-3 py-1.5 mland:min-h-[40px] text-xs font-extrabold rounded-xl inline-flex items-center gap-1 cursor-pointer shrink-0"
                   >
                     <Coins className="w-3.5 h-3.5" aria-hidden="true" />
                     {t.sell}
@@ -300,7 +329,7 @@ export const CompactPerksBar: React.FC<CompactPerksBarProps> = React.memo(
               <button
                 type="button"
                 onClick={() => setInspectedIdx(null)}
-                className="arcade-btn-slate px-3.5 py-1.5 text-xs font-bold rounded-xl cursor-pointer shrink-0"
+                className="arcade-btn-slate px-3.5 py-1.5 mland:min-h-[40px] text-xs font-bold rounded-xl cursor-pointer shrink-0"
               >
                 {t.close}
               </button>
@@ -316,9 +345,12 @@ export const CompactPerksBar: React.FC<CompactPerksBarProps> = React.memo(
         : maxSlots === 4
         ? 'w-[19px] h-[19px]'
         : 'w-[22px] h-[22px]'
-      : 'w-8 h-8';
-    const plusSizeClass = isChip ? 'w-3 h-3' : 'w-5 h-5';
-    const slotGapClass = isChip ? (maxSlots > 3 ? 'gap-0.5' : 'gap-1') : 'gap-1.5';
+      : 'w-8 h-8 mland:w-10 mland:h-10';
+    const emptySlotSizeClass = isChip
+      ? slotSizeClass
+      : 'w-8 h-8 mland:w-7 mland:h-7';
+    const plusSizeClass = isChip ? 'w-3 h-3' : 'w-5 h-5 mland:w-3.5 mland:h-3.5';
+    const slotGapClass = isChip ? (maxSlots > 3 ? 'gap-0.5' : 'gap-1') : 'gap-1.5 mland:gap-0.5';
 
     return (
       <>
@@ -327,7 +359,7 @@ export const CompactPerksBar: React.FC<CompactPerksBarProps> = React.memo(
           className={
             isChip
               ? `w-full h-8 px-1.5 rounded-xl bg-[#051d10]/85 border border-white/15 flex items-center justify-center ${slotGapClass} min-w-0`
-              : 'flex items-center gap-1.5 shrink-0'
+              : `flex items-center ${slotGapClass} shrink-0`
           }
           role="group"
           aria-label={t.sectionAria}
@@ -349,7 +381,7 @@ export const CompactPerksBar: React.FC<CompactPerksBarProps> = React.memo(
                   key={`empty-${idx}`}
                   title={`${t.slotPrefix} #${idx + 1} · ${t.emptySlot}`}
                   aria-label={`${t.slotPrefix} #${idx + 1} · ${t.emptySlot}`}
-                  className={`${slotSizeClass} rounded-full border border-dashed border-white/25 bg-[#072916]/65 hover:border-[#ffd700]/55 active:border-[#ffd700]/65 flex items-center justify-center text-slate-400/65 transition-colors shrink-0`}
+                  className={`${emptySlotSizeClass} rounded-full border border-dashed border-white/25 bg-[#072916]/65 hover:border-[#ffd700]/55 active:border-[#ffd700]/65 flex items-center justify-center text-slate-400/65 transition-colors shrink-0`}
                 >
                   <Plus className={plusSizeClass} aria-hidden="true" />
                 </div>
@@ -377,7 +409,7 @@ export const CompactPerksBar: React.FC<CompactPerksBarProps> = React.memo(
                 title={t.inspectTooltip(perk.name)}
                 aria-label={t.inspectAria(perk.name)}
                 className={`gpu-layer relative ${slotSizeClass} rounded-full ${
-                  isChip ? 'p-0.5' : 'p-1'
+                  isChip ? 'p-0.5' : 'p-1 mland:p-1.5'
                 } border flex items-center justify-center transition-transform shrink-0 ${
                   locked ? 'cursor-default' : 'cursor-pointer'
                 } ${isNewlyEquipped ? 'animate-talent-equip' : ''} ${

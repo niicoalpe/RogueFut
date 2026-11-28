@@ -276,7 +276,7 @@ interface DefeatHeartSvgProps {
 
 const DefeatHeartSvg: React.FC<DefeatHeartSvgProps> = React.memo(({ instant }) => {
   return (
-    <div className="relative flex items-center justify-center w-12 h-11 [@media(min-height:740px)]:w-14 [@media(min-height:740px)]:h-13 pc:w-16 pc:h-15 shrink-0 select-none">
+    <div className="relative flex items-center justify-center w-12 h-11 [@media(min-height:740px)]:w-14 [@media(min-height:740px)]:h-13 pc:w-14 pc:h-12 shrink-0 select-none">
       {!instant &&
         HEART_CRACK_SHARDS.map((shard, idx) => (
           <span
@@ -505,7 +505,7 @@ export const DefeatScreen: React.FC<DefeatScreenProps> = ({
 
       <section
         aria-label={t.ariaLabel}
-        className={`relative w-full max-w-xl pc:max-w-2xl max-h-[94dvh] overflow-y-auto overflow-x-hidden rounded-2xl pc:rounded-3xl border-2 border-[#ef4444]/75 bg-gradient-to-b from-[#1b0d12] via-[#100b10] to-[#080a0f] p-3 [@media(min-height:740px)]:p-4 pc:p-6 shadow-[0_22px_50px_rgba(0,0,0,0.85)] ${
+        className={`relative w-full max-w-xl mland:max-w-[760px] pc:max-w-2xl max-h-[92dvh] flex flex-col overflow-hidden rounded-2xl pc:rounded-3xl border-2 border-[#ef4444]/75 bg-gradient-to-b from-[#1b0d12] via-[#100b10] to-[#080a0f] p-3 mland:p-2.5 [@media(min-height:740px)]:p-4 pc:p-5 shadow-[0_22px_50px_rgba(0,0,0,0.85)] ${
           skipReveal ? '' : 'gpu-layer animate-defeat-shake'
         }`}
       >
@@ -513,14 +513,15 @@ export const DefeatScreen: React.FC<DefeatScreenProps> = ({
         {!isRevealComplete && (
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute top-2 right-3 text-[10px] font-mono-tabular text-rose-200/65"
+            className="pointer-events-none absolute top-2 right-3 text-[10px] mland:text-[11px] font-mono-tabular text-rose-200/65 z-10"
           >
             {t.tapToSkip}
           </div>
         )}
 
+        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden no-scrollbar pr-0.5">
         {/* 1. Corazón roto SVG en dos mitades + Rival y Marcador */}
-        <div className="flex flex-col items-center text-center gap-1.5 [@media(min-height:740px)]:gap-2">
+        <div className="flex flex-col mland:flex-row mland:justify-center items-center text-center gap-1.5 mland:gap-3 [@media(min-height:740px)]:gap-2">
           <DefeatHeartSvg instant={skipReveal} />
 
           <div
@@ -563,11 +564,11 @@ export const DefeatScreen: React.FC<DefeatScreenProps> = ({
         {/* 2. Titular de prensa canalla + Mensaje según la causa */}
         <div
           style={staggerStyle(560)}
-          className={`mt-2 [@media(min-height:740px)]:mt-3 pc:mt-4 rounded-xl border border-[#ef4444]/40 bg-gradient-to-b from-[#ef4444]/16 to-black/45 px-3 py-2 [@media(min-height:740px)]:px-4 [@media(min-height:740px)]:py-3 text-center ${
+          className={`mt-2 [@media(min-height:740px)]:mt-3 pc:mt-2.5 rounded-xl border border-[#ef4444]/40 bg-gradient-to-b from-[#ef4444]/16 to-black/45 px-3 py-2 [@media(min-height:740px)]:px-4 [@media(min-height:740px)]:py-3 pc:py-2.5 text-center ${
             skipReveal ? 'opacity-100' : 'gpu-layer animate-defeat-headline'
           }`}
         >
-          <div className="flex items-center justify-center gap-2 text-[10px] [@media(min-height:740px)]:text-[11px] font-mono-tabular font-bold tracking-[0.12em] uppercase text-rose-300/90">
+          <div className="flex items-center justify-center gap-2 text-[10px] mland:text-[11px] [@media(min-height:740px)]:text-[11px] font-mono-tabular font-bold tracking-[0.12em] uppercase text-rose-300/90">
             <span>{t.masthead}</span>
             {run.isDailyChallenge && run.dailyChallenge && (
               <>
@@ -580,25 +581,25 @@ export const DefeatScreen: React.FC<DefeatScreenProps> = ({
           </div>
 
           <h2
-            className="mt-1 font-display text-[1.25rem] [@media(min-height:740px)]:text-2xl pc:text-3xl font-black uppercase tracking-tight leading-[1.05] text-white"
+            className="mt-1 font-display text-[1.25rem] mland:text-lg [@media(min-height:740px)]:text-2xl pc:text-[1.65rem] font-black uppercase tracking-tight leading-[1.05] text-white"
             style={{ textWrap: 'balance' }}
           >
             {headline}
           </h2>
 
-          <p className="mt-1.5 text-xs [@media(min-height:740px)]:text-[13px] pc:text-sm text-rose-100/95 leading-snug">
+          <p className="mt-1.5 pc:mt-1 text-xs [@media(min-height:740px)]:text-[13px] pc:text-sm text-rose-100/95 leading-snug">
             <span>{causeText}</span>{' '}
             <strong className="text-white font-bold">{t.careerEnds}</strong>
           </p>
         </div>
 
         {/* 3. Estadísticas de la run escalonadas con contador animado */}
-        <div className="mt-2 [@media(min-height:740px)]:mt-3 pc:mt-4 grid grid-cols-2 pc:grid-cols-4 gap-1.5 [@media(min-height:740px)]:gap-2 pc:gap-2.5 text-left">
+        <div className="mt-2 [@media(min-height:740px)]:mt-3 pc:mt-2.5 grid grid-cols-2 mland:grid-cols-4 pc:grid-cols-4 gap-1.5 [@media(min-height:740px)]:gap-2 pc:gap-2.5 text-left">
           <div
             style={staggerStyle(920)}
             className={`rounded-xl bg-black/45 border border-white/10 px-2.5 py-1.5 [@media(min-height:740px)]:p-2.5 ${staggerClass}`}
           >
-            <div className="text-[10px] [@media(min-height:740px)]:text-[11px] text-slate-400 leading-tight">
+            <div className="text-[10px] mland:text-[11px] [@media(min-height:740px)]:text-[11px] text-slate-400 leading-tight">
               {t.stats.matchesWon}
             </div>
             <div className="mt-0.5 font-display text-xl [@media(min-height:740px)]:text-2xl pc:text-3xl font-black text-[#34d399] tabular-nums leading-none">
@@ -610,7 +611,7 @@ export const DefeatScreen: React.FC<DefeatScreenProps> = ({
             style={staggerStyle(1120)}
             className={`rounded-xl bg-black/45 border border-white/10 px-2.5 py-1.5 [@media(min-height:740px)]:p-2.5 min-w-0 ${staggerClass}`}
           >
-            <div className="text-[10px] [@media(min-height:740px)]:text-[11px] text-slate-400 leading-tight">
+            <div className="text-[10px] mland:text-[11px] [@media(min-height:740px)]:text-[11px] text-slate-400 leading-tight">
               {t.stats.divisionReached}
             </div>
             <div className="mt-0.5 flex items-baseline gap-1.5 min-w-0">
@@ -619,7 +620,7 @@ export const DefeatScreen: React.FC<DefeatScreenProps> = ({
                   ? `${t.stats.elitePrefix}${animDivisionNum}`
                   : `${t.stats.divPrefix} ${animDivisionNum}`}
               </span>
-              <span className="text-[10px] text-amber-200/80 truncate">
+              <span className="text-[10px] mland:text-[11px] text-amber-200/80 truncate">
                 {divisionInfo.name}
               </span>
             </div>
@@ -629,14 +630,14 @@ export const DefeatScreen: React.FC<DefeatScreenProps> = ({
             style={staggerStyle(1320)}
             className={`rounded-xl bg-black/45 border border-white/10 px-2.5 py-1.5 [@media(min-height:740px)]:p-2.5 ${staggerClass}`}
           >
-            <div className="text-[10px] [@media(min-height:740px)]:text-[11px] text-slate-400 leading-tight">
+            <div className="text-[10px] mland:text-[11px] [@media(min-height:740px)]:text-[11px] text-slate-400 leading-tight">
               {t.stats.bestPlay}
             </div>
             <div className="mt-0.5 flex items-baseline gap-1.5">
               <span className="font-display text-xl [@media(min-height:740px)]:text-2xl pc:text-3xl font-black text-[#00f0ff] tabular-nums leading-none">
                 {animBestPlay}
               </span>
-              <span className="text-[10px] text-cyan-200/75 whitespace-nowrap">
+              <span className="text-[10px] mland:text-[11px] text-cyan-200/75 whitespace-nowrap">
                 {t.stats.bestPlaySub}
               </span>
             </div>
@@ -646,7 +647,7 @@ export const DefeatScreen: React.FC<DefeatScreenProps> = ({
             style={staggerStyle(1520)}
             className={`rounded-xl bg-black/45 border border-white/10 px-2.5 py-1.5 [@media(min-height:740px)]:p-2.5 ${staggerClass}`}
           >
-            <div className="text-[10px] [@media(min-height:740px)]:text-[11px] text-slate-400 leading-tight">
+            <div className="text-[10px] mland:text-[11px] [@media(min-height:740px)]:text-[11px] text-slate-400 leading-tight">
               {t.stats.totalGoals}
             </div>
             <div className="mt-0.5 font-display text-xl [@media(min-height:740px)]:text-2xl pc:text-3xl font-black text-white tabular-nums leading-none">
@@ -658,7 +659,7 @@ export const DefeatScreen: React.FC<DefeatScreenProps> = ({
         {/* 4. Gancho de "una más": Récord personal + Álbum de perks */}
         <div
           style={staggerStyle(1860)}
-          className={`mt-2 [@media(min-height:740px)]:mt-3 pc:mt-4 rounded-xl bg-black/50 border border-white/12 px-3 py-2 [@media(min-height:740px)]:py-2.5 space-y-1.5 text-left ${staggerClass}`}
+          className={`mt-2 [@media(min-height:740px)]:mt-3 pc:mt-2.5 rounded-xl bg-black/50 border border-white/12 px-3 py-2 [@media(min-height:740px)]:py-2.5 pc:py-2 space-y-1.5 text-left ${staggerClass}`}
         >
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs [@media(min-height:740px)]:text-[13px]">
             {isNewRecord ? (
@@ -707,10 +708,12 @@ export const DefeatScreen: React.FC<DefeatScreenProps> = ({
           </div>
         </div>
 
-        {/* 5. Botones de acción: OTRA CARRERA (principal), Ver resumen final (secundario) y Menú */}
+        </div>
+
+        {/* 5. Botones de acción siempre visibles abajo en horizontal */}
         <div
           style={staggerStyle(2140)}
-          className={`mt-2.5 [@media(min-height:740px)]:mt-3.5 pc:mt-5 flex flex-col gap-1.5 [@media(min-height:740px)]:gap-2 ${staggerClass}`}
+          className={`shrink-0 mt-2.5 mland:mt-2 mland:pt-2 mland:border-t mland:border-white/10 [@media(min-height:740px)]:mt-3.5 pc:mt-3.5 flex flex-col mland:flex-row gap-1.5 [@media(min-height:740px)]:gap-2 ${staggerClass}`}
         >
           <button
             type="button"
@@ -718,20 +721,20 @@ export const DefeatScreen: React.FC<DefeatScreenProps> = ({
               e.stopPropagation();
               onRestartRun();
             }}
-            className="arcade-btn-gold w-full min-h-[44px] [@media(min-height:740px)]:min-h-[48px] pc:min-h-[54px] px-5 py-2.5 rounded-xl font-display text-lg [@media(min-height:740px)]:text-xl pc:text-2xl font-black tracking-wider inline-flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-white"
+            className="tablet-touch-target arcade-btn-gold w-full mland:w-auto mland:flex-[1.2] min-h-[44px] mland:min-h-[42px] [@media(min-height:740px)]:min-h-[48px] pc:min-h-[48px] px-5 py-2 rounded-xl font-display text-lg mland:text-base [@media(min-height:740px)]:text-xl pc:text-xl font-black tracking-wider inline-flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-white"
           >
             <RotateCcw className="w-5 h-5 shrink-0" aria-hidden="true" />
             <span>{t.anotherRunBtn}</span>
           </button>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 mland:flex-1">
             <button
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 onProceedPostMatch();
               }}
-              className="arcade-btn-slate border border-white/15 flex-1 min-h-[40px] [@media(min-height:740px)]:min-h-[44px] px-3.5 py-2 rounded-xl text-xs [@media(min-height:740px)]:text-sm font-bold text-slate-100 inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-white"
+              className="tablet-touch-target arcade-btn-slate border border-white/15 flex-1 min-h-[40px] mland:min-h-[42px] [@media(min-height:740px)]:min-h-[44px] px-3.5 py-2 rounded-xl text-xs [@media(min-height:740px)]:text-sm font-bold text-slate-100 inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-white"
             >
               <span>{t.finalSummaryBtn}</span>
               <ChevronRight className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -744,7 +747,7 @@ export const DefeatScreen: React.FC<DefeatScreenProps> = ({
                   e.stopPropagation();
                   onBackToMenu();
                 }}
-                className="arcade-btn-slate border border-white/15 min-h-[40px] [@media(min-height:740px)]:min-h-[44px] px-3.5 py-2 rounded-xl text-xs [@media(min-height:740px)]:text-sm font-bold text-[#ffd700] inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-white"
+                className="tablet-touch-target arcade-btn-slate border border-white/15 min-h-[40px] mland:min-h-[42px] [@media(min-height:740px)]:min-h-[44px] px-3.5 py-2 rounded-xl text-xs [@media(min-height:740px)]:text-sm font-bold text-[#ffd700] inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-white"
               >
                 <Home className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>{t.menuBtn}</span>

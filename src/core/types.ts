@@ -51,6 +51,13 @@ export type PerkOperation = '+fichas' | '+mult' | 'x_mult' | 'rival_barra_pct';
 
 export type PerkRarity = 'COMUN' | 'RARA' | 'LEGENDARIA';
 
+export type BuildArchetype =
+  | 'TIKI_TAKA'
+  | 'CONTRAGOLPE'
+  | 'MURO'
+  | 'ESTRELLAS'
+  | 'FLEX';
+
 export type CardRarity = 'COMUN' | 'RARA';
 
 export type BossModifierId =
@@ -107,7 +114,11 @@ export type PerkSpecialEffect =
   | 'BARRILETE_CHANCE4_X3_PEGADA'
   | 'LASER_VERDE_MULT3'
   | 'MANO_DE_DIOS_PALO_GOL'
-  | 'RULETA_X3_OR_PALO';
+  | 'RULETA_X3_OR_PALO'
+  | 'RONDO_ETERNO_PARED_CONTROL'
+  | 'CAZAGOLES_CONTRA_GOALS_MULT'
+  | 'FORTIN_INEXPUGNABLE_2DEF_WIN'
+  | 'CLAUSULA_RESCISION_SHOP_MULT';
 
 export interface Perk {
   id: string;
@@ -117,6 +128,8 @@ export interface Perk {
   value: number;
   rarity?: PerkRarity;
   specialEffect?: PerkSpecialEffect;
+  archetype?: BuildArchetype;
+  scalingStacks?: number;
 }
 
 export interface PerkEvaluationStep {
@@ -317,6 +330,7 @@ export interface MatchConfig {
   isHomeGame?: boolean;
   infiniteSeason?: number;
   chancesRegularTotal?: number;
+  runGoalsBeforeMatch?: number;
 }
 
 export interface MatchState {

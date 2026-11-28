@@ -61,16 +61,17 @@ export const GoldenGoalOverlay: React.FC<GoldenGoalOverlayProps> = React.memo(
         {/* Tarjeta central con entrada por escalado suave (transform + opacity) */}
         <section
           onClick={(e) => e.stopPropagation()}
-          className="gpu-layer relative z-10 w-full max-w-md pc:max-w-lg max-h-[90dvh] overflow-y-auto overflow-x-hidden rounded-2xl pc:rounded-3xl border-2 border-[#fbbf24]/85 border-b-[6px] border-b-[#92400e] bg-gradient-to-b from-[#0b2919] via-[#071810] to-[#040c08] p-3.5 [@media(max-height:700px)]:p-3 pc:p-6 text-center shadow-[0_22px_50px_rgba(0,0,0,0.88)] animate-golden-enter"
+          className="gpu-layer relative z-10 w-full max-w-md mland:max-w-[560px] pc:max-w-lg max-h-[90dvh] flex flex-col overflow-hidden rounded-2xl pc:rounded-3xl border-2 border-[#fbbf24]/85 border-b-[6px] border-b-[#92400e] bg-gradient-to-b from-[#0b2919] via-[#071810] to-[#040c08] p-3.5 mland:p-3 [@media(max-height:700px)]:p-3 pc:p-5 text-center shadow-[0_22px_50px_rgba(0,0,0,0.88)] animate-golden-enter"
         >
+          <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden no-scrollbar pr-0.5">
           {/* Sello dorado "GOL DE ORO" con latido lento (transform: scale) */}
-          <div className="flex justify-center mb-2 [@media(max-height:700px)]:mb-1.5 pc:mb-3">
-            <div className="gpu-layer animate-golden-seal inline-flex items-center gap-2 px-4 py-1.5 [@media(max-height:700px)]:px-3.5 [@media(max-height:700px)]:py-1 rounded-xl bg-gradient-to-b from-[#fef08a] via-[#facc15] to-[#ca8a04] text-slate-950 border-2 border-[#fffbeb] shadow-[0_6px_18px_rgba(250,204,21,0.35)]">
+          <div className="flex justify-center mb-2 mland:mb-1 [@media(max-height:700px)]:mb-1.5 pc:mb-2">
+            <div className="gpu-layer animate-golden-seal inline-flex items-center gap-2 px-4 py-1.5 mland:py-1 [@media(max-height:700px)]:px-3.5 [@media(max-height:700px)]:py-1 rounded-xl bg-gradient-to-b from-[#fef08a] via-[#facc15] to-[#ca8a04] text-slate-950 border-2 border-[#fffbeb] shadow-[0_6px_18px_rgba(250,204,21,0.35)]">
               <Trophy
                 className="w-4 h-4 pc:w-5 pc:h-5 text-[#713f12] shrink-0"
                 aria-hidden="true"
               />
-              <span className="font-display text-sm [@media(max-height:700px)]:text-xs pc:text-lg font-black tracking-[0.14em] uppercase leading-none">
+              <span className="font-display text-sm [@media(max-height:700px)]:text-xs pc:text-base font-black tracking-[0.14em] uppercase leading-none">
                 {t.seal}
               </span>
             </div>
@@ -79,30 +80,30 @@ export const GoldenGoalOverlay: React.FC<GoldenGoalOverlayProps> = React.memo(
           {/* Título grande "EMPATE" */}
           <h2
             id="golden-goal-title"
-            className="font-display text-4xl [@media(max-height:700px)]:text-3xl pc:text-6xl font-black italic tracking-wide leading-none text-white"
+            className="font-display text-4xl mland:text-2xl [@media(max-height:700px)]:text-3xl pc:text-5xl font-black italic tracking-wide leading-none text-white"
             style={{ textShadow: '0 3px 0 rgba(0,0,0,0.75)' }}
           >
             {t.title}
           </h2>
 
           {/* Marcador grande "X – Y" */}
-          <div className="mt-2 [@media(max-height:700px)]:mt-1.5 pc:mt-3 flex items-center justify-center gap-3 [@media(max-height:700px)]:gap-2 px-3.5 py-2 [@media(max-height:700px)]:py-1.5 rounded-2xl bg-black/55 border border-white/15">
+          <div className="mt-2 mland:mt-1.5 [@media(max-height:700px)]:mt-1.5 pc:mt-2.5 flex items-center justify-center gap-3 mland:gap-2 [@media(max-height:700px)]:gap-2 px-3.5 py-2 mland:py-1 [@media(max-height:700px)]:py-1.5 rounded-2xl bg-black/55 border border-white/15">
             <span className="text-[11px] pc:text-xs font-mono-tabular font-bold uppercase tracking-wider text-[#34d399] shrink-0">
               TÚ
             </span>
-            <div className="font-display text-4xl [@media(max-height:700px)]:text-3xl pc:text-5xl font-black tabular-nums leading-none flex items-center gap-2 shrink-0">
+            <div className="font-display text-4xl mland:text-2xl [@media(max-height:700px)]:text-3xl pc:text-4xl font-black tabular-nums leading-none flex items-center gap-2 shrink-0">
               <span className="text-[#34d399]">{matchState.golesUsuario}</span>
-              <span className="text-slate-400 text-2xl pc:text-4xl">–</span>
+              <span className="text-slate-400 text-2xl mland:text-xl pc:text-3xl">–</span>
               <span className="text-[#ff6b6b]">{matchState.golesRival}</span>
             </div>
-            <span className="text-[11px] pc:text-xs font-mono-tabular font-bold uppercase tracking-wider text-[#ff6b6b] truncate max-w-[120px]">
+            <span className="text-[11px] pc:text-xs font-mono-tabular font-bold uppercase tracking-wider text-[#ff6b6b] truncate max-w-[140px]">
               {opponent.rivalName}
             </span>
           </div>
 
           {/* Texto explicativo y línea de riesgo en Carrera / Reto Diario */}
-          <div className="mt-2.5 [@media(max-height:700px)]:mt-2 pc:mt-4 space-y-1">
-            <p className="font-display text-base [@media(max-height:700px)]:text-sm pc:text-xl font-bold text-[#fef08a] leading-snug">
+          <div className="mt-2.5 mland:mt-1.5 [@media(max-height:700px)]:mt-2 pc:mt-4 space-y-1">
+            <p className="font-display text-base mland:text-sm [@media(max-height:700px)]:text-sm pc:text-xl font-bold text-[#fef08a] leading-snug">
               {t.subtitle}
             </p>
             {showCareerRisk && (
@@ -113,7 +114,7 @@ export const GoldenGoalOverlay: React.FC<GoldenGoalOverlayProps> = React.memo(
           </div>
 
           {/* Reutilización directa de la barra rival / peligrómetro de OpponentGoal sin duplicar cálculos */}
-          <div className="mt-2.5 [@media(max-height:700px)]:mt-2 pc:mt-4 text-left">
+          <div className="mt-2.5 mland:mt-1.5 [@media(max-height:700px)]:mt-2 pc:mt-4 text-left">
             <OpponentGoal
               opponent={opponent}
               barraRivalBase={matchState.barraRivalBase}
@@ -131,14 +132,15 @@ export const GoldenGoalOverlay: React.FC<GoldenGoalOverlayProps> = React.memo(
               idPrefix="golden-goal"
             />
           </div>
+          </div>
 
-          {/* Botón grande CONTINUAR (única vía para reanudar la jugada) */}
-          <div className="mt-3 [@media(max-height:700px)]:mt-2.5 pc:mt-5">
+          {/* Botón grande CONTINUAR (siempre visible abajo) */}
+          <div className="shrink-0 mt-3 mland:mt-2 [@media(max-height:700px)]:mt-2.5 pc:mt-4">
             <button
               type="button"
               autoFocus
               onClick={onContinue}
-              className="arcade-btn-gold w-full min-h-[48px] [@media(max-height:700px)]:min-h-[44px] pc:min-h-[54px] px-6 py-2.5 rounded-2xl font-display text-xl [@media(max-height:700px)]:text-lg pc:text-2xl font-black tracking-wider inline-flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-white"
+              className="tablet-touch-target arcade-btn-gold w-full min-h-[48px] mland:min-h-[42px] [@media(max-height:700px)]:min-h-[44px] pc:min-h-[48px] px-6 py-2.5 mland:py-2 rounded-2xl font-display text-xl mland:text-lg [@media(max-height:700px)]:text-lg pc:text-xl font-black tracking-wider inline-flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-white"
             >
               <span>{t.continueBtn}</span>
               <ChevronRight className="w-5 h-5 pc:w-6 pc:h-6 shrink-0" aria-hidden="true" />
@@ -180,13 +182,13 @@ export const GoldenGoalCelebration: React.FC<GoldenGoalCelebrationProps> = React
         />
 
         {/* Cartel breve "¡GOL DE ORO!" */}
-        <div className="gpu-layer relative z-10 w-full max-w-md px-5 py-5 [@media(max-height:700px)]:py-4 pc:px-8 pc:py-7 rounded-3xl bg-gradient-to-b from-[#fef08a] via-[#facc15] to-[#ca8a04] text-slate-950 border-4 border-white border-b-[7px] border-b-[#854d0e] shadow-[0_18px_42px_rgba(0,0,0,0.75)] text-center animate-golden-enter">
-          <div className="w-12 h-12 pc:w-14 pc:h-14 rounded-2xl bg-slate-950 text-[#fde047] flex items-center justify-center mx-auto mb-2 border-2 border-[#fffbeb]">
-            <Trophy className="w-7 h-7 pc:w-8 pc:h-8" aria-hidden="true" />
+        <div className="gpu-layer relative z-10 w-full max-w-md px-5 py-5 mland:py-3.5 [@media(max-height:700px)]:py-4 pc:px-8 pc:py-7 rounded-3xl bg-gradient-to-b from-[#fef08a] via-[#facc15] to-[#ca8a04] text-slate-950 border-4 border-white border-b-[7px] border-b-[#854d0e] shadow-[0_18px_42px_rgba(0,0,0,0.75)] text-center animate-golden-enter">
+          <div className="w-12 h-12 mland:w-10 mland:h-10 pc:w-14 pc:h-14 rounded-2xl bg-slate-950 text-[#fde047] flex items-center justify-center mx-auto mb-2 border-2 border-[#fffbeb]">
+            <Trophy className="w-7 h-7 mland:w-6 mland:h-6 pc:w-8 pc:h-8" aria-hidden="true" />
           </div>
 
           <h2
-            className="font-display text-4xl [@media(max-height:700px)]:text-3xl pc:text-6xl font-black italic tracking-tight leading-none text-slate-950"
+            className="font-display text-4xl mland:text-3xl [@media(max-height:700px)]:text-3xl pc:text-6xl font-black italic tracking-tight leading-none text-slate-950"
             style={{ textShadow: '0 3px 0 rgba(255,255,255,0.6)' }}
           >
             {t.celebrationTitle}

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import { BoosterPackState, PlayerCard } from '../core/types';
 import { playSlotLockFx, playSlotTickFx } from '../utils/audio';
+import { useMobileLandscape } from '../utils/device';
 import { PitchCollectibleCard } from './CollectibleCard';
 
 interface SlotMachinePackModalProps {
@@ -33,6 +34,7 @@ export const SlotMachinePackModal: React.FC<SlotMachinePackModalProps> =
       onSelectCard,
       onDismiss,
     }) => {
+      const isMobileLandscape = useMobileLandscape();
       const [lockedReels, setLockedReels] = useState<[boolean, boolean, boolean]>(
         alreadyRevealed ? [true, true, true] : [false, false, false]
       );
@@ -134,10 +136,14 @@ export const SlotMachinePackModal: React.FC<SlotMachinePackModalProps> =
           role="dialog"
           aria-modal="true"
           aria-labelledby="pack-slot-title"
-          className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-2.5 sm:p-4"
+          className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-2.5 sm:p-4 overlay-safe-padding"
         >
-          <div className="stadium-felt-bg border-2 border-[#ffd700] rounded-2xl max-w-4xl w-full max-h-[92dvh] overflow-y-auto p-3.5 sm:p-6 space-y-3.5 sm:space-y-5 shadow-[0_12px_28px_rgba(0,0,0,0.75)]">
-            <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+          <div
+            className={`stadium-felt-bg border-2 border-[#ffd700] rounded-2xl max-w-4xl w-full max-h-[92dvh] flex flex-col overflow-hidden shadow-[0_12px_28px_rgba(0,0,0,0.75)] ${
+              isMobileLandscape ? 'p-3 space-y-2.5' : 'p-3.5 sm:p-6 space-y-3.5 sm:space-y-5'
+            }`}
+          >
+            <div className="shrink-0 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
               <div className="min-w-0">
                 <div className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-mono-tabular font-bold uppercase tracking-wider text-[#00f0ff]">
                   <Sparkles className="w-3.5 h-3.5 text-[#ffd700] shrink-0" aria-hidden="true" />
@@ -149,7 +155,9 @@ export const SlotMachinePackModal: React.FC<SlotMachinePackModalProps> =
                 </div>
                 <h3
                   id="pack-slot-title"
-                  className="font-display text-xl sm:text-3xl font-bold text-white leading-tight"
+                  className={`font-display font-bold text-white leading-tight ${
+                    isMobileLandscape ? 'text-xl' : 'text-xl sm:text-3xl'
+                  }`}
                 >
                   {allLocked
                     ? 'Elige 1 Cromo para tu Once Titular'
@@ -162,7 +170,7 @@ export const SlotMachinePackModal: React.FC<SlotMachinePackModalProps> =
                   <button
                     type="button"
                     onClick={handleSkipSpin}
-                    className="arcade-btn-gold px-3 sm:px-3.5 py-2 text-xs font-bold rounded-xl cursor-pointer"
+                    className="tablet-touch-target min-h-[40px] arcade-btn-gold px-3 sm:px-3.5 py-2 text-xs font-bold rounded-xl cursor-pointer"
                   >
                     Revelar Ya
                   </button>
@@ -171,14 +179,15 @@ export const SlotMachinePackModal: React.FC<SlotMachinePackModalProps> =
                   type="button"
                   disabled={!allLocked}
                   onClick={onDismiss}
-                  className="arcade-btn-slate px-3.5 sm:px-4 py-2 text-xs font-bold rounded-xl disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
+                  className="tablet-touch-target min-h-[40px] arcade-btn-slate px-3.5 sm:px-4 py-2 text-xs font-bold rounded-xl disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
                 >
                   Descartar Sobre
                 </button>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+            <div className="flex-1 min-h-0 overflow-y-auto pr-0.5">
+            <div className={`grid grid-cols-1 sm:grid-cols-3 ${isMobileLandscape ? 'gap-2.5' : 'gap-3 sm:gap-4'}`}>
               {activePack.cards.map((card, idx) => {
                 const isLocked = lockedReels[idx];
                 const isFlashing = flashReels[idx];
@@ -187,17 +196,25 @@ export const SlotMachinePackModal: React.FC<SlotMachinePackModalProps> =
                   !squad || squad.some((c) => c.position === card.position);
 
                 return (
-                  <div key={card.id} className="flex flex-col gap-2.5 sm:gap-3">
+                  <div key={card.id} className={`flex flex-col ${isMobileLandscape ? 'gap-2' : 'gap-2.5 sm:gap-3'}`}>
                     {!isLocked ? (
-                      <div className="relative h-[204px] sm:h-[268px] rounded-2xl border-2 border-[#ffd700]/75 bg-gradient-to-b from-slate-950 via-[#091522] to-slate-950 overflow-hidden shadow-[inset_0_0_24px_rgba(0,0,0,0.85)]">
+                      <div
+                        className={`relative rounded-2xl border-2 border-[#ffd700]/75 bg-gradient-to-b from-slate-950 via-[#091522] to-slate-950 overflow-hidden shadow-[inset_0_0_24px_rgba(0,0,0,0.85)] ${
+                          isMobileLandscape ? 'h-[172px]' : 'h-[204px] sm:h-[268px]'
+                        }`}
+                      >
                         {/* Indicador superior de rodillo */}
-                        <div className="relative z-10 px-3 py-1.5 bg-black/80 border-b border-[#ffd700]/40 flex items-center justify-between text-[10px] font-mono-tabular font-black text-[#ffd700]">
+                        <div className="relative z-10 px-3 py-1.5 bg-black/80 border-b border-[#ffd700]/40 flex items-center justify-between text-[11px] font-mono-tabular font-black text-[#ffd700]">
                           <span>RODILLO #{idx + 1}</span>
                           <span className="text-[#00f0ff]">BUSCANDO...</span>
                         </div>
 
                         {/* Tira de siluetas girando a 60 FPS (compositor translate3d) */}
-                        <div className="relative h-[168px] sm:h-[232px] overflow-hidden">
+                        <div
+                          className={`relative overflow-hidden ${
+                            isMobileLandscape ? 'h-[140px]' : 'h-[168px] sm:h-[232px]'
+                          }`}
+                        >
                           <div
                             style={{ animationDelay: `${idx * -110}ms` }}
                             className="gpu-layer animate-slot-reel flex flex-col gap-2.5 p-3"
@@ -215,7 +232,7 @@ export const SlotMachinePackModal: React.FC<SlotMachinePackModalProps> =
                                 </div>
                                 <div className="p-2 flex-1 flex flex-col justify-between">
                                   <div className="h-3 w-3/4 rounded bg-white/15" />
-                                  <div className="flex items-center justify-between text-[10px] font-mono-tabular text-slate-400">
+                                  <div className="flex items-center justify-between text-[11px] font-mono-tabular text-slate-400">
                                     <span>{sil.tag}</span>
                                     <span className="text-[#00f0ff]">CAL ??</span>
                                   </div>
@@ -266,7 +283,7 @@ export const SlotMachinePackModal: React.FC<SlotMachinePackModalProps> =
                       type="button"
                       disabled={!isLocked || !allLocked || !hasMatchingPosition}
                       onClick={() => onSelectCard(idx)}
-                      className="arcade-btn-gold py-2.5 px-4 text-xs font-bold rounded-xl disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
+                      className="tablet-touch-target min-h-[40px] arcade-btn-gold py-2 px-4 text-xs font-bold rounded-xl disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
                     >
                       {!isLocked
                         ? `Rodillo ${idx + 1}...`
@@ -277,6 +294,7 @@ export const SlotMachinePackModal: React.FC<SlotMachinePackModalProps> =
                   </div>
                 );
               })}
+            </div>
             </div>
           </div>
         </div>

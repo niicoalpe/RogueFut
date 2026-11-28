@@ -197,23 +197,23 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="settings-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-5 bg-black/85 backdrop-blur-md animate-fade-in"
+      className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-5 overlay-safe-padding bg-black/85 backdrop-blur-md animate-fade-in"
     >
-      <div className="relative w-full max-w-md max-h-[92dvh] flex flex-col rounded-3xl border-2 border-white/20 bg-gradient-to-b from-[#0b3d22] via-[#072916] to-[#041a0d] shadow-[0_20px_50px_rgba(0,0,0,0.85)] overflow-hidden">
+      <div className="relative w-full max-w-md mland:max-w-2xl max-h-[92dvh] flex flex-col rounded-3xl border-2 border-white/20 bg-gradient-to-b from-[#0b3d22] via-[#072916] to-[#041a0d] shadow-[0_20px_50px_rgba(0,0,0,0.85)] overflow-hidden">
         {/* Cabecera */}
-        <div className="px-4 py-3 sm:px-5 sm:py-4 border-b border-white/15 bg-black/50 flex items-center justify-between gap-2 shrink-0">
+        <div className="px-4 py-3 mland:py-2 sm:px-5 sm:py-4 border-b border-white/15 bg-black/50 flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-slate-800 text-slate-200 flex items-center justify-center shrink-0">
               <Settings className="w-5 h-5" aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <div className="text-[10px] font-mono-tabular font-extrabold uppercase tracking-widest text-[#ffd700] truncate">
+              <div className="text-[10px] mland:text-[11px] font-mono-tabular font-extrabold uppercase tracking-widest text-[#ffd700] truncate">
                 Configuración Arcade
               </div>
               <h2
                 id="settings-title"
                 onClick={handleSecretTap}
-                className="font-display text-xl sm:text-2xl font-bold text-white leading-tight truncate select-none"
+                className="font-display text-xl mland:text-lg sm:text-2xl font-bold text-white leading-tight truncate select-none"
               >
                 AJUSTES DEL SISTEMA
               </h2>
@@ -224,14 +224,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Cerrar ajustes"
-            className="w-10 h-10 rounded-xl bg-slate-900/80 border border-white/20 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff]"
+            className="tablet-touch-target w-10 h-10 rounded-xl bg-slate-900/80 border border-white/20 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff]"
           >
             <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
 
         {/* Contenido */}
-        <div className="flex-1 min-h-0 p-3.5 sm:p-5 space-y-3 sm:space-y-4 overflow-y-auto overflow-x-hidden">
+        <div className="flex-1 min-h-0 p-3.5 mland:p-3 sm:p-5 space-y-3 mland:space-y-0 mland:grid mland:grid-cols-2 mland:gap-3 mland:items-start sm:space-y-4 overflow-y-auto overflow-x-hidden">
           {/* Perfil del Míster */}
           <form
             onSubmit={handleSaveProfile}
@@ -355,7 +355,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       onClick={handleCopyGuestId}
                       disabled={!profile?.guestId}
                       aria-label="Copiar ID de invitado"
-                      className="min-h-[36px] px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 text-[11px] font-semibold flex items-center gap-1 shrink-0 whitespace-nowrap cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff]"
+                      className="tablet-touch-target min-h-[36px] mland:min-h-[40px] px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 text-[11px] font-semibold flex items-center justify-center gap-1 shrink-0 whitespace-nowrap cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff]"
                     >
                       {copiedGuestId ? (
                         <>
@@ -381,7 +381,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         <span className="truncate">Cuenta vinculada con Google</span>
                       </span>
                       {authStatus.email && (
-                        <span className="text-[10px] font-mono-tabular text-emerald-200/80 truncate max-w-[160px]">
+                        <span className="text-[10px] mland:text-[11px] font-mono-tabular text-emerald-200/80 truncate max-w-[160px]">
                           {authStatus.email}
                         </span>
                       )}
@@ -419,6 +419,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             )}
           </form>
 
+          {/* Columna derecha en horizontal: Audio, Info, Abandonar y Reset */}
+          <div className="space-y-3 min-w-0">
           {/* Audio / Jukebox */}
           <div className="p-3 sm:p-3.5 rounded-2xl bg-black/40 border border-white/10 flex items-center justify-between gap-2 min-w-0">
             <div className="flex items-center gap-3 min-w-0">
@@ -440,7 +442,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <button
               type="button"
               onClick={onToggleSound}
-              className={`min-h-[38px] px-3 py-1.5 rounded-xl font-mono-tabular text-xs font-black cursor-pointer transition-colors shrink-0 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff] ${
+              className={`tablet-touch-target min-h-[38px] mland:min-h-[40px] px-3 py-1.5 rounded-xl font-mono-tabular text-xs font-black cursor-pointer transition-colors shrink-0 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff] ${
                 soundEnabled
                   ? 'bg-[#00f0ff] text-slate-950'
                   : 'bg-white/10 text-slate-400 hover:bg-white/20'
@@ -494,7 +496,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setConfirmingAbandon(false)}
-                      className="arcade-btn-slate flex-1 min-h-[40px] py-2 text-xs font-bold rounded-xl cursor-pointer"
+                      className="tablet-touch-target arcade-btn-slate flex-1 min-h-[40px] py-2 text-xs font-bold rounded-xl cursor-pointer"
                     >
                       Cancelar
                     </button>
@@ -505,7 +507,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         setConfirmingAbandon(false);
                         onClose();
                       }}
-                      className="flex-1 min-h-[40px] py-2 text-xs font-bold rounded-xl cursor-pointer bg-amber-600 hover:bg-amber-500 text-slate-950 font-mono-tabular transition-colors"
+                      className="tablet-touch-target flex-1 min-h-[40px] py-2 text-xs font-bold rounded-xl cursor-pointer bg-amber-600 hover:bg-amber-500 text-slate-950 font-mono-tabular transition-colors"
                     >
                       Confirmar
                     </button>
@@ -547,7 +549,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setConfirmingReset(false)}
-                    className="arcade-btn-slate flex-1 min-h-[40px] py-2 text-xs font-bold rounded-xl cursor-pointer"
+                    className="tablet-touch-target arcade-btn-slate flex-1 min-h-[40px] py-2 text-xs font-bold rounded-xl cursor-pointer"
                   >
                     Cancelar
                   </button>
@@ -558,7 +560,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       setConfirmingReset(false);
                       onClose();
                     }}
-                    className="arcade-btn-crimson flex-1 min-h-[40px] py-2 text-xs font-bold rounded-xl cursor-pointer"
+                    className="tablet-touch-target arcade-btn-crimson flex-1 min-h-[40px] py-2 text-xs font-bold rounded-xl cursor-pointer"
                   >
                     Sí, borrar todo
                   </button>
@@ -566,10 +568,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
             )}
           </div>
+          </div>
         </div>
 
         {/* Pie */}
-        <div className="p-3 sm:p-4 border-t border-white/10 bg-black/40 flex items-center justify-between gap-2 shrink-0">
+        <div className="p-3 mland:py-2 sm:p-4 border-t border-white/10 bg-black/40 flex items-center justify-between gap-2 shrink-0">
           <span
             onClick={handleSecretTap}
             className="text-[11px] font-mono-tabular text-slate-500/80 select-none"
@@ -579,7 +582,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="arcade-btn-slate min-h-[40px] px-5 py-2 text-xs font-bold rounded-xl cursor-pointer"
+            className="tablet-touch-target arcade-btn-slate min-h-[40px] px-5 py-2 text-xs font-bold rounded-xl cursor-pointer"
           >
             Aceptar
           </button>
@@ -591,7 +594,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           role="dialog"
           aria-modal="true"
           aria-label="Consola de Tests Unitarios"
-          className="fixed inset-0 z-[60] flex items-center justify-center p-2 sm:p-5 bg-black/90 backdrop-blur-md"
+          className="fixed inset-0 z-[60] flex items-center justify-center p-2 sm:p-5 overlay-safe-padding bg-black/90 backdrop-blur-md"
         >
           <div className="w-full max-w-3xl h-[92dvh] max-h-[92dvh] flex flex-col min-h-0">
             <UnitTestsConsole onClose={() => setTestsConsoleOpen(false)} />
