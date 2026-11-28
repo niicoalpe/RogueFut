@@ -14,6 +14,7 @@ import {
   buyBoosterPackInRun,
   buyShopCardAndReplace,
   buyShopPerk,
+  chooseStarterPerk,
   clearDiscoveredPerks,
   CONTENT_VERSION,
   RULES_VERSION,
@@ -22,6 +23,7 @@ import {
   createRandomRunSeed,
   dismissBoosterPack,
   enterShopAfterPromotion,
+  generateStarterPerkChoices,
   getDailyChallengeMeta,
   getDailyDateKeyUtc,
   getDailyModifierTexts,
@@ -84,6 +86,7 @@ import type { PreviousBestStats } from './components/GameOverSummary';
 import { PreMatchStrategy } from './components/PreMatchStrategy';
 import type { HallOfFameEntry } from './components/RankingsModal';
 import { SettingsModal } from './components/SettingsModal';
+import { StarterPerkPicker } from './components/StarterPerkPicker';
 import { TabletPortraitOverlay } from './components/TabletPortraitOverlay';
 import {
   backend,
@@ -524,7 +527,7 @@ export default function App() {
       setHasSavedRun(false);
       setHallOfFame(loadHallOfFame());
     } else if (
-      ['PRE_MATCH', 'IN_MATCH', 'POST_MATCH', 'SHOP', 'PROMOTED'].includes(
+      ['STARTER_PICK', 'PRE_MATCH', 'IN_MATCH', 'POST_MATCH', 'SHOP', 'PROMOTED'].includes(
         run.phase
       )
     ) {
@@ -916,6 +919,16 @@ export default function App() {
     [commitRun, recordDecision]
   );
 
+  const handleChooseStarterPerk = useCallback(
+    (perkId: string) => {
+      recordDecision({ tipo: 'ELEGIR_PERK_INICIAL', perkId });
+      const next = chooseStarterPerk(runStateRef.current, perkId);
+      registerDiscoveredPerks(next.perks);
+      commitRun(next);
+    },
+    [commitRun, recordDecision, registerDiscoveredPerks]
+  );
+
   const handleSelectPreMatchFormation = useCallback(
     (formation: FormationId) => {
       const cur = runStateRef.current;
@@ -1241,7 +1254,11 @@ export default function App() {
 
   const headerTexts = HEADER_I18N.es;
   const totalMatchesInDiv = getMatchesInDivision(runState.division);
-  const perksBarLocked = inPostSummary || showingArenaImpact || showingGoldenGoalIntro;
+  const perksBarLocked =
+    runState.phase === 'STARTER_PICK' ||
+    inPostSummary ||
+    showingArenaImpact ||
+    showingGoldenGoalIntro;
   const activeDailyMod =
     runState.isDailyChallenge && runState.dailyChallenge
       ? getDailyModifierTexts(runState.dailyChallenge.modifierId, 'es')
@@ -1707,6 +1724,20 @@ export default function App() {
               </div>
             </section>
           )}
+
+        {/* SELECCIÓN DE TALENTO INICIAL */}
+        {runState.phase === 'STARTER_PICK' && (
+          <StarterPerkPicker
+            offers={
+              runState.starterPerkOffers && runState.starterPerkOffers.length === 3
+                ? runState.starterPerkOffers
+                : generateStarterPerkChoices(runState.runSeed)
+            }
+            isDailyChallenge={Boolean(runState.isDailyChallenge)}
+            lang="es"
+            onChoosePerk={handleChooseStarterPerk}
+          />
+        )}
 
         {/* PREPARACIÓN PRE-PARTIDO: FORMACIÓN TÁCTICA Y PERKS */}
         {runState.phase === 'PRE_MATCH' && (

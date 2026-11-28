@@ -3,6 +3,7 @@ import {
   createDefaultRevulsivos,
   createDefaultSquad,
   createProceduralStartingSquad,
+  getPerkArchetype,
   getPerkPurchasePrice,
   getPerkSellPrice,
   getScaledPerkValue,
@@ -66,10 +67,12 @@ import {
   buyBoosterPackInRun,
   buyShopCardAndReplace,
   buyShopPerk,
+  chooseStarterPerk,
   createDailyRun,
   createInitialRun,
   dismissBoosterPack,
   enterShopAfterPromotion,
+  generateStarterPerkChoices,
   getOpponentMeta,
   levelUpCardInShop,
   pickCardFromBoosterPack,
@@ -2268,6 +2271,11 @@ export function getUnitTestCases(): UnitTestCase[] {
         let simRun = createDailyRun(seed);
         const decisiones: AccionJugador[] = [];
 
+        // Paso 0: elegir talento inicial en STARTER_PICK
+        const starterId = simRun.starterPerkOffers![0].id;
+        decisiones.push({ tipo: 'ELEGIR_PERK_INICIAL', perkId: starterId });
+        simRun = chooseStarterPerk(simRun, starterId);
+
         // Paso 1: cambiar formación en PRE_MATCH
         decisiones.push({ tipo: 'CAMBIAR_FORMACION', formacion: '4-3-3' });
         simRun = syncPreMatchEdits(simRun, simRun.squad, simRun.perks, '4-3-3');
@@ -2349,13 +2357,13 @@ export function getUnitTestCases(): UnitTestCase[] {
           resumenCliente,
         });
         assert(
-          RULES_VERSION === '2.1.0',
-          `RULES_VERSION actual debe ser 2.1.0 (fue ${RULES_VERSION})`
+          RULES_VERSION === '2.2.0',
+          `RULES_VERSION actual debe ser 2.2.0 (fue ${RULES_VERSION})`
         );
 
         const outdatedRules = verifyRun({
           versionContenido: CONTENT_VERSION,
-          versionReglas: '1.2.0',
+          versionReglas: '2.1.0',
           semilla: seed,
           esRetoDiario: true,
           decisiones,
@@ -2364,7 +2372,7 @@ export function getUnitTestCases(): UnitTestCase[] {
         assert(
           outdatedRules.valida === false &&
             Boolean(outdatedRules.motivoInvalidez?.includes('reglas')),
-          'verifyRun debe rechazar versiones de reglas antiguas (1.2.0) en el reto diario'
+          'verifyRun debe rechazar versiones de reglas antiguas (2.1.0) en el reto diario'
         );
 
         const legacyRules = verifyRun({
@@ -2424,6 +2432,7 @@ export function getUnitTestCases(): UnitTestCase[] {
           semilla: seed,
           esRetoDiario: true,
           decisiones: [
+            { tipo: 'ELEGIR_PERK_INICIAL', perkId: starterId },
             { tipo: 'CAMBIAR_FORMACION', formacion: '4-3-3' },
             { tipo: 'INICIAR_PARTIDO' },
             firstAttack!,
@@ -2467,6 +2476,11 @@ export function getUnitTestCases(): UnitTestCase[] {
             throw new Error(
               `bucle interrumpido: superó ${MAX_CAREER_ITERS} iteraciones de carrera`
             );
+          }
+          if (simRun.phase === 'STARTER_PICK') {
+            const starterId = simRun.starterPerkOffers![0].id;
+            decisiones.push({ tipo: 'ELEGIR_PERK_INICIAL', perkId: starterId });
+            simRun = chooseStarterPerk(simRun, starterId);
           }
           if (simRun.phase === 'PRE_MATCH') {
             decisiones.push({ tipo: 'INICIAR_PARTIDO' });
@@ -3081,6 +3095,7 @@ export function getUnitTestCases(): UnitTestCase[] {
           }));
           run = {
             ...run,
+            phase: 'PRE_MATCH',
             squad: squadWithHighStats,
             maxPerkSlots: 5,
             perks: [
@@ -3217,6 +3232,7 @@ export function getUnitTestCases(): UnitTestCase[] {
         let run = createInitialRun('TANDA1-PREVIEW-CHECK');
         run = {
           ...run,
+          phase: 'PRE_MATCH',
           perks: [{ ...rondoCatalog }, { ...fortinCatalog }],
         };
         run = startRunMatch(run);
@@ -3355,6 +3371,11 @@ export function getUnitTestCases(): UnitTestCase[] {
           let simRun = createInitialRun(candidateSeed);
           const simRunRng = new RogueFutRng(simRun.runSeed);
           const decisions: AccionJugador[] = [];
+
+          // Elección inicial en STARTER_PICK
+          const starterId = simRun.starterPerkOffers![0].id;
+          simRun = chooseStarterPerk(simRun, starterId);
+          decisions.push({ tipo: 'ELEGIR_PERK_INICIAL', perkId: starterId });
 
           // Partido 1
           simRun = startRunMatch(simRun);
@@ -3496,6 +3517,170 @@ export function getUnitTestCases(): UnitTestCase[] {
         );
 
         return `verifyRun OK (${foundSeed}) · ${targetPerkId} stacks=${verifiedPerk.scalingStacks ?? 0} · valor=${getScaledPerkValue(verifiedPerk, verification.finalRunState!.totalGoalsScored)} · hash=${verification.hashCriptografico.slice(0, 10)}…`;
+      }
+    )
+  );
+
+  cases.push(
+    defineTest(
+      'starter-perk-deterministic-distinct-archetypes',
+      'Elección inicial: misma semilla ofrece siempre los mismos 3 Talentos COMUN/RARA de arquetipos distintos (igual en Reto Diario)',
+      'Perks',
+      () => {
+        const seed = 'STARTER-DET-2026';
+        const offersA = generateStarterPerkChoices(seed);
+        const offersB = generateStarterPerkChoices(seed);
+
+        assert(
+          offersA.length === 3 && offersB.length === 3,
+          `Se esperaban exactamente 3 opciones iniciales (recibidas ${offersA.length})`
+        );
+        assert(
+          offersA.map((p) => p.id).join('|') === offersB.map((p) => p.id).join('|'),
+          'La misma semilla debe generar exactamente los mismos 3 Talentos iniciales'
+        );
+
+        for (const perk of offersA) {
+          assert(
+            perk.rarity === 'COMUN' || perk.rarity === 'RARA',
+            `El talento inicial "${perk.id}" debe ser COMUN o RARA (fue ${perk.rarity})`
+          );
+        }
+
+        const archetypes = offersA.map((p) => getPerkArchetype(p));
+        const uniqueArchetypes = new Set(archetypes);
+        assert(
+          uniqueArchetypes.size === 3,
+          `Los 3 Talentos iniciales deben tener arquetipos distintos (${archetypes.join(', ')})`
+        );
+
+        // En Reto Diario, todos los jugadores con la misma fecha reciben las mismas 3 opciones
+        const dailyA = createDailyRun('2026-11-29');
+        const dailyB = createDailyRun('DAILY-2026-11-29');
+        const dailyIdsA = (dailyA.starterPerkOffers ?? []).map((p) => p.id).join('|');
+        const dailyIdsB = (dailyB.starterPerkOffers ?? []).map((p) => p.id).join('|');
+        assert(
+          dailyA.phase === 'STARTER_PICK' &&
+            dailyA.starterPerkOffers?.length === 3 &&
+            dailyIdsA === dailyIdsB,
+          'En el Reto Diario, todos los jugadores deben recibir las mismas 3 opciones iniciales'
+        );
+
+        return `3 opciones (${archetypes.join(' / ')}) · Solo COMUN/RARA · Diario idéntico (${offersA.map((p) => p.name).join(', ')})`;
+      }
+    )
+  );
+
+  cases.push(
+    defineTest(
+      'starter-perk-equip-and-advance',
+      'Elegir 1 de los 3 Talentos iniciales lo equipa en run.perks[0], limpia ofertas y avanza a PRE_MATCH',
+      'Perks',
+      () => {
+        const initial = createInitialRun('STARTER-FLOW-TEST');
+        assert(
+          initial.phase === 'STARTER_PICK' &&
+            initial.perks.length === 0 &&
+            initial.starterPerkOffers?.length === 3,
+          `La nueva run debe arrancar en STARTER_PICK con perks=[] y 3 ofertas (fase=${initial.phase})`
+        );
+
+        const chosenOffer = initial.starterPerkOffers![1];
+        const afterPick = chooseStarterPerk(initial, chosenOffer.id);
+
+        assert(
+          afterPick.phase === 'PRE_MATCH',
+          `Elegir el talento inicial debe avanzar a PRE_MATCH (fue ${afterPick.phase})`
+        );
+        assert(
+          afterPick.perks.length === 1 && afterPick.perks[0].id === chosenOffer.id,
+          `El talento elegido debe equiparse en run.perks[0] (${afterPick.perks[0]?.id} !== ${chosenOffer.id})`
+        );
+        assert(
+          afterPick.matchState.perks.length === 1 &&
+            afterPick.matchState.perks[0].id === chosenOffer.id,
+          'matchState.perks debe quedar sincronizado con el talento inicial'
+        );
+        assert(
+          afterPick.starterPerkOffers === null,
+          'Las ofertas iniciales deben limpiarse tras elegir'
+        );
+
+        // Intentar iniciar partido tras la elección funciona con normalidad
+        const started = startRunMatch(afterPick);
+        assert(
+          started.phase === 'IN_MATCH' && started.matchState.perks[0].id === chosenOffer.id,
+          'Tras elegir el talento inicial debe poder iniciarse el partido 1'
+        );
+
+        return `STARTER_PICK -> ${chosenOffer.name} equipado en hueco 0 -> PRE_MATCH -> IN_MATCH OK`;
+      }
+    )
+  );
+
+  cases.push(
+    defineTest(
+      'starter-perk-verify-run-anticheat',
+      'verifyRun exige elección inicial válida de los 3 ofrecidos y rechaza selecciones manipuladas o saltadas',
+      'Perks',
+      () => {
+        const seed = 'STARTER-ANTICHEAT-SEED';
+        const offers = generateStarterPerkChoices(seed);
+        const validChoice = offers[0];
+
+        // 1. Elección válida + INICIAR_PARTIDO -> válido
+        const validVerif = verifyRun({
+          versionContenido: CONTENT_VERSION,
+          versionReglas: RULES_VERSION,
+          semilla: seed,
+          esRetoDiario: false,
+          decisiones: [
+            { tipo: 'ELEGIR_PERK_INICIAL', perkId: validChoice.id },
+            { tipo: 'INICIAR_PARTIDO' },
+          ],
+        });
+        assert(
+          validVerif.valida === true &&
+            validVerif.finalRunState?.perks[0]?.id === validChoice.id &&
+            validVerif.finalRunState?.phase === 'IN_MATCH',
+          `verifyRun debe validar una elección inicial legítima (${validVerif.motivoInvalidez ?? 'ok'})`
+        );
+
+        // 2. Elección manipulada (perk legendario no ofrecido) -> rechazado
+        const offerIds = new Set(offers.map((p) => p.id));
+        const forgedPerkId = !offerIds.has('perk-balon-oro')
+          ? 'perk-balon-oro'
+          : 'perk-contraataque';
+        const forgedVerif = verifyRun({
+          versionContenido: CONTENT_VERSION,
+          versionReglas: RULES_VERSION,
+          semilla: seed,
+          esRetoDiario: false,
+          decisiones: [
+            { tipo: 'ELEGIR_PERK_INICIAL', perkId: forgedPerkId },
+            { tipo: 'INICIAR_PARTIDO' },
+          ],
+        });
+        assert(
+          forgedVerif.valida === false &&
+            Boolean(forgedVerif.motivoInvalidez?.includes('opciones válidas')),
+          `verifyRun debe rechazar un talento inicial manipulado (${forgedVerif.motivoInvalidez})`
+        );
+
+        // 3. Intentar iniciar el partido 1 saltándose STARTER_PICK -> rechazado
+        const skippedVerif = verifyRun({
+          versionContenido: CONTENT_VERSION,
+          versionReglas: RULES_VERSION,
+          semilla: seed,
+          esRetoDiario: false,
+          decisiones: [{ tipo: 'INICIAR_PARTIDO' }],
+        });
+        assert(
+          skippedVerif.valida === false,
+          'verifyRun debe rechazar INICIAR_PARTIDO sin elegir talento inicial antes'
+        );
+
+        return `Válido (${validChoice.id}) OK · Manipulado (${forgedPerkId}) rechazado · Salto STARTER_PICK rechazado`;
       }
     )
   );
@@ -5098,6 +5283,9 @@ function simulateStrategySweep(
 
   for (const seed of seeds) {
     let run = createInitialRun(seed);
+    if (run.phase === 'STARTER_PICK' && run.starterPerkOffers?.[0]) {
+      run = chooseStarterPerk(run, run.starterPerkOffers[0].id);
+    }
     // Modo Carrera con 1 sola vida
     run = {
       ...run,
@@ -5332,6 +5520,9 @@ function simulateBossWallProbe(
 
   for (const seed of seeds) {
     let run = createInitialRun(seed);
+    if (run.phase === 'STARTER_PICK' && run.starterPerkOffers?.[0]) {
+      run = chooseStarterPerk(run, run.starterPerkOffers[0].id);
+    }
     // Usamos 99 vidas en esta sonda diagnóstica para que todas las runs lleguen hasta D4 Jefe
     run = {
       ...run,
@@ -5467,6 +5658,9 @@ function simulateVariantBossProbe(
 
   for (const seed of seeds) {
     let run = createInitialRun(seed);
+    if (run.phase === 'STARTER_PICK' && run.starterPerkOffers?.[0]) {
+      run = chooseStarterPerk(run, run.starterPerkOffers[0].id);
+    }
     run = {
       ...run,
       lives: 99,

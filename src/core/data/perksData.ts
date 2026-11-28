@@ -74,6 +74,10 @@ export function getScaledPerkValue(
   }
 }
 
+export function getPerkArchetype(perk: Pick<Perk, 'archetype'>): BuildArchetype {
+  return perk.archetype ?? 'FLEX';
+}
+
 export function getPerkPurchasePrice(perk: Pick<Perk, 'rarity'>): number {
   const rarity: PerkRarity = perk.rarity ?? 'COMUN';
   return PERK_RARITY_PRICE[rarity];
@@ -96,6 +100,7 @@ export const PERK_CATALOG: readonly Perk[] = [
     operation: '+fichas',
     value: 25,
     rarity: 'COMUN',
+    archetype: 'MURO',
   },
   // [1] C2
   {
@@ -105,6 +110,7 @@ export const PERK_CATALOG: readonly Perk[] = [
     operation: '+mult',
     value: 0.4,
     rarity: 'COMUN',
+    archetype: 'TIKI_TAKA',
   },
   // [2] R1
   {
@@ -114,6 +120,7 @@ export const PERK_CATALOG: readonly Perk[] = [
     operation: 'x_mult',
     value: 1.5,
     rarity: 'RARA',
+    archetype: 'CONTRAGOLPE',
   },
   // [3] R2
   {
@@ -123,6 +130,7 @@ export const PERK_CATALOG: readonly Perk[] = [
     operation: 'rival_barra_pct',
     value: -0.14,
     rarity: 'RARA',
+    archetype: 'CONTRAGOLPE',
   },
   // [4] C3
   {
@@ -132,6 +140,7 @@ export const PERK_CATALOG: readonly Perk[] = [
     operation: '+fichas',
     value: 20,
     rarity: 'COMUN',
+    archetype: 'FLEX',
     specialEffect: 'FACTOR_ESTADIO_HOME_20',
   },
   // [5] L1
@@ -142,6 +151,7 @@ export const PERK_CATALOG: readonly Perk[] = [
     operation: 'x_mult',
     value: 2.0,
     rarity: 'LEGENDARIA',
+    archetype: 'CONTRAGOLPE',
   },
   // [6] R3
   {
@@ -151,6 +161,7 @@ export const PERK_CATALOG: readonly Perk[] = [
     operation: '+mult',
     value: 0.65,
     rarity: 'RARA',
+    archetype: 'FLEX',
   },
   // [7] L2
   {
@@ -160,6 +171,7 @@ export const PERK_CATALOG: readonly Perk[] = [
     operation: 'x_mult',
     value: 2.25,
     rarity: 'LEGENDARIA',
+    archetype: 'ESTRELLAS',
   },
   // [8] C4
   {
@@ -169,6 +181,7 @@ export const PERK_CATALOG: readonly Perk[] = [
     operation: 'rival_barra_pct',
     value: -0.15,
     rarity: 'COMUN',
+    archetype: 'FLEX',
     specialEffect: 'MALETIN_KICKOFF_15',
   },
   // [9] L3
@@ -179,6 +192,7 @@ export const PERK_CATALOG: readonly Perk[] = [
     operation: 'x_mult',
     value: 3.0,
     rarity: 'LEGENDARIA',
+    archetype: 'FLEX',
     specialEffect: 'RULETA_X3_OR_PALO',
   },
   // [10] R4
@@ -189,6 +203,7 @@ export const PERK_CATALOG: readonly Perk[] = [
     operation: '+fichas',
     value: 0,
     rarity: 'RARA',
+    archetype: 'TIKI_TAKA',
     specialEffect: 'FALSO_9',
   },
   // [11] R5
@@ -199,6 +214,7 @@ export const PERK_CATALOG: readonly Perk[] = [
     operation: '+fichas',
     value: 0,
     rarity: 'RARA',
+    archetype: 'FLEX',
     specialEffect: 'INYECCION_REVIVE_2',
   },
   // [12] R6
@@ -209,6 +225,7 @@ export const PERK_CATALOG: readonly Perk[] = [
     operation: '+fichas',
     value: 0,
     rarity: 'RARA',
+    archetype: 'ESTRELLAS',
     specialEffect: 'PRIMA_POR_GOL_2',
   },
   // [13] R7
@@ -219,6 +236,7 @@ export const PERK_CATALOG: readonly Perk[] = [
     operation: 'rival_barra_pct',
     value: -0.25,
     rarity: 'RARA',
+    archetype: 'FLEX',
     specialEffect: 'HOOLIGANS_HOME_25',
   },
   // [14] C5
@@ -229,6 +247,7 @@ export const PERK_CATALOG: readonly Perk[] = [
     operation: '+mult',
     value: 0.4,
     rarity: 'COMUN',
+    archetype: 'FLEX',
   },
 
   // --- COMUNES ADICIONALES (C6..C20) ---
@@ -240,6 +259,7 @@ export const PERK_CATALOG: readonly Perk[] = [
     operation: '+fichas',
     value: 25,
     rarity: 'COMUN',
+    archetype: 'TIKI_TAKA',
     specialEffect: 'PASE_HUECO_2_MED_25',
   },
   // [16] C7
@@ -250,6 +270,7 @@ export const PERK_CATALOG: readonly Perk[] = [
     operation: '+fichas',
     value: 35,
     rarity: 'COMUN',
+    archetype: 'MURO',
     specialEffect: 'AUTOBUS_DEF_35',
   },
   // [17] C8
@@ -260,6 +281,7 @@ export const PERK_CATALOG: readonly Perk[] = [
     operation: '+fichas',
     value: 0,
     rarity: 'COMUN',
+    archetype: 'FLEX',
     specialEffect: 'SUERO_REVIVE_1',
   },
   // [18] C9
@@ -270,6 +292,7 @@ export const PERK_CATALOG: readonly Perk[] = [
     operation: '+fichas',
     value: 20,
     rarity: 'COMUN',
+    archetype: 'MURO',
   },
   // [19] C10
   {
@@ -279,6 +302,7 @@ export const PERK_CATALOG: readonly Perk[] = [
     operation: '+mult',
     value: 0.35,
     rarity: 'COMUN',
+    archetype: 'FLEX',
   },
   // [20] C11
   {
@@ -288,6 +312,7 @@ export const PERK_CATALOG: readonly Perk[] = [
     operation: '+fichas',
     value: 30,
     rarity: 'COMUN',
+    archetype: 'TIKI_TAKA',
     specialEffect: 'CORNER_3PLUS_30',
   },
   // [21] C12
@@ -298,6 +323,7 @@ export const PERK_CATALOG: readonly Perk[] = [
     operation: 'rival_barra_pct',
     value: -0.08,
     rarity: 'COMUN',
+    archetype: 'FLEX',
   },
   // [22] C13
   {
@@ -307,6 +333,7 @@ export const PERK_CATALOG: readonly Perk[] = [
     operation: '+fichas',
     value: 18,
     rarity: 'COMUN',
+    archetype: 'ESTRELLAS',
     specialEffect: 'CANTERA_CHIPS_18',
   },
   // [23] C14
@@ -317,6 +344,7 @@ export const PERK_CATALOG: readonly Perk[] = [
     operation: '+mult',
     value: 0.6,
     rarity: 'COMUN',
+    archetype: 'MURO',
     specialEffect: 'POR_MULT_60',
   },
   // [24] C15
@@ -327,6 +355,7 @@ export const PERK_CATALOG: readonly Perk[] = [
     operation: '+fichas',
     value: 28,
     rarity: 'COMUN',
+    archetype: 'MURO',
     specialEffect: 'FISICO70_CHIPS_28',
   },
   // [25] C16
@@ -337,6 +366,7 @@ export const PERK_CATALOG: readonly Perk[] = [
     operation: '+fichas',
     value: 35,
     rarity: 'COMUN',
+    archetype: 'CONTRAGOLPE',
     specialEffect: 'FIRST_ATTACK_CHIPS_35',
   },
   // [26] C17
@@ -347,6 +377,7 @@ export const PERK_CATALOG: readonly Perk[] = [
     operation: '+mult',
     value: 0.45,
     rarity: 'COMUN',
+    archetype: 'FLEX',
     specialEffect: 'GRADA_HOME_MULT_45',
   },
   // [27] C18
@@ -357,6 +388,7 @@ export const PERK_CATALOG: readonly Perk[] = [
     operation: '+fichas',
     value: 15,
     rarity: 'COMUN',
+    archetype: 'CONTRAGOLPE',
     specialEffect: 'DEL_CHIPS_15',
   },
   // [28] C19
@@ -367,6 +399,7 @@ export const PERK_CATALOG: readonly Perk[] = [
     operation: '+mult',
     value: 0.5,
     rarity: 'COMUN',
+    archetype: 'MURO',
     specialEffect: 'ALL_FIS60_MULT_50',
   },
   // [29] C20
@@ -377,6 +410,7 @@ export const PERK_CATALOG: readonly Perk[] = [
     operation: 'rival_barra_pct',
     value: -0.1,
     rarity: 'COMUN',
+    archetype: 'MURO',
     specialEffect: 'MARCAJE_DEF_10',
   },
 
@@ -389,6 +423,7 @@ export const PERK_CATALOG: readonly Perk[] = [
     operation: 'x_mult',
     value: 2.0,
     rarity: 'RARA',
+    archetype: 'MURO',
     specialEffect: 'CATENACCIO_ROTO_2DEF_X2',
   },
   // [31] R9
@@ -399,6 +434,7 @@ export const PERK_CATALOG: readonly Perk[] = [
     operation: '+fichas',
     value: 0,
     rarity: 'RARA',
+    archetype: 'CONTRAGOLPE',
     specialEffect: 'ASPERSOR_2CARDS_X2_PEGADA',
   },
   // [32] R10
@@ -409,6 +445,7 @@ export const PERK_CATALOG: readonly Perk[] = [
     operation: '+fichas',
     value: 0,
     rarity: 'RARA',
+    archetype: 'CONTRAGOLPE',
     specialEffect: 'NUEVE_TANQUE_50',
   },
   // [33] R11
@@ -419,6 +456,7 @@ export const PERK_CATALOG: readonly Perk[] = [
     operation: '+mult',
     value: 0.5,
     rarity: 'RARA',
+    archetype: 'TIKI_TAKA',
     specialEffect: 'PARED_INFINITA_MULT_50',
   },
   // [34] R12
@@ -429,6 +467,7 @@ export const PERK_CATALOG: readonly Perk[] = [
     operation: 'rival_barra_pct',
     value: -0.18,
     rarity: 'RARA',
+    archetype: 'FLEX',
     specialEffect: 'CLIMAX_BARRA_MINUS_18',
   },
   // [35] R13
@@ -439,6 +478,7 @@ export const PERK_CATALOG: readonly Perk[] = [
     operation: 'x_mult',
     value: 2.0,
     rarity: 'RARA',
+    archetype: 'ESTRELLAS',
     specialEffect: 'CRACK_DUO_X2',
   },
   // [36] R14
@@ -449,6 +489,7 @@ export const PERK_CATALOG: readonly Perk[] = [
     operation: '+fichas',
     value: 55,
     rarity: 'RARA',
+    archetype: 'CONTRAGOLPE',
     specialEffect: 'REMATE_DEL_CHIPS_55',
   },
 
@@ -461,6 +502,7 @@ export const PERK_CATALOG: readonly Perk[] = [
     operation: '+fichas',
     value: 0,
     rarity: 'LEGENDARIA',
+    archetype: 'ESTRELLAS',
     specialEffect: 'BARRILETE_CHANCE4_X3_PEGADA',
   },
   // [38] L5
@@ -471,6 +513,7 @@ export const PERK_CATALOG: readonly Perk[] = [
     operation: 'rival_barra_pct',
     value: 0,
     rarity: 'LEGENDARIA',
+    archetype: 'TIKI_TAKA',
     specialEffect: 'LASER_VERDE_MULT3',
   },
   // [39] L6
@@ -481,6 +524,7 @@ export const PERK_CATALOG: readonly Perk[] = [
     operation: '+fichas',
     value: 0,
     rarity: 'LEGENDARIA',
+    archetype: 'FLEX',
     specialEffect: 'MANO_DE_DIOS_PALO_GOL',
   },
 

@@ -1,6 +1,7 @@
 import {
   createDefaultRevulsivos,
   createProceduralStartingSquad,
+  getPerkArchetype,
   getPerkSellPrice,
   PERK_CATALOG,
 } from './data';
@@ -46,6 +47,7 @@ import {
 } from './shop';
 import {
   BossModifierId,
+  BuildArchetype,
   DailyChallengeMeta,
   DailyModifierId,
   FormationId,
@@ -462,6 +464,50 @@ function buildMatchConfigForRun(
   };
 }
 
+const STARTER_ARCHETYPE_ORDER: readonly BuildArchetype[] = [
+  'TIKI_TAKA',
+  'CONTRAGOLPE',
+  'MURO',
+  'ESTRELLAS',
+  'FLEX',
+] as const;
+
+export function generateStarterPerkChoices(runSeed: string): Perk[] {
+  const rng = new RogueFutRng(`${runSeed}-STARTER-PERK`).stream('tienda');
+  const eligible = PERK_CATALOG.filter(
+    (p) => p.rarity === 'COMUN' || p.rarity === 'RARA'
+  );
+
+  const buckets = new Map<BuildArchetype, Perk[]>();
+  for (const arch of STARTER_ARCHETYPE_ORDER) {
+    buckets.set(arch, []);
+  }
+  for (const perk of eligible) {
+    const arch = getPerkArchetype(perk);
+    const list = buckets.get(arch);
+    if (list) {
+      list.push(perk);
+    }
+  }
+
+  const availableArchetypes = STARTER_ARCHETYPE_ORDER.filter(
+    (arch) => (buckets.get(arch)?.length ?? 0) > 0
+  );
+
+  const selectedArchetypes: BuildArchetype[] = [];
+  const pool = [...availableArchetypes];
+  while (selectedArchetypes.length < 3 && pool.length > 0) {
+    const idx = rng.nextInt(0, pool.length - 1);
+    const [pickedArch] = pool.splice(idx, 1);
+    selectedArchetypes.push(pickedArch);
+  }
+
+  return selectedArchetypes.map((arch) => {
+    const bucket = buckets.get(arch)!;
+    return { ...rng.pick(bucket) };
+  });
+}
+
 export function createInitialRun(runSeed = createRandomRunSeed()): RunState {
   const division = 1;
   const matchNumber = 1;
@@ -473,6 +519,7 @@ export function createInitialRun(runSeed = createRandomRunSeed()): RunState {
   const formation: FormationId = '4-4-2';
   const squad = createProceduralStartingSquad(new RogueFutRng(`${runSeed}-SQUAD`));
   const perks: Perk[] = [];
+  const starterPerkOffers = generateStarterPerkChoices(runSeed);
   const revulsivos = createDefaultRevulsivos();
 
   const { config, opponent } = buildMatchConfigForRun(
@@ -496,7 +543,7 @@ export function createInitialRun(runSeed = createRandomRunSeed()): RunState {
 
   return {
     runSeed,
-    phase: 'PRE_MATCH',
+    phase: 'STARTER_PICK',
     division,
     matchNumber,
     retryCount,
@@ -509,6 +556,7 @@ export function createInitialRun(runSeed = createRandomRunSeed()): RunState {
     hasContinentalTrophy: false,
     squad,
     perks,
+    starterPerkOffers,
     revulsivos,
     formation,
     opponent,
@@ -547,6 +595,7 @@ export function createDailyRun(
     applyDailyModifierToCard(c, dailyMeta.modifierId)
   );
   const perks: Perk[] = [];
+  const starterPerkOffers = generateStarterPerkChoices(runSeed);
   const revulsivos = createDefaultRevulsivos();
 
   const { config, opponent } = buildMatchConfigForRun(
@@ -570,7 +619,7 @@ export function createDailyRun(
 
   return {
     runSeed,
-    phase: 'PRE_MATCH',
+    phase: 'STARTER_PICK',
     division,
     matchNumber,
     retryCount,
@@ -583,6 +632,7 @@ export function createDailyRun(
     hasContinentalTrophy: false,
     squad,
     perks,
+    starterPerkOffers,
     revulsivos,
     formation,
     opponent,
@@ -597,6 +647,35 @@ export function createDailyRun(
     totalPeligro: 0,
     isDailyChallenge: true,
     dailyChallenge: dailyMeta,
+  };
+}
+
+export function chooseStarterPerk(run: RunState, perkId: string): RunState {
+  if (run.phase !== 'STARTER_PICK') return run;
+  const offers =
+    run.starterPerkOffers && run.starterPerkOffers.length === 3
+      ? run.starterPerkOffers
+      : generateStarterPerkChoices(run.runSeed);
+  const chosen = offers.find((p) => p.id === perkId);
+  if (!chosen) return run;
+
+  const nextPerks: Perk[] = [{ ...chosen }];
+  const matchRng = new RogueFutRng(run.matchState.config.seed);
+  const nextMatchState = createMatchState(
+    run.matchState.config,
+    run.squad,
+    nextPerks,
+    run.revulsivos,
+    matchRng,
+    run.lives
+  );
+
+  return {
+    ...run,
+    phase: 'PRE_MATCH',
+    perks: nextPerks,
+    starterPerkOffers: null,
+    matchState: nextMatchState,
   };
 }
 

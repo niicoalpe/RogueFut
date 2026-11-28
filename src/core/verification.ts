@@ -6,10 +6,12 @@ import {
   buyBoosterPackInRun,
   buyShopCardAndReplace,
   buyShopPerk,
+  chooseStarterPerk,
   createDailyRun,
   createInitialRun,
   dismissBoosterPack,
   enterShopAfterPromotion,
+  generateStarterPerkChoices,
   levelUpCardInShop,
   pickCardFromBoosterPack,
   proceedAfterPostMatch,
@@ -42,7 +44,7 @@ import {
 } from './types';
 
 export const CONTENT_VERSION = '1.0.0';
-export const RULES_VERSION = '2.1.0';
+export const RULES_VERSION = '2.2.0';
 
 const SHA256_K = new Uint32Array([
   0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1,
@@ -201,7 +203,7 @@ export function verifyRun(
           divisionesSuperadas: 0,
           peligroAcumulado: 0,
           golesTotales: 0,
-          faseFinal: 'PRE_MATCH',
+          faseFinal: 'STARTER_PICK',
         };
     const digestInput = JSON.stringify({
       versionContenido,
@@ -260,6 +262,32 @@ export function verifyRun(
     }
 
     switch (accion.tipo) {
+      case 'ELEGIR_PERK_INICIAL': {
+        if (run.phase !== 'STARTER_PICK') {
+          return buildInvalid(
+            `Decisión #${i + 1}: ELEGIR_PERK_INICIAL solo es válida en fase STARTER_PICK (fase actual: ${run.phase}).`,
+            i,
+            run
+          );
+        }
+        const offers =
+          run.starterPerkOffers && run.starterPerkOffers.length === 3
+            ? run.starterPerkOffers
+            : generateStarterPerkChoices(run.runSeed);
+        if (
+          typeof accion.perkId !== 'string' ||
+          !offers.some((p) => p.id === accion.perkId)
+        ) {
+          return buildInvalid(
+            `Decisión #${i + 1}: el talento inicial "${String(accion.perkId)}" no pertenece a las 3 opciones válidas para esta semilla.`,
+            i,
+            run
+          );
+        }
+        run = chooseStarterPerk(run, accion.perkId);
+        break;
+      }
+
       case 'CAMBIAR_FORMACION': {
         if (run.phase !== 'PRE_MATCH' && run.phase !== 'SHOP') {
           return buildInvalid(
