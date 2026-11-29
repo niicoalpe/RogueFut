@@ -17,7 +17,7 @@ import {
   getMatchesInDivision,
   resolveRivalTheme,
 } from '../core';
-import { FormationId, RunState } from '../core/types';
+import { FormationId, PlayerCard, Position, RunState } from '../core/types';
 import { useMobileLandscape } from '../utils/device';
 import { PerksMedalRack } from './PerksMedalRack';
 import { RivalCrest } from './RivalCrest';
@@ -78,6 +78,220 @@ const LINE_BADGE_CONFIG = [
     badgeClass: 'bg-red-600 text-white border border-red-400/75',
   },
 ] as const;
+
+const POSITION_BADGE_MAP: Record<Position, string> = {
+  POR: LINE_BADGE_CONFIG[0].badgeClass,
+  DEF: LINE_BADGE_CONFIG[1].badgeClass,
+  MED: LINE_BADGE_CONFIG[2].badgeClass,
+  DEL: LINE_BADGE_CONFIG[3].badgeClass,
+};
+
+const LINE_FALLBACK_ORDER: Record<Position, readonly Position[]> = {
+  POR: ['DEF', 'MED', 'DEL'],
+  DEF: ['MED', 'DEL', 'POR'],
+  MED: ['DEF', 'DEL', 'POR'],
+  DEL: ['MED', 'DEF', 'POR'],
+};
+
+const Y_PRESETS: Record<number, readonly number[]> = {
+  1: [50],
+  2: [33, 67],
+  3: [22, 50, 78],
+  4: [16, 39, 61, 84],
+  5: [12, 31, 50, 69, 88],
+};
+
+function getShortSurname(fullName: string): string {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '';
+  return parts[parts.length - 1];
+}
+
+interface PitchNode {
+  card: PlayerCard;
+  xPct: number;
+  yPct: number;
+}
+
+function getLineXPct(slotPos: Position, idx: number, count: number): number {
+  if (slotPos === 'POR') return 9;
+  if (slotPos === 'DEF') {
+    return count >= 4 && (idx === 0 || idx === count - 1) ? 32 : 27.5;
+  }
+  if (slotPos === 'MED') {
+    return count >= 4 && (idx === 0 || idx === count - 1) ? 59 : 54.5;
+  }
+  // DEL
+  if (count === 3) {
+    return idx === 1 ? 86 : 80.5;
+  }
+  return 83;
+}
+
+/**
+ * Purely visual placement of the 11 squad cards onto the horizontal tactical pitch
+ * according to the selected formation. Does not mutate RunState or match engine.
+ */
+function buildPitchNodes(squad: PlayerCard[], formation: FormationId): PitchNode[] {
+  const [defCount = 0, medCount = 0, delCount = 0] = formation.split('-').map(Number);
+  const porCount = Math.max(0, SQUAD_SIZE - defCount - medCount - delCount);
+  const targets: Record<Position, number> = {
+    POR: porCount,
+    DEF: defCount,
+    MED: medCount,
+    DEL: delCount,
+  };
+
+  const activeSquad = squad.slice(0, SQUAD_SIZE);
+  const used = new Set<string>();
+  const buckets: Record<Position, PlayerCard[]> = {
+    POR: [],
+    DEF: [],
+    MED: [],
+    DEL: [],
+  };
+
+  const lineOrder: readonly Position[] = ['POR', 'DEF', 'MED', 'DEL'];
+
+  // Pass 1: assign natural-position players sorted by quality descending
+  for (const pos of lineOrder) {
+    const candidates = activeSquad
+      .filter((c) => !used.has(c.id) && c.position === pos)
+      .sort((a, b) => b.attributes.calidad - a.attributes.calidad);
+    for (const card of candidates) {
+      if (buckets[pos].length >= targets[pos]) break;
+      buckets[pos].push(card);
+      used.add(card.id);
+    }
+  }
+
+  // Pass 2: fill any remaining open slots using adjacent-position preference
+  for (const pos of lineOrder) {
+    if (buckets[pos].length >= targets[pos]) continue;
+    for (const fallbackPos of LINE_FALLBACK_ORDER[pos]) {
+      if (buckets[pos].length >= targets[pos]) break;
+      const candidates = activeSquad
+        .filter((c) => !used.has(c.id) && c.position === fallbackPos)
+        .sort((a, b) => b.attributes.calidad - a.attributes.calidad);
+      for (const card of candidates) {
+        if (buckets[pos].length >= targets[pos]) break;
+        buckets[pos].push(card);
+        used.add(card.id);
+      }
+    }
+  }
+
+  const nodes: PitchNode[] = [];
+  for (const pos of lineOrder) {
+    const cards = buckets[pos];
+    const count = cards.length;
+    if (count === 0) continue;
+    const ys = Y_PRESETS[count];
+    cards.forEach((card, idx) => {
+      const yPct = ys ? ys[idx] : 12 + (idx * 76) / Math.max(1, count - 1);
+      const xPct = getLineXPct(pos, idx, count);
+      nodes.push({ card, xPct, yPct });
+    });
+  }
+  return nodes;
+}
+
+interface TacticalPitchBoardProps {
+  squad: PlayerCard[];
+  formation: FormationId;
+  lang: PreMatchLang;
+}
+
+/**
+ * Horizontal tactical pitch board for PC and landscape tablet (>= 1024px)
+ * displaying the 11 squad players arranged by the active formation.
+ */
+const TacticalPitchBoard: React.FC<TacticalPitchBoardProps> = ({ squad, formation, lang }) => {
+  const nodes = buildPitchNodes(squad, formation);
+  const posLabels = YOUR_XI_TEXTS[lang].positions;
+
+  return (
+    <div className="hidden pc:flex pc:flex-col pc:flex-1 pc:min-h-0 px-5 py-[clamp(6px,1dvh,12px)] border-b border-white/15 bg-black/15 gap-1.5 overflow-hidden">
+      <div className="flex items-center justify-between gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <Layers className="w-3.5 h-3.5 text-[#00f0ff] shrink-0" aria-hidden="true" />
+          <span className="font-display text-sm pc:text-[clamp(0.85rem,1.6dvh,1.05rem)] font-bold text-white leading-none">
+            Pizarra Táctica
+          </span>
+        </div>
+        <span className="text-[11px] font-mono-tabular text-emerald-200/85 truncate">
+          {FORMATIONS[formation].label} · <strong className="text-[#ffd700]">{nodes.length}/11</strong>
+        </span>
+      </div>
+
+      <div
+        aria-label={`Pizarra táctica ${formation}`}
+        className="relative flex-1 min-h-[150px] w-full rounded-xl border border-emerald-300/30 overflow-hidden shadow-[inset_0_0_24px_rgba(0,0,0,0.45)]"
+        style={{
+          backgroundImage:
+            'repeating-linear-gradient(90deg, rgba(16, 102, 57, 0.92) 0%, rgba(16, 102, 57, 0.92) 10%, rgba(13, 86, 48, 0.92) 10%, rgba(13, 86, 48, 0.92) 20%)',
+        }}
+      >
+        {/* Líneas del campo horizontal */}
+        <svg
+          viewBox="0 0 1000 400"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+          className="absolute inset-0 w-full h-full pointer-events-none"
+        >
+          <g fill="none" stroke="rgba(255,255,255,0.28)" strokeWidth="2.5">
+            {/* Borde del campo */}
+            <rect x="16" y="14" width="968" height="372" rx="8" />
+            {/* Línea de medio campo y círculo central */}
+            <line x1="500" y1="14" x2="500" y2="386" />
+            <circle cx="500" cy="200" r="58" />
+            <circle cx="500" cy="200" r="3.5" fill="rgba(255,255,255,0.4)" />
+            {/* Área izquierda (propia) */}
+            <rect x="16" y="88" width="128" height="224" />
+            <rect x="16" y="142" width="46" height="116" />
+            <path d="M 144 152 A 54 54 0 0 1 144 248" />
+            <circle cx="102" cy="200" r="3" fill="rgba(255,255,255,0.4)" />
+            {/* Área derecha (ataque) */}
+            <rect x="856" y="88" width="128" height="224" />
+            <rect x="938" y="142" width="46" height="116" />
+            <path d="M 856 152 A 54 54 0 0 0 856 248" />
+            <circle cx="898" cy="200" r="3" fill="rgba(255,255,255,0.4)" />
+            {/* Porterías */}
+            <rect x="4" y="166" width="12" height="68" stroke="rgba(255,255,255,0.45)" />
+            <rect x="984" y="166" width="12" height="68" stroke="rgba(255,255,255,0.45)" />
+          </g>
+        </svg>
+
+        {/* 11 Nodos de plantilla */}
+        {nodes.map(({ card, xPct, yPct }) => (
+          <div
+            key={card.id}
+            title={`${card.name} (${posLabels[card.position].short}) · CAL ${card.attributes.calidad}`}
+            style={{
+              left: `${xPct}%`,
+              top: `${yPct}%`,
+            }}
+            className="absolute -translate-x-1/2 -translate-y-1/2 transition-[left,top] duration-300 ease-out z-10 max-w-[155px]"
+          >
+            <div className="flex items-center gap-1 px-1.5 py-0.5 [@media(min-height:860px)]:px-2 [@media(min-height:860px)]:py-1 rounded-lg bg-slate-950/90 border border-white/25 shadow-[0_3px_10px_rgba(0,0,0,0.55)] backdrop-blur-[2px]">
+              <span
+                className={`px-1 py-0.5 rounded text-[9.5px] [@media(min-height:860px)]:text-[10.5px] font-mono-tabular font-black leading-none shrink-0 ${POSITION_BADGE_MAP[card.position]}`}
+              >
+                {posLabels[card.position].short}
+              </span>
+              <span className="font-display text-[11px] [@media(min-height:860px)]:text-xs font-bold text-white leading-none truncate max-w-[78px]">
+                {getShortSurname(card.name)}
+              </span>
+              <span className="font-mono-tabular text-[11px] [@media(min-height:860px)]:text-xs font-black text-[#ffd700] leading-none tabular-nums shrink-0 pl-0.5 border-l border-white/15">
+                {card.attributes.calidad}
+              </span>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
 
 interface PreMatchStrategyProps {
   run: RunState;
@@ -746,8 +960,11 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
           </div>
         </div>
 
+        {/* Pizarra Táctica (solo PC y tablet horizontal >= 1024px) */}
+        <TacticalPitchBoard squad={squad} formation={formation} lang={lang} />
+
         {/* Selector de Formación Táctica (4 columnas) */}
-        <div className="p-4 pc:px-5 pc:py-[clamp(8px,1.25dvh,16px)] bg-black/30 space-y-2 pc:flex-1 pc:min-h-0 pc:flex pc:flex-col pc:justify-center">
+        <div className="p-4 pc:px-5 pc:py-[clamp(6px,1dvh,12px)] bg-black/30 space-y-2 pc:space-y-1.5 pc:shrink-0">
           <div className="flex items-center justify-between gap-2 shrink-0">
             <div className="flex items-center gap-1.5 min-w-0">
               <Sparkles className="w-3.5 h-3.5 text-[#ffd700] shrink-0" aria-hidden="true" />
