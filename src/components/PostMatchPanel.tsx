@@ -13,8 +13,9 @@ import {
   resolveRivalTheme,
 } from '../core';
 import { RunState } from '../core/types';
-import { RankingScope } from '../services/backend';
+import { DailyCommunityStats, RankingScope } from '../services/backend';
 import { playVictoryCelebrationFx } from '../utils/audio';
+import type { DailyPersonalBestSummary } from './DailyCommunityStatsCard';
 import { DefeatScreen } from './DefeatScreen';
 import {
   AvailableRankInfo,
@@ -32,6 +33,10 @@ interface PostMatchPanelProps {
   newPerksInRun?: number;
   discoveredPerkIds?: readonly string[];
   availableRank?: AvailableRankInfo | null;
+  dailyStreakSlot?: React.ReactNode;
+  dailyCommunityStats?: DailyCommunityStats | null;
+  dailyCommunityStatsLoading?: boolean;
+  dailyPersonalStats?: DailyPersonalBestSummary;
   onProceedPostMatch: () => void;
   onEnterShopAfterPromotion: () => void;
   onRestartRun: () => void;
@@ -62,6 +67,10 @@ export const PostMatchPanel: React.FC<PostMatchPanelProps> = ({
   newPerksInRun = 0,
   discoveredPerkIds = [],
   availableRank = null,
+  dailyStreakSlot,
+  dailyCommunityStats = null,
+  dailyCommunityStatsLoading = false,
+  dailyPersonalStats,
   onProceedPostMatch,
   onEnterShopAfterPromotion,
   onRestartRun,
@@ -94,6 +103,10 @@ export const PostMatchPanel: React.FC<PostMatchPanelProps> = ({
         newPerksInRun={newPerksInRun}
         discoveredPerkIds={discoveredPerkIds}
         availableRank={availableRank}
+        dailyStreakSlot={dailyStreakSlot}
+        dailyCommunityStats={dailyCommunityStats}
+        dailyCommunityStatsLoading={dailyCommunityStatsLoading}
+        dailyPersonalStats={dailyPersonalStats}
         onRestartRun={onRestartRun}
         onBackToMenu={onBackToMenu}
         onOpenRankings={onOpenRankings}

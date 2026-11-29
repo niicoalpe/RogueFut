@@ -18,8 +18,17 @@ import {
   resolveRivalTheme,
 } from '../core';
 import { RunState } from '../core/types';
-import { DailySubmitErrorCode, RankingScope, SubmitRunStatus } from '../services/backend';
+import {
+  DailyCommunityStats,
+  DailySubmitErrorCode,
+  RankingScope,
+  SubmitRunStatus,
+} from '../services/backend';
 import { playGameOverSummaryFx } from '../utils/audio';
+import {
+  DailyCommunityStatsCard,
+  DailyPersonalBestSummary,
+} from './DailyCommunityStatsCard';
 import {
   DefeatLang,
   resolveDefeatContext,
@@ -54,6 +63,9 @@ export interface GameOverSummaryProps {
   discoveredPerkIds?: readonly string[];
   availableRank?: AvailableRankInfo | null;
   dailyStreakSlot?: React.ReactNode;
+  dailyCommunityStats?: DailyCommunityStats | null;
+  dailyCommunityStatsLoading?: boolean;
+  dailyPersonalStats?: DailyPersonalBestSummary;
   onRestartRun: () => void;
   onBackToMenu?: () => void;
   onOpenRankings?: (initialTab?: RankingScope) => void;
@@ -177,6 +189,9 @@ export const GameOverSummary: React.FC<GameOverSummaryProps> = ({
   discoveredPerkIds = [],
   availableRank = null,
   dailyStreakSlot,
+  dailyCommunityStats = null,
+  dailyCommunityStatsLoading = false,
+  dailyPersonalStats,
   onRestartRun,
   onBackToMenu,
   onOpenRankings,
@@ -577,6 +592,16 @@ export const GameOverSummary: React.FC<GameOverSummaryProps> = ({
           </div>
         )}
       </div>
+
+      {run.isDailyChallenge && run.dailyChallenge && dailyPersonalStats && (
+        <DailyCommunityStatsCard
+          stats={dailyCommunityStats}
+          loading={dailyCommunityStatsLoading}
+          playerEndMatch={Math.min(Math.max(1, run.matchesWon + 1), 16)}
+          personalStats={dailyPersonalStats}
+          lang={lang}
+        />
+      )}
 
       </div>
 

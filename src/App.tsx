@@ -21,6 +21,8 @@ import {
   createInitialRun,
   createRandomRunSeed,
   DAILY_LOCKOUT_STORAGE_KEY,
+  DailyStreakAdvanceResult,
+  DailyStreakState,
   dismissBoosterPack,
   enterShopAfterPromotion,
   generateStarterPerkChoices,
@@ -30,6 +32,7 @@ import {
   getDivisionInfo,
   getMatchesInDivision,
   getMsUntilNextUtcMidnight,
+  INITIAL_DAILY_STREAK_STATE,
   inspectSavedRunPayload,
   levelUpCardInShop,
   loadDailyLockoutRecord,
@@ -38,6 +41,7 @@ import {
   pickCardFromBoosterPack,
   proceedAfterPostMatch,
   rerollShopInRun,
+  resolveEffectiveDailyStreak,
   restockRevulsivoInShop,
   RogueFutRng,
   round2,
@@ -77,6 +81,7 @@ import { ArcadeLogo } from './components/ArcadeLogo';
 import { CompactPerksBar } from './components/CompactPerksBar';
 import { DailyChallengeModal } from './components/DailyChallengeModal';
 import { DailyMutatorBadge } from './components/DailyMutatorBanner';
+import { DailyStreakBadge } from './components/DailyStreakBadge';
 import { DailyVerificationModal } from './components/DailyVerificationModal';
 import { GameArena } from './components/GameArena';
 import { GoldenGoalOverlay } from './components/GoldenGoalOverlay';
@@ -85,6 +90,7 @@ import { MainMenu } from './components/MainMenu';
 import { MisterShop } from './components/MisterShop';
 import { PerksMedalRack } from './components/PerksMedalRack';
 import { PostMatchPanel } from './components/PostMatchPanel';
+import type { DailyPersonalBestSummary } from './components/DailyCommunityStatsCard';
 import type { PreviousBestStats } from './components/GameOverSummary';
 import { PreMatchStrategy } from './components/PreMatchStrategy';
 import type { HallOfFameEntry } from './components/RankingsModal';
@@ -94,10 +100,16 @@ import { TabletPortraitOverlay } from './components/TabletPortraitOverlay';
 import {
   backend,
   buildSubmittedRunFromState,
+  DailyCommunityStats,
   RankingScope,
   SubmitRunStatus,
   DailySubmitErrorCode,
 } from './services/backend';
+import {
+  clearDailyStreakState,
+  loadDailyStreakState,
+  recordDailyChallengeStarted,
+} from './services/dailyStreak';
 import { playPerkShiftFx, playShopCoinFx } from './utils/audio';
 import { useMobileLandscape, useTabletOrientation } from './utils/device';
 
@@ -449,6 +461,16 @@ export default function App() {
   );
   const [dailyLockoutRecord, setDailyLockoutRecord] =
     useState<DailyAttemptRecord | null>(() => loadDailyLockoutRecord(dailyDateKey));
+  const [dailyStreakState, setDailyStreakState] = useState<DailyStreakState>(() =>
+    loadDailyStreakState()
+  );
+  const [activeDailyStreakResult, setActiveDailyStreakResult] =
+    useState<DailyStreakAdvanceResult | null>(null);
+
+  const effectiveDailyStreak = useMemo(
+    () => resolveEffectiveDailyStreak(dailyStreakState, dailyDateKey),
+    [dailyStreakState, dailyDateKey]
+  );
 
   const refreshDailyDateKey = useCallback(async () => {
     try {
@@ -518,6 +540,10 @@ export default function App() {
     submitErrorCode?: DailySubmitErrorCode;
     isPersonalBest: boolean;
   } | null>(null);
+  const [dailyCommunityStats, setDailyCommunityStats] =
+    useState<DailyCommunityStats | null>(null);
+  const [dailyCommunityStatsLoading, setDailyCommunityStatsLoading] =
+    useState<boolean>(false);
   const [dangerVignette, setDangerVignette] = useState(false);
   const [coinHudPop, setCoinHudPop] = useState(false);
   const [scoreHudPop, setScoreHudPop] = useState(false);
@@ -588,6 +614,88 @@ export default function App() {
     persistRunState(runState);
     registerDiscoveredPerks(runState.perks);
   }, [runState, appView, persistRunState, registerDiscoveredPerks]);
+
+  useEffect(() => {
+    if (
+      appView !== 'game' ||
+      runState.phase !== 'GAME_OVER' ||
+      !runState.isDailyChallenge ||
+      !runState.dailyChallenge?.dateKey
+    ) {
+      setDailyCommunityStats(null);
+      setDailyCommunityStatsLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    const dateKey = runState.dailyChallenge.dateKey;
+    setDailyCommunityStatsLoading(true);
+
+    void backend
+      .getDailyCommunityStats(dateKey)
+      .then((stats) => {
+        if (!cancelled) {
+          setDailyCommunityStats(stats);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setDailyCommunityStats(null);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setDailyCommunityStatsLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    appView,
+    runState.phase,
+    runState.isDailyChallenge,
+    runState.dailyChallenge?.dateKey,
+    runState.runSeed,
+    lastSubmittedRank?.runSeed,
+  ]);
+
+  const dailyPersonalStats = useMemo<DailyPersonalBestSummary>(() => {
+    let bestMatchesWon = runState.isDailyChallenge ? runState.matchesWon : 0;
+    let bestDivisionReached = runState.isDailyChallenge ? runState.division : 1;
+    let bestTotalPeligro = runState.isDailyChallenge ? runState.totalPeligro ?? 0 : 0;
+
+    for (const entry of hallOfFame) {
+      if (!entry.isDaily) continue;
+      if (entry.matchesWon > bestMatchesWon) {
+        bestMatchesWon = entry.matchesWon;
+      }
+      if (entry.divisionReached > bestDivisionReached) {
+        bestDivisionReached = entry.divisionReached;
+      }
+      if ((entry.totalPeligro ?? 0) > bestTotalPeligro) {
+        bestTotalPeligro = entry.totalPeligro ?? 0;
+      }
+    }
+
+    const streak = activeDailyStreakResult?.state ?? effectiveDailyStreak;
+    return {
+      bestMatchesWon,
+      bestDivisionReached,
+      bestTotalPeligro: Math.round(bestTotalPeligro),
+      currentStreak: streak.currentStreak,
+      bestStreak: streak.bestStreak,
+    };
+  }, [
+    hallOfFame,
+    runState.isDailyChallenge,
+    runState.matchesWon,
+    runState.division,
+    runState.totalPeligro,
+    activeDailyStreakResult,
+    effectiveDailyStreak,
+  ]);
 
   useEffect(() => {
     const historyMax = runState.matchState.history.reduce(
@@ -748,6 +856,9 @@ export default function App() {
       setDailyLockoutRecord(existingLock);
       return;
     }
+    const streakResult = recordDailyChallengeStarted(dailyMeta.dateKey);
+    setDailyStreakState(streakResult.state);
+    setActiveDailyStreakResult(streakResult);
     const dailyRun = createDailyRun(dailyMeta.dateKey);
     const nextMeta: UiRunMeta = {
       runSeed: dailyRun.runSeed,
@@ -807,6 +918,7 @@ export default function App() {
   const handleResetAllData = useCallback(() => {
     clearSavedRun();
     clearDiscoveredPerks();
+    clearDailyStreakState();
     try {
       localStorage.removeItem(HALL_OF_FAME_KEY);
       localStorage.removeItem(BEST_RECORD_KEY);
@@ -819,6 +931,8 @@ export default function App() {
     setHasObsoleteSavedRun(false);
     setHallOfFame([]);
     setDailyLockoutRecord(null);
+    setDailyStreakState(INITIAL_DAILY_STREAK_STATE);
+    setActiveDailyStreakResult(null);
     setDiscoveredPerkIds([]);
     setLastSubmittedRank(null);
     setUiRunMeta({
@@ -1213,8 +1327,14 @@ export default function App() {
     commitRun(syncPreMatchEdits(cur, cur.squad, nextPerks, cur.formation));
   };
 
-  // Hueco reservado en cabecera para la futura racha 🔥 (prompt 3.11); oculto hasta implementarse
-  const dailyStreakHeaderSlot: React.ReactNode = null;
+  const dailyStreakHeaderSlot: React.ReactNode = (
+    <DailyStreakBadge
+      variant="menu"
+      currentStreak={effectiveDailyStreak.currentStreak}
+      bestStreak={effectiveDailyStreak.bestStreak}
+      lang="es"
+    />
+  );
 
   // VISTA 1: MAIN MENU (Landing screen fitting 100dvh mobile)
   if (appView === 'menu') {
@@ -1887,6 +2007,35 @@ export default function App() {
               return discoveredPerkIds.filter((id) => !baselineSet.has(id)).length;
             })()}
             discoveredPerkIds={discoveredPerkIds}
+            dailyStreakSlot={
+              runState.isDailyChallenge ? (
+                <DailyStreakBadge
+                  variant="summary"
+                  currentStreak={
+                    activeDailyStreakResult?.state.currentStreak ??
+                    effectiveDailyStreak.currentStreak
+                  }
+                  bestStreak={
+                    activeDailyStreakResult?.state.bestStreak ??
+                    effectiveDailyStreak.bestStreak
+                  }
+                  didGrow={activeDailyStreakResult?.didGrow ?? false}
+                  newlyReachedMilestone={
+                    activeDailyStreakResult?.newlyReachedMilestone ?? null
+                  }
+                  lang="es"
+                />
+              ) : undefined
+            }
+            dailyCommunityStats={
+              runState.isDailyChallenge ? dailyCommunityStats : null
+            }
+            dailyCommunityStatsLoading={
+              runState.isDailyChallenge ? dailyCommunityStatsLoading : false
+            }
+            dailyPersonalStats={
+              runState.isDailyChallenge ? dailyPersonalStats : undefined
+            }
             availableRank={
               lastSubmittedRank && lastSubmittedRank.runSeed === runState.runSeed
                 ? {

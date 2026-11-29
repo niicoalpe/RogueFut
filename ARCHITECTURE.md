@@ -514,7 +514,11 @@ Recompensa post-partido: `baseCoins(4) + goalAdvantage + floor(coins/5) + bossBo
 
 ```
 src/core/daily.ts
+src/services/dailyStreak.ts
 src/components/DailyMutatorBanner.tsx
+src/components/DailyStreakBadge.tsx
+src/components/DailyCommunityStatsCard.tsx
+supabase/migrate_daily_community_stats.sql
 ```
 
 - **Semilla y fecha autoritativa:** semilla fija `DAILY-YYYY-MM-DD` (UTC), idéntica para todos los jugadores ese día. Para rankings y envíos en `SupabaseBackend`, la fecha UTC se obtiene del servidor (cabecera HTTP `Date` / RPC opcional `get_server_utc_now`); en modo simulado local (`LocalStorageBackend`), se usa la fecha del dispositivo.
@@ -525,6 +529,10 @@ src/components/DailyMutatorBanner.tsx
   - **Era v2 (`effectiveFromUtc: '2026-11-30'`, `version: 2`):** activa los **9 mutadores** en lista ordenada fija intercalando clásicos y nuevos duros (`DIA_DEL_BARRO`, `CATENACCIO_EXTREMO`, `FIEBRE_DE_GOLES`, `BANCARROTA_TOTAL`, `BOLSILLOS_LLENOS`, `MUERTE_SUBITA_EXTREMA`, `CESPED_RAPIDO`, `BALON_DE_PLOMO`, `ESTADIO_CALDERA`) para evitar varios mutadores duros seguidos.
   - Cada ampliación del catálogo añade una nueva entrada en `DAILY_CATALOG_ERAS` con su `effectiveFromUtc` (fecha de corte) y nueva versión, garantizando que las fechas pasadas sigan resolviendo exactamente el mismo mutador.
 - **1 sola vida y 1 intento único por fecha UTC:** muerte súbita compartida con Carrera y un único intento por fecha UTC (sin ventana móvil de 24 h: jugar a las 23:55 UTC permite jugar el siguiente reto a las 00:05 UTC). El bloqueo se persiste en `localStorage` (`roguefut_daily_lockout_v1` vía `loadDailyLockoutRecord` / `saveDailyLockoutRecord` / `isDailyAttemptLockedForDate`) y se desbloquea automáticamente al cruzar las `00:00 UTC`.
+- **Racha diaria y hitos cosméticos (`DAILY_STREAK_MILESTONES = [3, 7, 14, 30]`):**
+  - Lógica **100% pura** en `src/core/daily.ts` (`resolveEffectiveDailyStreak`, `advanceDailyStreakOnStart`, `getUtcDateDayDiff`, `DAILY_STREAK_I18N` `{ es, en }`) sin uso de `window` ni `localStorage`: cuenta fechas UTC consecutivas en las que el jugador inicia el reto diario (gane o pierda) y vuelve a `0` si se salta al menos un día UTC completo.
+  - Persistencia en `localStorage` fuera del core (`src/services/dailyStreak.ts`, clave `roguefut_daily_streak_v1` vía `loadDailyStreakState`, `saveDailyStreakState`, `recordDailyChallengeStarted`, `clearDailyStreakState`).
+  - Presentación (`DailyStreakBadge`): icono `🔥` en la cabecera de `MainMenu` y en la pantalla de fin de run (`GameOverSummary` vía `PostMatchPanel`), con mensaje corto diferenciado cuando la racha crece y visualización cosmética de hitos (sin moneda meta ni efectos sobre el partido).
 - **Interfaz y localización (`LocalizedText` `{ es, en }`):**
   - `DailyMutatorBadge`: insignia ominosa con el nombre del mutador activo (menú principal, cabecera diaria, prepartido y modal).
   - `DailyDispatchCard` («El Despacho del Día» / «The Daily Dispatch»): recorte de prensa canalla con el titular (`titularPrensa`) y la regla activa en `DailyChallengeModal` (`variant="full"`) y `PreMatchStrategy` (`variant="compact"`).
@@ -557,6 +565,9 @@ src/components/DailyMutatorBanner.tsx
 | Balón de Plomo (`BALON_DE_PLOMO`) | `transformCard`, `onChanceResolved` | La Pegada (`calidad`) de todas las cartas se reduce a la mitad y solo acaba en `GOL` si el multiplicador total es ≥ ×2,0 (si no, como máximo `PALO`). |
 
 - Al finalizar, se ejecuta verificación automática y se muestra el resultado con hash SHA-256.
+- **Estadísticas agregadas de comunidad al terminar el Reto Diario (`DailyCommunityStatsCard` + `get_daily_community_stats`):**
+  - En Supabase (`supabase/migrate_daily_community_stats.sql`, aplicación manual), la RPC `SECURITY DEFINER` `public.get_daily_community_stats(p_daily_date)` devuelve **únicamente datos agregados** de runs `DAILY` verificadas (`verified_hash IS NOT NULL`) para la fecha UTC del reto: total de partidas verificadas, % que alcanzó al menos el primer Jefe (Partido 3) y el Jefe Final (Partido 15), y distribución por partido de eliminación (`1..15`, `16+`), sin abrir permisos `SELECT` ni exponer filas individuales de `public.runs`.
+  - En `GameOverSummary` (`PostMatchPanel`), cuando hay **≥ 30** partidas verificadas ese día se muestra un gráfico de barras con la distribución y el partido donde acabó la run del jugador resaltado; si hay **< 30** partidas verificadas o en modo simulado local (`LocalStorageBackend` → `source: 'local_simulated'`), se omiten los datos comunitarios y se muestran solo las estadísticas personales (mejor resultado y racha en `{ es, en }`).
 - **Score compuesto:** `divisionsCleared × 10000 + matchesWon × 1000 + min(999999, peligroTotal)`.
 
 ---

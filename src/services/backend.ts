@@ -134,11 +134,38 @@ export interface SubmitRunResult {
   ranks: Record<RankingScope, number | null>;
 }
 
+export const DAILY_COMMUNITY_MIN_SAMPLE = 30;
+
+export interface DailyMatchDeathBucket {
+  /** Número de partido donde terminó la run (1..15, o 16 para Modo Infinito 16+) */
+  match: number;
+  /** Porcentaje de runs verificadas que cayeron en ese partido */
+  pct: number;
+}
+
+export type DailyCommunityStatsSource =
+  | 'community'
+  | 'insufficient_sample'
+  | 'local_simulated';
+
+export interface DailyCommunityStats {
+  dailyDateKey: string;
+  source: DailyCommunityStatsSource;
+  verifiedRuns: number;
+  minSampleSize: number;
+  /** Porcentaje que alcanzó al menos el primer Jefe (Partido 3) */
+  reachedBossPct: number | null;
+  /** Porcentaje que alcanzó el Jefe Final Continental (Partido 15) */
+  reachedFinalBossPct: number | null;
+  deathByMatch: DailyMatchDeathBucket[];
+}
+
 export interface RogueFutBackend {
   getProfile(): Promise<PlayerProfile>;
   saveProfile(input: UpdateProfileInput): Promise<PlayerProfile>;
   submitRun(run: SubmittedRun): Promise<SubmitRunResult>;
   getRankings(query: RankingsQuery): Promise<RankingsResponse>;
+  getDailyCommunityStats(dailyDateKey?: string): Promise<DailyCommunityStats>;
   getDailyDateKeyUtc(): Promise<string>;
   getServerClockOffsetMs(): Promise<number>;
 }
@@ -1536,6 +1563,18 @@ export class LocalStorageBackend implements RogueFutBackend {
     };
   }
 
+  async getDailyCommunityStats(dailyDateKey?: string): Promise<DailyCommunityStats> {
+    return {
+      dailyDateKey: dailyDateKey ?? getDailyDateKeyUtc(),
+      source: 'local_simulated',
+      verifiedRuns: 0,
+      minSampleSize: DAILY_COMMUNITY_MIN_SAMPLE,
+      reachedBossPct: null,
+      reachedFinalBossPct: null,
+      deathByMatch: [],
+    };
+  }
+
   async getDailyDateKeyUtc(): Promise<string> {
     return getDailyDateKeyUtc();
   }
@@ -2313,6 +2352,89 @@ export class SupabaseBackend implements RogueFutBackend {
         isOfflineFallback: true,
         errorMessage: 'Sin conexión con el servidor de rankings.',
       };
+    }
+  }
+
+  async getDailyCommunityStats(dailyDateKey?: string): Promise<DailyCommunityStats> {
+    if (!this.client) {
+      return this.fallback.getDailyCommunityStats(dailyDateKey);
+    }
+
+    const targetDate = dailyDateKey ?? (await this.getDailyDateKeyUtc());
+    try {
+      const { data, error } = await this.client.rpc('get_daily_community_stats', {
+        p_daily_date: targetDate,
+      });
+
+      if (error || !data || typeof data !== 'object' || Array.isArray(data)) {
+        return this.fallback.getDailyCommunityStats(targetDate);
+      }
+
+      const raw = data as Record<string, unknown>;
+      const verifiedRuns =
+        typeof raw.verified_runs === 'number' && Number.isFinite(raw.verified_runs)
+          ? Math.max(0, Math.floor(raw.verified_runs))
+          : 0;
+      const minSampleSize =
+        typeof raw.min_sample_size === 'number' && Number.isFinite(raw.min_sample_size)
+          ? Math.max(1, Math.floor(raw.min_sample_size))
+          : DAILY_COMMUNITY_MIN_SAMPLE;
+      const hasEnoughData =
+        raw.has_enough_data === true && verifiedRuns >= DAILY_COMMUNITY_MIN_SAMPLE;
+
+      const parsePct = (val: unknown): number | null => {
+        if (typeof val === 'number' && Number.isFinite(val)) {
+          return Math.round(Math.max(0, Math.min(100, val)) * 10) / 10;
+        }
+        if (typeof val === 'string' && val.trim() !== '') {
+          const parsed = Number(val);
+          if (Number.isFinite(parsed)) {
+            return Math.round(Math.max(0, Math.min(100, parsed)) * 10) / 10;
+          }
+        }
+        return null;
+      };
+
+      const deathByMatch: DailyMatchDeathBucket[] = Array.isArray(raw.death_by_match)
+        ? raw.death_by_match
+            .map((item): DailyMatchDeathBucket | null => {
+              if (!item || typeof item !== 'object') return null;
+              const obj = item as Record<string, unknown>;
+              const match =
+                typeof obj.match === 'number' && Number.isFinite(obj.match)
+                  ? Math.max(1, Math.min(16, Math.round(obj.match)))
+                  : null;
+              const pct = parsePct(obj.pct);
+              if (match === null || pct === null) return null;
+              return { match, pct };
+            })
+            .filter((bucket): bucket is DailyMatchDeathBucket => bucket !== null)
+            .sort((a, b) => a.match - b.match)
+        : [];
+
+      if (!hasEnoughData || deathByMatch.length === 0) {
+        return {
+          dailyDateKey: typeof raw.daily_date === 'string' ? raw.daily_date : targetDate,
+          source: 'insufficient_sample',
+          verifiedRuns,
+          minSampleSize,
+          reachedBossPct: null,
+          reachedFinalBossPct: null,
+          deathByMatch: [],
+        };
+      }
+
+      return {
+        dailyDateKey: typeof raw.daily_date === 'string' ? raw.daily_date : targetDate,
+        source: 'community',
+        verifiedRuns,
+        minSampleSize,
+        reachedBossPct: parsePct(raw.reached_boss_pct),
+        reachedFinalBossPct: parsePct(raw.reached_final_boss_pct),
+        deathByMatch,
+      };
+    } catch {
+      return this.fallback.getDailyCommunityStats(targetDate);
     }
   }
 

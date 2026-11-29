@@ -659,15 +659,6 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                   : 'flex-none md:flex-1 lg:flex-none pt-3 pb-1 [@media(min-height:740px)]:pt-5 [@media(min-height:740px)]:pb-2 md:pt-2 md:pb-1 px-3 sm:px-4 lg:p-0'
               }`}
             >
-              {/* Hueco discreto reservado en cabecera para futura racha 🔥 (prompt 3.11) */}
-              {dailyStreakSlot ? (
-                <div
-                  data-streak-slot="menu-header"
-                  className="absolute top-2.5 right-3 sm:top-3 sm:right-4 lg:top-0 lg:right-0 z-20"
-                >
-                  {dailyStreakSlot}
-                </div>
-              ) : null}
               {/* Escudo SVG Principal */}
               <div className="relative flex items-center justify-center shrink-0">
                 <div
@@ -871,28 +862,40 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                 isMobileLandscape ? 'px-3 py-1.5 gap-1' : 'px-3.5 py-2 sm:px-4 sm:py-2.5 gap-1 sm:gap-1.5'
               } rounded-2xl border-2 border-[#818cf8] bg-gradient-to-r from-[#312e81] via-[#1e1b4b] to-[#0f172a] text-indigo-100 shadow-[0_6px_16px_rgba(49,46,129,0.4)] flex flex-col cursor-pointer hover:border-[#a5b4fc] hover:-translate-y-px transition-[transform,opacity] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff]`}
             >
-              {/* Fila a): RETO DIARIO + 1 intento/día a la izquierda y JUGAR/LISTO a la derecha */}
-              <div className="flex items-center justify-between gap-2 w-full min-w-0">
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <Calendar
-                    className="w-4 h-4 sm:w-[18px] sm:h-[18px] text-[#a5b4fc] shrink-0"
-                    aria-hidden="true"
-                  />
-                  <span
-                    className={`font-display ${
-                      isMobileLandscape
-                        ? 'text-base'
-                        : 'text-[15px] min-[380px]:text-[17px] sm:text-xl'
-                    } font-black tracking-wide leading-none text-white whitespace-nowrap`}
-                  >
-                    {dailyCardTexts.title}
+              {/* Fila a): RETO DIARIO + 1 intento/día + racha 🔥 a la izquierda y JUGAR/LISTO a la derecha */}
+              <div className="flex items-start sm:items-center justify-between gap-2 w-full min-w-0">
+                <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 min-w-0 flex-1">
+                  <span className="inline-flex items-center gap-1.5 min-w-0">
+                    <Calendar
+                      className="w-4 h-4 sm:w-[18px] sm:h-[18px] text-[#a5b4fc] shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span
+                      className={`font-display ${
+                        isMobileLandscape
+                          ? 'text-base'
+                          : 'text-[15px] min-[380px]:text-[17px] sm:text-xl'
+                      } font-black tracking-wide leading-none text-white whitespace-nowrap`}
+                    >
+                      {dailyCardTexts.title}
+                    </span>
                   </span>
-                  <span
-                    className={`px-1.5 py-0.5 rounded bg-[#00f0ff] text-slate-950 ${
-                      isMobileLandscape ? 'text-[11px]' : 'text-[10px]'
-                    } font-mono-tabular font-black leading-none shrink-0 whitespace-nowrap`}
-                  >
-                    {dailyCardTexts.attemptBadge}
+                  <span className="inline-flex items-center gap-1 shrink-0">
+                    <span
+                      className={`inline-flex items-center px-1.5 py-0.5 rounded bg-[#00f0ff] text-slate-950 ${
+                        isMobileLandscape ? 'text-[11px]' : 'text-[10px]'
+                      } font-mono-tabular font-black leading-none shrink-0 whitespace-nowrap`}
+                    >
+                      {dailyCardTexts.attemptBadge}
+                    </span>
+                    {dailyStreakSlot ? (
+                      <span
+                        data-streak-slot="daily-card"
+                        className="inline-flex items-center shrink-0"
+                      >
+                        {dailyStreakSlot}
+                      </span>
+                    ) : null}
                   </span>
                 </div>
 

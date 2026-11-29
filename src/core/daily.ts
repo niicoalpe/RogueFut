@@ -681,3 +681,219 @@ export function formatNextUtcMidnightInLocalTime(
     return `${String(target.getHours()).padStart(2, '0')}:${String(target.getMinutes()).padStart(2, '0')}`;
   }
 }
+
+// ============================================================================
+// RACHA DIARIA (lógica pura de días UTC consecutivos, sin window/localStorage)
+// ============================================================================
+
+export const DAILY_STREAK_MILESTONES = [3, 7, 14, 30] as const;
+
+export type DailyStreakMilestone = (typeof DAILY_STREAK_MILESTONES)[number];
+
+export interface DailyStreakState {
+  /** Racha actual de días UTC consecutivos */
+  currentStreak: number;
+  /** Mejor racha histórica alcanzada */
+  bestStreak: number;
+  /** Última fecha UTC ('YYYY-MM-DD') en la que se empezó el reto diario */
+  lastPlayedDateKey: string | null;
+  /** Hitos alcanzados (p. ej. 3, 7, 14, 30) */
+  unlockedMilestones: number[];
+}
+
+export const INITIAL_DAILY_STREAK_STATE: DailyStreakState = {
+  currentStreak: 0,
+  bestStreak: 0,
+  lastPlayedDateKey: null,
+  unlockedMilestones: [],
+};
+
+export interface DailyStreakAdvanceResult {
+  state: DailyStreakState;
+  /** true si la racha aumentó al empezar este reto diario */
+  didGrow: boolean;
+  /** Hito recién alcanzado en este inicio (3, 7, 14, 30) o null */
+  newlyReachedMilestone: number | null;
+  /** Racha efectiva antes de empezar hoy */
+  previousStreak: number;
+}
+
+const UTC_DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+export function isValidUtcDateKey(dateKey: string | null | undefined): dateKey is string {
+  if (!dateKey) return false;
+  const trimmed = dateKey.trim();
+  if (!UTC_DATE_KEY_RE.test(trimmed)) return false;
+  const [y, m, d] = trimmed.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d, 0, 0, 0, 0));
+  return (
+    dt.getUTCFullYear() === y &&
+    dt.getUTCMonth() === m - 1 &&
+    dt.getUTCDate() === d
+  );
+}
+
+/**
+ * Diferencia en días UTC enteros entre `fromDateKeyUtc` y `toDateKeyUtc`.
+ * Devuelve positivo si `toDateKeyUtc` es posterior.
+ */
+export function getUtcDateDayDiff(
+  fromDateKeyUtc: string,
+  toDateKeyUtc: string
+): number {
+  return Math.round(
+    (parseUtcDateKeyToMs(toDateKeyUtc) - parseUtcDateKeyToMs(fromDateKeyUtc)) /
+      MS_PER_DAY
+  );
+}
+
+/**
+ * Calcula el estado efectivo de la racha para una fecha UTC dada.
+ * Si el jugador se saltó al menos un día UTC completo (`diff > 1`),
+ * la racha actual vuelve a 0 (conservando `bestStreak` y `unlockedMilestones`).
+ */
+export function resolveEffectiveDailyStreak(
+  state: DailyStreakState,
+  currentDateKeyUtc: string
+): DailyStreakState {
+  if (!isValidUtcDateKey(state.lastPlayedDateKey) || state.currentStreak <= 0) {
+    return {
+      ...state,
+      currentStreak: 0,
+    };
+  }
+  if (!isValidUtcDateKey(currentDateKeyUtc)) {
+    return state;
+  }
+  const diff = getUtcDateDayDiff(state.lastPlayedDateKey, currentDateKeyUtc);
+  if (diff > 1) {
+    return {
+      ...state,
+      currentStreak: 0,
+    };
+  }
+  return state;
+}
+
+/**
+ * Actualiza la racha cuando el jugador empieza el reto diario en `startedDateKeyUtc`.
+ * Función 100% pura (sin acceso a `window` ni `localStorage`).
+ */
+export function advanceDailyStreakOnStart(
+  state: DailyStreakState,
+  startedDateKeyUtc: string
+): DailyStreakAdvanceResult {
+  if (!isValidUtcDateKey(startedDateKeyUtc)) {
+    return {
+      state,
+      didGrow: false,
+      newlyReachedMilestone: null,
+      previousStreak: state.currentStreak,
+    };
+  }
+
+  const effective = resolveEffectiveDailyStreak(state, startedDateKeyUtc);
+
+  if (
+    isValidUtcDateKey(effective.lastPlayedDateKey) &&
+    effective.currentStreak > 0
+  ) {
+    const diff = getUtcDateDayDiff(effective.lastPlayedDateKey, startedDateKeyUtc);
+    if (diff === 0) {
+      return {
+        state: effective,
+        didGrow: false,
+        newlyReachedMilestone: null,
+        previousStreak: effective.currentStreak,
+      };
+    }
+    if (diff < 0) {
+      return {
+        state: effective,
+        didGrow: false,
+        newlyReachedMilestone: null,
+        previousStreak: effective.currentStreak,
+      };
+    }
+  }
+
+  const previousStreak = effective.currentStreak;
+  const nextStreak = previousStreak + 1;
+  const newlyReachedMilestone =
+    DAILY_STREAK_MILESTONES.find((m) => m === nextStreak) ?? null;
+
+  const unlockedSet = new Set<number>(effective.unlockedMilestones);
+  if (newlyReachedMilestone !== null) {
+    unlockedSet.add(newlyReachedMilestone);
+  }
+
+  const nextState: DailyStreakState = {
+    currentStreak: nextStreak,
+    bestStreak: Math.max(effective.bestStreak, nextStreak),
+    lastPlayedDateKey: startedDateKeyUtc,
+    unlockedMilestones: Array.from(unlockedSet).sort((a, b) => a - b),
+  };
+
+  return {
+    state: nextState,
+    didGrow: true,
+    newlyReachedMilestone,
+    previousStreak,
+  };
+}
+
+export function getNextDailyStreakMilestone(currentStreak: number): number | null {
+  for (const milestone of DAILY_STREAK_MILESTONES) {
+    if (currentStreak < milestone) {
+      return milestone;
+    }
+  }
+  return null;
+}
+
+export const DAILY_STREAK_I18N: Record<
+  DailyUiLang,
+  {
+    daySingular: string;
+    dayPlural: string;
+    menuLabel: (streak: number) => string;
+    menuTooltip: (streak: number, best: number, nextMilestone: number | null) => string;
+    summaryGrewFirst: string;
+    summaryGrewNext: string;
+    summaryKept: string;
+    milestoneBadge: (days: number) => string;
+  }
+> = {
+  es: {
+    daySingular: 'día',
+    dayPlural: 'días',
+    menuLabel: (streak) => `${streak}`,
+    menuTooltip: (streak, best, nextMilestone) => {
+      const unit = streak === 1 ? 'día' : 'días';
+      const base = `Racha diaria: ${streak} ${unit} · Récord: ${best}`;
+      return nextMilestone !== null
+        ? `${base} · Próximo hito: ${nextMilestone} días`
+        : base;
+    },
+    summaryGrewFirst: '¡Racha iniciada!',
+    summaryGrewNext: '¡Tu racha crece!',
+    summaryKept: 'Racha de hoy registrada',
+    milestoneBadge: (days) => `Hito ${days} días`,
+  },
+  en: {
+    daySingular: 'day',
+    dayPlural: 'days',
+    menuLabel: (streak) => `${streak}`,
+    menuTooltip: (streak, best, nextMilestone) => {
+      const unit = streak === 1 ? 'day' : 'days';
+      const base = `Daily streak: ${streak} ${unit} · Best: ${best}`;
+      return nextMilestone !== null
+        ? `${base} · Next milestone: ${nextMilestone} days`
+        : base;
+    },
+    summaryGrewFirst: 'Streak started!',
+    summaryGrewNext: 'Streak up!',
+    summaryKept: 'Streak kept today',
+    milestoneBadge: (days) => `${days}-day milestone`,
+  },
+};
