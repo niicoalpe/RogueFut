@@ -18,6 +18,12 @@ import {
   SimLang,
 } from '../core/archetypeBalanceSim';
 import {
+  DAILY_MUTATORS,
+  isMutatorActiveInCalendar,
+  pickLocalizedText,
+} from '../core/daily';
+import { DailyModifierId } from '../core/types';
+import {
   BalanceSimulationReport,
   createBalanceSimulationRunner,
   getUnitTestCases,
@@ -111,6 +117,9 @@ const CONSOLE_TEXTS: Record<
     tableAria: string;
     cancelledNotice: string;
     progressLabel: (done: number, total: number, pct: number) => string;
+    mutatorSelectorLabel: string;
+    mutatorTestTag: string;
+    btnLaunchMutator: string;
   }
 > = {
   es: {
@@ -152,6 +161,9 @@ const CONSOLE_TEXTS: Record<
     tableAria: 'Tabla de resultados de simulación de equilibrio',
     cancelledNotice: 'Simulación cancelada por el usuario.',
     progressLabel: (done, total, pct) => `${done} / ${total} (${pct}%)`,
+    mutatorSelectorLabel: 'Forzar mutador (prueba)',
+    mutatorTestTag: 'Prueba',
+    btnLaunchMutator: 'Probar mutador',
   },
   en: {
     consoleAria: 'Unit Tests Console',
@@ -192,6 +204,9 @@ const CONSOLE_TEXTS: Record<
     tableAria: 'Balance simulation results table',
     cancelledNotice: 'Simulation cancelled by user.',
     progressLabel: (done, total, pct) => `${done} / ${total} (${pct}%)`,
+    mutatorSelectorLabel: 'Force mutator (test)',
+    mutatorTestTag: 'Test',
+    btnLaunchMutator: 'Test mutator',
   },
 };
 
@@ -207,14 +222,19 @@ interface SimProgressState {
 interface UnitTestsConsoleProps {
   onClose?: () => void;
   lang?: SimLang;
+  onLaunchMutatorTest?: (modifierId: DailyModifierId) => void;
 }
 
 export const UnitTestsConsole: React.FC<UnitTestsConsoleProps> = ({
   onClose,
   lang = 'es',
+  onLaunchMutatorTest,
 }) => {
   const testCases = useMemo(() => getUnitTestCases(), []);
   const [uiLang, setUiLang] = useState<SimLang>(lang);
+  const [selectedTestMutator, setSelectedTestMutator] = useState<DailyModifierId>(
+    'CATENACCIO_EXTREMO'
+  );
   const [activeTab, setActiveTab] = useState<ConsoleTab>('tests');
   const [results, setResults] = useState<UnitTestResult[]>([]);
   const [filter, setFilter] = useState<CategoryFilter>('Todos');
@@ -625,6 +645,45 @@ export const UnitTestsConsole: React.FC<UnitTestsConsoleProps> = ({
             </button>
           </div>
         </div>
+
+        {onLaunchMutatorTest && (
+          <div className="pt-2 border-t border-white/10 flex flex-wrap items-center gap-2">
+            <label
+              htmlFor="mutator-test-select"
+              className="text-[11px] font-mono-tabular font-bold uppercase tracking-wide text-amber-300 shrink-0"
+            >
+              {t.mutatorSelectorLabel}:
+            </label>
+            <select
+              id="mutator-test-select"
+              value={selectedTestMutator}
+              onChange={(e) =>
+                setSelectedTestMutator(e.target.value as DailyModifierId)
+              }
+              className="flex-1 min-w-[180px] rounded-lg bg-slate-900/90 border border-white/20 px-2.5 py-1.5 text-xs text-white font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff]"
+            >
+              {DAILY_MUTATORS.map((mut) => {
+                const modId = mut.id as DailyModifierId;
+                const inCalendar = isMutatorActiveInCalendar(modId);
+                const label = pickLocalizedText(mut.titulo, uiLang);
+                return (
+                  <option key={mut.id} value={modId}>
+                    {label}
+                    {!inCalendar ? ` [${t.mutatorTestTag}]` : ''}
+                  </option>
+                );
+              })}
+            </select>
+            <button
+              type="button"
+              onClick={() => onLaunchMutatorTest(selectedTestMutator)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl arcade-btn-gold cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
+              {t.btnLaunchMutator}
+            </button>
+          </div>
+        )}
       </div>
 
       {activeTab === 'tests' ? (

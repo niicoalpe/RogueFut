@@ -65,6 +65,7 @@ import {
   AccionJugador,
   ChanceRecord,
   DailyAttemptRecord,
+  DailyModifierId,
   FormationId,
   Perk,
   RunState,
@@ -767,6 +768,32 @@ export default function App() {
     setAppView('game');
   }, [commitRun, dailyMeta.dateKey]);
 
+  const handleLaunchMutatorTest = useCallback(
+    (modifierId: DailyModifierId) => {
+      const testRun = createDailyRun(dailyMeta.dateKey, modifierId);
+      const nextMeta: UiRunMeta = {
+        runSeed: testRun.runSeed,
+        baselineDiscoveredPerkIds: loadDiscoveredPerkIds(),
+        bestPlayPeligro: 0,
+        previousBestStats: computePreviousBestStats(),
+      };
+      saveUiRunMeta(nextMeta);
+      setUiRunMeta(nextMeta);
+      runRngRef.current = new RogueFutRng(testRun.runSeed);
+      matchRngRef.current = new RogueFutRng(testRun.matchState.config.seed);
+      decisionLogRef.current = [];
+      setDailyVerificationResult(null);
+      setDailyVerificationOpen(false);
+      setDailyModalOpen(false);
+      setShowingArenaImpact(false);
+      setAcknowledgedExtraTimeSeed(null);
+      setLastSubmittedRank(null);
+      commitRun(testRun);
+      setAppView('game');
+    },
+    [commitRun, dailyMeta.dateKey]
+  );
+
   const handleAbandonRun = useCallback(() => {
     clearSavedRun();
     setHasSavedRun(false);
@@ -1266,6 +1293,7 @@ export default function App() {
           onResetAllData={handleResetAllData}
           hasActiveRun={hasSavedRun}
           onAbandonRun={handleAbandonRun}
+          onLaunchMutatorTest={handleLaunchMutatorTest}
         />
 
         <TabletPortraitOverlay visible={isTabletPortrait} lang="es" />
@@ -1972,6 +2000,7 @@ export default function App() {
         onResetAllData={handleResetAllData}
         hasActiveRun={hasSavedRun || (!runState.isDailyChallenge && runState.phase !== 'GAME_OVER')}
         onAbandonRun={handleAbandonRun}
+        onLaunchMutatorTest={handleLaunchMutatorTest}
       />
 
       {showingGoldenGoalIntro && (

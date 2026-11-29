@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import {
   calculateChance,
+  evaluateMutatorCardFilter,
   evaluatePokerCombos,
   evaluateTacticalSequence,
   findFalso9CardId,
@@ -1734,8 +1735,15 @@ export const GameArena: React.FC<GameArenaProps> = ({
       ? shotSnapshot.chanceNumber
       : Math.min(
           matchState.history.length + 1,
-          matchState.status === 'EXTRA_TIME' ? 5 : matchState.chancesRegularTotal
+          matchState.status === 'EXTRA_TIME'
+            ? matchState.chancesRegularTotal + 1
+            : matchState.chancesRegularTotal
         );
+
+  const mutatorDisabledCardSet = useMemo(() => {
+    const filter = evaluateMutatorCardFilter(matchState);
+    return new Set(filter?.disabledCardIds ?? []);
+  }, [matchState]);
 
   const isClimaxAttack = currentChanceDisplay >= matchState.chancesRegularTotal;
 
@@ -3561,6 +3569,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
               displayedSquad.map((card) => {
                 const isSelected = selectedIdSet.has(card.id);
                 const isExhausted = displayedExhaustedSet.has(card.id);
+                const isMutatorDisabled = mutatorDisabledCardSet.has(card.id);
                 const isReviveCandidate = revivingKind !== null && isExhausted;
                 const isRevivePicked = revivePicks.includes(card.id);
                 const blockedByBarro =
@@ -3615,7 +3624,9 @@ export const GameArena: React.FC<GameArenaProps> = ({
                         shotPhase !== 'idle' ||
                         (revivingKind !== null
                           ? !isExhausted
-                          : isExhausted || (!isSelected && selectedIds.length >= limitForCard))
+                          : isExhausted ||
+                            isMutatorDisabled ||
+                            (!isSelected && selectedIds.length >= limitForCard))
                       }
                       onPointerDown={(e) => {
                         startInspectLongPress(e, card);

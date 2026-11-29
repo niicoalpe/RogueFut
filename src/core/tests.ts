@@ -76,6 +76,7 @@ import {
   getMsUntilNextUtcMidnight,
   getMutatorById,
   isDailyAttemptLockedForDate,
+  isMutatorActiveInCalendar,
   selectDailyMutatorForDate,
 } from './daily';
 import { RogueFutRng } from './rng';
@@ -4815,8 +4816,26 @@ export function getUnitTestCases(): UnitTestCase[] {
       'Sistema de Mutadores por ganchos: migración DAILY_MUTATORS, 6 ganchos puros y RNG por (partido, ocasión)',
       'RNG',
       () => {
-        // 1. Verificar catálogo migrado con textos {es, en}
-        assert(DAILY_MUTATORS.length === 5, 'Deben existir los 5 mutadores diarios migrados');
+        // 1. Verificar catálogo completo (5 clásicos en calendario + 4 nuevos fuera de calendario) con textos {es, en}
+        assert(
+          DAILY_MUTATORS.length === 9,
+          `Deben existir los 9 mutadores en el catálogo (5 clásicos + 4 nuevos), fueron ${DAILY_MUTATORS.length}`
+        );
+        assert(
+          DAILY_CATALOG_ERAS[0].mutatorIds.length === 5,
+          'El calendario v1 debe mantener exactamente los 5 mutadores clásicos activos'
+        );
+        for (const newId of [
+          'CATENACCIO_EXTREMO',
+          'BANCARROTA_TOTAL',
+          'MUERTE_SUBITA_EXTREMA',
+          'BALON_DE_PLOMO',
+        ] as const) {
+          assert(
+            !isMutatorActiveInCalendar(newId, '2026-11-29'),
+            `El mutador ${newId} debe estar en el catálogo SIN activarse todavía en el calendario`
+          );
+        }
         for (const mut of DAILY_MUTATORS) {
           assert(
             Boolean(mut.titulo.es && mut.titulo.en && mut.titularPrensa.es && mut.titularPrensa.en && mut.descripcion.es && mut.descripcion.en),
@@ -4988,7 +5007,405 @@ export function getUnitTestCases(): UnitTestCase[] {
           'reglasTienda con closed=true debe devolver tienda vacía y marcada como cerrada'
         );
 
-        return '5 mutadores migrados + 6 ganchos puros + protección 11 cromos + RNG por (partido, ocasión) OK';
+        return '9 mutadores en catálogo (5 en calendario) + 6 ganchos puros + protección 11 cromos + RNG por (partido, ocasión) OK';
+      }
+    )
+  );
+
+  cases.push(
+    defineTest(
+      'mutator-catenaccio-extremo',
+      'Mutador Catenaccio Extremo: solo DEF y POR en la cadena (y sin mutador MED/DEL siguen disponibles)',
+      'Partido',
+      () => {
+        const squad = createDefaultSquad();
+        const porCard = squad.find((c) => c.position === 'POR')!;
+        const defCard = squad.find((c) => c.position === 'DEF')!;
+        const medCard = squad.find((c) => c.position === 'MED')!;
+        const delCard = squad.find((c) => c.position === 'DEL')!;
+        const baseCfg: MatchConfig = {
+          seed: 'TEST-CATENACCIO',
+          division: 1,
+          matchNumber: 1,
+          matchType: 'normal',
+          formation: '4-4-2',
+          maxPerkSlots: 3,
+        };
+
+        // Con mutador activo
+        let withMut = createMatchState(
+          { ...baseCfg, dailyModifierId: 'CATENACCIO_EXTREMO' },
+          squad,
+          createDefaultPerks(),
+          createDefaultRevulsivos(),
+          new RogueFutRng(baseCfg.seed)
+        );
+        assert(
+          getAvailableSquadCount(withMut) === 5,
+          `Con Catenaccio Extremo solo deben estar disponibles 5 cromos (1 POR + 4 DEF), fueron ${getAvailableSquadCount(withMut)}`
+        );
+        const tryMed = toggleActiveHandCard(withMut, medCard.id);
+        const tryDel = toggleActiveHandCard(withMut, delCard.id);
+        assert(
+          (tryMed.selectedCardIds?.length ?? 0) === 0 &&
+            (tryDel.selectedCardIds?.length ?? 0) === 0,
+          'MED y DEL no pueden añadirse a la cadena con Catenaccio Extremo'
+        );
+        withMut = toggleActiveHandCard(withMut, porCard.id);
+        withMut = toggleActiveHandCard(withMut, defCard.id);
+        assert(
+          withMut.selectedCardIds?.length === 2 && withMut.pendingChance !== null,
+          'POR + DEF sí forman una cadena válida con Catenaccio Extremo'
+        );
+
+        // Sin mutador: nada cambia
+        let withoutMut = createMatchState(
+          baseCfg,
+          squad,
+          createDefaultPerks(),
+          createDefaultRevulsivos(),
+          new RogueFutRng(baseCfg.seed)
+        );
+        assert(
+          getAvailableSquadCount(withoutMut) === 11,
+          'Sin mutador los 11 cromos deben estar disponibles'
+        );
+        withoutMut = toggleActiveHandCard(withoutMut, medCard.id);
+        withoutMut = toggleActiveHandCard(withoutMut, delCard.id);
+        assert(
+          withoutMut.selectedCardIds?.length === 2 && withoutMut.pendingChance !== null,
+          'Sin mutador MED + DEL deben poder formar cadena normalmente'
+        );
+
+        return 'Catenaccio Extremo bloquea MED/DEL y permite POR/DEF; sin mutador 11/11 intacto';
+      }
+    )
+  );
+
+  cases.push(
+    defineTest(
+      'mutator-bancarrota-total',
+      'Mutador Bancarrota Total: tienda cerrada y saltada automáticamente sin recompensa (y sin mutador tienda normal)',
+      'Partido',
+      () => {
+        const mut = getMutatorById('BANCARROTA_TOTAL')!;
+        const closedShop = generateShopState(
+          new RogueFutRng('SHOP-BANCARROTA'),
+          [],
+          0,
+          1,
+          mut,
+          { seed: 'SHOP-BANCARROTA', matchNumber: 1, coins: 10 }
+        );
+        assert(
+          closedShop.mutatorRules?.closed === true &&
+            closedShop.mutatorRules?.disableSkipRewards === true &&
+            closedShop.cards.length === 0 &&
+            closedShop.perks.length === 0 &&
+            !canSkipShop(closedShop),
+          'reglasTienda de Bancarrota Total debe cerrar la tienda y deshabilitar recompensas por saltar'
+        );
+
+        // Run con Bancarrota Total: tras victoria normal salta SHOP directo a PRE_MATCH del partido 2 sin bonus de salto
+        const forcedRun = createDailyRun('2026-11-29', 'BANCARROTA_TOTAL');
+        const pickedRun = chooseStarterPerk(forcedRun, forcedRun.starterPerkOffers![0].id);
+        const postWinRun: RunState = {
+          ...pickedRun,
+          phase: 'POST_MATCH',
+          matchState: {
+            ...pickedRun.matchState,
+            status: 'VICTORIA',
+            golesUsuario: 2,
+            golesRival: 1,
+          },
+          lastRewards: {
+            victory: true,
+            baseCoins: 4,
+            goalAdvantageBonus: 1,
+            interestBonus: 1,
+            bossBonus: 0,
+            perkBonusCoins: 0,
+            totalCoinsEarned: 6,
+            isDivisionBossWin: false,
+            isContinentalTrophyWin: false,
+            unlockedPerkSlot: null,
+          },
+        };
+        const coinsExpected = postWinRun.coins + 6;
+        const afterNormalWin = proceedAfterPostMatch(
+          postWinRun,
+          new RogueFutRng('BANCARROTA-RUN-RNG')
+        );
+        assert(
+          afterNormalWin.phase === 'PRE_MATCH' &&
+            afterNormalWin.shop === null &&
+            afterNormalWin.matchNumber === 2 &&
+            afterNormalWin.coins === coinsExpected,
+          `Bancarrota Total debe saltar la tienda a PRE_MATCH P2 sin recompensa por saltar (fase=${afterNormalWin.phase}, P=${afterNormalWin.matchNumber}, coins=${afterNormalWin.coins})`
+        );
+
+        // Tras ascenso de división (PROMOTED) también debe saltar la tienda directo a PRE_MATCH de D2 P1
+        const promotedRun: RunState = {
+          ...pickedRun,
+          phase: 'PROMOTED',
+          division: 1,
+          matchNumber: 3,
+          lastRewards: {
+            victory: true,
+            baseCoins: 4,
+            goalAdvantageBonus: 1,
+            interestBonus: 1,
+            bossBonus: 10,
+            perkBonusCoins: 0,
+            totalCoinsEarned: 16,
+            isDivisionBossWin: true,
+            isContinentalTrophyWin: false,
+            unlockedPerkSlot: 4,
+          },
+        };
+        const afterPromo = enterShopAfterPromotion(
+          promotedRun,
+          new RogueFutRng('BANCARROTA-PROMO-RNG')
+        );
+        assert(
+          afterPromo.phase === 'PRE_MATCH' &&
+            afterPromo.shop === null &&
+            afterPromo.division === 2 &&
+            afterPromo.matchNumber === 1,
+          'Bancarrota Total debe saltar la tienda también al ascender de división'
+        );
+
+        // Sin mutador: la tienda abre normalmente con ofertas y skipChoices
+        const normalRun = createInitialRun('NO-MUT-SHOP-CHECK');
+        const normalPicked = chooseStarterPerk(normalRun, normalRun.starterPerkOffers![0].id);
+        const normalPostWin: RunState = {
+          ...normalPicked,
+          phase: 'POST_MATCH',
+          matchState: { ...normalPicked.matchState, status: 'VICTORIA', golesUsuario: 2, golesRival: 0 },
+          lastRewards: postWinRun.lastRewards,
+        };
+        const normalShopState = proceedAfterPostMatch(
+          normalPostWin,
+          new RogueFutRng('NO-MUT-SHOP-RNG')
+        );
+        assert(
+          normalShopState.phase === 'SHOP' &&
+            normalShopState.shop !== null &&
+            normalShopState.shop.cards.length === 2 &&
+            canSkipShop(normalShopState.shop),
+          'Sin mutador, proceedAfterPostMatch debe abrir la tienda normalmente'
+        );
+
+        return 'Bancarrota Total salta SHOP automáticamente (normal y ascenso) sin recompensa; sin mutador abre normal';
+      }
+    )
+  );
+
+  cases.push(
+    defineTest(
+      'mutator-muerte-subita-extrema',
+      'Mutador Muerte Súbita Extrema: 2 ocasiones + prórroga normal en empate sin alterar Barra Rival (y sin mutador 4 ocasiones)',
+      'Partido',
+      () => {
+        const squad = createDefaultSquad();
+        const baseCfg: MatchConfig = {
+          seed: 'TEST-MUERTE-SUBITA',
+          division: 1,
+          matchNumber: 1,
+          matchType: 'normal',
+          golesRivalOverride: 0,
+          formation: '4-4-2',
+          maxPerkSlots: 3,
+        };
+
+        const controlMatch = createMatchState(
+          baseCfg,
+          squad,
+          createDefaultPerks(),
+          createDefaultRevulsivos(),
+          new RogueFutRng(baseCfg.seed)
+        );
+        let suddenMatch = createMatchState(
+          { ...baseCfg, dailyModifierId: 'MUERTE_SUBITA_EXTREMA' },
+          squad,
+          createDefaultPerks(),
+          createDefaultRevulsivos(),
+          new RogueFutRng(baseCfg.seed)
+        );
+
+        assert(
+          suddenMatch.chancesRegularTotal === 2 && controlMatch.chancesRegularTotal === 4,
+          `Muerte Súbita debe fijar 2 ocasiones y control 4 (fueron ${suddenMatch.chancesRegularTotal} vs ${controlMatch.chancesRegularTotal})`
+        );
+        assert(
+          suddenMatch.barraRivalBase === controlMatch.barraRivalBase,
+          'Muerte Súbita Extrema NO debe modificar la Barra Rival'
+        );
+
+        // Forzar empate 0-0 tras 2 ocasiones (barra altísima) -> debe entrar en EXTRA_TIME
+        suddenMatch = { ...suddenMatch, barraRivalBase: 99999 };
+        let ctrlCheck = { ...controlMatch, barraRivalBase: 99999 };
+        const rngMut = new RogueFutRng('TEST-MS-DUEL');
+        const rngCtrl = new RogueFutRng('TEST-MS-DUEL');
+
+        for (let i = 0; i < 2; i++) {
+          const c1 = squad[i * 2];
+          const c2 = squad[i * 2 + 1];
+          suddenMatch = toggleActiveHandCard(suddenMatch, c1.id);
+          suddenMatch = toggleActiveHandCard(suddenMatch, c2.id);
+          suddenMatch = resolvePendingDuel(suddenMatch, rngMut);
+
+          ctrlCheck = toggleActiveHandCard(ctrlCheck, c1.id);
+          ctrlCheck = toggleActiveHandCard(ctrlCheck, c2.id);
+          ctrlCheck = resolvePendingDuel(ctrlCheck, rngCtrl);
+        }
+
+        assert(
+          suddenMatch.status === 'EXTRA_TIME',
+          `Empate tras 2 ocasiones en Muerte Súbita debe activar EXTRA_TIME (fue ${suddenMatch.status})`
+        );
+        assert(
+          ctrlCheck.status === 'IN_PROGRESS',
+          `Sin mutador tras 2 ocasiones el partido debe seguir IN_PROGRESS (fue ${ctrlCheck.status})`
+        );
+
+        // Ocasión extra de prórroga con barra baja -> GOL de oro -> VICTORIA
+        suddenMatch = { ...suddenMatch, barraRivalBase: 1 };
+        suddenMatch = toggleActiveHandCard(suddenMatch, squad[4].id);
+        suddenMatch = toggleActiveHandCard(suddenMatch, squad[5].id);
+        suddenMatch = resolvePendingDuel(suddenMatch, rngMut);
+        assert(
+          suddenMatch.status === 'VICTORIA' && suddenMatch.history.length === 3,
+          `La prórroga normal debe decidirse en la 3ª ocasión con VICTORIA (status=${suddenMatch.status}, len=${suddenMatch.history.length})`
+        );
+
+        return 'Muerte Súbita Extrema (2 ocasiones + prórroga + misma Barra Rival) y control (4 ocasiones) OK';
+      }
+    )
+  );
+
+  cases.push(
+    defineTest(
+      'mutator-balon-de-plomo',
+      'Mutador Balón de Plomo: Pegada a la mitad y solo GOL si Mult >= x5.0 (si no, máximo PALO; sin mutador nada cambia)',
+      'Fórmulas',
+      () => {
+        const baseSquad = createDefaultSquad();
+        const halvedSquad = baseSquad.map((c) =>
+          applyDailyModifierToCard(c, 'BALON_DE_PLOMO')
+        );
+        for (let i = 0; i < baseSquad.length; i++) {
+          const expected = Math.max(1, Math.min(99, Math.round(baseSquad[i].attributes.calidad * 0.5)));
+          assert(
+            halvedSquad[i].attributes.calidad === expected,
+            `Balón de Plomo debe reducir la Pegada (calidad) a la mitad (${baseSquad[i].attributes.calidad} -> ${expected}, fue ${halvedSquad[i].attributes.calidad})`
+          );
+          const unchanged = applyDailyModifierToCard(baseSquad[i], null);
+          assert(
+            unchanged.attributes.calidad === baseSquad[i].attributes.calidad,
+            'Sin mutador, applyDailyModifierToCard no debe alterar la calidad'
+          );
+        }
+
+        // Caso 1: Peligro supera Barra Rival (barra=1) pero finalMult < 5.0 -> con Balón de Plomo es PALO (sin gol), sin mutador es GOL
+        const baseCfg: MatchConfig = {
+          seed: 'TEST-PLOMO',
+          division: 1,
+          matchNumber: 1,
+          matchType: 'normal',
+          golesRivalOverride: 0,
+          formation: '4-4-2',
+          maxPerkSlots: 3,
+        };
+        let lowMultPlomo = createMatchState(
+          { ...baseCfg, dailyModifierId: 'BALON_DE_PLOMO' },
+          halvedSquad,
+          [],
+          createDefaultRevulsivos(),
+          new RogueFutRng(baseCfg.seed)
+        );
+        lowMultPlomo = { ...lowMultPlomo, barraRivalBase: 1 };
+        lowMultPlomo = toggleActiveHandCard(lowMultPlomo, halvedSquad[1].id);
+        lowMultPlomo = toggleActiveHandCard(lowMultPlomo, halvedSquad[2].id);
+        assert(
+          lowMultPlomo.pendingChance !== null &&
+            lowMultPlomo.pendingChance.calculation.finalMult < 5.0,
+          'El caso de prueba de mult bajo debe tener finalMult < 5.0'
+        );
+        lowMultPlomo = resolvePendingDuel(lowMultPlomo, new RogueFutRng('PLOMO-DUEL-1'));
+        assert(
+          lowMultPlomo.history[0].duel.outcome === 'PALO' &&
+            lowMultPlomo.golesUsuario === 0,
+          `Con Balón de Plomo y Mult < 5.0 el resultado máximo debe ser PALO sin sumar gol (fue ${lowMultPlomo.history[0].duel.outcome}, goles=${lowMultPlomo.golesUsuario})`
+        );
+
+        // Mismo disparo sin mutador -> GOL normal
+        let lowMultControl = createMatchState(
+          baseCfg,
+          halvedSquad,
+          [],
+          createDefaultRevulsivos(),
+          new RogueFutRng(baseCfg.seed)
+        );
+        lowMultControl = { ...lowMultControl, barraRivalBase: 1 };
+        lowMultControl = toggleActiveHandCard(lowMultControl, halvedSquad[1].id);
+        lowMultControl = toggleActiveHandCard(lowMultControl, halvedSquad[2].id);
+        lowMultControl = resolvePendingDuel(lowMultControl, new RogueFutRng('PLOMO-DUEL-1'));
+        assert(
+          lowMultControl.history[0].duel.outcome === 'GOL' &&
+            lowMultControl.golesUsuario === 1,
+          'Sin mutador el mismo disparo con Mult < 5.0 debe ser GOL normalmente'
+        );
+
+        // Caso 2: PARADA con Mult < 5.0 sigue siendo PARADA (no sube a PALO)
+        let paradaPlomo = createMatchState(
+          { ...baseCfg, dailyModifierId: 'BALON_DE_PLOMO' },
+          halvedSquad,
+          [],
+          createDefaultRevulsivos(),
+          new RogueFutRng(baseCfg.seed)
+        );
+        paradaPlomo = { ...paradaPlomo, barraRivalBase: 99999 };
+        paradaPlomo = toggleActiveHandCard(paradaPlomo, halvedSquad[1].id);
+        paradaPlomo = toggleActiveHandCard(paradaPlomo, halvedSquad[2].id);
+        paradaPlomo = resolvePendingDuel(paradaPlomo, new RogueFutRng('PLOMO-DUEL-2'));
+        assert(
+          paradaPlomo.history[0].duel.outcome === 'PARADA',
+          'Una PARADA con Balón de Plomo debe mantenerse como PARADA'
+        );
+
+        // Caso 3: Mult >= 5.0 y Peligro >= BarraEfectiva -> sí acaba en GOL
+        const highMultPerk: Perk = {
+          id: 'test-plomo-mult-5',
+          name: 'Test x5',
+          description: 'Test x5 mult',
+          operation: 'x_mult',
+          value: 5.0,
+          rarity: 'LEGENDARIA',
+        };
+        let highMultPlomo = createMatchState(
+          { ...baseCfg, dailyModifierId: 'BALON_DE_PLOMO' },
+          halvedSquad,
+          [highMultPerk],
+          createDefaultRevulsivos(),
+          new RogueFutRng(baseCfg.seed)
+        );
+        highMultPlomo = { ...highMultPlomo, barraRivalBase: 1 };
+        highMultPlomo = toggleActiveHandCard(highMultPlomo, halvedSquad[1].id);
+        highMultPlomo = toggleActiveHandCard(highMultPlomo, halvedSquad[2].id);
+        assert(
+          highMultPlomo.pendingChance !== null &&
+            highMultPlomo.pendingChance.calculation.finalMult >= 5.0,
+          'El caso de mult alto debe tener finalMult >= 5.0'
+        );
+        highMultPlomo = resolvePendingDuel(highMultPlomo, new RogueFutRng('PLOMO-DUEL-3'));
+        assert(
+          highMultPlomo.history[0].duel.outcome === 'GOL' &&
+            highMultPlomo.golesUsuario === 1,
+          `Con Balón de Plomo y Mult >= 5.0 debe poder acabar en GOL (fue ${highMultPlomo.history[0].duel.outcome})`
+        );
+
+        return 'Balón de Plomo (Pegada/2, tope PALO si Mult < 5.0, GOL si Mult >= 5.0) y control sin mutador OK';
       }
     )
   );

@@ -79,7 +79,11 @@ export type DailyModifierId =
   | 'FIEBRE_DE_GOLES'
   | 'BOLSILLOS_LLENOS'
   | 'CESPED_RAPIDO'
-  | 'ESTADIO_CALDERA';
+  | 'ESTADIO_CALDERA'
+  | 'CATENACCIO_EXTREMO'
+  | 'BANCARROTA_TOTAL'
+  | 'MUERTE_SUBITA_EXTREMA'
+  | 'BALON_DE_PLOMO';
 
 export interface LocalizedText {
   es: string;
@@ -198,6 +202,7 @@ export interface MutatorChanceResolvedResult {
   reviveCardIds?: readonly string[];
   golesUsuarioDelta?: number;
   golesRivalDelta?: number;
+  overrideOutcome?: DuelOutcome;
 }
 
 export interface Mutator {

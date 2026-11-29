@@ -1093,6 +1093,32 @@ export function resolvePendingDuel(
     });
 
     if (chanceHookRes) {
+      if (
+        chanceHookRes.overrideOutcome &&
+        chanceHookRes.overrideOutcome !== duel.outcome
+      ) {
+        const wasGol = duel.outcome === 'GOL';
+        const isNowGol = chanceHookRes.overrideOutcome === 'GOL';
+        duel = {
+          ...duel,
+          outcome: chanceHookRes.overrideOutcome,
+        };
+        record.duel = duel;
+        if (wasGol && !isNowGol) {
+          nextGolesUsuario = Math.max(0, nextGolesUsuario - 1);
+          if (hasPrimaPorGol) {
+            record.instantCoinsEarned = Math.max(
+              0,
+              (record.instantCoinsEarned ?? 0) - 2
+            );
+          }
+        } else if (!wasGol && isNowGol) {
+          nextGolesUsuario += 1;
+          if (hasPrimaPorGol) {
+            record.instantCoinsEarned = (record.instantCoinsEarned ?? 0) + 2;
+          }
+        }
+      }
       if (typeof chanceHookRes.coinsDelta === 'number') {
         record.instantCoinsEarned =
           (record.instantCoinsEarned ?? 0) + chanceHookRes.coinsDelta;

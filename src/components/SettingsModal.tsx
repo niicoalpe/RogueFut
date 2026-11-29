@@ -23,6 +23,7 @@ import {
   linkAccountWithGoogle,
   PlayerProfile,
 } from '../services/backend';
+import { DailyModifierId } from '../core/types';
 import { UnitTestsConsole } from './UnitTestsConsole';
 
 interface SettingsModalProps {
@@ -33,6 +34,7 @@ interface SettingsModalProps {
   onResetAllData: () => void;
   hasActiveRun?: boolean;
   onAbandonRun?: () => void;
+  onLaunchMutatorTest?: (modifierId: DailyModifierId) => void;
 }
 
 // El botón «Vincular con Google» solo se activa cuando existe cliente de Supabase.
@@ -45,6 +47,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onResetAllData,
   hasActiveRun = false,
   onAbandonRun,
+  onLaunchMutatorTest,
 }) => {
   const [confirmingReset, setConfirmingReset] = useState(false);
   const [confirmingAbandon, setConfirmingAbandon] = useState(false);
@@ -597,7 +600,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           className="fixed inset-0 z-[60] flex items-center justify-center p-2 sm:p-5 overlay-safe-padding bg-black/90 backdrop-blur-md"
         >
           <div className="w-full max-w-3xl h-[92dvh] max-h-[92dvh] flex flex-col min-h-0">
-            <UnitTestsConsole onClose={() => setTestsConsoleOpen(false)} />
+            <UnitTestsConsole
+              onClose={() => setTestsConsoleOpen(false)}
+              onLaunchMutatorTest={
+                onLaunchMutatorTest
+                  ? (modifierId) => {
+                      setTestsConsoleOpen(false);
+                      onClose();
+                      onLaunchMutatorTest(modifierId);
+                    }
+                  : undefined
+              }
+            />
           </div>
         </div>
       )}

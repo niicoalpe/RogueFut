@@ -530,10 +530,10 @@ src/components/DailyMutatorBanner.tsx
     - `filtrarCartas` (`engine.ts`): cartas prohibidas/obligatorias, límites de cadena (`minCards`/`maxCards`) y validación de orden.
     - `modificarOcasiones` (`engine.ts`): altera `chancesRegularTotal` en `createMatchState`.
     - `modificarPeligro` (`formulas.ts`): sobrescritura encadenable de `fichas`, `mult` y `peligro`, más delta aditivo `rivalBarraPct` en fases `'PRE_PERKS'` y `'POST_PERKS'`.
-    - `reglasTienda` (`shop.ts` y `run.ts`): tienda cerrada (`closed`), multiplicador/delta de precios, límites de ofertas y bloqueos (`disablePack`, `disableReroll`, `disableTraining`, `disableRevulsivos`, `disableSkipRewards`).
+    - `reglasTienda` (`shop.ts` y `run.ts`): tienda cerrada (`closed`, que además hace que `proceedAfterPostMatch` y `enterShopAfterPromotion` salten automáticamente la fase `SHOP` directo a `PRE_MATCH` sin recompensa por saltar), multiplicador/delta de precios, límites de ofertas y bloqueos (`disablePack`, `disableReroll`, `disableTraining`, `disableRevulsivos`, `disableSkipRewards`).
     - `onMatchOutcome` (`engine.ts` y `run.ts`): efectos en `'KICKOFF'` (goles iniciales del rival, multiplicador de Barra Rival) y `'FULL_TIME'` (goles anulados, cambio de `status` o `coinsDelta`).
-    - `onChanceResolved` (`engine.ts`): efectos tras cada ocasión (`coinsDelta`, `exhaustCardIds`, `reviveCardIds`, `golesUsuarioDelta`, `golesRivalDelta` y `destroyCardIds` protegido con sustitución automática para mantener siempre 11 cromos en plantilla).
-  - Los 5 modificadores clásicos (`DAILY_MODIFIERS`) viven migrados en `DAILY_MUTATORS` dentro de `src/core/daily.ts`, conservando `DAILY_MODIFIER_TEXTS`, `getDailyModifierTexts` y `getDailyModifierTextsByTitle` sin incluir textos localizados en el hash de verificación ni en el servidor:
+    - `onChanceResolved` (`engine.ts`): efectos tras cada ocasión (`overrideOutcome` para limitar/alterar el resultado del duelo actualizando goles y Prima por Gol, `coinsDelta`, `exhaustCardIds`, `reviveCardIds`, `golesUsuarioDelta`, `golesRivalDelta` y `destroyCardIds` protegido con sustitución automática para mantener siempre 11 cromos en plantilla).
+  - Los 5 modificadores clásicos (`DAILY_MODIFIERS` activos en el calendario `CATALOG_VERSION = 1`) viven en `DAILY_MUTATORS` dentro de `src/core/daily.ts`, conservando `DAILY_MODIFIER_TEXTS`, `getDailyModifierTexts` y `getDailyModifierTextsByTitle` sin incluir textos localizados en el hash de verificación ni en el servidor:
 
 | Modificador (`id`) | Descripción ES (`DAILY_MODIFIER_TEXTS`) |
 |------------|--------|
@@ -542,6 +542,15 @@ src/components/DailyMutatorBanner.tsx
 | Bolsillos Llenos (`BOLSILLOS_LLENOS`) | Empiezas con 10 monedas (4 más de lo normal), pero la Barra Rival sube un 15 %. |
 | Césped Rápido (`CESPED_RAPIDO`) | Todas tus jugadas ganan +25 de Pegada base, pero la Barra Rival sube un 15 %. |
 | Estadio Caldera (`ESTADIO_CALDERA`) | Todas tus jugadas suman +0,35 de Mult y +10 de Mentalidad, pero tus cromos pierden 10 Físico. |
+
+  - **Mutadores en catálogo aún inactivos en el calendario (`DAILY_MUTATORS`, seleccionables solo desde el selector de prueba de `UnitTestsConsole` en Ajustes vía `createDailyRun(dateKey, forcedModifierId)`):**
+
+| Modificador (`id`) | Gancho(s) | Regla ES |
+|------------|-----------|----------|
+| Catenaccio Extremo (`CATENACCIO_EXTREMO`) | `filtrarCartas` | Solo cartas `DEF` y `POR` pueden formar parte de la cadena (sin `MED` ni `DEL`). |
+| Bancarrota Total (`BANCARROTA_TOTAL`) | `reglasTienda` | Tienda cerrada (`closed: true, disableSkipRewards: true`); se salta automáticamente sin recompensa y se juega con el 11 inicial. |
+| Muerte Súbita Extrema (`MUERTE_SUBITA_EXTREMA`) | `modificarOcasiones` | Solo 2 ocasiones regulares por partido en vez de 4 (prórroga normal en empate tras 2, sin alterar Barra Rival). |
+| Balón de Plomo (`BALON_DE_PLOMO`) | `transformCard`, `onChanceResolved` | La Pegada (`calidad`) de todas las cartas se reduce a la mitad y solo acaba en `GOL` si el multiplicador total es ≥ ×5,0 (si no, como máximo `PALO`). |
 
 - Al finalizar, se ejecuta verificación automática y se muestra el resultado con hash SHA-256.
 - **Score compuesto:** `divisionsCleared × 10000 + matchesWon × 1000 + min(999999, peligroTotal)`.

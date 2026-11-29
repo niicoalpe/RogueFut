@@ -203,6 +203,106 @@ export const DAILY_MUTATORS: readonly Mutator[] = [
       };
     },
   },
+  {
+    id: 'CATENACCIO_EXTREMO',
+    titulo: {
+      es: 'Catenaccio Extremo',
+      en: 'Extreme Catenaccio',
+    },
+    titularPrensa: {
+      es: '¡El míster aparca el autobús! Hoy no se admiten delanteros',
+      en: 'The gaffer parks the bus! No forwards allowed today',
+    },
+    descripcion: {
+      es: 'Solo cartas DEF y POR pueden formar parte de la cadena (sin MED ni DEL).',
+      en: 'Only DEF and GK cards can join the chain (no MID or FWD).',
+    },
+    filtrarCartas: (ctx) => {
+      const disabledCardIds = ctx.squad
+        .filter((c) => c.position !== 'DEF' && c.position !== 'POR')
+        .map((c) => c.id);
+      const chainValid = ctx.chain.every(
+        (c) => c.position === 'DEF' || c.position === 'POR'
+      );
+      return {
+        disabledCardIds,
+        chainValid,
+        ...(!chainValid
+          ? {
+              reason: {
+                es: 'Solo cartas DEF y POR pueden formar parte de la cadena.',
+                en: 'Only DEF and GK cards can be part of the chain.',
+              },
+            }
+          : {}),
+      };
+    },
+  },
+  {
+    id: 'BANCARROTA_TOTAL',
+    titulo: {
+      es: 'Bancarrota Total',
+      en: 'Total Bankruptcy',
+    },
+    titularPrensa: {
+      es: '¡Hacienda interviene el club! Cero fichajes: ganas con lo que tienes',
+      en: 'Tax inspectors seize the club! Zero signings: win with what you have',
+    },
+    descripcion: {
+      es: 'La tienda está cerrada y se salta automáticamente sin recompensa: juegas toda la run con el 11 inicial.',
+      en: 'The shop is closed and skipped automatically with no reward: play the entire run with your starting XI.',
+    },
+    reglasTienda: () => ({
+      closed: true,
+      disableSkipRewards: true,
+    }),
+  },
+  {
+    id: 'MUERTE_SUBITA_EXTREMA',
+    titulo: {
+      es: 'Muerte Súbita Extrema',
+      en: 'Extreme Sudden Death',
+    },
+    titularPrensa: {
+      es: '¡La liga recorta el tiempo! Solo 2 ocasiones por partido',
+      en: 'The league cuts match time! Only 2 chances per match',
+    },
+    descripcion: {
+      es: 'Solo 2 ocasiones por partido en vez de 4. Si hay empate tras las 2, se juega la prórroga normal (ocasión extra).',
+      en: 'Only 2 chances per match instead of 4. If tied after 2, normal extra time (golden goal) is played.',
+    },
+    modificarOcasiones: () => 2,
+  },
+  {
+    id: 'BALON_DE_PLOMO',
+    titulo: {
+      es: 'Balón de Plomo',
+      en: 'Lead Ball',
+    },
+    titularPrensa: {
+      es: '¡Balones empapados de plomo! Chutar cuesta el doble',
+      en: 'Lead-soaked match balls! Shooting takes twice the punch',
+    },
+    descripcion: {
+      es: 'La Pegada de todas las cartas se reduce a la mitad y solo es GOL si el multiplicador total es ≥ ×5,0 (si no, como máximo PALO).',
+      en: 'Every card has its Power halved, and a shot can only score a GOAL if total multiplier is ≥ ×5.0 (otherwise post at best).',
+    },
+    transformCard: (card) => ({
+      ...card,
+      attributes: {
+        ...card.attributes,
+        calidad: clampAttributeLocal(card.attributes.calidad * 0.5),
+      },
+    }),
+    onChanceResolved: (ctx) => {
+      if (
+        ctx.record.duel.outcome === 'GOL' &&
+        ctx.record.calculation.finalMult < 5.0
+      ) {
+        return { overrideOutcome: 'PALO' };
+      }
+    },
+  },
 ];
 
 const DAILY_MUTATOR_BY_ID = new Map<string, Mutator>(
@@ -255,10 +355,14 @@ function buildLocalizedEntry(mutator: Mutator, lang: DailyUiLang): DailyModifier
   };
 }
 
+const ALL_DAILY_MODIFIER_IDS: readonly DailyModifierId[] = DAILY_MUTATORS.map(
+  (m) => m.id as DailyModifierId
+);
+
 export const DAILY_MODIFIER_TEXTS: Record<
   DailyModifierId,
   Record<DailyUiLang, DailyModifierLocalizedText>
-> = DAILY_MODIFIER_ORDER.reduce((acc, id) => {
+> = ALL_DAILY_MODIFIER_IDS.reduce((acc, id) => {
   const mutator = DAILY_MUTATOR_BY_ID.get(id)!;
   acc[id] = {
     es: buildLocalizedEntry(mutator, 'es'),
@@ -275,7 +379,7 @@ interface DailyModifierSpec {
 }
 
 export const DAILY_MODIFIERS: readonly DailyModifierSpec[] =
-  DAILY_MODIFIER_ORDER.map((id) => ({
+  ALL_DAILY_MODIFIER_IDS.map((id) => ({
     id,
     title: DAILY_MODIFIER_TEXTS[id].es.title,
     headline: DAILY_MODIFIER_TEXTS[id].es.headline ?? DAILY_MODIFIER_TEXTS[id].es.title,
@@ -295,7 +399,7 @@ export function getDailyModifierTextsByTitle(
   lang: DailyUiLang = 'es'
 ): DailyModifierLocalizedText | null {
   const normalized = title.trim().toLowerCase();
-  for (const id of DAILY_MODIFIER_ORDER) {
+  for (const id of ALL_DAILY_MODIFIER_IDS) {
     const texts = DAILY_MODIFIER_TEXTS[id];
     if (
       texts.es.title.toLowerCase() === normalized ||
@@ -305,6 +409,15 @@ export function getDailyModifierTextsByTitle(
     }
   }
   return null;
+}
+
+export function isMutatorActiveInCalendar(
+  modifierId: DailyModifierId,
+  dateKeyUtc: string = getDailyDateKeyUtc(),
+  eras: readonly DailyCatalogEra[] = DAILY_CATALOG_ERAS
+): boolean {
+  const era = resolveDailyCatalogEra(dateKeyUtc, eras);
+  return era.mutatorIds.includes(modifierId);
 }
 
 export function getDailyDateKeyUtc(date: Date = new Date()): string {
@@ -384,12 +497,17 @@ export function selectDailyMutatorForDate(
 }
 
 export function getDailyChallengeMeta(
-  seedOrDateKey: string = getDailyDateKeyUtc()
+  seedOrDateKey: string = getDailyDateKeyUtc(),
+  forcedModifierId?: DailyModifierId | null
 ): DailyChallengeMeta {
   const dailySeed = getDailySeedForDate(seedOrDateKey);
   const dateKey = parseDateKeyFromDailySeed(dailySeed);
-  const { mutator, catalogVersion } = selectDailyMutatorForDate(dateKey);
-  const modId = mutator.id as DailyModifierId;
+  const { mutator: calendarMutator, catalogVersion } =
+    selectDailyMutatorForDate(dateKey);
+  const resolvedMutator =
+    (forcedModifierId ? DAILY_MUTATOR_BY_ID.get(forcedModifierId) : null) ??
+    calendarMutator;
+  const modId = resolvedMutator.id as DailyModifierId;
   const esText = getDailyModifierTexts(modId, 'es');
 
   return {

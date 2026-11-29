@@ -581,9 +581,13 @@ export function createInitialRun(runSeed = createRandomRunSeed()): RunState {
 }
 
 export function createDailyRun(
-  dateKeyOrSeed: string = getDailyDateKeyUtc()
+  dateKeyOrSeed: string = getDailyDateKeyUtc(),
+  forcedModifierId?: DailyModifierId | null
 ): RunState {
-  const dailyMeta: DailyChallengeMeta = getDailyChallengeMeta(dateKeyOrSeed);
+  const dailyMeta: DailyChallengeMeta = getDailyChallengeMeta(
+    dateKeyOrSeed,
+    forcedModifierId
+  );
   const mutator = getMutatorById(dailyMeta.modifierId);
   const runSeed = dailyMeta.dailySeed;
   const division = 1;
@@ -982,12 +986,18 @@ export function proceedAfterPostMatch(
     { seed: run.runSeed, matchNumber: run.matchNumber, coins: nextCoins }
   );
 
-  return {
+  const shopRun: RunState = {
     ...run,
     coins: nextCoins,
     shop,
     phase: 'SHOP',
   };
+
+  if (shop.mutatorRules?.closed) {
+    return advanceFromShopToNextMatch(shopRun);
+  }
+
+  return shopRun;
 }
 
 export function enterShopAfterPromotion(
@@ -1009,7 +1019,7 @@ export function enterShopAfterPromotion(
     activeMutator,
     { seed: run.runSeed, matchNumber: 1, coins: run.coins }
   );
-  return {
+  const shopRun: RunState = {
     ...run,
     division: nextDivision,
     matchNumber: 1,
@@ -1019,6 +1029,12 @@ export function enterShopAfterPromotion(
     shop,
     phase: 'SHOP',
   };
+
+  if (shop.mutatorRules?.closed) {
+    return advanceFromShopToNextMatch(shopRun);
+  }
+
+  return shopRun;
 }
 
 export function advanceFromShopToNextMatch(run: RunState): RunState {
