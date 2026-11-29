@@ -33,6 +33,72 @@ export const BOOSTER_PACK_COST = 5;
 export const BASE_REROLL_COST = 2;
 export const SHOP_PERK_OFFERS_COUNT = 2;
 
+export const SHOP_PERK_RARITY_WEIGHTS_D1: Record<PerkRarity, number> = {
+  COMUN: 0.7,
+  RARA: 0.3,
+  LEGENDARIA: 0,
+};
+
+export const SHOP_PERK_RARITY_WEIGHTS_D2_PLUS: Record<PerkRarity, number> = {
+  COMUN: 0.6,
+  RARA: 0.3,
+  LEGENDARIA: 0.1,
+};
+
+export function getShopPerkRarityWeights(
+  division: number
+): Record<PerkRarity, number> {
+  return division <= 1
+    ? SHOP_PERK_RARITY_WEIGHTS_D1
+    : SHOP_PERK_RARITY_WEIGHTS_D2_PLUS;
+}
+
+export function rollShopPerkRarity(
+  roll: number,
+  division: number
+): PerkRarity {
+  const weights = getShopPerkRarityWeights(division);
+  if (roll < weights.COMUN) return 'COMUN';
+  if (roll < weights.COMUN + weights.RARA) return 'RARA';
+  return weights.LEGENDARIA > 0 ? 'LEGENDARIA' : 'RARA';
+}
+
+const SHOP_PERK_FALLBACK_ORDER_D1: Record<PerkRarity, readonly PerkRarity[]> = {
+  COMUN: ['COMUN', 'RARA'],
+  RARA: ['RARA', 'COMUN'],
+  LEGENDARIA: ['RARA', 'COMUN'],
+};
+
+const SHOP_PERK_FALLBACK_ORDER_D2_PLUS: Record<
+  PerkRarity,
+  readonly PerkRarity[]
+> = {
+  COMUN: ['COMUN', 'RARA', 'LEGENDARIA'],
+  RARA: ['RARA', 'COMUN', 'LEGENDARIA'],
+  LEGENDARIA: ['LEGENDARIA', 'RARA', 'COMUN'],
+};
+
+function pickShopPerkByWeightedRarity(
+  s: ReturnType<RogueFutRng['stream']>,
+  pool: readonly Perk[],
+  division: number
+): Perk {
+  const targetRarity = rollShopPerkRarity(s.next(), division);
+  const fallbackOrder =
+    division <= 1
+      ? SHOP_PERK_FALLBACK_ORDER_D1[targetRarity]
+      : SHOP_PERK_FALLBACK_ORDER_D2_PLUS[targetRarity];
+
+  for (const rarity of fallbackOrder) {
+    const candidates = pool.filter((p) => (p.rarity ?? 'COMUN') === rarity);
+    if (candidates.length > 0) {
+      return s.pick(candidates);
+    }
+  }
+
+  return s.pick(pool);
+}
+
 const FIRST_NAMES = [
   'Mateo',
   'Iker',
@@ -278,7 +344,8 @@ export function generateSkipShopChoices(): SkipShopReward[] {
 export function generateShopState(
   rng: RogueFutRng,
   ownedPerkIds: readonly string[],
-  rerollCount = 0
+  rerollCount = 0,
+  division = 1
 ): ShopState {
   const s = rng.stream('tienda');
   const tag = `r${rerollCount}`;
@@ -303,7 +370,7 @@ export function generateShopState(
     },
   ];
 
-  // Pick 2 distinct unowned perks, prioritizing rule-breaking special perks when available
+  // Pick 2 distinct unowned perks via 2-step rarity-weighted selection
   const excludedIds = new Set<string>(ownedPerkIds);
   const pickedIds = new Set<string>();
   const perks: ShopPerkOffer[] = [];
@@ -315,13 +382,7 @@ export function generateShopState(
         ? unowned
         : PERK_CATALOG.filter((p) => !pickedIds.has(p.id));
     const pool = fallbackDistinct.length > 0 ? fallbackDistinct : PERK_CATALOG;
-    const poolSpecial = pool.filter(
-      (p) => p.specialEffect && p.specialEffect !== 'NONE'
-    );
-    const chosenPerk =
-      poolSpecial.length > 0 && s.next() < 0.75
-        ? s.pick(poolSpecial)
-        : s.pick(pool);
+    const chosenPerk = pickShopPerkByWeightedRarity(s, pool, division);
     excludedIds.add(chosenPerk.id);
     pickedIds.add(chosenPerk.id);
     const rarity: PerkRarity = chosenPerk.rarity ?? 'COMUN';

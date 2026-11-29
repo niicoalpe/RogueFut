@@ -1,4 +1,4 @@
-# ARCHITECTURE.md — RogueFut Arcade (Reglas v2.1.0)
+# ARCHITECTURE.md — RogueFut Arcade (Reglas v2.5.0)
 
 > **Deterministic football roguelike deck-builder** — juego de fútbol con cromos coleccionables, talentos, tienda del míster y sistema de verificación anti-trampa.
 
@@ -478,7 +478,7 @@ Aparece después de cada victoria (o al ascender de división).
 | Cromo COMÚN | 4 MON |
 | Cromo RARO | 7 MON (−2 MON con *Ojeador de Élite*) |
 | Cromo LEGENDARIO | 11 MON (−2 MON con *Ojeador de Élite*) |
-| 2 Talentos simultáneos (distintos entre sí y sin duplicar equipados, `offerId` único; precio según rareza) | 6 / 9 / 14 MON |
+| 2 Talentos simultáneos (distintos entre sí y sin duplicar equipados, `offerId` único; sorteo en 2 pasos por rareza en stream `'tienda'`: D1 70% COMÚN / 30% RARA / 0% LEGENDARIA, D2+ 60% COMÚN / 30% RARA / 10% LEGENDARIA, con fallback determinista a la rareza disponible más cercana) | 6 / 9 / 14 MON |
 | Sobre Booster (3 cromos) | 5 MON |
 | Refresco de tienda | 2 MON + 1 MON por refresco adicional |
 | Reposición Revulsivo | 3 MON |
@@ -567,7 +567,7 @@ Al finalizar una run (`phase === 'GAME_OVER'` en Carrera o Reto Diario, o `phase
 
 > **Nota de seguridad (Edge Function):** `verifyRun` se ejecuta actualmente en el cliente para prevalidación inmediata, pero **debe repetirse en el servidor** (por ejemplo, en una Supabase Edge Function sobre el log de decisiones) antes de aceptar una run en producción.
 
-Versión del contenido (`CONTENT_VERSION = '1.0.0'`) y versión de reglas (`RULES_VERSION = '2.1.0'`) garantizan que replays y autoguardados (`src/core/autosave.ts`) de versiones o reglas distintas se detecten e invaliden.
+Versión del contenido (`CONTENT_VERSION = '1.0.0'`) y versión de reglas (`RULES_VERSION = '2.5.0'`) garantizan que replays y autoguardados (`src/core/autosave.ts`) de versiones o reglas distintas se detecten e invaliden.
 
 ---
 
@@ -687,7 +687,7 @@ El motor del juego es 100% determinista en cliente, y la persistencia de perfile
 
 | Formación | Mecánica especial |
 |-----------|------------------|
-| 4-4-2 | Ninguna (equilibrada) |
+| 4-4-2 | +0.20 Mult en jugadas equilibradas (≥3 líneas distintas, ej. DEF+MED+DEL o POR+DEF+MED) |
 | 5-3-2 | +1 carta máx en ataque con DEF + L automático +1 si ≥3 DEF en XI |
 | 4-3-3 | +15 fichas por DEL en la cadena |
 | 3-5-2 | +0.20 mult por MED en la cadena |

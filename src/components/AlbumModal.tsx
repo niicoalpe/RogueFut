@@ -12,7 +12,7 @@ import {
   Zap,
 } from 'lucide-react';
 import {
-  FORMATIONS,
+  getLocalizedFormationText,
   getLocalizedPerkText,
   getPerkDiscoveryStats,
   getPerkPurchasePrice,
@@ -263,7 +263,7 @@ const FORMATION_DIAGRAM_LINES: Record<
 > = {
   '4-4-2': {
     rows: [1, 4, 4, 2],
-    tip: 'Sistema sólido de arranque cuando aún mezclas posiciones en tu once.',
+    tip: 'Sistema sólido que premia con +0.20 Mult cuando combinas 3 o más líneas distintas (ej. DEF + MED + DEL o POR + DEF + MED).',
   },
   '5-3-2': {
     rows: [1, 5, 3, 2],
@@ -714,7 +714,7 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
               <div className="grid grid-cols-1 mland:grid-cols-2 md:grid-cols-2 gap-3.5 sm:gap-4">
                 {(['4-4-2', '5-3-2', '4-3-3', '3-5-2'] as FormationId[]).map(
                   (fId) => {
-                    const spec = FORMATIONS[fId];
+                    const spec = getLocalizedFormationText(fId, lang);
                     const diagram = FORMATION_DIAGRAM_LINES[fId];
                     const isActive = activeFormation === fId;
                     const icon =

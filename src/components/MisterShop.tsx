@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import {
   FORMATIONS,
+  getLocalizedFormationText,
   getLocalizedPerkText,
   getPerkPurchasePrice,
   getPerkSellPrice,
@@ -3141,7 +3142,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
               {/* Formación */}
               <div>
                 <div className="text-xs font-bold uppercase tracking-wider text-emerald-200 mb-2">
-                  Formación ({FORMATIONS[run.formation].summary})
+                  Formación ({getLocalizedFormationText(run.formation, lang).summary})
                 </div>
                 <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
                   {(Object.keys(FORMATIONS) as FormationId[]).map((fId) => (

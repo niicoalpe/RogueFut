@@ -960,7 +960,8 @@ export function proceedAfterPostMatch(
   const shop = generateShopState(
     runRng,
     run.perks.map((p) => p.id),
-    0
+    0,
+    run.division
   );
 
   return {
@@ -981,7 +982,8 @@ export function enterShopAfterPromotion(
   const shop = generateShopState(
     runRng,
     run.perks.map((p) => p.id),
-    0
+    0,
+    nextDivision
   );
   return {
     ...run,
@@ -1040,7 +1042,8 @@ export function rerollShopInRun(run: RunState, runRng: RogueFutRng): RunState {
     ...generateShopState(
       runRng,
       run.perks.map((p) => p.id),
-      nextRerollCount
+      nextRerollCount,
+      run.division
     ),
     hasPurchased: Boolean(run.shop.hasPurchased),
   };

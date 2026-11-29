@@ -67,24 +67,76 @@ export const FORMATIONS: Record<FormationId, FormationDefinition> = {
   '4-4-2': {
     id: '4-4-2',
     label: '4-4-2 Clásica',
-    summary: 'Equilibrada, sin penalizaciones.',
+    summary: '+0.20 Mult en jugadas equilibradas (3+ líneas distintas, ej. DEF+MED+DEL).',
+    i18n: {
+      es: {
+        label: '4-4-2 Clásica',
+        summary: '+0.20 Mult en jugadas equilibradas (3+ líneas distintas, ej. DEF+MED+DEL).',
+      },
+      en: {
+        label: '4-4-2 Classic',
+        summary: '+0.20 Mult on balanced plays (3+ distinct lines, e.g. DEF+MID+FWD).',
+      },
+    },
   },
   '5-3-2': {
     id: '5-3-2',
     label: '5-3-2 Muro Defensivo',
     summary: 'Las jugadas que incluyan DEF tienen +1 carta de capacidad y +20 PEGADA.',
+    i18n: {
+      es: {
+        label: '5-3-2 Muro Defensivo',
+        summary: 'Las jugadas que incluyan DEF tienen +1 carta de capacidad y +20 PEGADA.',
+      },
+      en: {
+        label: '5-3-2 Defensive Wall',
+        summary: 'Plays including a DEF get +1 card capacity and +20 POWER.',
+      },
+    },
   },
   '4-3-3': {
     id: '4-3-3',
     label: '4-3-3 Tridente Ofensivo',
     summary: '+15 PEGADA por cada DEL que participe en la jugada.',
+    i18n: {
+      es: {
+        label: '4-3-3 Tridente Ofensivo',
+        summary: '+15 PEGADA por cada DEL que participe en la jugada.',
+      },
+      en: {
+        label: '4-3-3 Attacking Trident',
+        summary: '+15 POWER for each FWD in the play.',
+      },
+    },
   },
   '3-5-2': {
     id: '3-5-2',
     label: '3-5-2 Tiki-Taka',
     summary: '+0.20 Mult por cada MED que participe en la jugada.',
+    i18n: {
+      es: {
+        label: '3-5-2 Tiki-Taka',
+        summary: '+0.20 Mult por cada MED que participe en la jugada.',
+      },
+      en: {
+        label: '3-5-2 Tiki-Taka',
+        summary: '+0.20 Mult for each MID in the play.',
+      },
+    },
   },
 };
+
+export function getLocalizedFormationText(
+  formationId: FormationId,
+  lang: 'es' | 'en' = 'es'
+): { label: string; summary: string } {
+  const spec = FORMATIONS[formationId];
+  return spec.i18n?.[lang] ?? { label: spec.label, summary: spec.summary };
+}
+
+export function hasFourFourTwoBalancedBonus(chain: readonly PlayerCard[]): boolean {
+  return new Set<Position>(chain.map((c) => c.position)).size >= 3;
+}
 
 export function round2(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100;
@@ -1294,7 +1346,12 @@ export function calculateChance(input: CalculateChanceInput): ChanceCalculation 
   // Formation modifiers
   let formationChipsBonus = 0;
   let formationMultBonus = 0;
-  if (formation === '5-3-2') {
+  if (formation === '4-4-2') {
+    if (hasFourFourTwoBalancedBonus(chain)) {
+      formationMultBonus = 0.2;
+      mult = round2(mult + formationMultBonus);
+    }
+  } else if (formation === '5-3-2') {
     const hasDef = chain.some((c) => c.position === 'DEF');
     if (hasDef) {
       formationChipsBonus = 20;

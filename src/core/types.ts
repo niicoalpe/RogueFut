@@ -46,6 +46,10 @@ export interface FormationDefinition {
   id: FormationId;
   label: string;
   summary: string;
+  i18n?: {
+    es: { label: string; summary: string };
+    en: { label: string; summary: string };
+  };
 }
 
 export type PerkOperation = '+fichas' | '+mult' | 'x_mult' | 'rival_barra_pct';

@@ -50,9 +50,11 @@ import {
   evaluateTacticalSequence,
   findFalso9CardId,
   getDivisionInfo,
+  getLocalizedFormationText,
   getMatchesInDivision,
   getMatchFactor,
   GROWTH_FACTOR_G,
+  hasFourFourTwoBalancedBonus,
   resolveDuel,
   round2,
 } from './formulas';
@@ -102,6 +104,9 @@ import {
   getEligibleSquadIndicesForPosition,
   getShopCardEffectivePrice,
   rollCardEdition,
+  rollShopPerkRarity,
+  SHOP_PERK_RARITY_WEIGHTS_D1,
+  SHOP_PERK_RARITY_WEIGHTS_D2_PLUS,
 } from './shop';
 import {
   AccionJugador,
@@ -428,7 +433,7 @@ export function getUnitTestCases(): UnitTestCase[] {
           0.01,
           'Fichas combinadas (incl. +6 por Físico >= 70)'
         );
-        assertClose(calc.finalMult, 1.0 * 1.5 * 2.0, 0.01, 'Mult combinado');
+        assertClose(calc.finalMult, 1.0 * 1.5 * 2.0 + 0.2, 0.01, 'Mult combinado (incl. +0.20 por 4-4-2 equilibrada)');
         assertClose(calc.adjustedBarraRival, 115, 0.01, 'Maldito +15% barra rival');
         assertClose(
           calc.peligro,
@@ -1666,10 +1671,10 @@ export function getUnitTestCases(): UnitTestCase[] {
           'Perk x1.5 debe bloquearse y Perk x2.0 debe aplicarse'
         );
         // Cálculo de mult esperado con PETRODOLARES_MIN_X2 y compresión de combos (K=3):
-        // Base 1.0 * Maldito 2.0 = 2.0; +0.35 MED medio = 2.35;
-        // Jugada Pizarra x2.0 (Transición x1.5 bloqueada) -> m_efectivo = 1 + 1/(1+1/3) = 1.75 -> 2.35 * 1.75 = 4.11;
-        // +0.05 mentalidad >= 75 = 4.16; Perk +1.0 = 5.16; Perk x1.5 bloqueado; Perk x2.0 = 10.32; Revulsivo x1.5 bloqueado -> 10.32
-        assertClose(calc.finalMult, 10.32, 0.01, 'Multiplicador final tras filtro < x2.0');
+        // Base 1.0 * Maldito 2.0 = 2.0; +0.35 MED medio = 2.35; +0.20 4-4-2 equilibrada (DEF+MED+DEL) = 2.55;
+        // Jugada Pizarra x2.0 (Transición x1.5 bloqueada) -> m_efectivo = 1 + 1/(1+1/3) = 1.75 -> 2.55 * 1.75 = 4.46;
+        // +0.05 mentalidad >= 75 = 4.51; Perk +1.0 = 5.51; Perk x1.5 bloqueado; Perk x2.0 = 11.02; Revulsivo x1.5 bloqueado -> 11.02
+        assertClose(calc.finalMult, 11.02, 0.01, 'Multiplicador final tras filtro < x2.0');
 
         const calcUnfiltered = calculateChance({
           chain: [defHolo, medNorm, delMaldito],
@@ -2555,13 +2560,13 @@ export function getUnitTestCases(): UnitTestCase[] {
           resumenCliente,
         });
         assert(
-          RULES_VERSION === '2.4.0',
-          `RULES_VERSION actual debe ser 2.4.0 (fue ${RULES_VERSION})`
+          RULES_VERSION === '2.5.0',
+          `RULES_VERSION actual debe ser 2.5.0 (fue ${RULES_VERSION})`
         );
 
         const outdatedRules = verifyRun({
           versionContenido: CONTENT_VERSION,
-          versionReglas: '2.1.0',
+          versionReglas: '2.4.0',
           semilla: seed,
           esRetoDiario: true,
           decisiones,
@@ -2570,7 +2575,7 @@ export function getUnitTestCases(): UnitTestCase[] {
         assert(
           outdatedRules.valida === false &&
             Boolean(outdatedRules.motivoInvalidez?.includes('reglas')),
-          'verifyRun debe rechazar versiones de reglas antiguas (2.1.0) en el reto diario'
+          'verifyRun debe rechazar versiones de reglas antiguas (2.4.0) en el reto diario'
         );
 
         const legacyRules = verifyRun({
@@ -2943,7 +2948,7 @@ export function getUnitTestCases(): UnitTestCase[] {
           `Una partida con maxLives > 1 debe marcarse como obsoleta y no cargarse como activa (status=${multiLifeResult.status})`
         );
 
-        // 3. Run con rulesVersion antigua (1.2.0) aunque tenga 1 vida -> obsoleta, no activa
+        // 3. Run con rulesVersion antigua (2.4.0) aunque tenga 1 vida -> obsoleta, no activa
         const oldRulesPayload = buildSavedRunPayload({
           run: baseRun,
           runRngMasterSeed: runRng.masterSeed,
@@ -2951,7 +2956,7 @@ export function getUnitTestCases(): UnitTestCase[] {
           matchRngMasterSeed: matchRng.masterSeed,
           matchRngSnapshot: matchRng.snapshot(),
           decisionLog: [],
-          rulesVersion: '1.2.0',
+          rulesVersion: '2.4.0',
         });
         const oldRulesResult = inspectSavedRunPayload(
           JSON.stringify(oldRulesPayload),
@@ -2975,7 +2980,7 @@ export function getUnitTestCases(): UnitTestCase[] {
           `Una partida sin rulesVersion debe marcarse como obsoleta (status=${missingVersionResult.status})`
         );
 
-        return `Activa v${RULES_VERSION} OK · maxLives=3 -> obsoleta · rulesVersion=1.2.0/ausente -> obsoleta`;
+        return `Activa v${RULES_VERSION} OK · maxLives=3 -> obsoleta · rulesVersion=2.4.0/ausente -> obsoleta`;
       }
     )
   );
@@ -4368,6 +4373,306 @@ export function getUnitTestCases(): UnitTestCase[] {
         );
 
         return `verifyRun v${verification.versionReglas} OK (${foundSeed}, ${starterId}, coins=${verification.finalRunState?.coins})`;
+      }
+    )
+  );
+
+  cases.push(
+    defineTest(
+      'formation-442-balanced-bonus',
+      '4-4-2 Clásica otorga +0.20 Mult con >=3 líneas distintas, +0 con <=2 líneas, textos {es,en} y verifyRun determinista',
+      'Fórmulas',
+      () => {
+        const squad = createDefaultSquad();
+        const por = { ...squad[0], edition: 'NORMAL' as const, tags: [] };
+        const def1 = { ...squad[1], edition: 'NORMAL' as const, tags: [] };
+        const def2 = { ...squad[2], edition: 'NORMAL' as const, tags: [] };
+        const med = { ...squad[5], edition: 'NORMAL' as const, tags: [], attributes: { ...squad[5].attributes, mentalidad: 60 } };
+        const del = { ...squad[9], edition: 'NORMAL' as const, tags: [], attributes: { ...squad[9].attributes, mentalidad: 60 } };
+
+        // 3 líneas distintas: DEF + MED + DEL
+        assert(
+          hasFourFourTwoBalancedBonus([def1, med, del]) === true,
+          'DEF+MED+DEL debe activar bonus equilibrado de 4-4-2'
+        );
+        const calcDefMedDel = calculateChance({
+          chain: [def1, med, del],
+          formation: '4-4-2',
+          formationChainBonusApplied: false,
+          perks: [],
+          revulsivo: null,
+          barraRivalBase: 100,
+          isExtraTime: false,
+          enablePokerCombos: false,
+          enableTacticalOrder: false,
+        });
+        assertClose(calcDefMedDel.formationMultBonus, 0.2, 0.001, 'DEF+MED+DEL debe dar +0.20 Mult');
+        assertClose(calcDefMedDel.finalMult, 1.2, 0.001, 'Mult final sin otros modificadores debe ser 1.20');
+
+        // 3 líneas distintas: POR + DEF + MED
+        assert(
+          hasFourFourTwoBalancedBonus([por, def1, med]) === true,
+          'POR+DEF+MED debe activar bonus equilibrado de 4-4-2'
+        );
+        const calcPorDefMed = calculateChance({
+          chain: [por, def1, med],
+          formation: '4-4-2',
+          formationChainBonusApplied: false,
+          perks: [],
+          revulsivo: null,
+          barraRivalBase: 100,
+          isExtraTime: false,
+          enablePokerCombos: false,
+          enableTacticalOrder: false,
+        });
+        assertClose(calcPorDefMed.formationMultBonus, 0.2, 0.001, 'POR+DEF+MED debe dar +0.20 Mult');
+        assertClose(calcPorDefMed.finalMult, 1.2, 0.001, 'Mult final POR+DEF+MED debe ser 1.20');
+
+        // <= 2 líneas distintas: DEF + DEF (1 línea) y DEF + MED (2 líneas)
+        assert(
+          hasFourFourTwoBalancedBonus([def1, def2]) === false &&
+            hasFourFourTwoBalancedBonus([def1, med]) === false,
+          '<=2 líneas distintas no deben activar el bonus de 4-4-2'
+        );
+        const calcOneLine = calculateChance({
+          chain: [def1, def2],
+          formation: '4-4-2',
+          formationChainBonusApplied: false,
+          perks: [],
+          revulsivo: null,
+          barraRivalBase: 100,
+          isExtraTime: false,
+          enablePokerCombos: false,
+          enableTacticalOrder: false,
+        });
+        const calcTwoLines = calculateChance({
+          chain: [def1, med],
+          formation: '4-4-2',
+          formationChainBonusApplied: false,
+          perks: [],
+          revulsivo: null,
+          barraRivalBase: 100,
+          isExtraTime: false,
+          enablePokerCombos: false,
+          enableTacticalOrder: false,
+        });
+        assertClose(calcOneLine.formationMultBonus, 0, 0.001, '1 línea en 4-4-2 debe dar +0 Mult');
+        assertClose(calcTwoLines.formationMultBonus, 0, 0.001, '2 líneas en 4-4-2 deben dar +0 Mult');
+        assertClose(calcTwoLines.finalMult, 1.0, 0.001, 'Mult final con 2 líneas debe ser 1.00');
+
+        // Textos localizados {es, en}
+        const textEs = getLocalizedFormationText('4-4-2', 'es');
+        const textEn = getLocalizedFormationText('4-4-2', 'en');
+        assert(
+          textEs.summary.includes('+0.20 Mult') && textEn.summary.includes('+0.20 Mult'),
+          'Los textos {es, en} de 4-4-2 deben reflejar +0.20 Mult'
+        );
+
+        // Reproducción determinista en verifyRun
+        const seed = 'VERIFY-442-BALANCED';
+        let run = createInitialRun(seed);
+        const starterId = run.starterPerkOffers![0].id;
+        run = chooseStarterPerk(run, starterId);
+        run = startRunMatch(run);
+        const defCard = run.squad.find((c) => c.position === 'DEF')!;
+        const medCard = run.squad.find((c) => c.position === 'MED')!;
+        const delCard = run.squad.find((c) => c.position === 'DEL')!;
+        const attackIds = [defCard.id, medCard.id, delCard.id];
+        run = runInsertCardAt(run, attackIds[0]);
+        run = runInsertCardAt(run, attackIds[1]);
+        run = runInsertCardAt(run, attackIds[2]);
+        const matchRng = new RogueFutRng(run.matchState.config.seed);
+        run = runResolveDuel(run, matchRng);
+        const duelCalc = run.matchState.history[0].calculation;
+        assertClose(duelCalc.formationMultBonus, 0.2, 0.001, 'Duelo real con 4-4-2 equilibrada debe aplicar +0.20 Mult');
+
+        const verification = verifyRun({
+          versionContenido: CONTENT_VERSION,
+          versionReglas: RULES_VERSION,
+          semilla: seed,
+          esRetoDiario: false,
+          decisiones: [
+            { tipo: 'ELEGIR_PERK_INICIAL', perkId: starterId },
+            { tipo: 'INICIAR_PARTIDO' },
+            { tipo: 'EJECUTAR_ATAQUE', indiceAtaque: 1, cardIds: attackIds, revulsivoSlot: null },
+          ],
+          resumenCliente: {
+            partidosGanados: run.matchesWon,
+            divisionesSuperadas: run.divisionsCleared ?? 0,
+            peligroAcumulado: round2(run.totalPeligro ?? 0),
+            golesTotales: run.totalGoalsScored,
+            faseFinal: run.phase,
+          },
+        });
+        assert(
+          verification.valida === true &&
+            round2(verification.resumenVerificado.peligroAcumulado) === round2(run.totalPeligro ?? 0) &&
+            verification.finalRunState?.matchState.history[0]?.calculation.formationMultBonus === 0.2,
+          `verifyRun debe reproducir deterministamente el bonus de 4-4-2 (${verification.motivoInvalidez ?? 'ok'})`
+        );
+
+        return `4-4-2: >=3 líneas +${calcDefMedDel.formationMultBonus.toFixed(2)} Mult, <=2 líneas +0 · verifyRun OK`;
+      }
+    )
+  );
+
+  cases.push(
+    defineTest(
+      'shop-perk-rarity-weights',
+      'Tienda pondera rarezas de Talentos por división (D1: 70/30/0, D2+: 60/30/10), fallback determinista y verifyRun',
+      'Cola',
+      () => {
+        assert(
+          SHOP_PERK_RARITY_WEIGHTS_D1.LEGENDARIA === 0 &&
+            SHOP_PERK_RARITY_WEIGHTS_D1.COMUN === 0.7 &&
+            SHOP_PERK_RARITY_WEIGHTS_D1.RARA === 0.3 &&
+            SHOP_PERK_RARITY_WEIGHTS_D2_PLUS.COMUN === 0.6 &&
+            SHOP_PERK_RARITY_WEIGHTS_D2_PLUS.RARA === 0.3 &&
+            SHOP_PERK_RARITY_WEIGHTS_D2_PLUS.LEGENDARIA === 0.1,
+          'Pesos de rareza de tienda deben coincidir con 70/30/0 (D1) y 60/30/10 (D2+)'
+        );
+        assert(
+          rollShopPerkRarity(0.99, 1) !== 'LEGENDARIA' &&
+            rollShopPerkRarity(0.95, 2) === 'LEGENDARIA',
+          'rollShopPerkRarity nunca debe devolver LEGENDARIA en D1 y sí >=0.90 en D2+'
+        );
+
+        const ownedSample = [PERK_CATALOG[0].id, PERK_CATALOG[1].id];
+        const countByDiv = (division: number) => {
+          const counts = { COMUN: 0, RARA: 0, LEGENDARIA: 0 };
+          let total = 0;
+          for (let sIdx = 0; sIdx < 200; sIdx++) {
+            const rng = new RogueFutRng(`SHOP-RARITY-D${division}-${sIdx}`);
+            for (let rr = 0; rr < 3; rr++) {
+              const shop = generateShopState(rng, ownedSample, rr, division);
+              assert(shop.perks.length === 2, 'Cada refresco debe generar 2 ofertas de Talento');
+              assert(
+                shop.perks[0].perk.id !== shop.perks[1].perk.id,
+                'No deben duplicarse las 2 ofertas simultáneas de Talento'
+              );
+              for (const offer of shop.perks) {
+                assert(
+                  !ownedSample.includes(offer.perk.id),
+                  'No deben ofrecerse Talentos ya equipados'
+                );
+                counts[offer.rarity]++;
+                total++;
+              }
+            }
+          }
+          return { counts, total };
+        };
+
+        const d1Stats = countByDiv(1);
+        assert(
+          d1Stats.counts.LEGENDARIA === 0,
+          `División 1 debe tener 0 Legendarios (obtenidos: ${d1Stats.counts.LEGENDARIA})`
+        );
+        const d1ComunPct = d1Stats.counts.COMUN / d1Stats.total;
+        const d1RaraPct = d1Stats.counts.RARA / d1Stats.total;
+        assert(
+          d1ComunPct >= 0.62 && d1ComunPct <= 0.78 && d1RaraPct >= 0.22 && d1RaraPct <= 0.38,
+          `D1 debe aproximarse a 70/30 (obtenido ${(d1ComunPct * 100).toFixed(1)}%/${(d1RaraPct * 100).toFixed(1)}%)`
+        );
+
+        const d2Stats = countByDiv(2);
+        const d2ComunPct = d2Stats.counts.COMUN / d2Stats.total;
+        const d2RaraPct = d2Stats.counts.RARA / d2Stats.total;
+        const d2LegPct = d2Stats.counts.LEGENDARIA / d2Stats.total;
+        assert(
+          d2ComunPct >= 0.52 &&
+            d2ComunPct <= 0.68 &&
+            d2RaraPct >= 0.22 &&
+            d2RaraPct <= 0.38 &&
+            d2LegPct >= 0.05 &&
+            d2LegPct <= 0.16,
+          `D2+ debe aproximarse a 60/30/10 (obtenido ${(d2ComunPct * 100).toFixed(1)}%/${(d2RaraPct * 100).toFixed(1)}%/${(d2LegPct * 100).toFixed(1)}%)`
+        );
+
+        // Fallback determinista cuando una rareza se queda sin candidatos
+        const allLegendaryIds = PERK_CATALOG.filter((p) => p.rarity === 'LEGENDARIA').map((p) => p.id);
+        const fallbackNoLeg = generateShopState(new RogueFutRng('FALLBACK-NO-LEG'), allLegendaryIds, 0, 2);
+        assert(
+          fallbackNoLeg.perks.length === 2 &&
+            fallbackNoLeg.perks.every((p) => p.rarity !== 'LEGENDARIA') &&
+            fallbackNoLeg.perks[0].perk.id !== fallbackNoLeg.perks[1].perk.id,
+          'Si no quedan Legendarios en D2, debe hacer fallback determinista a RARA/COMUN sin duplicados'
+        );
+
+        const allComunIds = PERK_CATALOG.filter((p) => (p.rarity ?? 'COMUN') === 'COMUN').map((p) => p.id);
+        const fallbackNoComunD1 = generateShopState(new RogueFutRng('FALLBACK-D1-NOCOMUN'), allComunIds, 0, 1);
+        assert(
+          fallbackNoComunD1.perks.length === 2 &&
+            fallbackNoComunD1.perks.every((p) => p.rarity === 'RARA') &&
+            fallbackNoComunD1.perks[0].perk.id !== fallbackNoComunD1.perks[1].perk.id,
+          'Si no quedan Comunes en D1, debe hacer fallback a RARA sin ofrecer Legendarios'
+        );
+
+        // Reproducción determinista de ofertas + refresco en verifyRun
+        let foundSeed: string | null = null;
+        let recDecisions: AccionJugador[] = [];
+        let simAfterReroll: RunState | null = null;
+        for (let i = 0; i < 40 && !foundSeed; i++) {
+          const seed = `VERIFY-SHOP-WEIGHT-${i}`;
+          let sim = createInitialRun(seed);
+          const starterId = sim.starterPerkOffers![0].id;
+          const decisions: AccionJugador[] = [{ tipo: 'ELEGIR_PERK_INICIAL', perkId: starterId }];
+          sim = chooseStarterPerk(sim, starterId);
+          sim = startRunMatch(sim);
+          decisions.push({ tipo: 'INICIAR_PARTIDO' });
+          const mRng = new RogueFutRng(sim.matchState.config.seed);
+          while (sim.phase === 'IN_MATCH') {
+            const avail = sim.squad.filter(
+              (c) => !(sim.matchState.exhaustedCardIds ?? []).includes(c.id)
+            );
+            const pick = avail.slice(0, Math.min(3, avail.length));
+            if (pick.length === 0) break;
+            const idx = sim.matchState.history.length + 1;
+            const ids = pick.map((c) => c.id);
+            for (const cid of ids) sim = runInsertCardAt(sim, cid);
+            decisions.push({
+              tipo: 'EJECUTAR_ATAQUE',
+              indiceAtaque: idx,
+              cardIds: ids,
+              revulsivoSlot: null,
+            });
+            sim = runResolveDuel(sim, mRng);
+          }
+          if (sim.phase === 'POST_MATCH' && sim.matchState.status === 'VICTORIA') {
+            const runRng = new RogueFutRng(sim.runSeed);
+            sim = proceedAfterPostMatch(sim, runRng);
+            decisions.push({ tipo: 'AVANZAR_POST_PARTIDO' });
+            sim = rerollShopInRun(sim, runRng);
+            decisions.push({ tipo: 'REFRESCAR_TIENDA' });
+            foundSeed = seed;
+            recDecisions = decisions;
+            simAfterReroll = sim;
+          }
+        }
+        assert(foundSeed !== null && simAfterReroll !== null, 'Debe encontrarse una semilla que gane el partido 1 y refresque tienda');
+
+        const verif = verifyRun({
+          versionContenido: CONTENT_VERSION,
+          versionReglas: RULES_VERSION,
+          semilla: foundSeed!,
+          esRetoDiario: false,
+          decisiones: recDecisions,
+          resumenCliente: {
+            partidosGanados: simAfterReroll!.matchesWon,
+            divisionesSuperadas: simAfterReroll!.divisionsCleared ?? 0,
+            peligroAcumulado: round2(simAfterReroll!.totalPeligro ?? 0),
+            golesTotales: simAfterReroll!.totalGoalsScored,
+            faseFinal: simAfterReroll!.phase,
+          },
+        });
+        assert(
+          verif.valida === true &&
+            verif.finalRunState?.shop?.perks.map((p) => p.offerId).join('|') ===
+              simAfterReroll!.shop?.perks.map((p) => p.offerId).join('|'),
+          `verifyRun debe reproducir exactamente las ofertas de tienda tras refresco (${verif.motivoInvalidez ?? 'ok'})`
+        );
+
+        return `D1=${(d1ComunPct * 100).toFixed(1)}/${(d1RaraPct * 100).toFixed(1)}/0% · D2+=${(d2ComunPct * 100).toFixed(1)}/${(d2RaraPct * 100).toFixed(1)}/${(d2LegPct * 100).toFixed(1)}% · verifyRun OK`;
       }
     )
   );

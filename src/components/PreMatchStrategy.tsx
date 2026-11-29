@@ -14,6 +14,7 @@ import {
   FORMATIONS,
   SQUAD_SIZE,
   getDivisionInfo,
+  getLocalizedFormationText,
   getMatchesInDivision,
   resolveRivalTheme,
 } from '../core';
@@ -220,7 +221,7 @@ const TacticalPitchBoard: React.FC<TacticalPitchBoardProps> = ({ squad, formatio
           </span>
         </div>
         <span className="text-[11px] font-mono-tabular text-emerald-200/85 truncate">
-          {FORMATIONS[formation].label} · <strong className="text-[#ffd700]">{nodes.length}/11</strong>
+          {getLocalizedFormationText(formation, lang).label} · <strong className="text-[#ffd700]">{nodes.length}/11</strong>
         </span>
       </div>
 
@@ -518,7 +519,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
 
               <div className="grid grid-cols-2 gap-1.5">
                 {FORMATION_ORDER.map((fId) => {
-                  const spec = FORMATIONS[fId];
+                  const spec = getLocalizedFormationText(fId, lang);
                   const isSelected = formation === fId;
                   const icon =
                     fId === '5-3-2' ? (
@@ -761,7 +762,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
 
             <div className="grid grid-cols-2 grid-rows-2 gap-2 auto-rows-fr items-stretch">
               {FORMATION_ORDER.map((fId) => {
-                const spec = FORMATIONS[fId];
+                const spec = getLocalizedFormationText(fId, lang);
                 const isSelected = formation === fId;
                 const icon =
                   fId === '5-3-2' ? (
@@ -973,13 +974,13 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
               </h3>
             </div>
             <span className="text-xs font-mono-tabular text-emerald-200/85 truncate">
-              Activa: <strong className="text-[#00f0ff]">{FORMATIONS[formation].label}</strong>
+              Activa: <strong className="text-[#00f0ff]">{getLocalizedFormationText(formation, lang).label}</strong>
             </span>
           </div>
 
           <div className="grid grid-cols-4 gap-2.5 pc:gap-3">
             {FORMATION_ORDER.map((fId) => {
-              const spec = FORMATIONS[fId];
+              const spec = getLocalizedFormationText(fId, lang);
               const isSelected = formation === fId;
               const icon =
                 fId === '5-3-2' ? (
