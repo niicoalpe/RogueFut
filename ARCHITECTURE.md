@@ -547,10 +547,10 @@ src/components/DailyMutatorBanner.tsx
 
 | Modificador (`id`) | Gancho(s) | Regla ES |
 |------------|-----------|----------|
-| Catenaccio Extremo (`CATENACCIO_EXTREMO`) | `filtrarCartas` | Solo cartas `DEF` y `POR` pueden formar parte de la cadena (sin `MED` ni `DEL`). |
+| Catenaccio Extremo (`CATENACCIO_EXTREMO`) | `transformCard`, `filtrarCartas`, `modificarPeligro` | Toda la plantilla (`MED` y `DEL` incluidos) baja a jugar como `DEF`/`POR`; cada `DEF` en la cadena suma `+0,20` Mult (`PRE_PERKS`) y `filtrarCartas` exige solo `DEF`/`POR`. |
 | Bancarrota Total (`BANCARROTA_TOTAL`) | `reglasTienda` | Tienda cerrada (`closed: true, disableSkipRewards: true`); se salta automáticamente sin recompensa y se juega con el 11 inicial. |
-| Muerte Súbita Extrema (`MUERTE_SUBITA_EXTREMA`) | `modificarOcasiones` | Solo 2 ocasiones regulares por partido en vez de 4 (prórroga normal en empate tras 2, sin alterar Barra Rival). |
-| Balón de Plomo (`BALON_DE_PLOMO`) | `transformCard`, `onChanceResolved` | La Pegada (`calidad`) de todas las cartas se reduce a la mitad y solo acaba en `GOL` si el multiplicador total es ≥ ×5,0 (si no, como máximo `PALO`). |
+| Muerte Súbita Extrema (`MUERTE_SUBITA_EXTREMA`) | `modificarOcasiones`, `onMatchOutcome` | Solo 2 ocasiones regulares por partido en vez de 4 y tope de `golesRival <= 2` en `KICKOFF` (prórroga normal en empate tras 2, sin alterar Barra Rival). |
+| Balón de Plomo (`BALON_DE_PLOMO`) | `transformCard`, `onChanceResolved` | La Pegada (`calidad`) de todas las cartas se reduce a la mitad y solo acaba en `GOL` si el multiplicador total es ≥ ×3,5 (si no, como máximo `PALO`). |
 
 - Al finalizar, se ejecuta verificación automática y se muestra el resultado con hash SHA-256.
 - **Score compuesto:** `divisionsCleared × 10000 + matchesWon × 1000 + min(999999, peligroTotal)`.

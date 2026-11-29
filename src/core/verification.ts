@@ -1,3 +1,4 @@
+import { applyDailyModifierToCard } from './daily';
 import { round2 } from './formulas';
 import { RogueFutRng } from './rng';
 import {
@@ -574,15 +575,20 @@ export function verifyRun(
             run
           );
         }
+        const draftedShopCard = applyDailyModifierToCard(
+          { ...offer.card },
+          run.dailyChallenge?.modifierId ?? null,
+          run.mutatorOverride ?? null
+        );
         if (
           !canReplaceSquadCardWithPosition(
             run.squad,
             accion.replaceSquadIndex,
-            offer.card.position
+            draftedShopCard.position
           )
         ) {
           return buildInvalid(
-            `Decisión #${i + 1}: solo se puede sustituir por un jugador de su misma posición (${offer.card.position}).`,
+            `Decisión #${i + 1}: solo se puede sustituir por un jugador de su misma posición (${draftedShopCard.position}).`,
             i,
             run
           );
@@ -658,15 +664,20 @@ export function verifyRun(
           );
         }
         const chosenPackCard = run.activePack.cards[accion.packCardIndex];
+        const draftedPackCard = applyDailyModifierToCard(
+          { ...chosenPackCard },
+          run.dailyChallenge?.modifierId ?? null,
+          run.mutatorOverride ?? null
+        );
         if (
           !canReplaceSquadCardWithPosition(
             run.squad,
             accion.replaceSquadIndex,
-            chosenPackCard.position
+            draftedPackCard.position
           )
         ) {
           return buildInvalid(
-            `Decisión #${i + 1}: solo se puede sustituir un cromo del sobre por otro de su misma posición (${chosenPackCard.position}).`,
+            `Decisión #${i + 1}: solo se puede sustituir un cromo del sobre por otro de su misma posición (${draftedPackCard.position}).`,
             i,
             run
           );

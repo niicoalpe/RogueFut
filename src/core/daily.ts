@@ -210,13 +210,17 @@ export const DAILY_MUTATORS: readonly Mutator[] = [
       en: 'Extreme Catenaccio',
     },
     titularPrensa: {
-      es: '¡El míster aparca el autobús! Hoy no se admiten delanteros',
-      en: 'The gaffer parks the bus! No forwards allowed today',
+      es: '¡El míster aparca el autobús! Hoy todo el equipo baja a defender',
+      en: 'The gaffer parks the bus! Everyone drops back to defend today',
     },
     descripcion: {
-      es: 'Solo cartas DEF y POR pueden formar parte de la cadena (sin MED ni DEL).',
-      en: 'Only DEF and GK cards can join the chain (no MID or FWD).',
+      es: 'Toda la plantilla (MED y DEL incluidos) baja a jugar como DEF/POR; cada DEF en la cadena suma +0,20 Mult.',
+      en: 'The entire squad (MID and FWD included) drops to play as DEF/GK; each DEF in the chain adds +0.20 Mult.',
     },
+    transformCard: (card) =>
+      card.position === 'MED' || card.position === 'DEL'
+        ? { ...card, position: 'DEF' }
+        : card,
     filtrarCartas: (ctx) => {
       const disabledCardIds = ctx.squad
         .filter((c) => c.position !== 'DEF' && c.position !== 'POR')
@@ -235,6 +239,14 @@ export const DAILY_MUTATORS: readonly Mutator[] = [
               },
             }
           : {}),
+      };
+    },
+    modificarPeligro: (ctx) => {
+      if (ctx.phase !== 'PRE_PERKS') return;
+      const defCount = ctx.chain.filter((c) => c.position === 'DEF').length;
+      if (defCount === 0) return;
+      return {
+        mult: round2Local(ctx.mult + 0.2 * defCount),
       };
     },
   },
@@ -268,10 +280,16 @@ export const DAILY_MUTATORS: readonly Mutator[] = [
       en: 'The league cuts match time! Only 2 chances per match',
     },
     descripcion: {
-      es: 'Solo 2 ocasiones por partido en vez de 4. Si hay empate tras las 2, se juega la prórroga normal (ocasión extra).',
-      en: 'Only 2 chances per match instead of 4. If tied after 2, normal extra time (golden goal) is played.',
+      es: 'Solo 2 ocasiones por partido en vez de 4 y el rival nunca supera los 2 goles iniciales. Si hay empate tras las 2, se juega la prórroga normal (ocasión extra).',
+      en: 'Only 2 chances per match instead of 4 and the opponent never starts with more than 2 goals. If tied after 2, normal extra time (golden goal) is played.',
     },
     modificarOcasiones: () => 2,
+    onMatchOutcome: (ctx) => {
+      if (ctx.phase !== 'KICKOFF') return;
+      return {
+        golesRival: Math.min(2, ctx.golesRival),
+      };
+    },
   },
   {
     id: 'BALON_DE_PLOMO',
@@ -284,8 +302,8 @@ export const DAILY_MUTATORS: readonly Mutator[] = [
       en: 'Lead-soaked match balls! Shooting takes twice the punch',
     },
     descripcion: {
-      es: 'La Pegada de todas las cartas se reduce a la mitad y solo es GOL si el multiplicador total es ≥ ×5,0 (si no, como máximo PALO).',
-      en: 'Every card has its Power halved, and a shot can only score a GOAL if total multiplier is ≥ ×5.0 (otherwise post at best).',
+      es: 'La Pegada de todas las cartas se reduce a la mitad y solo es GOL si el multiplicador total es ≥ ×3,5 (si no, como máximo PALO).',
+      en: 'Every card has its Power halved, and a shot can only score a GOAL if total multiplier is ≥ ×3.5 (otherwise post at best).',
     },
     transformCard: (card) => ({
       ...card,
@@ -297,7 +315,7 @@ export const DAILY_MUTATORS: readonly Mutator[] = [
     onChanceResolved: (ctx) => {
       if (
         ctx.record.duel.outcome === 'GOL' &&
-        ctx.record.calculation.finalMult < 5.0
+        ctx.record.calculation.finalMult < 3.5
       ) {
         return { overrideOutcome: 'PALO' };
       }

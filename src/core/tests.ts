@@ -5015,14 +5015,22 @@ export function getUnitTestCases(): UnitTestCase[] {
   cases.push(
     defineTest(
       'mutator-catenaccio-extremo',
-      'Mutador Catenaccio Extremo: solo DEF y POR en la cadena (y sin mutador MED/DEL siguen disponibles)',
+      'Mutador Catenaccio Extremo: 11 cartas jugables (POR + 10 DEF), +0.20 Mult por DEF y sustitución válida en tienda',
       'Partido',
       () => {
         const squad = createDefaultSquad();
-        const porCard = squad.find((c) => c.position === 'POR')!;
-        const defCard = squad.find((c) => c.position === 'DEF')!;
-        const medCard = squad.find((c) => c.position === 'MED')!;
-        const delCard = squad.find((c) => c.position === 'DEL')!;
+        const transformedSquad = squad.map((c) =>
+          applyDailyModifierToCard(c, 'CATENACCIO_EXTREMO')
+        );
+        const porCount = transformedSquad.filter((c) => c.position === 'POR').length;
+        const defCount = transformedSquad.filter((c) => c.position === 'DEF').length;
+        assert(
+          porCount === 1 && defCount === 10,
+          `Con Catenaccio Extremo la plantilla transformada debe tener 1 POR y 10 DEF (fue ${porCount} POR, ${defCount} DEF)`
+        );
+
+        const porCard = transformedSquad.find((c) => c.position === 'POR')!;
+        const defCards = transformedSquad.filter((c) => c.position === 'DEF');
         const baseCfg: MatchConfig = {
           seed: 'TEST-CATENACCIO',
           division: 1,
@@ -5032,30 +5040,100 @@ export function getUnitTestCases(): UnitTestCase[] {
           maxPerkSlots: 3,
         };
 
-        // Con mutador activo
+        // Con mutador activo: 11 cartas jugables y +0.20 Mult por DEF en cadena
         let withMut = createMatchState(
+          { ...baseCfg, dailyModifierId: 'CATENACCIO_EXTREMO' },
+          transformedSquad,
+          [],
+          createDefaultRevulsivos(),
+          new RogueFutRng(baseCfg.seed)
+        );
+        assert(
+          getAvailableSquadCount(withMut) === 11,
+          `Con Catenaccio Extremo deben estar disponibles las 11 cartas (1 POR + 10 DEF), fueron ${getAvailableSquadCount(withMut)}`
+        );
+        withMut = toggleActiveHandCard(withMut, porCard.id);
+        withMut = toggleActiveHandCard(withMut, defCards[0].id);
+        withMut = toggleActiveHandCard(withMut, defCards[1].id);
+        assert(
+          withMut.selectedCardIds?.length === 3 && withMut.pendingChance !== null,
+          'POR + 2 DEF forman una cadena válida con Catenaccio Extremo'
+        );
+
+        let withoutMutSameCards = createMatchState(
+          baseCfg,
+          transformedSquad,
+          [],
+          createDefaultRevulsivos(),
+          new RogueFutRng(baseCfg.seed)
+        );
+        withoutMutSameCards = toggleActiveHandCard(withoutMutSameCards, porCard.id);
+        withoutMutSameCards = toggleActiveHandCard(withoutMutSameCards, defCards[0].id);
+        withoutMutSameCards = toggleActiveHandCard(withoutMutSameCards, defCards[1].id);
+        const expectedMult = round2(
+          withoutMutSameCards.pendingChance!.calculation.finalMult + 0.4
+        );
+        assert(
+          withMut.pendingChance!.calculation.finalMult === expectedMult,
+          `Con 2 DEF en cadena Catenaccio Extremo debe sumar +0.40 Mult (${withoutMutSameCards.pendingChance!.calculation.finalMult} -> ${expectedMult}, fue ${withMut.pendingChance!.calculation.finalMult})`
+        );
+
+        // Salvaguarda filtrarCartas: si hubiera un MED/DEL sin transformar, sigue bloqueado
+        const medRaw = squad.find((c) => c.position === 'MED')!;
+        const delRaw = squad.find((c) => c.position === 'DEL')!;
+        const rawMatch = createMatchState(
           { ...baseCfg, dailyModifierId: 'CATENACCIO_EXTREMO' },
           squad,
           createDefaultPerks(),
           createDefaultRevulsivos(),
           new RogueFutRng(baseCfg.seed)
         );
-        assert(
-          getAvailableSquadCount(withMut) === 5,
-          `Con Catenaccio Extremo solo deben estar disponibles 5 cromos (1 POR + 4 DEF), fueron ${getAvailableSquadCount(withMut)}`
-        );
-        const tryMed = toggleActiveHandCard(withMut, medCard.id);
-        const tryDel = toggleActiveHandCard(withMut, delCard.id);
+        const tryMed = toggleActiveHandCard(rawMatch, medRaw.id);
+        const tryDel = toggleActiveHandCard(rawMatch, delRaw.id);
         assert(
           (tryMed.selectedCardIds?.length ?? 0) === 0 &&
             (tryDel.selectedCardIds?.length ?? 0) === 0,
-          'MED y DEL no pueden añadirse a la cadena con Catenaccio Extremo'
+          'Salvaguarda filtrarCartas: MED y DEL sin transformar siguen bloqueados'
         );
-        withMut = toggleActiveHandCard(withMut, porCard.id);
-        withMut = toggleActiveHandCard(withMut, defCard.id);
+
+        // Sustitución válida en tienda: fichar un MED/DEL reemplaza a un DEF y entra como DEF
+        const catRun = createDailyRun('2026-11-29', 'CATENACCIO_EXTREMO');
+        const catPor = catRun.squad.filter((c) => c.position === 'POR').length;
+        const catDef = catRun.squad.filter((c) => c.position === 'DEF').length;
         assert(
-          withMut.selectedCardIds?.length === 2 && withMut.pendingChance !== null,
-          'POR + DEF sí forman una cadena válida con Catenaccio Extremo'
+          catPor === 1 && catDef === 10,
+          `createDailyRun con Catenaccio Extremo debe iniciar con 1 POR + 10 DEF (fue ${catPor} POR + ${catDef} DEF)`
+        );
+        const defIdx = catRun.squad.findIndex((c) => c.position === 'DEF');
+        const shopRun: RunState = {
+          ...catRun,
+          phase: 'SHOP',
+          coins: 50,
+          shop: {
+            ...generateShopState(new RogueFutRng('SHOP-CAT'), [], 0, 1),
+            cards: [
+              {
+                offerId: 'cat-shop-del',
+                card: {
+                  ...delRaw,
+                  id: 'shop-del-cat-test',
+                  name: 'Delantero Reconvenido',
+                  position: 'DEL',
+                },
+                rarity: 'COMUN',
+                price: 4,
+                sold: false,
+              },
+            ],
+          },
+        };
+        const afterBuy = buyShopCardAndReplace(shopRun, 'cat-shop-del', defIdx);
+        assert(
+          afterBuy.coins === 46 &&
+            afterBuy.squad[defIdx].id === 'shop-del-cat-test' &&
+            afterBuy.squad[defIdx].position === 'DEF' &&
+            afterBuy.squad.filter((c) => c.position === 'DEF').length === 10,
+          'Fichar un DEL en tienda con Catenaccio Extremo debe sustituir a un DEF y entrar como DEF (manteniendo 1 POR + 10 DEF)'
         );
 
         // Sin mutador: nada cambia
@@ -5070,14 +5148,14 @@ export function getUnitTestCases(): UnitTestCase[] {
           getAvailableSquadCount(withoutMut) === 11,
           'Sin mutador los 11 cromos deben estar disponibles'
         );
-        withoutMut = toggleActiveHandCard(withoutMut, medCard.id);
-        withoutMut = toggleActiveHandCard(withoutMut, delCard.id);
+        withoutMut = toggleActiveHandCard(withoutMut, medRaw.id);
+        withoutMut = toggleActiveHandCard(withoutMut, delRaw.id);
         assert(
           withoutMut.selectedCardIds?.length === 2 && withoutMut.pendingChance !== null,
           'Sin mutador MED + DEL deben poder formar cadena normalmente'
         );
 
-        return 'Catenaccio Extremo bloquea MED/DEL y permite POR/DEF; sin mutador 11/11 intacto';
+        return 'Catenaccio Extremo (1 POR + 10 DEF, +0.20 Mult/DEF, sustitución en tienda OK) y control 11/11 OK';
       }
     )
   );
@@ -5279,7 +5357,31 @@ export function getUnitTestCases(): UnitTestCase[] {
           `La prórroga normal debe decidirse en la 3ª ocasión con VICTORIA (status=${suddenMatch.status}, len=${suddenMatch.history.length})`
         );
 
-        return 'Muerte Súbita Extrema (2 ocasiones + prórroga + misma Barra Rival) y control (4 ocasiones) OK';
+        // Tope de golesRival <= 2 en KICKOFF incluso si el rival arrancase con 3 goles
+        const cappedCfg: MatchConfig = {
+          ...baseCfg,
+          golesRivalOverride: 3,
+        };
+        const cappedCtrl = createMatchState(
+          cappedCfg,
+          squad,
+          createDefaultPerks(),
+          createDefaultRevulsivos(),
+          new RogueFutRng(cappedCfg.seed)
+        );
+        const cappedMut = createMatchState(
+          { ...cappedCfg, dailyModifierId: 'MUERTE_SUBITA_EXTREMA' },
+          squad,
+          createDefaultPerks(),
+          createDefaultRevulsivos(),
+          new RogueFutRng(cappedCfg.seed)
+        );
+        assert(
+          cappedCtrl.golesRival === 3 && cappedMut.golesRival === 2,
+          `Muerte Súbita Extrema debe topar golesRival <= 2 en KICKOFF (control=${cappedCtrl.golesRival}, mutador=${cappedMut.golesRival})`
+        );
+
+        return 'Muerte Súbita Extrema (2 ocasiones + tope 2 goles rivales + prórroga + misma Barra Rival) y control (4 ocasiones) OK';
       }
     )
   );
@@ -5287,7 +5389,7 @@ export function getUnitTestCases(): UnitTestCase[] {
   cases.push(
     defineTest(
       'mutator-balon-de-plomo',
-      'Mutador Balón de Plomo: Pegada a la mitad y solo GOL si Mult >= x5.0 (si no, máximo PALO; sin mutador nada cambia)',
+      'Mutador Balón de Plomo: Pegada a la mitad y solo GOL si Mult >= x3.5 (si no, máximo PALO; sin mutador nada cambia)',
       'Fórmulas',
       () => {
         const baseSquad = createDefaultSquad();
@@ -5307,7 +5409,7 @@ export function getUnitTestCases(): UnitTestCase[] {
           );
         }
 
-        // Caso 1: Peligro supera Barra Rival (barra=1) pero finalMult < 5.0 -> con Balón de Plomo es PALO (sin gol), sin mutador es GOL
+        // Caso 1: Peligro supera Barra Rival (barra=1) pero finalMult < 3.5 -> con Balón de Plomo es PALO (sin gol), sin mutador es GOL
         const baseCfg: MatchConfig = {
           seed: 'TEST-PLOMO',
           division: 1,
@@ -5329,14 +5431,14 @@ export function getUnitTestCases(): UnitTestCase[] {
         lowMultPlomo = toggleActiveHandCard(lowMultPlomo, halvedSquad[2].id);
         assert(
           lowMultPlomo.pendingChance !== null &&
-            lowMultPlomo.pendingChance.calculation.finalMult < 5.0,
-          'El caso de prueba de mult bajo debe tener finalMult < 5.0'
+            lowMultPlomo.pendingChance.calculation.finalMult < 3.5,
+          'El caso de prueba de mult bajo debe tener finalMult < 3.5'
         );
         lowMultPlomo = resolvePendingDuel(lowMultPlomo, new RogueFutRng('PLOMO-DUEL-1'));
         assert(
           lowMultPlomo.history[0].duel.outcome === 'PALO' &&
             lowMultPlomo.golesUsuario === 0,
-          `Con Balón de Plomo y Mult < 5.0 el resultado máximo debe ser PALO sin sumar gol (fue ${lowMultPlomo.history[0].duel.outcome}, goles=${lowMultPlomo.golesUsuario})`
+          `Con Balón de Plomo y Mult < 3.5 el resultado máximo debe ser PALO sin sumar gol (fue ${lowMultPlomo.history[0].duel.outcome}, goles=${lowMultPlomo.golesUsuario})`
         );
 
         // Mismo disparo sin mutador -> GOL normal
@@ -5354,10 +5456,10 @@ export function getUnitTestCases(): UnitTestCase[] {
         assert(
           lowMultControl.history[0].duel.outcome === 'GOL' &&
             lowMultControl.golesUsuario === 1,
-          'Sin mutador el mismo disparo con Mult < 5.0 debe ser GOL normalmente'
+          'Sin mutador el mismo disparo con Mult < 3.5 debe ser GOL normalmente'
         );
 
-        // Caso 2: PARADA con Mult < 5.0 sigue siendo PARADA (no sube a PALO)
+        // Caso 2: PARADA con Mult < 3.5 sigue siendo PARADA (no sube a PALO)
         let paradaPlomo = createMatchState(
           { ...baseCfg, dailyModifierId: 'BALON_DE_PLOMO' },
           halvedSquad,
@@ -5374,13 +5476,13 @@ export function getUnitTestCases(): UnitTestCase[] {
           'Una PARADA con Balón de Plomo debe mantenerse como PARADA'
         );
 
-        // Caso 3: Mult >= 5.0 y Peligro >= BarraEfectiva -> sí acaba en GOL
+        // Caso 3: Mult >= 3.5 y Peligro >= BarraEfectiva -> sí acaba en GOL
         const highMultPerk: Perk = {
-          id: 'test-plomo-mult-5',
-          name: 'Test x5',
-          description: 'Test x5 mult',
+          id: 'test-plomo-mult-35',
+          name: 'Test x3.5',
+          description: 'Test x3.5 mult',
           operation: 'x_mult',
-          value: 5.0,
+          value: 3.5,
           rarity: 'LEGENDARIA',
         };
         let highMultPlomo = createMatchState(
@@ -5395,17 +5497,17 @@ export function getUnitTestCases(): UnitTestCase[] {
         highMultPlomo = toggleActiveHandCard(highMultPlomo, halvedSquad[2].id);
         assert(
           highMultPlomo.pendingChance !== null &&
-            highMultPlomo.pendingChance.calculation.finalMult >= 5.0,
-          'El caso de mult alto debe tener finalMult >= 5.0'
+            highMultPlomo.pendingChance.calculation.finalMult >= 3.5,
+          'El caso de mult alto debe tener finalMult >= 3.5'
         );
         highMultPlomo = resolvePendingDuel(highMultPlomo, new RogueFutRng('PLOMO-DUEL-3'));
         assert(
           highMultPlomo.history[0].duel.outcome === 'GOL' &&
             highMultPlomo.golesUsuario === 1,
-          `Con Balón de Plomo y Mult >= 5.0 debe poder acabar en GOL (fue ${highMultPlomo.history[0].duel.outcome})`
+          `Con Balón de Plomo y Mult >= 3.5 debe poder acabar en GOL (fue ${highMultPlomo.history[0].duel.outcome})`
         );
 
-        return 'Balón de Plomo (Pegada/2, tope PALO si Mult < 5.0, GOL si Mult >= 5.0) y control sin mutador OK';
+        return 'Balón de Plomo (Pegada/2, tope PALO si Mult < 3.5, GOL si Mult >= 3.5) y control sin mutador OK';
       }
     )
   );

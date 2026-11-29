@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Sparkles } from 'lucide-react';
-import { BoosterPackState, PlayerCard } from '../core/types';
+import { applyDailyModifierToCard } from '../core/daily';
+import { BoosterPackState, DailyModifierId, Mutator, PlayerCard } from '../core/types';
 import { playSlotLockFx, playSlotTickFx } from '../utils/audio';
 import { useMobileLandscape } from '../utils/device';
 import { PitchCollectibleCard } from './CollectibleCard';
@@ -8,6 +9,8 @@ import { PitchCollectibleCard } from './CollectibleCard';
 interface SlotMachinePackModalProps {
   activePack: BoosterPackState;
   squad?: readonly PlayerCard[];
+  dailyModifierId?: DailyModifierId | null;
+  mutatorOverride?: Mutator | null;
   soundEnabled: boolean;
   alreadyRevealed: boolean;
   onFinishReveal: () => void;
@@ -28,6 +31,8 @@ export const SlotMachinePackModal: React.FC<SlotMachinePackModalProps> =
     ({
       activePack,
       squad,
+      dailyModifierId,
+      mutatorOverride,
       soundEnabled,
       alreadyRevealed,
       onFinishReveal,
@@ -192,8 +197,13 @@ export const SlotMachinePackModal: React.FC<SlotMachinePackModalProps> =
                 const isLocked = lockedReels[idx];
                 const isFlashing = flashReels[idx];
                 const stripCards = [...SILHOUETTE_SLOTS, ...SILHOUETTE_SLOTS];
+                const draftedPosition = applyDailyModifierToCard(
+                  card,
+                  dailyModifierId ?? null,
+                  mutatorOverride ?? null
+                ).position;
                 const hasMatchingPosition =
-                  !squad || squad.some((c) => c.position === card.position);
+                  !squad || squad.some((c) => c.position === draftedPosition);
 
                 return (
                   <div key={card.id} className={`flex flex-col ${isMobileLandscape ? 'gap-2' : 'gap-2.5 sm:gap-3'}`}>

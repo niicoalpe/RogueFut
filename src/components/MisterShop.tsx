@@ -24,6 +24,7 @@ import {
   getPerkPurchasePrice,
   getPerkSellPrice,
 } from '../core';
+import { applyDailyModifierToCard } from '../core/daily';
 import {
   canSkipShop,
   getCardLevelUpCost,
@@ -2933,18 +2934,24 @@ export const MisterShop: React.FC<MisterShopProps> = ({
       )}
 
       {/* Modal: Sustituir Cromo al Comprar en Tienda */}
-      {pendingCardOffer &&
-        renderSquadSwapList(
-          `Intercambiar por ${pendingCardOffer.card.name} (${pendingCardOffer.card.position})`,
-          `Solo puedes sustituirlo por un jugador de su misma posición (${pendingCardOffer.card.position}).`,
+      {pendingCardOffer && (() => {
+        const draftedPosition = applyDailyModifierToCard(
+          pendingCardOffer.card,
+          run.dailyChallenge?.modifierId ?? null,
+          run.mutatorOverride ?? null
+        ).position;
+        return renderSquadSwapList(
+          `Intercambiar por ${pendingCardOffer.card.name} (${draftedPosition})`,
+          `Solo puedes sustituirlo por un jugador de su misma posición (${draftedPosition}).`,
           (squadIdx) => {
             playShopCoinFx(soundEnabled);
             onBuyCardAndReplace(pendingCardOffer.offerId, squadIdx);
             setPendingCardOfferId(null);
           },
           () => setPendingCardOfferId(null),
-          pendingCardOffer.card.position
-        )}
+          draftedPosition
+        );
+      })()}
 
       {/* Modal: Sustituir Perk si los Huecos están Llenos */}
       {pendingPerkOffer && (
@@ -3007,6 +3014,8 @@ export const MisterShop: React.FC<MisterShopProps> = ({
         <SlotMachinePackModal
           activePack={activePack}
           squad={squad}
+          dailyModifierId={run.dailyChallenge?.modifierId ?? null}
+          mutatorOverride={run.mutatorOverride ?? null}
           soundEnabled={soundEnabled}
           alreadyRevealed={Boolean(activePackKey && revealedPackKey === activePackKey)}
           onFinishReveal={() => {
@@ -3023,18 +3032,24 @@ export const MisterShop: React.FC<MisterShopProps> = ({
       {/* Modal: Sustituir Cromo tras Elegir del Sobre */}
       {activePack &&
         pendingPackCard &&
-        pendingPackCardIdx !== null &&
-        renderSquadSwapList(
-          `Sustituir por ${pendingPackCard.name} (${pendingPackCard.position})`,
-          `Solo puedes sustituirlo por un jugador de su misma posición (${pendingPackCard.position}).`,
-          (squadIdx) => {
-            onPickPackCard(pendingPackCardIdx, squadIdx);
-            setPendingPackCardIdx(null);
-            setRevealedPackKey(null);
-          },
-          () => setPendingPackCardIdx(null),
-          pendingPackCard.position
-        )}
+        pendingPackCardIdx !== null && (() => {
+          const draftedPosition = applyDailyModifierToCard(
+            pendingPackCard,
+            run.dailyChallenge?.modifierId ?? null,
+            run.mutatorOverride ?? null
+          ).position;
+          return renderSquadSwapList(
+            `Sustituir por ${pendingPackCard.name} (${draftedPosition})`,
+            `Solo puedes sustituirlo por un jugador de su misma posición (${draftedPosition}).`,
+            (squadIdx) => {
+              onPickPackCard(pendingPackCardIdx, squadIdx);
+              setPendingPackCardIdx(null);
+              setRevealedPackKey(null);
+            },
+            () => setPendingPackCardIdx(null),
+            draftedPosition
+          );
+        })()}
 
       {/* Modal: Saltar Tienda (1 de 3 Etiquetas de Recompensa) */}
       {showSkipModal && skipAllowed && !pickingFoilTarget && (

@@ -1124,21 +1124,20 @@ export function buyShopCardAndReplace(
     ? getShopCardEffectivePrice(offer, run.perks.slice(0, run.maxPerkSlots))
     : 0;
   if (!offer || offer.sold || run.coins < effectivePrice) return run;
-  if (
-    !canReplaceSquadCardWithPosition(
-      run.squad,
-      replaceSquadIndex,
-      offer.card.position
-    )
-  ) {
-    return run;
-  }
-
   const draftedCard = applyDailyModifierToCard(
     { ...offer.card },
     run.dailyChallenge?.modifierId ?? null,
     run.mutatorOverride ?? null
   );
+  if (
+    !canReplaceSquadCardWithPosition(
+      run.squad,
+      replaceSquadIndex,
+      draftedCard.position
+    )
+  ) {
+    return run;
+  }
   const nextSquad = run.squad.map((c, idx) =>
     idx === replaceSquadIndex ? draftedCard : c
   );
@@ -1232,21 +1231,20 @@ export function pickCardFromBoosterPack(
   if (!run.activePack) return run;
   const chosen = run.activePack.cards[packCardIndex];
   if (!chosen) return run;
-  if (
-    !canReplaceSquadCardWithPosition(
-      run.squad,
-      replaceSquadIndex,
-      chosen.position
-    )
-  ) {
-    return run;
-  }
-
   const draftedCard = applyDailyModifierToCard(
     { ...chosen },
     run.dailyChallenge?.modifierId ?? null,
     run.mutatorOverride ?? null
   );
+  if (
+    !canReplaceSquadCardWithPosition(
+      run.squad,
+      replaceSquadIndex,
+      draftedCard.position
+    )
+  ) {
+    return run;
+  }
   const nextSquad = run.squad.map((c, idx) =>
     idx === replaceSquadIndex ? draftedCard : c
   );
