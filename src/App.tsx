@@ -1857,6 +1857,7 @@ export default function App() {
               onChangeFormation={handleShopChangeFormation}
               onMoveSquadCard={handleShopMoveSquadCard}
               onMovePerk={handleShopMovePerk}
+              onSellPerk={handleSellPerk}
               onProceedToNextMatch={handleAdvanceFromShop}
             />
           </div>
