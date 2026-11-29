@@ -19,7 +19,6 @@ import {
 } from '../core/archetypeBalanceSim';
 import {
   DAILY_MUTATORS,
-  isMutatorActiveInCalendar,
   pickLocalizedText,
 } from '../core/daily';
 import { DailyModifierId } from '../core/types';
@@ -118,7 +117,6 @@ const CONSOLE_TEXTS: Record<
     cancelledNotice: string;
     progressLabel: (done: number, total: number, pct: number) => string;
     mutatorSelectorLabel: string;
-    mutatorTestTag: string;
     btnLaunchMutator: string;
   }
 > = {
@@ -162,7 +160,6 @@ const CONSOLE_TEXTS: Record<
     cancelledNotice: 'Simulación cancelada por el usuario.',
     progressLabel: (done, total, pct) => `${done} / ${total} (${pct}%)`,
     mutatorSelectorLabel: 'Forzar mutador (prueba)',
-    mutatorTestTag: 'Prueba',
     btnLaunchMutator: 'Probar mutador',
   },
   en: {
@@ -205,7 +202,6 @@ const CONSOLE_TEXTS: Record<
     cancelledNotice: 'Simulation cancelled by user.',
     progressLabel: (done, total, pct) => `${done} / ${total} (${pct}%)`,
     mutatorSelectorLabel: 'Force mutator (test)',
-    mutatorTestTag: 'Test',
     btnLaunchMutator: 'Test mutator',
   },
 };
@@ -664,12 +660,10 @@ export const UnitTestsConsole: React.FC<UnitTestsConsoleProps> = ({
             >
               {DAILY_MUTATORS.map((mut) => {
                 const modId = mut.id as DailyModifierId;
-                const inCalendar = isMutatorActiveInCalendar(modId);
                 const label = pickLocalizedText(mut.titulo, uiLang);
                 return (
                   <option key={mut.id} value={modId}>
                     {label}
-                    {!inCalendar ? ` [${t.mutatorTestTag}]` : ''}
                   </option>
                 );
               })}

@@ -46,7 +46,7 @@ import {
 } from './types';
 
 export const CONTENT_VERSION = '1.0.0';
-export const RULES_VERSION = '2.5.0';
+export const RULES_VERSION = '2.6.0';
 
 const SHA256_K = new Uint32Array([
   0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1,

@@ -77,6 +77,7 @@ import {
   getMutatorById,
   isDailyAttemptLockedForDate,
   isMutatorActiveInCalendar,
+  resolveDailyCatalogEra,
   selectDailyMutatorForDate,
 } from './daily';
 import { RogueFutRng } from './rng';
@@ -2577,13 +2578,13 @@ export function getUnitTestCases(): UnitTestCase[] {
           resumenCliente,
         });
         assert(
-          RULES_VERSION === '2.5.0',
-          `RULES_VERSION actual debe ser 2.5.0 (fue ${RULES_VERSION})`
+          RULES_VERSION === '2.6.0',
+          `RULES_VERSION actual debe ser 2.6.0 (fue ${RULES_VERSION})`
         );
 
         const outdatedRules = verifyRun({
           versionContenido: CONTENT_VERSION,
-          versionReglas: '2.4.0',
+          versionReglas: '2.5.0',
           semilla: seed,
           esRetoDiario: true,
           decisiones,
@@ -2592,7 +2593,7 @@ export function getUnitTestCases(): UnitTestCase[] {
         assert(
           outdatedRules.valida === false &&
             Boolean(outdatedRules.motivoInvalidez?.includes('reglas')),
-          'verifyRun debe rechazar versiones de reglas antiguas (2.4.0) en el reto diario'
+          'verifyRun debe rechazar versiones de reglas antiguas (2.5.0) en el reto diario'
         );
 
         const legacyRules = verifyRun({
@@ -2965,7 +2966,7 @@ export function getUnitTestCases(): UnitTestCase[] {
           `Una partida con maxLives > 1 debe marcarse como obsoleta y no cargarse como activa (status=${multiLifeResult.status})`
         );
 
-        // 3. Run con rulesVersion antigua (2.4.0) aunque tenga 1 vida -> obsoleta, no activa
+        // 3. Run con rulesVersion antigua (2.5.0) aunque tenga 1 vida -> obsoleta, no activa
         const oldRulesPayload = buildSavedRunPayload({
           run: baseRun,
           runRngMasterSeed: runRng.masterSeed,
@@ -2973,7 +2974,7 @@ export function getUnitTestCases(): UnitTestCase[] {
           matchRngMasterSeed: matchRng.masterSeed,
           matchRngSnapshot: matchRng.snapshot(),
           decisionLog: [],
-          rulesVersion: '2.4.0',
+          rulesVersion: '2.5.0',
         });
         const oldRulesResult = inspectSavedRunPayload(
           JSON.stringify(oldRulesPayload),
@@ -2997,7 +2998,7 @@ export function getUnitTestCases(): UnitTestCase[] {
           `Una partida sin rulesVersion debe marcarse como obsoleta (status=${missingVersionResult.status})`
         );
 
-        return `Activa v${RULES_VERSION} OK · maxLives=3 -> obsoleta · rulesVersion=2.4.0/ausente -> obsoleta`;
+        return `Activa v${RULES_VERSION} OK · maxLives=3 -> obsoleta · rulesVersion=2.5.0/ausente -> obsoleta`;
       }
     )
   );
@@ -4816,14 +4817,15 @@ export function getUnitTestCases(): UnitTestCase[] {
       'Sistema de Mutadores por ganchos: migración DAILY_MUTATORS, 6 ganchos puros y RNG por (partido, ocasión)',
       'RNG',
       () => {
-        // 1. Verificar catálogo completo (5 clásicos en calendario + 4 nuevos fuera de calendario) con textos {es, en}
+        // 1. Verificar catálogo completo (5 clásicos en era v1 + 9 en era v2 desde 2026-11-30) con textos {es, en}
         assert(
           DAILY_MUTATORS.length === 9,
           `Deben existir los 9 mutadores en el catálogo (5 clásicos + 4 nuevos), fueron ${DAILY_MUTATORS.length}`
         );
         assert(
-          DAILY_CATALOG_ERAS[0].mutatorIds.length === 5,
-          'El calendario v1 debe mantener exactamente los 5 mutadores clásicos activos'
+          DAILY_CATALOG_ERAS[0].mutatorIds.length === 5 &&
+            DAILY_CATALOG_ERAS[1].mutatorIds.length === 9,
+          'El calendario v1 debe mantener 5 mutadores clásicos y el calendario v2 debe activar los 9 mutadores'
         );
         for (const newId of [
           'CATENACCIO_EXTREMO',
@@ -4833,7 +4835,11 @@ export function getUnitTestCases(): UnitTestCase[] {
         ] as const) {
           assert(
             !isMutatorActiveInCalendar(newId, '2026-11-29'),
-            `El mutador ${newId} debe estar en el catálogo SIN activarse todavía en el calendario`
+            `El mutador ${newId} NO debe estar activo antes de 2026-11-30 (historial v1)`
+          );
+          assert(
+            isMutatorActiveInCalendar(newId, '2026-11-30'),
+            `El mutador ${newId} debe estar activo en el calendario v2 desde 2026-11-30`
           );
         }
         for (const mut of DAILY_MUTATORS) {
@@ -5389,7 +5395,7 @@ export function getUnitTestCases(): UnitTestCase[] {
   cases.push(
     defineTest(
       'mutator-balon-de-plomo',
-      'Mutador Balón de Plomo: Pegada a la mitad y solo GOL si Mult >= x3.5 (si no, máximo PALO; sin mutador nada cambia)',
+      'Mutador Balón de Plomo: Pegada a la mitad y solo GOL si Mult >= x2.0 (si no, máximo PALO; sin mutador nada cambia)',
       'Fórmulas',
       () => {
         const baseSquad = createDefaultSquad();
@@ -5409,7 +5415,7 @@ export function getUnitTestCases(): UnitTestCase[] {
           );
         }
 
-        // Caso 1: Peligro supera Barra Rival (barra=1) pero finalMult < 3.5 -> con Balón de Plomo es PALO (sin gol), sin mutador es GOL
+        // Caso 1: Peligro supera Barra Rival (barra=1) pero finalMult < 2.0 -> con Balón de Plomo es PALO (sin gol), sin mutador es GOL
         const baseCfg: MatchConfig = {
           seed: 'TEST-PLOMO',
           division: 1,
@@ -5431,14 +5437,14 @@ export function getUnitTestCases(): UnitTestCase[] {
         lowMultPlomo = toggleActiveHandCard(lowMultPlomo, halvedSquad[2].id);
         assert(
           lowMultPlomo.pendingChance !== null &&
-            lowMultPlomo.pendingChance.calculation.finalMult < 3.5,
-          'El caso de prueba de mult bajo debe tener finalMult < 3.5'
+            lowMultPlomo.pendingChance.calculation.finalMult < 2.0,
+          'El caso de prueba de mult bajo debe tener finalMult < 2.0'
         );
         lowMultPlomo = resolvePendingDuel(lowMultPlomo, new RogueFutRng('PLOMO-DUEL-1'));
         assert(
           lowMultPlomo.history[0].duel.outcome === 'PALO' &&
             lowMultPlomo.golesUsuario === 0,
-          `Con Balón de Plomo y Mult < 3.5 el resultado máximo debe ser PALO sin sumar gol (fue ${lowMultPlomo.history[0].duel.outcome}, goles=${lowMultPlomo.golesUsuario})`
+          `Con Balón de Plomo y Mult < 2.0 el resultado máximo debe ser PALO sin sumar gol (fue ${lowMultPlomo.history[0].duel.outcome}, goles=${lowMultPlomo.golesUsuario})`
         );
 
         // Mismo disparo sin mutador -> GOL normal
@@ -5456,10 +5462,10 @@ export function getUnitTestCases(): UnitTestCase[] {
         assert(
           lowMultControl.history[0].duel.outcome === 'GOL' &&
             lowMultControl.golesUsuario === 1,
-          'Sin mutador el mismo disparo con Mult < 3.5 debe ser GOL normalmente'
+          'Sin mutador el mismo disparo con Mult < 2.0 debe ser GOL normalmente'
         );
 
-        // Caso 2: PARADA con Mult < 3.5 sigue siendo PARADA (no sube a PALO)
+        // Caso 2: PARADA con Mult < 2.0 sigue siendo PARADA (no sube a PALO)
         let paradaPlomo = createMatchState(
           { ...baseCfg, dailyModifierId: 'BALON_DE_PLOMO' },
           halvedSquad,
@@ -5476,13 +5482,13 @@ export function getUnitTestCases(): UnitTestCase[] {
           'Una PARADA con Balón de Plomo debe mantenerse como PARADA'
         );
 
-        // Caso 3: Mult >= 3.5 y Peligro >= BarraEfectiva -> sí acaba en GOL
+        // Caso 3: Mult >= 2.0 y Peligro >= BarraEfectiva -> sí acaba en GOL
         const highMultPerk: Perk = {
-          id: 'test-plomo-mult-35',
-          name: 'Test x3.5',
-          description: 'Test x3.5 mult',
+          id: 'test-plomo-mult-20',
+          name: 'Test x2.0',
+          description: 'Test x2.0 mult',
           operation: 'x_mult',
-          value: 3.5,
+          value: 2.0,
           rarity: 'LEGENDARIA',
         };
         let highMultPlomo = createMatchState(
@@ -5497,17 +5503,17 @@ export function getUnitTestCases(): UnitTestCase[] {
         highMultPlomo = toggleActiveHandCard(highMultPlomo, halvedSquad[2].id);
         assert(
           highMultPlomo.pendingChance !== null &&
-            highMultPlomo.pendingChance.calculation.finalMult >= 3.5,
-          'El caso de mult alto debe tener finalMult >= 3.5'
+            highMultPlomo.pendingChance.calculation.finalMult >= 2.0,
+          'El caso de mult alto debe tener finalMult >= 2.0'
         );
         highMultPlomo = resolvePendingDuel(highMultPlomo, new RogueFutRng('PLOMO-DUEL-3'));
         assert(
           highMultPlomo.history[0].duel.outcome === 'GOL' &&
             highMultPlomo.golesUsuario === 1,
-          `Con Balón de Plomo y Mult >= 3.5 debe poder acabar en GOL (fue ${highMultPlomo.history[0].duel.outcome})`
+          `Con Balón de Plomo y Mult >= 2.0 debe poder acabar en GOL (fue ${highMultPlomo.history[0].duel.outcome})`
         );
 
-        return 'Balón de Plomo (Pegada/2, tope PALO si Mult < 3.5, GOL si Mult >= 3.5) y control sin mutador OK';
+        return 'Balón de Plomo (Pegada/2, tope PALO si Mult < 2.0, GOL si Mult >= 2.0) y control sin mutador OK';
       }
     )
   );
@@ -5523,8 +5529,8 @@ export function getUnitTestCases(): UnitTestCase[] {
           `La fecha origen fija debe ser 2026-01-01, fue ${DAILY_EPOCH_UTC}`
         );
         assert(
-          CATALOG_VERSION >= 1 && DAILY_CATALOG_ERAS.length >= 1,
-          'Debe existir CATALOG_VERSION >= 1 y al menos una era de catálogo'
+          CATALOG_VERSION === 2 && DAILY_CATALOG_ERAS.length === 2,
+          `Deben existir CATALOG_VERSION === 2 y 2 eras de catálogo (fue v${CATALOG_VERSION}, ${DAILY_CATALOG_ERAS.length} eras)`
         );
 
         assert(
@@ -5533,7 +5539,20 @@ export function getUnitTestCases(): UnitTestCase[] {
           'daysSinceFixedDateUtc debe contar días exactos desde 2026-01-01 UTC'
         );
 
+        // Era v1 (hasta 2026-11-29 inclusive): exactamente los 5 clásicos sin alterar historial
         const baseEra = DAILY_CATALOG_ERAS[0];
+        assert(
+          baseEra.version === 1 && baseEra.mutatorIds.length === 5,
+          'La era v1 debe conservar 5 mutadores clásicos intactos'
+        );
+        for (const v1Date of ['2025-12-31', '2026-01-01', '2026-05-14', '2026-11-29']) {
+          const resolvedV1 = resolveDailyCatalogEra(v1Date);
+          assert(
+            resolvedV1.version === 1 && resolvedV1.mutatorIds.length === 5,
+            `resolveDailyCatalogEra('${v1Date}') debe devolver la era v1 con 5 mutadores`
+          );
+        }
+
         const expectedDay0 = baseEra.mutatorIds[0];
         const expectedDay3 = baseEra.mutatorIds[3 % baseEra.mutatorIds.length];
         assert(
@@ -5545,10 +5564,74 @@ export function getUnitTestCases(): UnitTestCase[] {
         const metaSample = getDailyChallengeMeta('2026-11-29');
         assert(
           metaSample.dailySeed === 'DAILY-2026-11-29' &&
-            metaSample.catalogVersion === CATALOG_VERSION &&
+            metaSample.catalogVersion === 1 &&
             metaSample.modifierId === selectDailyMutatorForDate('2026-11-29').mutator.id,
-          'getDailyChallengeMeta debe sincronizarse con selectDailyMutatorForDate y la semilla DAILY-YYYY-MM-DD'
+          'getDailyChallengeMeta(2026-11-29) debe sincronizarse con era v1 y semilla DAILY-YYYY-MM-DD'
         );
+
+        // Era v2 (desde 2026-11-30): 9 mutadores, intercalados y deterministas
+        const eraV2 = resolveDailyCatalogEra('2026-11-30');
+        assert(
+          eraV2.version === 2 && eraV2.mutatorIds.length === 9,
+          'resolveDailyCatalogEra(2026-11-30) debe devolver la era v2 con 9 mutadores'
+        );
+        for (const v2Date of ['2026-11-30', '2026-12-08', '2027-01-01']) {
+          const resolvedV2 = resolveDailyCatalogEra(v2Date);
+          assert(
+            resolvedV2.version === 2 && resolvedV2.mutatorIds.length === 9,
+            `resolveDailyCatalogEra('${v2Date}') debe devolver la era v2 con 9 mutadores`
+          );
+        }
+        const metaV2Sample = getDailyChallengeMeta('2026-11-30');
+        assert(
+          metaV2Sample.dailySeed === 'DAILY-2026-11-30' &&
+            metaV2Sample.catalogVersion === 2 &&
+            metaV2Sample.modifierId === selectDailyMutatorForDate('2026-11-30').mutator.id,
+          'getDailyChallengeMeta(2026-11-30) debe resolver la era v2'
+        );
+
+        // Cobertura determinista de los 9 mutadores en 9 días consecutivos desde 2026-11-30
+        const v2WindowDates = [
+          '2026-11-30',
+          '2026-12-01',
+          '2026-12-02',
+          '2026-12-03',
+          '2026-12-04',
+          '2026-12-05',
+          '2026-12-06',
+          '2026-12-07',
+          '2026-12-08',
+        ];
+        const coveredV2Ids = new Set<string>();
+        for (const d of v2WindowDates) {
+          const selA = selectDailyMutatorForDate(d);
+          const selB = selectDailyMutatorForDate(d);
+          assert(
+            selA.catalogVersion === 2 && selA.mutator.id === selB.mutator.id,
+            `La selección diaria v2 para ${d} debe ser determinista`
+          );
+          coveredV2Ids.add(selA.mutator.id);
+        }
+        assert(
+          coveredV2Ids.size === 9,
+          `9 días consecutivos desde 2026-11-30 deben cubrir los 9 mutadores (cubrió ${coveredV2Ids.size})`
+        );
+
+        // Verificar que no haya dos mutadores duros nuevos seguidos en la era v2 (incluyendo vuelta circular)
+        const hardNewIds = new Set([
+          'CATENACCIO_EXTREMO',
+          'BANCARROTA_TOTAL',
+          'MUERTE_SUBITA_EXTREMA',
+          'BALON_DE_PLOMO',
+        ]);
+        for (let i = 0; i < eraV2.mutatorIds.length; i++) {
+          const curr = eraV2.mutatorIds[i];
+          const next = eraV2.mutatorIds[(i + 1) % eraV2.mutatorIds.length];
+          assert(
+            !(hardNewIds.has(curr) && hardNewIds.has(next)),
+            `La lista v2 no debe colocar dos mutadores duros seguidos (${curr} -> ${next})`
+          );
+        }
 
         // Simular ampliación del catálogo con fecha de corte futura: las fechas pasadas NO deben cambiar
         const expandedEras = [
@@ -5557,12 +5640,12 @@ export function getUnitTestCases(): UnitTestCase[] {
             version: CATALOG_VERSION + 1,
             effectiveFromUtc: '2027-01-01',
             mutatorIds: [
-              ...baseEra.mutatorIds,
+              ...eraV2.mutatorIds,
               'DIA_DEL_BARRO' as const,
             ],
           },
         ];
-        const testPastDates = ['2026-01-01', '2026-05-14', '2026-11-29', '2026-12-31'];
+        const testPastDates = ['2026-01-01', '2026-05-14', '2026-11-29', '2026-11-30', '2026-12-31'];
         for (const d of testPastDates) {
           const before = selectDailyMutatorForDate(d, DAILY_CATALOG_ERAS);
           const after = selectDailyMutatorForDate(d, expandedEras);

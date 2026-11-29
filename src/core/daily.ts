@@ -302,8 +302,8 @@ export const DAILY_MUTATORS: readonly Mutator[] = [
       en: 'Lead-soaked match balls! Shooting takes twice the punch',
     },
     descripcion: {
-      es: 'La Pegada de todas las cartas se reduce a la mitad y solo es GOL si el multiplicador total es ≥ ×3,5 (si no, como máximo PALO).',
-      en: 'Every card has its Power halved, and a shot can only score a GOAL if total multiplier is ≥ ×3.5 (otherwise post at best).',
+      es: 'La Pegada de todas las cartas se reduce a la mitad y solo es GOL si el multiplicador total es ≥ ×2,0 (si no, como máximo PALO).',
+      en: 'Every card has its Power halved, and a shot can only score a GOAL if total multiplier is ≥ ×2.0 (otherwise post at best).',
     },
     transformCard: (card) => ({
       ...card,
@@ -315,7 +315,7 @@ export const DAILY_MUTATORS: readonly Mutator[] = [
     onChanceResolved: (ctx) => {
       if (
         ctx.record.duel.outcome === 'GOL' &&
-        ctx.record.calculation.finalMult < 3.5
+        ctx.record.calculation.finalMult < 2.0
       ) {
         return { overrideOutcome: 'PALO' };
       }
@@ -337,13 +337,25 @@ export function getMutatorById(
 }
 
 export const DAILY_EPOCH_UTC = '2026-01-01';
-export const CATALOG_VERSION = 1;
+export const CATALOG_VERSION = 2;
 
 const DAILY_MODIFIER_ORDER: readonly DailyModifierId[] = [
   'DIA_DEL_BARRO',
   'FIEBRE_DE_GOLES',
   'BOLSILLOS_LLENOS',
   'CESPED_RAPIDO',
+  'ESTADIO_CALDERA',
+] as const;
+
+const DAILY_MODIFIER_ORDER_V2: readonly DailyModifierId[] = [
+  'DIA_DEL_BARRO',
+  'CATENACCIO_EXTREMO',
+  'FIEBRE_DE_GOLES',
+  'BANCARROTA_TOTAL',
+  'BOLSILLOS_LLENOS',
+  'MUERTE_SUBITA_EXTREMA',
+  'CESPED_RAPIDO',
+  'BALON_DE_PLOMO',
   'ESTADIO_CALDERA',
 ] as const;
 
@@ -355,9 +367,14 @@ export interface DailyCatalogEra {
 
 export const DAILY_CATALOG_ERAS: readonly DailyCatalogEra[] = [
   {
-    version: CATALOG_VERSION,
+    version: 1,
     effectiveFromUtc: DAILY_EPOCH_UTC,
     mutatorIds: DAILY_MODIFIER_ORDER,
+  },
+  {
+    version: CATALOG_VERSION,
+    effectiveFromUtc: '2026-11-30',
+    mutatorIds: DAILY_MODIFIER_ORDER_V2,
   },
 ] as const;
 

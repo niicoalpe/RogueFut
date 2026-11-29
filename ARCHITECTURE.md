@@ -1,4 +1,4 @@
-# ARCHITECTURE.md — RogueFut Arcade (Reglas v2.5.0)
+# ARCHITECTURE.md — RogueFut Arcade (Reglas v2.6.0)
 
 > **Deterministic football roguelike deck-builder** — juego de fútbol con cromos coleccionables, talentos, tienda del míster y sistema de verificación anti-trampa.
 
@@ -516,9 +516,11 @@ src/components/DailyMutatorBanner.tsx
 ```
 
 - **Semilla y fecha autoritativa:** semilla fija `DAILY-YYYY-MM-DD` (UTC), idéntica para todos los jugadores ese día. Para rankings y envíos en `SupabaseBackend`, la fecha UTC se obtiene del servidor (cabecera HTTP `Date` / RPC opcional `get_server_utc_now`); en modo simulado local (`LocalStorageBackend`), se usa la fecha del dispositivo.
-- **Calendario determinista y versionado de catálogo (`CATALOG_VERSION = 1`):**
+- **Calendario determinista y versionado de catálogo (`CATALOG_VERSION = 2`):**
   - Fecha de origen fija: `DAILY_EPOCH_UTC = '2026-01-01'`.
   - Selección diaria mediante `selectDailyMutatorForDate`: calcula `(díasDesdeFechaFija(fechaUTC) % N)` sobre la lista ordenada fija de la era activa en `DAILY_CATALOG_ERAS`.
+  - **Era v1 (`effectiveFromUtc: '2026-01-01'`, `version: 1`):** mantiene intactos los 5 modificadores clásicos (`DIA_DEL_BARRO`, `FIEBRE_DE_GOLES`, `BOLSILLOS_LLENOS`, `CESPED_RAPIDO`, `ESTADIO_CALDERA`) para proteger el historial hasta el `2026-11-29` UTC inclusive.
+  - **Era v2 (`effectiveFromUtc: '2026-11-30'`, `version: 2`):** activa los **9 mutadores** en lista ordenada fija intercalando clásicos y nuevos duros (`DIA_DEL_BARRO`, `CATENACCIO_EXTREMO`, `FIEBRE_DE_GOLES`, `BANCARROTA_TOTAL`, `BOLSILLOS_LLENOS`, `MUERTE_SUBITA_EXTREMA`, `CESPED_RAPIDO`, `BALON_DE_PLOMO`, `ESTADIO_CALDERA`) para evitar varios mutadores duros seguidos.
   - Cada ampliación del catálogo añade una nueva entrada en `DAILY_CATALOG_ERAS` con su `effectiveFromUtc` (fecha de corte) y nueva versión, garantizando que las fechas pasadas sigan resolviendo exactamente el mismo mutador.
 - **1 sola vida y 1 intento único por fecha UTC:** muerte súbita compartida con Carrera y un único intento por fecha UTC (sin ventana móvil de 24 h: jugar a las 23:55 UTC permite jugar el siguiente reto a las 00:05 UTC). El bloqueo se persiste en `localStorage` (`roguefut_daily_lockout_v1` vía `loadDailyLockoutRecord` / `saveDailyLockoutRecord` / `isDailyAttemptLockedForDate`) y se desbloquea automáticamente al cruzar las `00:00 UTC`.
 - **Interfaz y localización (`LocalizedText` `{ es, en }`):**
@@ -533,7 +535,7 @@ src/components/DailyMutatorBanner.tsx
     - `reglasTienda` (`shop.ts` y `run.ts`): tienda cerrada (`closed`, que además hace que `proceedAfterPostMatch` y `enterShopAfterPromotion` salten automáticamente la fase `SHOP` directo a `PRE_MATCH` sin recompensa por saltar), multiplicador/delta de precios, límites de ofertas y bloqueos (`disablePack`, `disableReroll`, `disableTraining`, `disableRevulsivos`, `disableSkipRewards`).
     - `onMatchOutcome` (`engine.ts` y `run.ts`): efectos en `'KICKOFF'` (goles iniciales del rival, multiplicador de Barra Rival) y `'FULL_TIME'` (goles anulados, cambio de `status` o `coinsDelta`).
     - `onChanceResolved` (`engine.ts`): efectos tras cada ocasión (`overrideOutcome` para limitar/alterar el resultado del duelo actualizando goles y Prima por Gol, `coinsDelta`, `exhaustCardIds`, `reviveCardIds`, `golesUsuarioDelta`, `golesRivalDelta` y `destroyCardIds` protegido con sustitución automática para mantener siempre 11 cromos en plantilla).
-  - Los 5 modificadores clásicos (`DAILY_MODIFIERS` activos en el calendario `CATALOG_VERSION = 1`) viven en `DAILY_MUTATORS` dentro de `src/core/daily.ts`, conservando `DAILY_MODIFIER_TEXTS`, `getDailyModifierTexts` y `getDailyModifierTextsByTitle` sin incluir textos localizados en el hash de verificación ni en el servidor:
+  - **Los 5 mutadores clásicos (activos desde `2026-01-01` UTC en v1 y v2)** viven en `DAILY_MUTATORS` dentro de `src/core/daily.ts`, conservando `DAILY_MODIFIER_TEXTS`, `getDailyModifierTexts` y `getDailyModifierTextsByTitle` sin incluir textos localizados en el hash de verificación ni en el servidor:
 
 | Modificador (`id`) | Descripción ES (`DAILY_MODIFIER_TEXTS`) |
 |------------|--------|
@@ -543,14 +545,14 @@ src/components/DailyMutatorBanner.tsx
 | Césped Rápido (`CESPED_RAPIDO`) | Todas tus jugadas ganan +25 de Pegada base, pero la Barra Rival sube un 15 %. |
 | Estadio Caldera (`ESTADIO_CALDERA`) | Todas tus jugadas suman +0,35 de Mult y +10 de Mentalidad, pero tus cromos pierden 10 Físico. |
 
-  - **Mutadores en catálogo aún inactivos en el calendario (`DAILY_MUTATORS`, seleccionables solo desde el selector de prueba de `UnitTestsConsole` en Ajustes vía `createDailyRun(dateKey, forcedModifierId)`):**
+  - **Los 4 nuevos mutadores oficiales (activos en el calendario v2 desde `2026-11-30` UTC; también forzables desde el selector de depuración de `UnitTestsConsole` en Ajustes vía `createDailyRun(dateKey, forcedModifierId)`):**
 
 | Modificador (`id`) | Gancho(s) | Regla ES |
 |------------|-----------|----------|
 | Catenaccio Extremo (`CATENACCIO_EXTREMO`) | `transformCard`, `filtrarCartas`, `modificarPeligro` | Toda la plantilla (`MED` y `DEL` incluidos) baja a jugar como `DEF`/`POR`; cada `DEF` en la cadena suma `+0,20` Mult (`PRE_PERKS`) y `filtrarCartas` exige solo `DEF`/`POR`. |
 | Bancarrota Total (`BANCARROTA_TOTAL`) | `reglasTienda` | Tienda cerrada (`closed: true, disableSkipRewards: true`); se salta automáticamente sin recompensa y se juega con el 11 inicial. |
 | Muerte Súbita Extrema (`MUERTE_SUBITA_EXTREMA`) | `modificarOcasiones`, `onMatchOutcome` | Solo 2 ocasiones regulares por partido en vez de 4 y tope de `golesRival <= 2` en `KICKOFF` (prórroga normal en empate tras 2, sin alterar Barra Rival). |
-| Balón de Plomo (`BALON_DE_PLOMO`) | `transformCard`, `onChanceResolved` | La Pegada (`calidad`) de todas las cartas se reduce a la mitad y solo acaba en `GOL` si el multiplicador total es ≥ ×3,5 (si no, como máximo `PALO`). |
+| Balón de Plomo (`BALON_DE_PLOMO`) | `transformCard`, `onChanceResolved` | La Pegada (`calidad`) de todas las cartas se reduce a la mitad y solo acaba en `GOL` si el multiplicador total es ≥ ×2,0 (si no, como máximo `PALO`). |
 
 - Al finalizar, se ejecuta verificación automática y se muestra el resultado con hash SHA-256.
 - **Score compuesto:** `divisionsCleared × 10000 + matchesWon × 1000 + min(999999, peligroTotal)`.
@@ -597,7 +599,7 @@ Al finalizar una run (`phase === 'GAME_OVER'` en Carrera o Reto Diario, o `phase
 
 > **Nota de seguridad (Edge Function):** `verifyRun` se ejecuta actualmente en el cliente para prevalidación inmediata, pero **debe repetirse en el servidor** (por ejemplo, en una Supabase Edge Function sobre el log de decisiones) antes de aceptar una run en producción.
 
-Versión del contenido (`CONTENT_VERSION = '1.0.0'`) y versión de reglas (`RULES_VERSION = '2.5.0'`) garantizan que replays y autoguardados (`src/core/autosave.ts`) de versiones o reglas distintas se detecten e invaliden.
+Versión del contenido (`CONTENT_VERSION = '1.0.0'`) y versión de reglas (`RULES_VERSION = '2.6.0'`) garantizan que replays y autoguardados (`src/core/autosave.ts`) de versiones o reglas distintas se detecten e invaliden.
 
 ---
 
