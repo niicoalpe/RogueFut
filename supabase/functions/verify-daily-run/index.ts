@@ -20,12 +20,13 @@
 //   { ok: false, errorCode: 'DAILY_DATE_EXPIRED' | ..., message }
 // Errores de autenticación / infraestructura devuelven 4xx / 5xx.
 //
-// Nota Deno: src/core usa imports relativos sin extensión, por eso deno.json activa
-// "sloppy-imports". Esta carpeta está excluida de tsconfig (proyecto Vite).
+// Nota Deno: core-verifier.bundle.js se genera con `npm run build:verify-fn` desde
+// src/core/verification.ts para evitar imports relativos sin extensión en el bundler remoto.
+// Esta carpeta está excluida de tsconfig (proyecto Vite).
 // ============================================================================
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { verifyDailyRunServer } from '../../../src/core/verification.ts';
+import { verifyDailyRunServer } from './core-verifier.bundle.js';
 
 const MAX_BODY_BYTES = 2_000_000;
 
