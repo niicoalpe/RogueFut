@@ -1,8 +1,13 @@
 import React from 'react';
-import { Calendar, Flame, Shield, Sparkles, Star, Swords, Zap } from 'lucide-react';
+import { Calendar, Flame } from 'lucide-react';
 import { getLocalizedPerkText, getPerkArchetype } from '../core';
-import { BuildArchetype, Perk, PerkRarity } from '../core/types';
+import { Perk, PerkRarity } from '../core/types';
 import { useMobileLandscape } from '../utils/device';
+import {
+  ARCHETYPE_BADGE_STYLE,
+  ARCHETYPE_LABELS,
+  PerkArchetypeBadge,
+} from './PerkBadges';
 import { PerkIllustration } from './PerkIllustration';
 import { RARITY_SLOT_STYLE, TALENTS_I18N, TalentsLang } from './PerksMedalRack';
 import { TalentPowerIcon } from './TalentPowerIcon';
@@ -22,7 +27,6 @@ const STARTER_PICKER_I18N: Record<
     dailyBadge: string;
     chooseCta: string;
     chooseAria: (name: string, archetype: string) => string;
-    archetypes: Record<BuildArchetype, string>;
   }
 > = {
   es: {
@@ -31,13 +35,6 @@ const STARTER_PICKER_I18N: Record<
     dailyBadge: 'Mismas 3 opciones para todos hoy',
     chooseCta: 'Elegir Talento',
     chooseAria: (name, archetype) => `Elegir talento inicial ${name} (${archetype})`,
-    archetypes: {
-      TIKI_TAKA: 'Tiki-Taka',
-      CONTRAGOLPE: 'Contragolpe',
-      MURO: 'Muro',
-      ESTRELLAS: 'Estrellas',
-      FLEX: 'Versátil',
-    },
   },
   en: {
     title: 'Choose your starting style',
@@ -45,48 +42,6 @@ const STARTER_PICKER_I18N: Record<
     dailyBadge: 'Same 3 choices for everyone today',
     chooseCta: 'Choose Talent',
     chooseAria: (name, archetype) => `Choose starting talent ${name} (${archetype})`,
-    archetypes: {
-      TIKI_TAKA: 'Tiki-Taka',
-      CONTRAGOLPE: 'Counter',
-      MURO: 'Wall',
-      ESTRELLAS: 'Stars',
-      FLEX: 'Flex',
-    },
-  },
-};
-
-const ARCHETYPE_BADGE_STYLE: Record<
-  BuildArchetype,
-  {
-    pillClass: string;
-    accentBorderClass: string;
-    Icon: React.FC<{ className?: string }>;
-  }
-> = {
-  TIKI_TAKA: {
-    pillClass: 'bg-cyan-950/90 text-[#00f0ff] border-[#00f0ff]/55',
-    accentBorderClass: 'hover:border-[#00f0ff]/90',
-    Icon: Sparkles,
-  },
-  CONTRAGOLPE: {
-    pillClass: 'bg-rose-950/90 text-rose-300 border-rose-400/55',
-    accentBorderClass: 'hover:border-rose-400/90',
-    Icon: Swords,
-  },
-  MURO: {
-    pillClass: 'bg-emerald-950/90 text-[#34d399] border-[#34d399]/55',
-    accentBorderClass: 'hover:border-[#34d399]/90',
-    Icon: Shield,
-  },
-  ESTRELLAS: {
-    pillClass: 'bg-amber-950/90 text-[#ffd700] border-[#ffd700]/60',
-    accentBorderClass: 'hover:border-[#ffd700]/90',
-    Icon: Star,
-  },
-  FLEX: {
-    pillClass: 'bg-violet-950/90 text-violet-200 border-violet-400/55',
-    accentBorderClass: 'hover:border-violet-400/90',
-    Icon: Zap,
   },
 };
 
@@ -147,8 +102,7 @@ export const StarterPerkPicker: React.FC<StarterPerkPickerProps> = ({
           const rarityStyle = RARITY_SLOT_STYLE[rarity];
           const archetype = getPerkArchetype(perk);
           const archStyle = ARCHETYPE_BADGE_STYLE[archetype];
-          const ArchIcon = archStyle.Icon;
-          const archLabel = texts.archetypes[archetype];
+          const archLabel = ARCHETYPE_LABELS[lang][archetype];
           const rarityLabel = talentTexts.rarity[rarity];
           const perkText = getLocalizedPerkText(perk, lang);
 
@@ -191,12 +145,7 @@ export const StarterPerkPicker: React.FC<StarterPerkPickerProps> = ({
                       isMobileLandscape ? 'justify-center' : 'pc:justify-center'
                     }`}
                   >
-                    <span
-                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-extrabold tracking-wide uppercase whitespace-nowrap ${archStyle.pillClass}`}
-                    >
-                      <ArchIcon className="w-3 h-3 shrink-0" aria-hidden="true" />
-                      <span>{archLabel}</span>
-                    </span>
+                    <PerkArchetypeBadge perk={perk} lang={lang} size="md" />
                     <span
                       className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-bold uppercase whitespace-nowrap ${rarityStyle.badgeClass}`}
                     >

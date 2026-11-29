@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Coins, Droplets, Plus, Star, Syringe, X } from 'lucide-react';
 import { getLocalizedPerkText, getPerkSellPrice } from '../core';
 import { BossModifierId, Perk, PerkRarity } from '../core/types';
+import { getScaledPerkDisplayInfo, PerkArchetypeBadge } from './PerkBadges';
 import { PerkIllustration } from './PerkIllustration';
 import {
   getScaledPerkInspectorInfo,
@@ -184,6 +185,7 @@ export const CompactPerksBar: React.FC<CompactPerksBarProps> = React.memo(
                 </div>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
+                    <PerkArchetypeBadge perk={inspectedPerk} lang={lang} size="sm" />
                     <span
                       className={`px-1.5 py-0.2 rounded border text-[9px] mland:text-[11px] font-mono-tabular font-bold uppercase ${inspectedRarityStyle.badgeClass}`}
                     >
@@ -393,6 +395,10 @@ export const CompactPerksBar: React.FC<CompactPerksBarProps> = React.memo(
 
             const rarity: PerkRarity = perk.rarity ?? 'COMUN';
             const perkText = getLocalizedPerkText(perk, lang);
+            const scalingInfo = getScaledPerkDisplayInfo(perk, totalRunGoals, lang);
+            const displayName = scalingInfo
+              ? `${perkText.name} (${scalingInfo.shortValueLabel})`
+              : perkText.name;
             const isLit = activePerkIndex === idx;
             const isNewlyEquipped = Boolean(newlyEquippedIds[perk.id]);
             const isRevivingActive =
@@ -410,8 +416,8 @@ export const CompactPerksBar: React.FC<CompactPerksBarProps> = React.memo(
                 onClick={() => {
                   if (!locked) setInspectedIdx(idx);
                 }}
-                title={t.inspectTooltip(perkText.name)}
-                aria-label={t.inspectAria(perkText.name)}
+                title={t.inspectTooltip(displayName)}
+                aria-label={t.inspectAria(displayName)}
                 className={`gpu-layer relative ${slotSizeClass} rounded-full ${
                   isChip ? 'p-0.5' : 'p-1 mland:p-1.5'
                 } border flex items-center justify-center transition-transform shrink-0 ${

@@ -19,6 +19,11 @@ import {
   PERK_BALANCE,
 } from '../core';
 import { BossModifierId, Perk, PerkRarity } from '../core/types';
+import {
+  getScaledPerkDisplayInfo,
+  PerkArchetypeBadge,
+  PerkScalingBadge,
+} from './PerkBadges';
 import { PerkIllustration } from './PerkIllustration';
 import { TalentPowerIcon } from './TalentPowerIcon';
 
@@ -196,50 +201,7 @@ export function getScaledPerkInspectorInfo(
   totalRunGoals = 0,
   lang: TalentsLang = 'es'
 ): { currentValueLabel: string; progressLabel: string; colorClass: string } | null {
-  const scaled = getScaledPerkValue(perk, totalRunGoals);
-  const stacks = Math.max(0, perk.scalingStacks ?? 0);
-  const goals = Math.max(0, totalRunGoals);
-
-  switch (perk.specialEffect) {
-    case 'RONDO_ETERNO_PARED_CONTROL':
-      return {
-        currentValueLabel: `+${scaled} PEGADA`,
-        progressLabel:
-          lang === 'en'
-            ? `${stacks} ${stacks === 1 ? 'stack' : 'stacks'}`
-            : `${stacks} ${stacks === 1 ? 'activación' : 'activaciones'}`,
-        colorClass: 'text-[#00f0ff]',
-      };
-    case 'CAZAGOLES_CONTRA_GOALS_MULT':
-      return {
-        currentValueLabel: `+${scaled.toFixed(2)} Mult`,
-        progressLabel:
-          lang === 'en'
-            ? `${goals} ${goals === 1 ? 'run goal' : 'run goals'}`
-            : `${goals} ${goals === 1 ? 'gol en la run' : 'goles en la run'}`,
-        colorClass: 'text-amber-300',
-      };
-    case 'FORTIN_INEXPUGNABLE_2DEF_WIN':
-      return {
-        currentValueLabel: `+${scaled} PEGADA`,
-        progressLabel:
-          lang === 'en'
-            ? `${stacks} ${stacks === 1 ? 'win' : 'wins'}`
-            : `${stacks} ${stacks === 1 ? 'victoria' : 'victorias'}`,
-        colorClass: 'text-[#00f0ff]',
-      };
-    case 'CLAUSULA_RESCISION_SHOP_MULT':
-      return {
-        currentValueLabel: `+${scaled.toFixed(2)} Mult`,
-        progressLabel:
-          lang === 'en'
-            ? `${stacks} ${stacks === 1 ? 'stack' : 'stacks'}`
-            : `${stacks} ${stacks === 1 ? 'mejora' : 'mejoras'}`,
-        colorClass: 'text-amber-300',
-      };
-    default:
-      return null;
-  }
+  return getScaledPerkDisplayInfo(perk, totalRunGoals, lang);
 }
 
 function formatMedalEffect(
@@ -587,7 +549,8 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
                   <PerkIllustration perk={inspectedPerk} className="w-full h-full" />
                 </div>
                 <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <PerkArchetypeBadge perk={inspectedPerk} lang={lang} size="sm" />
                     <span
                       className={`px-2 py-0.5 rounded border text-[10px] mland:text-[11px] font-mono-tabular font-bold uppercase ${inspectedRarityStyle.badgeClass}`}
                     >
@@ -972,19 +935,36 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
                         {perkText.name}
                       </div>
 
-                      <div
-                        className={`font-mono-tabular font-bold leading-tight mt-0.5 break-words ${
-                          compactEmbedded
-                            ? 'text-[9.5px] mland:text-[11px]'
-                            : 'text-[9.5px] mland:text-[11px] pc:text-[11px]'
-                        } ${
-                          isBlockedByPetrodolares
-                            ? 'line-through text-rose-400'
-                            : effect.colorClass
-                        }`}
-                      >
-                        {isBlockedByPetrodolares ? t.blockedBadge : effect.label}
-                      </div>
+                      {isBlockedByPetrodolares ? (
+                        <div
+                          className={`font-mono-tabular font-bold leading-tight mt-0.5 break-words line-through text-rose-400 ${
+                            compactEmbedded
+                              ? 'text-[9.5px] mland:text-[11px]'
+                              : 'text-[9.5px] mland:text-[11px] pc:text-[11px]'
+                          }`}
+                        >
+                          {t.blockedBadge}
+                        </div>
+                      ) : getScaledPerkDisplayInfo(perk, totalRunGoals, lang) ? (
+                        <div className="mt-0.5 flex justify-center pc:justify-start">
+                          <PerkScalingBadge
+                            perk={perk}
+                            totalRunGoals={totalRunGoals}
+                            lang={lang}
+                            compact
+                          />
+                        </div>
+                      ) : (
+                        <div
+                          className={`font-mono-tabular font-bold leading-tight mt-0.5 break-words ${
+                            compactEmbedded
+                              ? 'text-[9.5px] mland:text-[11px]'
+                              : 'text-[9.5px] mland:text-[11px] pc:text-[11px]'
+                          } ${effect.colorClass}`}
+                        >
+                          {effect.label}
+                        </div>
+                      )}
                     </div>
                   </div>
 

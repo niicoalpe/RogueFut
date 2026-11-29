@@ -46,6 +46,11 @@ import {
   POSITION_BANNER,
   POSITION_LABELS_I18N,
 } from './CollectibleCard';
+import {
+  getScaledPerkDisplayInfo,
+  PerkArchetypeBadge,
+  PerkScalingBadge,
+} from './PerkBadges';
 import { PerkIllustration } from './PerkIllustration';
 import { SlotMachinePackModal } from './SlotMachinePackModal';
 
@@ -651,17 +656,20 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                     }`}
                   >
                     <div className="space-y-1 min-w-0">
-                      <div className="flex items-center justify-between gap-1 min-w-0">
+                      <div className="flex items-start justify-between gap-1 min-w-0">
                         <div className="w-8 h-8 rounded-lg bg-slate-950/90 border border-white/20 flex items-center justify-center p-1 shrink-0">
                           <PerkIllustration perk={perkOffer.perk} className="w-full h-full" />
                         </div>
-                        <span
-                          className={`px-1.5 py-0.5 rounded border text-[9px] font-mono-tabular font-bold truncate ${
-                            RARITY_BADGE[perkOffer.rarity]
-                          }`}
-                        >
-                          {RARITY_LABEL_I18N[lang][perkOffer.rarity]}
-                        </span>
+                        <div className="flex flex-wrap items-center justify-end gap-1 min-w-0">
+                          <PerkArchetypeBadge perk={perkOffer.perk} lang={lang} size="xs" />
+                          <span
+                            className={`px-1.5 py-0.5 rounded border text-[9px] font-mono-tabular font-bold truncate ${
+                              RARITY_BADGE[perkOffer.rarity]
+                            }`}
+                          >
+                            {RARITY_LABEL_I18N[lang][perkOffer.rarity]}
+                          </span>
+                        </div>
                       </div>
 
                       <div className="font-display text-[14.5px] font-bold text-white leading-tight truncate">
@@ -671,6 +679,12 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                       <p className="text-[10.5px] text-slate-300 leading-snug line-clamp-2">
                         {perkText.description}
                       </p>
+
+                      <PerkScalingBadge
+                        perk={perkOffer.perk}
+                        totalRunGoals={run.totalGoalsScored}
+                        lang={lang}
+                      />
                     </div>
 
                     <div className="pt-1 border-t border-white/10 flex items-center justify-between gap-1.5">
@@ -1166,17 +1180,20 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                     }`}
                   >
                     <div className="space-y-1.5">
-                      <div className="flex items-center justify-between gap-1">
+                      <div className="flex flex-wrap items-center justify-between gap-1">
                         <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-200 truncate">
                           {t.talentLabel}
                         </span>
-                        <span
-                          className={`px-1.5 py-0.5 rounded border text-[9px] font-mono-tabular font-bold shrink-0 ${
-                            RARITY_BADGE[perkOffer.rarity]
-                          }`}
-                        >
-                          {RARITY_LABEL_I18N[lang][perkOffer.rarity]}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-1">
+                          <PerkArchetypeBadge perk={perkOffer.perk} lang={lang} size="xs" />
+                          <span
+                            className={`px-1.5 py-0.5 rounded border text-[9px] font-mono-tabular font-bold shrink-0 ${
+                              RARITY_BADGE[perkOffer.rarity]
+                            }`}
+                          >
+                            {RARITY_LABEL_I18N[lang][perkOffer.rarity]}
+                          </span>
+                        </div>
                       </div>
 
                       <div className="flex items-center gap-2">
@@ -1191,6 +1208,12 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                       <p className="text-[11px] text-slate-300 leading-snug line-clamp-2">
                         {perkText.description}
                       </p>
+
+                      <PerkScalingBadge
+                        perk={perkOffer.perk}
+                        totalRunGoals={run.totalGoalsScored}
+                        lang={lang}
+                      />
                     </div>
 
                     <div className="pt-1 border-t border-white/10 flex items-center justify-between gap-1.5">
@@ -1667,13 +1690,20 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                   </div>
 
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-1 min-w-0">
                       <span className="font-display text-sm font-bold text-white leading-tight truncate">
                         {perkText.name}
                       </span>
                       <span className={`text-[11px] font-mono-tabular font-bold shrink-0 ${rarityTextClass}`}>
                         · {RARITY_LABEL_I18N[lang][perkOffer.rarity]}
                       </span>
+                      <PerkArchetypeBadge perk={perkOffer.perk} lang={lang} size="xs" />
+                      <PerkScalingBadge
+                        perk={perkOffer.perk}
+                        totalRunGoals={run.totalGoalsScored}
+                        lang={lang}
+                        compact
+                      />
                     </div>
                     <p className="text-[11px] text-slate-300 leading-snug line-clamp-2 mt-0.5">
                       {perkText.description}
@@ -1985,19 +2015,27 @@ export const MisterShop: React.FC<MisterShopProps> = ({
 
             {inspectedItem.kind === 'perk' && inspectedPerkOffer && (() => {
               const inspectedPerkText = getLocalizedPerkText(inspectedPerkOffer.perk, lang);
+              const scalingInfo = getScaledPerkDisplayInfo(
+                inspectedPerkOffer.perk,
+                run.totalGoalsScored,
+                lang
+              );
               return (
                 <>
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-bold uppercase tracking-wider text-emerald-200">
                       {t.talentLabel}
                     </span>
-                    <span
-                      className={`px-2 py-0.5 rounded border text-[10px] font-mono-tabular font-bold ${
-                        RARITY_BADGE[inspectedPerkOffer.rarity]
-                      }`}
-                    >
-                      {RARITY_LABEL_I18N[lang][inspectedPerkOffer.rarity]}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <PerkArchetypeBadge perk={inspectedPerkOffer.perk} lang={lang} size="sm" />
+                      <span
+                        className={`px-2 py-0.5 rounded border text-[10px] font-mono-tabular font-bold ${
+                          RARITY_BADGE[inspectedPerkOffer.rarity]
+                        }`}
+                      >
+                        {RARITY_LABEL_I18N[lang][inspectedPerkOffer.rarity]}
+                      </span>
+                    </div>
                   </div>
                   <div className="flex items-center gap-3">
                     <div className="w-14 h-14 rounded-2xl bg-slate-950/90 border border-white/20 flex items-center justify-center p-2 shrink-0">
@@ -2010,6 +2048,19 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                   <p className="text-sm text-slate-200 leading-relaxed">
                     {inspectedPerkText.description}
                   </p>
+                  {scalingInfo && (
+                    <div className="flex items-center justify-between gap-2 text-xs font-mono-tabular bg-black/45 px-3.5 py-2.5 rounded-xl border border-[#ffd700]/35">
+                      <span className="text-slate-300">
+                        {lang === 'en' ? 'Current value' : 'Valor actual'}:{' '}
+                        <strong className={scalingInfo.colorClass}>
+                          {scalingInfo.currentValueLabel}
+                        </strong>
+                      </span>
+                      <span className="text-slate-400">
+                        {scalingInfo.progressLabel}
+                      </span>
+                    </div>
+                  )}
                   <button
                     type="button"
                     disabled={inspectedPerkOffer.sold || coins < inspectedPerkOffer.price}
@@ -2372,7 +2423,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                       }`}
                     >
                       <div className="min-w-0 space-y-1">
-                        <div className="flex items-center justify-between gap-1.5">
+                        <div className="flex items-start justify-between gap-1.5">
                           <div className="flex items-center gap-2 min-w-0">
                             <div className="w-9 h-9 rounded-xl bg-slate-950/90 border border-white/20 flex items-center justify-center p-1 shrink-0 shadow-[0_4px_12px_rgba(0,0,0,0.45)]">
                               <PerkIllustration perk={perkOffer.perk} className="w-full h-full" />
@@ -2387,18 +2438,27 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                               </div>
                             </div>
                           </div>
-                          <span
-                            className={`px-1.5 py-0.5 rounded border text-[9px] font-mono-tabular font-bold shrink-0 ${
-                              RARITY_BADGE[perkOffer.rarity]
-                            }`}
-                          >
-                            {RARITY_LABEL_I18N[lang][perkOffer.rarity]}
-                          </span>
+                          <div className="flex flex-wrap items-center justify-end gap-1 shrink-0">
+                            <PerkArchetypeBadge perk={perkOffer.perk} lang={lang} size="xs" />
+                            <span
+                              className={`px-1.5 py-0.5 rounded border text-[9px] font-mono-tabular font-bold shrink-0 ${
+                                RARITY_BADGE[perkOffer.rarity]
+                              }`}
+                            >
+                              {RARITY_LABEL_I18N[lang][perkOffer.rarity]}
+                            </span>
+                          </div>
                         </div>
 
                         <p className="text-[11px] xl:text-xs text-slate-300 leading-snug line-clamp-2">
                           {perkText.description}
                         </p>
+
+                        <PerkScalingBadge
+                          perk={perkOffer.perk}
+                          totalRunGoals={run.totalGoalsScored}
+                          lang={lang}
+                        />
                       </div>
 
                       <button

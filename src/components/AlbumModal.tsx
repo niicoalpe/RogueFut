@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import {
   FORMATIONS,
+  getLocalizedPerkText,
   getPerkDiscoveryStats,
   getPerkPurchasePrice,
   getPerkSellPrice,
@@ -27,6 +28,7 @@ import {
   PlayerCard,
 } from '../core/types';
 import { EDITION_META, PitchCollectibleCard } from './CollectibleCard';
+import { PerkArchetypeBadge, PerkUiLang } from './PerkBadges';
 import { PerkIllustration } from './PerkIllustration';
 
 interface AlbumModalProps {
@@ -34,6 +36,7 @@ interface AlbumModalProps {
   equippedPerks?: readonly Perk[];
   discoveredPerkIds?: readonly string[];
   activeFormation?: FormationId;
+  lang?: PerkUiLang;
   onClose: () => void;
 }
 
@@ -281,6 +284,7 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
   equippedPerks = [],
   discoveredPerkIds = [],
   activeFormation,
+  lang = 'es',
   onClose,
 }) => {
   const [activeTab, setActiveTab] = useState<AlbumSectionTab>('PERKS');
@@ -561,6 +565,7 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
 
                       const buyPrice = getPerkPurchasePrice(perk);
                       const sellPrice = getPerkSellPrice(perk);
+                      const perkText = getLocalizedPerkText(perk, lang);
 
                       return (
                         <article
@@ -582,14 +587,17 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
 
                           <div className="min-w-0 flex-1 space-y-1.5">
                             <div className="flex flex-wrap items-center justify-between gap-1.5 min-w-0">
-                              <h4 className="font-display text-lg sm:text-xl font-bold text-white leading-tight break-words">
-                                {perk.name}
-                              </h4>
+                              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                                <h4 className="font-display text-lg sm:text-xl font-bold text-white leading-tight break-words">
+                                  {perkText.name}
+                                </h4>
+                                <PerkArchetypeBadge perk={perk} lang={lang} size="xs" />
+                              </div>
                               <div className="flex items-center gap-1.5 font-mono-tabular text-[10px] mland:text-[11px] sm:text-[11px] font-bold shrink-0">
                                 {isEquipped && (
                                   <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/20 border border-[#34d399] text-[#34d399] text-[10px] mland:text-[11px]">
                                     <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
-                                    EN USO
+                                    {lang === 'en' ? 'EQUIPPED' : 'EN USO'}
                                   </span>
                                 )}
                                 <span className="text-[#ffd700] whitespace-nowrap">
@@ -599,7 +607,7 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
                             </div>
 
                             <p className="text-xs sm:text-sm text-slate-200 leading-snug">
-                              {perk.description}
+                              {perkText.description}
                             </p>
 
                             <p className="text-[11px] text-emerald-200/85 bg-emerald-950/55 border border-emerald-500/20 rounded-lg px-2.5 py-1.5 leading-snug">
