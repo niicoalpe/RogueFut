@@ -1,3 +1,4 @@
+import { createMutatorRngStream, getMutatorById } from './daily';
 import { PERK_BALANCE } from './data/perksData';
 import {
   calculateChance,
@@ -16,6 +17,8 @@ import {
   MatchConfig,
   MatchState,
   MatchType,
+  Mutator,
+  MutatorFilterCardsResult,
   PendingChance,
   Perk,
   PlayerCard,
@@ -150,24 +153,72 @@ export function createMatchState(
   const infiniteSeason = config.infiniteSeason ?? getInfiniteSeason(config.division);
 
   const dailyModifierId = config.dailyModifierId ?? null;
+  const activeMutator = getMutatorById(dailyModifierId, config.mutatorOverride);
   const baseGolesRival =
     config.golesRivalOverride !== undefined && config.golesRivalOverride !== null
       ? Math.max(0, Math.min(4, Math.round(config.golesRivalOverride)))
       : rollGolesRival(rng, config.division, config.matchType, bossModifier);
-  const golesRival =
-    dailyModifierId === 'FIEBRE_DE_GOLES'
-      ? Math.min(4, baseGolesRival + 1)
-      : baseGolesRival;
 
   const baseRawBarraRival = computeBarraRival(
     config.division,
     config.matchNumber,
     config.matchType
   );
-  const rawBarraRival =
-    dailyModifierId === 'BOLSILLOS_LLENOS' || dailyModifierId === 'CESPED_RAPIDO'
-      ? round2(baseRawBarraRival * 1.15)
-      : baseRawBarraRival;
+
+  let golesRival = baseGolesRival;
+  let rawBarraRival = baseRawBarraRival;
+
+  if (activeMutator?.onMatchOutcome) {
+    const kickoffOutcome = activeMutator.onMatchOutcome({
+      phase: 'KICKOFF',
+      golesUsuario: 0,
+      golesRival,
+      barraRivalBase: rawBarraRival,
+      status: 'IN_PROGRESS',
+      division: config.division,
+      matchNumber: config.matchNumber,
+      matchType: config.matchType,
+      history: [],
+      rng: createMutatorRngStream(
+        config.seed,
+        config.division,
+        config.matchNumber,
+        0,
+        'outcome-kickoff'
+      ),
+    });
+    if (kickoffOutcome) {
+      if (typeof kickoffOutcome.golesRival === 'number') {
+        golesRival = Math.max(0, Math.min(4, Math.round(kickoffOutcome.golesRival)));
+      }
+      if (typeof kickoffOutcome.barraRivalMultiplier === 'number') {
+        rawBarraRival = round2(rawBarraRival * kickoffOutcome.barraRivalMultiplier);
+      }
+    }
+  }
+
+  const baseRegularChances = config.chancesRegularTotal ?? REGULAR_CHANCES;
+  const chancesRegularTotal = activeMutator?.modificarOcasiones
+    ? Math.max(
+        1,
+        Math.round(
+          activeMutator.modificarOcasiones({
+            baseChances: baseRegularChances,
+            division: config.division,
+            matchNumber: config.matchNumber,
+            matchType: config.matchType,
+            rng: createMutatorRngStream(
+              config.seed,
+              config.division,
+              config.matchNumber,
+              0,
+              'ocasiones'
+            ),
+          })
+        )
+      )
+    : baseRegularChances;
+
   const maletin25 = activePerks.some(
     (p) => p.specialEffect === 'MALETIN_KICKOFF_25'
   );
@@ -202,7 +253,7 @@ export function createMatchState(
     barraRivalBase,
     kickoffBarraOriginal: rawBarraRival,
     maletinApplied,
-    chancesRegularTotal: REGULAR_CHANCES,
+    chancesRegularTotal,
     currentChanceNumber: 0,
     status: 'IN_PROGRESS',
     lives,
@@ -255,6 +306,10 @@ export function generateNextChance(
     isExtraTime,
     bossModifier: state.config.bossModifier ?? 'NONE',
     dailyModifierId: state.config.dailyModifierId ?? null,
+    mutatorOverride: state.config.mutatorOverride ?? null,
+    division: state.config.division,
+    matchNumber: state.config.matchNumber,
+    matchSeed: state.config.seed,
     isHomeGame: state.config.isHomeGame ?? state.config.matchNumber % 2 === 1,
     chanceNumber: nextChanceNum,
     infiniteSeason:
@@ -281,15 +336,64 @@ export function generateNextChance(
   };
 }
 
+function getActiveMatchMutator(state: MatchState): Mutator | null {
+  return getMutatorById(
+    state.config.dailyModifierId ?? null,
+    state.config.mutatorOverride ?? null
+  );
+}
+
+export function evaluateMutatorCardFilter(
+  state: MatchState,
+  overrideSelectedIds?: readonly string[]
+): MutatorFilterCardsResult | null {
+  const mutator = getActiveMatchMutator(state);
+  if (!mutator?.filtrarCartas) return null;
+
+  const selectedIds = overrideSelectedIds ?? state.selectedCardIds ?? [];
+  const cardById = new Map(state.squad.map((c) => [c.id, c]));
+  const chain: PlayerCard[] = [];
+  for (const id of selectedIds) {
+    const found = cardById.get(id);
+    if (found) chain.push(found);
+  }
+  const chanceNumber = state.history.length + 1;
+
+  return mutator.filtrarCartas({
+    squad: state.squad,
+    chain,
+    exhaustedCardIds: state.exhaustedCardIds ?? [],
+    division: state.config.division,
+    matchNumber: state.config.matchNumber,
+    chanceNumber,
+    rng: createMutatorRngStream(
+      state.config.seed,
+      state.config.division,
+      state.config.matchNumber,
+      chanceNumber,
+      'filtrar-cartas'
+    ),
+  });
+}
+
 export function getAvailableSquadCount(state: MatchState): number {
   const exhaustedSet = new Set(state.exhaustedCardIds ?? []);
-  return state.squad.filter((c) => !exhaustedSet.has(c.id)).length;
+  const filter = evaluateMutatorCardFilter(state);
+  const disabledSet = new Set(filter?.disabledCardIds ?? []);
+  return state.squad.filter(
+    (c) => !exhaustedSet.has(c.id) && !disabledSet.has(c.id)
+  ).length;
 }
 
 export function getMinCardsRequiredForAttack(state: MatchState): number {
   const available = getAvailableSquadCount(state);
   if (available <= 0) return 0;
-  return available < 2 ? available : 2;
+  const filter = evaluateMutatorCardFilter(state);
+  const baseMin = available < 2 ? available : 2;
+  if (typeof filter?.minCards === 'number') {
+    return Math.max(1, Math.min(available, Math.round(filter.minCards)));
+  }
+  return baseMin;
 }
 
 export function getMaxCardsAllowedForAttack(
@@ -297,16 +401,23 @@ export function getMaxCardsAllowedForAttack(
   candidateCardId?: string,
   overrideSelectedIds?: readonly string[]
 ): number {
-  if (state.config.formation !== '5-3-2') return 5;
-  const selectedIds = overrideSelectedIds ?? state.selectedCardIds ?? [];
-  const cardById = new Map(state.squad.map((c) => [c.id, c]));
-  const hasDefSelected = selectedIds.some(
-    (id) => cardById.get(id)?.position === 'DEF'
-  );
-  const candidateIsDef = candidateCardId
-    ? cardById.get(candidateCardId)?.position === 'DEF'
-    : false;
-  return hasDefSelected || candidateIsDef ? 6 : 5;
+  const filter = evaluateMutatorCardFilter(state, overrideSelectedIds);
+  let baseMax = 5;
+  if (state.config.formation === '5-3-2') {
+    const selectedIds = overrideSelectedIds ?? state.selectedCardIds ?? [];
+    const cardById = new Map(state.squad.map((c) => [c.id, c]));
+    const hasDefSelected = selectedIds.some(
+      (id) => cardById.get(id)?.position === 'DEF'
+    );
+    const candidateIsDef = candidateCardId
+      ? cardById.get(candidateCardId)?.position === 'DEF'
+      : false;
+    baseMax = hasDefSelected || candidateIsDef ? 6 : 5;
+  }
+  if (typeof filter?.maxCards === 'number') {
+    return Math.max(1, Math.min(baseMax, Math.round(filter.maxCards)));
+  }
+  return baseMax;
 }
 
 function getTotalRunGoalsForMatch(state: MatchState): number {
@@ -340,6 +451,22 @@ function buildActivePlayPendingChance(
   }
   if (chain.length < minRequired) return null;
 
+  const filter = evaluateMutatorCardFilter(state, selectedCardIds);
+  if (filter) {
+    if (filter.chainValid === false) return null;
+    const disabledSet = new Set(filter.disabledCardIds ?? []);
+    if (chain.some((c) => disabledSet.has(c.id))) return null;
+    if (filter.requiredCardIds && filter.requiredCardIds.length > 0) {
+      const exhaustedSet = new Set(state.exhaustedCardIds ?? []);
+      const selectedSet = new Set(selectedCardIds);
+      for (const reqId of filter.requiredCardIds) {
+        if (!exhaustedSet.has(reqId) && !disabledSet.has(reqId) && !selectedSet.has(reqId)) {
+          return null;
+        }
+      }
+    }
+  }
+
   const revulsivo =
     revulsivoSlotIndex !== null &&
     state.revulsivos[revulsivoSlotIndex] &&
@@ -359,6 +486,10 @@ function buildActivePlayPendingChance(
     isExtraTime,
     bossModifier: state.config.bossModifier ?? 'NONE',
     dailyModifierId: state.config.dailyModifierId ?? null,
+    mutatorOverride: state.config.mutatorOverride ?? null,
+    division: state.config.division,
+    matchNumber: state.config.matchNumber,
+    matchSeed: state.config.seed,
     enablePokerCombos: true,
     enableTacticalOrder: true,
     isHomeGame: state.config.isHomeGame ?? state.config.matchNumber % 2 === 1,
@@ -407,6 +538,8 @@ export function toggleActiveHandCard(
   if (alreadyIdx >= 0) {
     nextSelected = prevSelected.filter((id) => id !== cardId);
   } else {
+    const filter = evaluateMutatorCardFilter(state, prevSelected);
+    if (filter?.disabledCardIds?.includes(cardId)) return state;
     const maxAllowed = getMaxCardsAllowedForAttack(state, cardId, prevSelected);
     if (prevSelected.length >= maxAllowed) return state;
     nextSelected = [...prevSelected, cardId];
@@ -454,6 +587,8 @@ export function insertActiveHandCardAt(
         : nextSelected.length;
     nextSelected.splice(clamped, 0, cardId);
   } else {
+    const filter = evaluateMutatorCardFilter(state, prevSelected);
+    if (filter?.disabledCardIds?.includes(cardId)) return state;
     const maxAllowed = getMaxCardsAllowedForAttack(state, cardId, prevSelected);
     if (prevSelected.length >= maxAllowed) return state;
     nextSelected = [...prevSelected];
@@ -735,6 +870,10 @@ export function selectRevulsivoForPendingChance(
     isExtraTime: state.pendingChance.isExtraTime,
     bossModifier: state.config.bossModifier ?? 'NONE',
     dailyModifierId: state.config.dailyModifierId ?? null,
+    mutatorOverride: state.config.mutatorOverride ?? null,
+    division: state.config.division,
+    matchNumber: state.config.matchNumber,
+    matchSeed: state.config.seed,
     enablePokerCombos,
     enableTacticalOrder: enablePokerCombos,
     isHomeGame: state.config.isHomeGame ?? state.config.matchNumber % 2 === 1,
@@ -778,6 +917,10 @@ export function recalculatePendingChance(state: MatchState): MatchState {
     isExtraTime: state.pendingChance.isExtraTime,
     bossModifier: state.config.bossModifier ?? 'NONE',
     dailyModifierId: state.config.dailyModifierId ?? null,
+    mutatorOverride: state.config.mutatorOverride ?? null,
+    division: state.config.division,
+    matchNumber: state.config.matchNumber,
+    matchSeed: state.config.seed,
     enablePokerCombos,
     enableTacticalOrder: enablePokerCombos,
     isHomeGame: state.config.isHomeGame ?? state.config.matchNumber % 2 === 1,
@@ -904,8 +1047,9 @@ export function resolvePendingDuel(
     idx === pending.revulsivoSlotIndex ? { ...rev, used: true } : rev
   );
 
-  const nextGolesUsuario =
+  let nextGolesUsuario =
     duel.outcome === 'GOL' ? state.golesUsuario + 1 : state.golesUsuario;
+  let nextGolesRival = state.golesRival;
 
   const record: ChanceRecord = {
     chanceNumber: pending.chanceNumber,
@@ -918,10 +1062,91 @@ export function resolvePendingDuel(
     instantCoinsEarned,
   };
 
+  // Full-match exhaustion: every card played stays exhausted for the remainder of the match
+  let nextExhaustedIds = Array.from(
+    new Set([
+      ...(state.exhaustedCardIds ?? []),
+      ...pending.chain.map((c) => c.id),
+    ])
+  );
+
+  let nextSquad = state.squad;
+  const activeMutator = getActiveMatchMutator(state);
+
+  if (activeMutator?.onChanceResolved) {
+    const chanceHookRes = activeMutator.onChanceResolved({
+      record,
+      squad: nextSquad,
+      exhaustedCardIds: nextExhaustedIds,
+      golesUsuario: nextGolesUsuario,
+      golesRival: nextGolesRival,
+      division: state.config.division,
+      matchNumber: state.config.matchNumber,
+      chanceNumber: pending.chanceNumber,
+      rng: createMutatorRngStream(
+        state.config.seed,
+        state.config.division,
+        state.config.matchNumber,
+        pending.chanceNumber,
+        'chance-resolved'
+      ),
+    });
+
+    if (chanceHookRes) {
+      if (typeof chanceHookRes.coinsDelta === 'number') {
+        record.instantCoinsEarned =
+          (record.instantCoinsEarned ?? 0) + chanceHookRes.coinsDelta;
+      }
+      if (typeof chanceHookRes.golesUsuarioDelta === 'number') {
+        nextGolesUsuario = Math.max(
+          0,
+          nextGolesUsuario + Math.round(chanceHookRes.golesUsuarioDelta)
+        );
+      }
+      if (typeof chanceHookRes.golesRivalDelta === 'number') {
+        nextGolesRival = Math.max(
+          0,
+          nextGolesRival + Math.round(chanceHookRes.golesRivalDelta)
+        );
+      }
+      if (chanceHookRes.exhaustCardIds && chanceHookRes.exhaustCardIds.length > 0) {
+        nextExhaustedIds = Array.from(
+          new Set([...nextExhaustedIds, ...chanceHookRes.exhaustCardIds])
+        );
+      }
+      if (chanceHookRes.reviveCardIds && chanceHookRes.reviveCardIds.length > 0) {
+        const reviveSet = new Set(chanceHookRes.reviveCardIds);
+        nextExhaustedIds = nextExhaustedIds.filter((id) => !reviveSet.has(id));
+      }
+      if (chanceHookRes.destroyCardIds && chanceHookRes.destroyCardIds.length > 0) {
+        // Protect squad minimum (SQUAD_SIZE): substitute each destroyed slot with a
+        // deterministic academy replacement of the same position so the 11-card invariant holds.
+        const destroySet = new Set(chanceHookRes.destroyCardIds);
+        nextSquad = nextSquad.map((card, idx) => {
+          if (!destroySet.has(card.id)) return card;
+          nextExhaustedIds = nextExhaustedIds.filter((id) => id !== card.id);
+          return {
+            id: `mut-sub-d${state.config.division}-p${state.config.matchNumber}-c${pending.chanceNumber}-${idx}`,
+            name: `Canterano #${idx + 1}`,
+            position: card.position,
+            rarity: 'COMUN',
+            attributes: {
+              calidad: 20,
+              fisico: 50,
+              mentalidad: 50,
+            },
+            edition: 'NORMAL',
+            tags: [],
+            matchesPlayed: 0,
+          };
+        });
+      }
+    }
+  }
+
   const nextHistory = [...state.history, record];
   let nextStatus = state.status;
   let nextLives = state.lives;
-  let nextSquad = state.squad;
   let canteranoUpgraded = state.canteranoUpgradedThisMatch;
 
   if (pending.isExtraTime) {
@@ -933,14 +1158,83 @@ export function resolvePendingDuel(
       nextLives = Math.max(0, state.lives - 1);
     }
   } else if (nextHistory.length >= state.chancesRegularTotal) {
-    // End of 4 regular chances: check hybrid outcome
-    if (nextGolesUsuario > state.golesRival) {
+    // End of regular chances: check hybrid outcome
+    if (nextGolesUsuario > nextGolesRival) {
       nextStatus = 'VICTORIA';
-    } else if (nextGolesUsuario < state.golesRival) {
+    } else if (nextGolesUsuario < nextGolesRival) {
       nextStatus = 'DERROTA';
       nextLives = Math.max(0, state.lives - 1);
     } else {
       nextStatus = 'EXTRA_TIME';
+    }
+  }
+
+  let mutatorOutcomeCoinsDelta: number | undefined;
+  const reachedMatchBoundary =
+    pending.isExtraTime || nextHistory.length >= state.chancesRegularTotal;
+
+  if (reachedMatchBoundary && activeMutator?.onMatchOutcome) {
+    const fullTimeOutcome = activeMutator.onMatchOutcome({
+      phase: 'FULL_TIME',
+      golesUsuario: nextGolesUsuario,
+      golesRival: nextGolesRival,
+      barraRivalBase: state.barraRivalBase,
+      status: nextStatus,
+      division: state.config.division,
+      matchNumber: state.config.matchNumber,
+      matchType: state.config.matchType,
+      history: nextHistory,
+      rng: createMutatorRngStream(
+        state.config.seed,
+        state.config.division,
+        state.config.matchNumber,
+        pending.chanceNumber,
+        'outcome-fulltime'
+      ),
+    });
+
+    if (fullTimeOutcome) {
+      let goalsChanged = false;
+      if (typeof fullTimeOutcome.golesUsuario === 'number') {
+        nextGolesUsuario = Math.max(0, Math.round(fullTimeOutcome.golesUsuario));
+        goalsChanged = true;
+      }
+      if (typeof fullTimeOutcome.golesRival === 'number') {
+        nextGolesRival = Math.max(0, Math.round(fullTimeOutcome.golesRival));
+        goalsChanged = true;
+      }
+      if (fullTimeOutcome.status) {
+        nextStatus = fullTimeOutcome.status;
+        nextLives =
+          nextStatus === 'DERROTA'
+            ? Math.max(0, state.lives - 1)
+            : state.lives;
+      } else if (goalsChanged) {
+        if (pending.isExtraTime) {
+          if (nextGolesUsuario > nextGolesRival) {
+            nextStatus = 'VICTORIA';
+            nextLives = state.lives;
+          } else {
+            nextStatus = 'DERROTA';
+            nextLives = Math.max(0, state.lives - 1);
+          }
+        } else if (nextGolesUsuario > nextGolesRival) {
+          nextStatus = 'VICTORIA';
+          nextLives = state.lives;
+        } else if (nextGolesUsuario < nextGolesRival) {
+          nextStatus = 'DERROTA';
+          nextLives = Math.max(0, state.lives - 1);
+        } else {
+          nextStatus = 'EXTRA_TIME';
+          nextLives = state.lives;
+        }
+      }
+      if (
+        typeof fullTimeOutcome.coinsDelta === 'number' &&
+        fullTimeOutcome.coinsDelta !== 0
+      ) {
+        mutatorOutcomeCoinsDelta = fullTimeOutcome.coinsDelta;
+      }
     }
   }
 
@@ -951,14 +1245,6 @@ export function resolvePendingDuel(
     nextSquad = applyCanteranoMatchGrowth(nextSquad, nextStatus === 'VICTORIA');
     canteranoUpgraded = true;
   }
-
-  // Full-match exhaustion: every card played stays exhausted for the remainder of the match
-  const nextExhaustedIds = Array.from(
-    new Set([
-      ...(state.exhaustedCardIds ?? []),
-      ...pending.chain.map((c) => c.id),
-    ])
-  );
 
   // Escalado permanente de perks en duelo real (nunca en vista previa)
   const rondoTriggered = Boolean(
@@ -995,6 +1281,7 @@ export function resolvePendingDuel(
     queueCursor: pending.queueEndCursor,
     revulsivos: nextRevulsivos,
     golesUsuario: nextGolesUsuario,
+    golesRival: nextGolesRival,
     status: nextStatus,
     lives: nextLives,
     selectedCardIds: [],
@@ -1003,5 +1290,8 @@ export function resolvePendingDuel(
     pendingChance: null,
     history: nextHistory,
     canteranoUpgradedThisMatch: canteranoUpgraded,
+    ...(mutatorOutcomeCoinsDelta !== undefined
+      ? { mutatorOutcomeCoinsDelta }
+      : {}),
   };
 }

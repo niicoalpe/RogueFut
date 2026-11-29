@@ -1,3 +1,4 @@
+import { createMutatorRngStream, getMutatorById } from './daily';
 import { getScaledPerkValue, PERK_BALANCE } from './data/perksData';
 import {
   BossModifierId,
@@ -10,6 +11,7 @@ import {
   FormationDefinition,
   FormationId,
   MatchType,
+  Mutator,
   Perk,
   PerkEvaluationStep,
   PlayerCard,
@@ -1213,6 +1215,10 @@ export interface CalculateChanceInput {
   isExtraTime: boolean;
   bossModifier?: BossModifierId;
   dailyModifierId?: DailyModifierId | null;
+  mutatorOverride?: Mutator | null;
+  division?: number;
+  matchNumber?: number;
+  matchSeed?: string;
   enablePokerCombos?: boolean;
   enableTacticalOrder?: boolean;
   isHomeGame?: boolean;
@@ -1237,6 +1243,10 @@ export function calculateChance(input: CalculateChanceInput): ChanceCalculation 
     isExtraTime,
     bossModifier = 'NONE',
     dailyModifierId = null,
+    mutatorOverride = null,
+    division = 1,
+    matchNumber = 1,
+    matchSeed = 'NO-SEED',
     enablePokerCombos = false,
     enableTacticalOrder = false,
     isHomeGame = true,
@@ -1411,18 +1421,46 @@ export function calculateChance(input: CalculateChanceInput): ChanceCalculation 
       : 0;
   mult = round2(mult + pressureMultBonus);
 
-  // Daily Global Challenge combat modifiers
-  if (dailyModifierId === 'CESPED_RAPIDO') {
-    fichas = round2(fichas + 25);
-  } else if (dailyModifierId === 'FIEBRE_DE_GOLES') {
-    mult = round2(mult * 1.3);
-  } else if (dailyModifierId === 'ESTADIO_CALDERA') {
-    mult = round2(mult + 0.35);
+  // Daily Global Challenge combat modifiers (via Mutator hook)
+  const activeMutator = getMutatorById(dailyModifierId, mutatorOverride);
+  let preMutatorRivalPct = 0;
+  if (activeMutator?.modificarPeligro) {
+    const preMutatorResult = activeMutator.modificarPeligro({
+      phase: 'PRE_PERKS',
+      fichas,
+      mult,
+      peligro: round2(fichas * mult),
+      chain,
+      division,
+      matchNumber,
+      chanceNumber,
+      isExtraTime,
+      rng: createMutatorRngStream(
+        matchSeed,
+        division,
+        matchNumber,
+        chanceNumber,
+        'peligro-pre'
+      ),
+    });
+    if (preMutatorResult) {
+      if (typeof preMutatorResult.fichas === 'number') {
+        fichas = round2(preMutatorResult.fichas);
+      }
+      if (typeof preMutatorResult.mult === 'number') {
+        mult = round2(preMutatorResult.mult);
+      }
+      if (typeof preMutatorResult.rivalBarraPct === 'number') {
+        preMutatorRivalPct = round2(preMutatorResult.rivalBarraPct);
+      }
+    }
   }
 
   const baseFichasBeforePerks = fichas;
   const baseMultBeforePerks = mult;
-  const baseRivalPctBeforePerks = round2(malditoRivalPct + synergyRivalPct);
+  const baseRivalPctBeforePerks = round2(
+    malditoRivalPct + synergyRivalPct + preMutatorRivalPct
+  );
 
   // Left-to-right active perks evaluation
   const perkEval = evaluatePerksLeftToRight(
@@ -1475,17 +1513,68 @@ export function calculateChance(input: CalculateChanceInput): ChanceCalculation 
     totalRivalBarraPctModifier = round2(totalRivalBarraPctModifier + 0.25);
   }
 
-  const adjustedBarraRival = round2(
+  let adjustedBarraRival = round2(
     barraRivalBase * Math.max(0.25, 1 + totalRivalBarraPctModifier)
   );
-  const rawPeligroBeforeSoftCap = round2(
+  let rawPeligroBeforeSoftCap = round2(
     Math.max(0, finalFichas) * Math.max(0.1, finalMult)
   );
   const softCapThreshold =
     infiniteSeason >= 1 ? computeSoftCapThreshold(infiniteSeason) : null;
-  const peligro = computePeligro(finalFichas, finalMult, infiniteSeason);
-  const softCapApplied =
+  let peligro = computePeligro(finalFichas, finalMult, infiniteSeason);
+  let softCapApplied =
     softCapThreshold !== null && rawPeligroBeforeSoftCap > softCapThreshold;
+
+  if (activeMutator?.modificarPeligro) {
+    const postMutatorResult = activeMutator.modificarPeligro({
+      phase: 'POST_PERKS',
+      fichas: finalFichas,
+      mult: finalMult,
+      peligro,
+      chain,
+      division,
+      matchNumber,
+      chanceNumber,
+      isExtraTime,
+      rng: createMutatorRngStream(
+        matchSeed,
+        division,
+        matchNumber,
+        chanceNumber,
+        'peligro-post'
+      ),
+    });
+    if (postMutatorResult) {
+      let recalcPeligro = false;
+      if (typeof postMutatorResult.fichas === 'number') {
+        finalFichas = round2(postMutatorResult.fichas);
+        recalcPeligro = true;
+      }
+      if (typeof postMutatorResult.mult === 'number') {
+        finalMult = round2(postMutatorResult.mult);
+        recalcPeligro = true;
+      }
+      if (typeof postMutatorResult.rivalBarraPct === 'number') {
+        totalRivalBarraPctModifier = round2(
+          totalRivalBarraPctModifier + postMutatorResult.rivalBarraPct
+        );
+        adjustedBarraRival = round2(
+          barraRivalBase * Math.max(0.25, 1 + totalRivalBarraPctModifier)
+        );
+      }
+      if (recalcPeligro) {
+        rawPeligroBeforeSoftCap = round2(
+          Math.max(0, finalFichas) * Math.max(0.1, finalMult)
+        );
+        peligro = computePeligro(finalFichas, finalMult, infiniteSeason);
+        softCapApplied =
+          softCapThreshold !== null && rawPeligroBeforeSoftCap > softCapThreshold;
+      }
+      if (typeof postMutatorResult.peligro === 'number') {
+        peligro = round2(Math.max(0, postMutatorResult.peligro));
+      }
+    }
+  }
 
   return {
     chain: [...chain],

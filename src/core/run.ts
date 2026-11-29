@@ -25,6 +25,7 @@ import {
   applyDailyModifierToCard,
   getDailyChallengeMeta,
   getDailyDateKeyUtc,
+  getMutatorById,
 } from './daily';
 import {
   clampAttribute,
@@ -35,6 +36,7 @@ import {
 import { JerseyPattern, RivalElementalArchetype } from './rivalThemes';
 import { RogueFutRng } from './rng';
 import {
+  applyMutatorShopPrice,
   BOOSTER_PACK_COST,
   canReplaceSquadCardWithPosition,
   canSkipShop,
@@ -55,6 +57,7 @@ import {
   MatchConfig,
   MatchOpponentMeta,
   MatchType,
+  Mutator,
   Perk,
   PlayerCard,
   RunState,
@@ -441,7 +444,8 @@ function buildMatchConfigForRun(
   formation: FormationId,
   maxPerkSlots: number,
   dailyModifierId: DailyModifierId | null = null,
-  runGoalsBeforeMatch = 0
+  runGoalsBeforeMatch = 0,
+  mutatorOverride: Mutator | null = null
 ): { config: MatchConfig; opponent: MatchOpponentMeta } {
   const opponent = getOpponentMeta(division, matchNumber, runSeed);
   const seed = `${runSeed}-D${division}-P${matchNumber}-R${retryCount}`;
@@ -457,6 +461,7 @@ function buildMatchConfigForRun(
       maxPerkSlots,
       bossModifier: opponent.bossModifier,
       dailyModifierId,
+      ...(mutatorOverride ? { mutatorOverride } : {}),
       rivalName: opponent.rivalName,
       isHomeGame: opponent.isHomeGame,
       infiniteSeason: getInfiniteSeason(division),
@@ -579,13 +584,14 @@ export function createDailyRun(
   dateKeyOrSeed: string = getDailyDateKeyUtc()
 ): RunState {
   const dailyMeta: DailyChallengeMeta = getDailyChallengeMeta(dateKeyOrSeed);
+  const mutator = getMutatorById(dailyMeta.modifierId);
   const runSeed = dailyMeta.dailySeed;
   const division = 1;
   const matchNumber = 1;
   const retryCount = 0;
   const lives = 1;
   const maxLives = 1;
-  const coins = dailyMeta.modifierId === 'BOLSILLOS_LLENOS' ? 10 : 6;
+  const coins = mutator?.startingCoins ?? 6;
   const maxPerkSlots = 3;
   const formation: FormationId = '4-4-2';
 
@@ -868,10 +874,14 @@ export function runResolveDuel(
   );
   const lastRecord = nextMatch.history[nextMatch.history.length - 1];
   const instantCoins = lastRecord?.instantCoinsEarned ?? 0;
+  const outcomeCoins = nextMatch.mutatorOutcomeCoinsDelta ?? 0;
   const shotPeligro = lastRecord?.calculation.peligro ?? 0;
   const nextTotalPeligro = round2((run.totalPeligro ?? 0) + shotPeligro);
-  const coinsAfterGoal = run.coins + instantCoins;
-  const totalEarnedWithInstant = run.totalCoinsEarned + instantCoins;
+  const coinsAfterGoal = Math.max(0, run.coins + instantCoins + outcomeCoins);
+  const totalEarnedWithInstant =
+    run.totalCoinsEarned +
+    Math.max(0, instantCoins) +
+    Math.max(0, outcomeCoins);
 
   if (nextMatch.status === 'VICTORIA') {
     const rewards = computePostMatchRewards(nextMatch, coinsAfterGoal);
@@ -912,6 +922,8 @@ export function runResolveDuel(
   return {
     ...run,
     coins: coinsAfterGoal,
+    squad:
+      nextMatch.squad !== run.matchState.squad ? nextMatch.squad : run.squad,
     perks: syncedPerks,
     totalCoinsEarned: totalEarnedWithInstant,
     totalPeligro: nextTotalPeligro,
@@ -957,11 +969,17 @@ export function proceedAfterPostMatch(
     };
   }
 
+  const activeMutator = getMutatorById(
+    run.dailyChallenge?.modifierId ?? null,
+    run.mutatorOverride ?? null
+  );
   const shop = generateShopState(
     runRng,
     run.perks.map((p) => p.id),
     0,
-    run.division
+    run.division,
+    activeMutator,
+    { seed: run.runSeed, matchNumber: run.matchNumber, coins: nextCoins }
   );
 
   return {
@@ -979,11 +997,17 @@ export function enterShopAfterPromotion(
   if (run.phase !== 'PROMOTED') return run;
   const nextDivision = run.division + 1;
   const infiniteSeason = getInfiniteSeason(nextDivision);
+  const activeMutator = getMutatorById(
+    run.dailyChallenge?.modifierId ?? null,
+    run.mutatorOverride ?? null
+  );
   const shop = generateShopState(
     runRng,
     run.perks.map((p) => p.id),
     0,
-    nextDivision
+    nextDivision,
+    activeMutator,
+    { seed: run.runSeed, matchNumber: 1, coins: run.coins }
   );
   return {
     ...run,
@@ -1010,7 +1034,8 @@ export function advanceFromShopToNextMatch(run: RunState): RunState {
     run.formation,
     run.maxPerkSlots,
     run.dailyChallenge?.modifierId ?? null,
-    run.totalGoalsScored
+    run.totalGoalsScored,
+    run.mutatorOverride ?? null
   );
   const freshRng = new RogueFutRng(config.seed);
   const matchState = createMatchState(
@@ -1036,20 +1061,38 @@ export function advanceFromShopToNextMatch(run: RunState): RunState {
 }
 
 export function rerollShopInRun(run: RunState, runRng: RogueFutRng): RunState {
-  if (!run.shop || run.coins < run.shop.rerollCost) return run;
+  if (
+    !run.shop ||
+    run.shop.mutatorRules?.closed ||
+    run.shop.mutatorRules?.disableReroll ||
+    run.coins < run.shop.rerollCost
+  ) {
+    return run;
+  }
   const nextRerollCount = run.shop.rerollCount + 1;
+  const remainingCoins = run.coins - run.shop.rerollCost;
+  const activeMutator = getMutatorById(
+    run.dailyChallenge?.modifierId ?? null,
+    run.mutatorOverride ?? null
+  );
   const nextShop = {
     ...generateShopState(
       runRng,
       run.perks.map((p) => p.id),
       nextRerollCount,
-      run.division
+      run.division,
+      activeMutator,
+      {
+        seed: run.runSeed,
+        matchNumber: run.matchNumber,
+        coins: remainingCoins,
+      }
     ),
     hasPurchased: Boolean(run.shop.hasPurchased),
   };
   return {
     ...run,
-    coins: run.coins - run.shop.rerollCost,
+    coins: remainingCoins,
     shop: nextShop,
   };
 }
@@ -1059,7 +1102,7 @@ export function buyShopCardAndReplace(
   offerId: string,
   replaceSquadIndex: number
 ): RunState {
-  if (!run.shop) return run;
+  if (!run.shop || run.shop.mutatorRules?.closed) return run;
   const offer = run.shop.cards.find((c) => c.offerId === offerId);
   const effectivePrice = offer
     ? getShopCardEffectivePrice(offer, run.perks.slice(0, run.maxPerkSlots))
@@ -1077,7 +1120,8 @@ export function buyShopCardAndReplace(
 
   const draftedCard = applyDailyModifierToCard(
     { ...offer.card },
-    run.dailyChallenge?.modifierId ?? null
+    run.dailyChallenge?.modifierId ?? null,
+    run.mutatorOverride ?? null
   );
   const nextSquad = run.squad.map((c, idx) =>
     idx === replaceSquadIndex ? draftedCard : c
@@ -1101,7 +1145,7 @@ export function buyShopPerk(
   offerId: string,
   replaceSlotIndex: number | null = null
 ): RunState {
-  if (!run.shop) return run;
+  if (!run.shop || run.shop.mutatorRules?.closed) return run;
   const perkOffer = run.shop.perks.find((p) => p.offerId === offerId);
   if (!perkOffer || perkOffer.sold || run.coins < perkOffer.price) return run;
 
@@ -1138,7 +1182,13 @@ export function buyBoosterPackInRun(
   run: RunState,
   runRng: RogueFutRng
 ): RunState {
-  if (!run.shop || run.shop.packBought || run.coins < run.shop.packPrice) {
+  if (
+    !run.shop ||
+    run.shop.mutatorRules?.closed ||
+    run.shop.mutatorRules?.disablePack ||
+    run.shop.packBought ||
+    run.coins < run.shop.packPrice
+  ) {
     return run;
   }
   const pack = generateBoosterPack(
@@ -1148,7 +1198,7 @@ export function buyBoosterPackInRun(
   );
   return {
     ...run,
-    coins: run.coins - BOOSTER_PACK_COST,
+    coins: run.coins - run.shop.packPrice,
     activePack: pack,
     shop: {
       ...run.shop,
@@ -1178,7 +1228,8 @@ export function pickCardFromBoosterPack(
 
   const draftedCard = applyDailyModifierToCard(
     { ...chosen },
-    run.dailyChallenge?.modifierId ?? null
+    run.dailyChallenge?.modifierId ?? null,
+    run.mutatorOverride ?? null
   );
   const nextSquad = run.squad.map((c, idx) =>
     idx === replaceSquadIndex ? draftedCard : c
@@ -1210,13 +1261,24 @@ export function restockRevulsivoInShop(
   run: RunState,
   slotIndex: number
 ): RunState {
-  if (!run.shop || run.coins < REVULSIVO_RESTOCK_COST) return run;
+  if (
+    !run.shop ||
+    run.shop.mutatorRules?.closed ||
+    run.shop.mutatorRules?.disableRevulsivos
+  ) {
+    return run;
+  }
+  const cost = applyMutatorShopPrice(
+    REVULSIVO_RESTOCK_COST,
+    run.shop.mutatorRules
+  );
+  if (run.coins < cost) return run;
   const target = run.revulsivos[slotIndex];
   if (!target || !target.used) return run;
 
   return {
     ...run,
-    coins: run.coins - REVULSIVO_RESTOCK_COST,
+    coins: run.coins - cost,
     revulsivos: restockRevulsivoSlot(run.revulsivos, slotIndex),
     shop: {
       ...run.shop,
@@ -1226,11 +1288,17 @@ export function restockRevulsivoInShop(
 }
 
 export function levelUpCardInShop(run: RunState, squadIndex: number): RunState {
-  if (!run.shop) return run;
+  if (
+    !run.shop ||
+    run.shop.mutatorRules?.closed ||
+    run.shop.mutatorRules?.disableTraining
+  ) {
+    return run;
+  }
   const card = run.squad[squadIndex];
   if (!card || card.attributes.calidad >= 99) return run;
 
-  const cost = getCardLevelUpCost(card);
+  const cost = getCardLevelUpCost(card, run.shop.mutatorRules);
   if (run.coins < cost) return run;
 
   const nextSquad = run.squad.map((c, idx) =>

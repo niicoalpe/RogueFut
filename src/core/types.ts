@@ -1,3 +1,5 @@
+import type { Mulberry32Stream } from './rng';
+
 export type RngStreamName = 'partido' | 'duelo' | 'tienda' | 'sobres' | 'cosmetico';
 
 export const RNG_STREAMS: readonly RngStreamName[] = [
@@ -79,11 +81,156 @@ export type DailyModifierId =
   | 'CESPED_RAPIDO'
   | 'ESTADIO_CALDERA';
 
+export interface LocalizedText {
+  es: string;
+  en: string;
+}
+
+export interface MutatorFilterCardsContext {
+  squad: readonly PlayerCard[];
+  chain: readonly PlayerCard[];
+  exhaustedCardIds: readonly string[];
+  division: number;
+  matchNumber: number;
+  chanceNumber: number;
+  rng: Mulberry32Stream;
+}
+
+export interface MutatorFilterCardsResult {
+  disabledCardIds?: readonly string[];
+  requiredCardIds?: readonly string[];
+  minCards?: number;
+  maxCards?: number;
+  chainValid?: boolean;
+  reason?: LocalizedText;
+}
+
+export interface MutatorModifyChancesContext {
+  baseChances: number;
+  division: number;
+  matchNumber: number;
+  matchType: MatchType;
+  rng: Mulberry32Stream;
+}
+
+export interface MutatorModifyPeligroContext {
+  phase: 'PRE_PERKS' | 'POST_PERKS';
+  fichas: number;
+  mult: number;
+  peligro: number;
+  chain: readonly PlayerCard[];
+  division: number;
+  matchNumber: number;
+  chanceNumber: number;
+  isExtraTime: boolean;
+  rng: Mulberry32Stream;
+}
+
+export interface MutatorModifyPeligroResult {
+  /** Resulting fichas value (chainable override). */
+  fichas?: number;
+  /** Resulting mult value (chainable override). */
+  mult?: number;
+  /** Resulting peligro value (chainable override). */
+  peligro?: number;
+  /** Additive percentage delta applied to Rival Bar modifier. */
+  rivalBarraPct?: number;
+}
+
+export interface MutatorShopRulesContext {
+  division: number;
+  matchNumber: number;
+  rerollCount: number;
+  coins: number;
+  rng: Mulberry32Stream;
+}
+
+export interface MutatorShopRules {
+  closed?: boolean;
+  priceMultiplier?: number;
+  priceDelta?: number;
+  maxCardOffers?: number;
+  maxPerkOffers?: number;
+  disablePack?: boolean;
+  disableReroll?: boolean;
+  disableTraining?: boolean;
+  disableRevulsivos?: boolean;
+  disableSkipRewards?: boolean;
+}
+
+export interface MutatorMatchOutcomeContext {
+  phase: 'KICKOFF' | 'FULL_TIME';
+  golesUsuario: number;
+  golesRival: number;
+  barraRivalBase: number;
+  status: MatchStatus;
+  division: number;
+  matchNumber: number;
+  matchType: MatchType;
+  history: readonly ChanceRecord[];
+  rng: Mulberry32Stream;
+}
+
+export interface MutatorMatchOutcomeResult {
+  golesUsuario?: number;
+  golesRival?: number;
+  barraRivalMultiplier?: number;
+  status?: MatchStatus;
+  coinsDelta?: number;
+}
+
+export interface MutatorChanceResolvedContext {
+  record: ChanceRecord;
+  squad: readonly PlayerCard[];
+  exhaustedCardIds: readonly string[];
+  golesUsuario: number;
+  golesRival: number;
+  division: number;
+  matchNumber: number;
+  chanceNumber: number;
+  rng: Mulberry32Stream;
+}
+
+export interface MutatorChanceResolvedResult {
+  coinsDelta?: number;
+  destroyCardIds?: readonly string[];
+  exhaustCardIds?: readonly string[];
+  reviveCardIds?: readonly string[];
+  golesUsuarioDelta?: number;
+  golesRivalDelta?: number;
+}
+
+export interface Mutator {
+  id: string;
+  titulo: LocalizedText;
+  titularPrensa: LocalizedText;
+  descripcion: LocalizedText;
+  startingCoins?: number;
+  transformCard?: (card: PlayerCard) => PlayerCard;
+  filtrarCartas?: (ctx: MutatorFilterCardsContext) => MutatorFilterCardsResult;
+  modificarOcasiones?: (ctx: MutatorModifyChancesContext) => number;
+  /**
+   * `fichas`, `mult`, and `peligro` are resulting values (chainable override),
+   * while `rivalBarraPct` is an additive percentage delta.
+   */
+  modificarPeligro?: (
+    ctx: MutatorModifyPeligroContext
+  ) => MutatorModifyPeligroResult | void;
+  reglasTienda?: (ctx: MutatorShopRulesContext) => MutatorShopRules;
+  onMatchOutcome?: (
+    ctx: MutatorMatchOutcomeContext
+  ) => MutatorMatchOutcomeResult | void;
+  onChanceResolved?: (
+    ctx: MutatorChanceResolvedContext
+  ) => MutatorChanceResolvedResult | void;
+}
+
 export interface DailyChallengeMeta {
   dateKey: string; // YYYY-MM-DD (UTC)
   dailySeed: string; // DAILY-YYYY-MM-DD
   modifierId: DailyModifierId;
   modifierTitle: string;
+  modifierHeadline?: string;
   modifierDescription: string;
 }
 
@@ -352,6 +499,7 @@ export interface MatchConfig {
   maxPerkSlots: number; // 3..5
   bossModifier?: BossModifierId;
   dailyModifierId?: DailyModifierId | null;
+  mutatorOverride?: Mutator | null;
   rivalName?: string;
   isHomeGame?: boolean;
   infiniteSeason?: number;
@@ -383,6 +531,7 @@ export interface MatchState {
   pendingChance: PendingChance | null;
   history: ChanceRecord[];
   canteranoUpgradedThisMatch: boolean;
+  mutatorOutcomeCoinsDelta?: number;
 }
 
 export interface PostMatchRewards {
@@ -437,6 +586,7 @@ export interface ShopState {
   rerollCount: number;
   rerollCost: number;
   skipChoices: SkipShopReward[];
+  mutatorRules?: MutatorShopRules | null;
 }
 
 export type RunPhase =
@@ -495,6 +645,7 @@ export interface RunState {
   totalPeligro?: number;
   isDailyChallenge?: boolean;
   dailyChallenge?: DailyChallengeMeta | null;
+  mutatorOverride?: Mutator | null;
 }
 
 export type AccionJugador =

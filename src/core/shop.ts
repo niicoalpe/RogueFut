@@ -1,3 +1,4 @@
+import { createMutatorRngStream } from './daily';
 import {
   INTERNATIONAL_PLAYER_POOLS,
   TRAITS_BY_POSITION,
@@ -14,6 +15,8 @@ import {
   CardEdition,
   CardRarity,
   MatchState,
+  Mutator,
+  MutatorShopRules,
   Perk,
   PerkRarity,
   PlayerCard,
@@ -171,8 +174,28 @@ export function getShopCardEffectivePrice(
   return offer.price;
 }
 
-export function getCardLevelUpCost(card: PlayerCard): number {
-  return card.attributes.calidad < 35 ? 5 : 8;
+export function applyMutatorShopPrice(
+  basePrice: number,
+  rules?: MutatorShopRules | null
+): number {
+  if (
+    !rules ||
+    (rules.priceMultiplier === undefined && rules.priceDelta === undefined)
+  ) {
+    return basePrice;
+  }
+  return Math.max(
+    1,
+    Math.round(basePrice * (rules.priceMultiplier ?? 1) + (rules.priceDelta ?? 0))
+  );
+}
+
+export function getCardLevelUpCost(
+  card: PlayerCard,
+  mutatorRules?: MutatorShopRules | null
+): number {
+  const baseCost = card.attributes.calidad < 35 ? 5 : 8;
+  return applyMutatorShopPrice(baseCost, mutatorRules);
 }
 
 export function rollCardEdition(roll: number): CardEdition {
@@ -345,15 +368,47 @@ export function generateShopState(
   rng: RogueFutRng,
   ownedPerkIds: readonly string[],
   rerollCount = 0,
-  division = 1
+  division = 1,
+  mutator?: Mutator | null,
+  shopContext?: { seed: string; matchNumber: number; coins: number }
 ): ShopState {
+  const rules: MutatorShopRules | null = mutator?.reglasTienda
+    ? mutator.reglasTienda({
+        division,
+        matchNumber: shopContext?.matchNumber ?? 1,
+        rerollCount,
+        coins: shopContext?.coins ?? 0,
+        rng: createMutatorRngStream(
+          shopContext?.seed ?? rng.masterSeed,
+          division,
+          shopContext?.matchNumber ?? 1,
+          rerollCount,
+          'tienda'
+        ),
+      })
+    : null;
+
+  if (rules?.closed) {
+    return {
+      cards: [],
+      perks: [],
+      packPrice: applyMutatorShopPrice(BOOSTER_PACK_COST, rules),
+      packBought: true,
+      hasPurchased: false,
+      rerollCount,
+      rerollCost: applyMutatorShopPrice(BASE_REROLL_COST + rerollCount, rules),
+      skipChoices: rules.disableSkipRewards ? [] : generateSkipShopChoices(),
+      mutatorRules: rules,
+    };
+  }
+
   const s = rng.stream('tienda');
   const tag = `r${rerollCount}`;
 
   const commonCard = generateProceduralCard(rng, 'tienda', 'COMUN', `${tag}-c1`);
   const rareCard = generateProceduralCard(rng, 'tienda', 'RARA', `${tag}-c2`);
 
-  const cards: ShopCardOffer[] = [
+  let cards: ShopCardOffer[] = [
     {
       offerId: `offer-card-1-${tag}`,
       card: commonCard,
@@ -373,7 +428,7 @@ export function generateShopState(
   // Pick 2 distinct unowned perks via 2-step rarity-weighted selection
   const excludedIds = new Set<string>(ownedPerkIds);
   const pickedIds = new Set<string>();
-  const perks: ShopPerkOffer[] = [];
+  let perks: ShopPerkOffer[] = [];
 
   for (let i = 0; i < SHOP_PERK_OFFERS_COUNT; i++) {
     const unowned = PERK_CATALOG.filter((p) => !excludedIds.has(p.id));
@@ -394,6 +449,35 @@ export function generateShopState(
       price: PERK_RARITY_PRICE[rarity],
       sold: false,
     });
+  }
+
+  if (rules) {
+    if (typeof rules.maxCardOffers === 'number') {
+      cards = cards.slice(0, Math.max(0, Math.round(rules.maxCardOffers)));
+    }
+    if (typeof rules.maxPerkOffers === 'number') {
+      perks = perks.slice(0, Math.max(0, Math.round(rules.maxPerkOffers)));
+    }
+    cards = cards.map((c) => ({
+      ...c,
+      price: applyMutatorShopPrice(c.price, rules),
+    }));
+    perks = perks.map((p) => ({
+      ...p,
+      price: applyMutatorShopPrice(p.price, rules),
+    }));
+
+    return {
+      cards,
+      perks,
+      packPrice: applyMutatorShopPrice(BOOSTER_PACK_COST, rules),
+      packBought: Boolean(rules.disablePack),
+      hasPurchased: false,
+      rerollCount,
+      rerollCost: applyMutatorShopPrice(BASE_REROLL_COST + rerollCount, rules),
+      skipChoices: rules.disableSkipRewards ? [] : generateSkipShopChoices(),
+      mutatorRules: rules,
+    };
   }
 
   return {
@@ -441,6 +525,7 @@ export function canReplaceSquadCardWithPosition(
 
 export function canSkipShop(shop: ShopState | null): boolean {
   if (!shop) return false;
+  if (shop.mutatorRules?.disableSkipRewards) return false;
   if (shop.hasPurchased) return false;
   if (shop.packBought) return false;
   if (shop.cards.some((c) => c.sold)) return false;

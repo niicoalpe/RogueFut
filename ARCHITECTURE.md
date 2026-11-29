@@ -144,7 +144,10 @@ flowchart TD
     D --> E
     F[data.ts\nSquads · Pools] --> E
     G[shop.ts\nShopState · Booster Packs · Rewards] --> E
-    H[daily.ts\nReto Diario · Modificadores] --> E
+    H[daily.ts\nReto Diario · Mutadores por Ganchos] --> C
+    H --> D
+    H --> G
+    H --> E
     I[rivalThemes.ts\nTemas visuales] --> E
     E --> J[verification.ts\nReplay headless · SHA-256]
     E --> K[index.ts\nAPI pública]
@@ -162,7 +165,7 @@ flowchart TD
 | `run.ts` | Máquina de estados de la run completa (RunState); transiciones de fase, creación de partidas, gestión de tienda |
 | `data.ts` | Pools de datos: plantillas de squad, nombres internacionales, blueprints de sinergias |
 | `shop.ts` | Generación de tienda, sobres, cálculo de recompensas post-partido |
-| `daily.ts` | Reto Diario: selección de modificador por fecha UTC, aplicación a cartas, lockout en localStorage |
+| `daily.ts` | Reto Diario: catálogo de `Mutator` por ganchos puros (`DAILY_MUTATORS`), RNG por `(partido, ocasión)` (`createMutatorRngStream`), selección por fecha UTC, lockout en `localStorage` |
 | `rivalThemes.ts` | Resolución de tema visual (6 arquetipos) según nombre/modificador del rival |
 | `verification.ts` | Motor headless anti-trampa: replay completo de decisiones + hash SHA-256 |
 | `perkDiscovery.ts` | Registro persistente con versión de formato (`roguefut_discovered_perks_v1`) en `localStorage` para perks equipados/usados en cualquier run |
@@ -246,6 +249,7 @@ Cada stream se deriva de la semilla maestra con una sal única (`roguefut::strea
 - **Reto Diario:** `DAILY-YYYY-MM-DD` (UTC), idéntica para todos los jugadores ese día
 - **Starter perk seed:** `${runSeed}-STARTER-PERK` (stream `'tienda'`, aislado de los partidos y de la tienda posterior)
 - **Match seed:** `${runSeed}-D${division}-P${matchNumber}-R${retryCount}` (`retryCount` queda fijado a `0` por compatibilidad con el autoguardado y la verificación)
+- **Mutator RNG (`createMutatorRngStream`):** `deriveStreamSeed(\`${seed}::MUTATOR::${scope}::D${division}::M${matchNumber}::C${chanceNumber}\`, 'partido')` — las tiradas de un mutador dependen únicamente de `(partido, ocasión)` y nunca del orden de consumo de los streams principales.
 
 ---
 
@@ -301,7 +305,8 @@ Cada partido muestrea una única extracción del stream `'partido'` (`r ∈ [0, 
 - **División 1:** `normal` `0–1`; `mini-jefe` `1–2`; `jefe` `1–3`.
 - **División 2+ (normal / mini-jefe):** `0–3`.
 - **División 2+ (jefe, incluido `REGIMEN_PENALTIES_2`):** `golesRival = max(BOSS_MIN_GOALS, golesRival - BOSS_GOALS_REDUCTION)` con `BOSS_GOALS_REDUCTION = 1` y `BOSS_MIN_GOALS = 1` → rango `1–2` goles.
-- **Orden con `FIEBRE_DE_GOLES`:** `createMatchState` aplica el `+1` (tope `4`) **después** de `rollGolesRival`, resultando en `2–3` goles para jefes de División 2+.
+- **Orden con `FIEBRE_DE_GOLES` y mutadores:** `createMatchState` ejecuta el gancho `onMatchOutcome` (`phase: 'KICKOFF'`) **después** de `rollGolesRival` (sumando `+1` con tope `4` en `FIEBRE_DE_GOLES`, resultando en `2–3` goles para jefes de División 2+) y antes del descuento de Maletín.
+- **Ganchos de cálculo en `calculateChance`:** cuando hay un `Mutator` activo con `modificarPeligro`, se invoca en dos fases puras: `PRE_PERKS` (antes de evaluar talentos, usado por `CESPED_RAPIDO`, `FIEBRE_DE_GOLES` y `ESTADIO_CALDERA`) y `POST_PERKS` (tras talentos, revulsivo y soft-cap); sin mutador activo no altera ninguna fórmula base.
 
 ### Combos Futbolísticos (Poker Combos) — 14 combos
 
@@ -511,7 +516,15 @@ src/core/daily.ts
 
 - Semilla fija: `DAILY-YYYY-MM-DD` (UTC), igual para todos los jugadores ese día.
 - **1 sola vida** (muerte súbita, compartida con el modo Carrera; un único intento diario).
-- **Modificador del día** (seleccionado deterministamente de la semilla; textos localizados en `{ es, en }` mediante `DAILY_MODIFIER_TEXTS`, `getDailyModifierTexts` y `getDailyModifierTextsByTitle` en `src/core/daily.ts`, sin incluir las descripciones en el hash de verificación ni en el servidor):
+- **Sistema de Mutadores por ganchos (`Mutator` en `src/core/daily.ts` y `src/core/types.ts`):**
+  - Cada mutador define `{ id, titulo, titularPrensa, descripcion }` con textos `{ es, en }`, opciones iniciales opcionales (`startingCoins`, `transformCard`) y 6 ganchos opcionales de lógica **100% pura** (sin `window`, `localStorage` ni `Math.random`, usando `createMutatorRngStream`):
+    - `filtrarCartas` (`engine.ts`): cartas prohibidas/obligatorias, límites de cadena (`minCards`/`maxCards`) y validación de orden.
+    - `modificarOcasiones` (`engine.ts`): altera `chancesRegularTotal` en `createMatchState`.
+    - `modificarPeligro` (`formulas.ts`): sobrescritura encadenable de `fichas`, `mult` y `peligro`, más delta aditivo `rivalBarraPct` en fases `'PRE_PERKS'` y `'POST_PERKS'`.
+    - `reglasTienda` (`shop.ts` y `run.ts`): tienda cerrada (`closed`), multiplicador/delta de precios, límites de ofertas y bloqueos (`disablePack`, `disableReroll`, `disableTraining`, `disableRevulsivos`, `disableSkipRewards`).
+    - `onMatchOutcome` (`engine.ts` y `run.ts`): efectos en `'KICKOFF'` (goles iniciales del rival, multiplicador de Barra Rival) y `'FULL_TIME'` (goles anulados, cambio de `status` o `coinsDelta`).
+    - `onChanceResolved` (`engine.ts`): efectos tras cada ocasión (`coinsDelta`, `exhaustCardIds`, `reviveCardIds`, `golesUsuarioDelta`, `golesRivalDelta` y `destroyCardIds` protegido con sustitución automática para mantener siempre 11 cromos en plantilla).
+  - Los 5 modificadores clásicos (`DAILY_MODIFIERS`) viven migrados en `DAILY_MUTATORS` dentro de `src/core/daily.ts`, conservando `DAILY_MODIFIER_TEXTS`, `getDailyModifierTexts` y `getDailyModifierTextsByTitle` sin incluir textos localizados en el hash de verificación ni en el servidor:
 
 | Modificador (`id`) | Descripción ES (`DAILY_MODIFIER_TEXTS`) |
 |------------|--------|

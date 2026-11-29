@@ -21,7 +21,9 @@ import {
   createMatchState,
   extractFromCircularQueue,
   generateNextChance,
+  getAvailableSquadCount,
   getMaxCardsAllowedForAttack,
+  getMinCardsRequiredForAttack,
   hasFiveThreeTwoBonus,
   insertActiveHandCardAt,
   removeActiveHandCard,
@@ -61,7 +63,10 @@ import {
 import {
   applyDailyModifierToCard,
   computeDailyCompositeScore,
+  createMutatorRngStream,
+  DAILY_MUTATORS,
   getDailyChallengeMeta,
+  getMutatorById,
 } from './daily';
 import { RogueFutRng } from './rng';
 import {
@@ -117,6 +122,7 @@ import {
   MatchConfig,
   MatchState,
   MatchType,
+  Mutator,
   Perk,
   PlayerCard,
   Revulsivo,
@@ -4673,6 +4679,306 @@ export function getUnitTestCases(): UnitTestCase[] {
         );
 
         return `D1=${(d1ComunPct * 100).toFixed(1)}/${(d1RaraPct * 100).toFixed(1)}/0% · D2+=${(d2ComunPct * 100).toFixed(1)}/${(d2RaraPct * 100).toFixed(1)}/${(d2LegPct * 100).toFixed(1)}% · verifyRun OK`;
+      }
+    )
+  );
+
+  cases.push(
+    defineTest(
+      'mutator-disabled-parity-fixed-seeds',
+      'Sin mutador activo, semillas fijas producen resultados idénticos y cero regresión',
+      'RNG',
+      () => {
+        const fixedSeeds = ['RUN-MUTATOR-PARITY-01', 'RUN-MUTATOR-PARITY-02', 'RUN-MUTATOR-PARITY-03'];
+        const summaries: string[] = [];
+
+        for (const seed of fixedSeeds) {
+          let runA = createInitialRun(seed);
+          let runB = createInitialRun(seed);
+          const decisiones: AccionJugador[] = [];
+
+          const starterId = runA.starterPerkOffers![0].id;
+          decisiones.push({ tipo: 'ELEGIR_PERK_INICIAL', perkId: starterId });
+          runA = chooseStarterPerk(runA, starterId);
+          runB = chooseStarterPerk(runB, starterId);
+
+          decisiones.push({ tipo: 'INICIAR_PARTIDO' });
+          runA = startRunMatch(runA);
+          runB = startRunMatch(runB);
+
+          assert(
+            runA.matchState.golesRival === runB.matchState.golesRival &&
+              runA.matchState.barraRivalBase === runB.matchState.barraRivalBase &&
+              runA.matchState.chancesRegularTotal === 4,
+            `Estado inicial sin mutador debe coincidir exactamente para ${seed}`
+          );
+
+          const rngA = new RogueFutRng(runA.matchState.config.seed);
+          const rngB = new RogueFutRng(runB.matchState.config.seed);
+
+          let atk = 1;
+          while (runA.phase === 'IN_MATCH' && atk <= 6) {
+            const exhausted = new Set(runA.matchState.exhaustedCardIds ?? []);
+            const avail = runA.squad.filter((c) => !exhausted.has(c.id));
+            if (avail.length === 0) {
+              decisiones.push({ tipo: 'ULTIMO_ALIENTO' });
+              runA = runEmergencyLastBreath(runA);
+              runB = runEmergencyLastBreath(runB);
+              continue;
+            }
+            const pickIds = avail.slice(0, Math.min(3, avail.length)).map((c) => c.id);
+            for (const cid of pickIds) {
+              runA = runToggleCardSelection(runA, cid);
+              runB = runToggleCardSelection(runB, cid);
+            }
+            decisiones.push({
+              tipo: 'EJECUTAR_ATAQUE',
+              indiceAtaque: atk,
+              cardIds: pickIds,
+              revulsivoSlot: null,
+            });
+            runA = runResolveDuel(runA, rngA);
+            runB = runResolveDuel(runB, rngB);
+            atk += 1;
+          }
+
+          assert(
+            runA.matchState.golesUsuario === runB.matchState.golesUsuario &&
+              runA.matchState.golesRival === runB.matchState.golesRival &&
+              round2(runA.totalPeligro ?? 0) === round2(runB.totalPeligro ?? 0) &&
+              runA.phase === runB.phase,
+            `Resultado sin mutador debe ser 100% reproducible en ${seed}`
+          );
+
+          const shopA = generateShopState(
+            new RogueFutRng(`${seed}-SHOP`),
+            runA.perks.map((p) => p.id),
+            0,
+            runA.division
+          );
+          const shopB = generateShopState(
+            new RogueFutRng(`${seed}-SHOP`),
+            runB.perks.map((p) => p.id),
+            0,
+            runB.division,
+            null
+          );
+          assert(
+            shopA.mutatorRules === undefined &&
+              shopB.mutatorRules === undefined &&
+              shopA.cards.map((c) => `${c.card.id}:${c.price}`).join('|') ===
+                shopB.cards.map((c) => `${c.card.id}:${c.price}`).join('|') &&
+              shopA.perks.map((p) => `${p.perk.id}:${p.price}`).join('|') ===
+                shopB.perks.map((p) => `${p.perk.id}:${p.price}`).join('|'),
+            `Tienda sin mutador debe ser idéntica y sin mutatorRules para ${seed}`
+          );
+
+          const verif = verifyRun({
+            versionContenido: CONTENT_VERSION,
+            versionReglas: RULES_VERSION,
+            semilla: seed,
+            esRetoDiario: false,
+            decisiones,
+            resumenCliente: {
+              partidosGanados: runA.matchesWon,
+              divisionesSuperadas: runA.divisionsCleared ?? 0,
+              peligroAcumulado: round2(runA.totalPeligro ?? 0),
+              golesTotales: runA.totalGoalsScored,
+              faseFinal: runA.phase,
+            },
+          });
+          assert(
+            verif.valida === true,
+            `verifyRun sin mutador debe validar ${seed}: ${verif.motivoInvalidez ?? 'ok'}`
+          );
+          summaries.push(`${seed}:${runA.matchState.golesUsuario}-${runA.matchState.golesRival}`);
+        }
+
+        return `Paridad sin mutador verificada (${summaries.join(', ')})`;
+      }
+    )
+  );
+
+  cases.push(
+    defineTest(
+      'mutator-hooks-and-rng-isolation',
+      'Sistema de Mutadores por ganchos: migración DAILY_MUTATORS, 6 ganchos puros y RNG por (partido, ocasión)',
+      'RNG',
+      () => {
+        // 1. Verificar catálogo migrado con textos {es, en}
+        assert(DAILY_MUTATORS.length === 5, 'Deben existir los 5 mutadores diarios migrados');
+        for (const mut of DAILY_MUTATORS) {
+          assert(
+            Boolean(mut.titulo.es && mut.titulo.en && mut.titularPrensa.es && mut.titularPrensa.en && mut.descripcion.es && mut.descripcion.en),
+            `El mutador ${mut.id} debe tener titulo, titularPrensa y descripcion en {es, en}`
+          );
+          assert(getMutatorById(mut.id)?.id === mut.id, `getMutatorById debe resolver ${mut.id}`);
+        }
+
+        // 2. Verificar aislamiento RNG por (seed, division, matchNumber, chanceNumber)
+        const r1A = createMutatorRngStream('DAILY-TEST-RNG', 2, 3, 2, 'chance-resolved').next();
+        // Consumir otros streams y otras ocasiones antes no debe alterar r1A
+        createMutatorRngStream('DAILY-TEST-RNG', 1, 1, 1, 'chance-resolved').next();
+        createMutatorRngStream('DAILY-TEST-RNG', 2, 3, 1, 'chance-resolved').next();
+        const r1B = createMutatorRngStream('DAILY-TEST-RNG', 2, 3, 2, 'chance-resolved').next();
+        assert(
+          r1A === r1B,
+          'El RNG de mutadores debe depender únicamente de (partido, ocasión) y no del orden de consumo'
+        );
+
+        // 3. Mutador personalizado que ejercita los 6 ganchos
+        const baseSquad = createDefaultSquad();
+        const forbiddenId = baseSquad[0].id; // POR
+        const requiredId = baseSquad[10].id; // DEL
+        const hookMutator: Mutator = {
+          id: 'CUSTOM_HOOK_TEST',
+          titulo: { es: 'Prueba Total', en: 'Full Hook Test' },
+          titularPrensa: { es: 'REGLAS EXTREMAS', en: 'EXTREME RULES' },
+          descripcion: { es: 'Ejercita los 6 ganchos.', en: 'Exercises all 6 hooks.' },
+          filtrarCartas: (ctx) => ({
+            disabledCardIds: [forbiddenId],
+            requiredCardIds: [requiredId],
+            minCards: 2,
+            maxCards: 3,
+            chainValid: ctx.chain.some((c) => c.id === requiredId),
+          }),
+          modificarOcasiones: () => 2,
+          modificarPeligro: (ctx) => {
+            if (ctx.phase === 'PRE_PERKS') {
+              return { fichas: round2(ctx.fichas + 40) };
+            }
+            return { rivalBarraPct: -0.1 };
+          },
+          reglasTienda: () => ({
+            priceMultiplier: 2,
+            maxCardOffers: 1,
+            maxPerkOffers: 1,
+            disablePack: true,
+            disableReroll: true,
+            disableTraining: true,
+            disableRevulsivos: true,
+            disableSkipRewards: true,
+          }),
+          onChanceResolved: (ctx) => ({
+            coinsDelta: 3,
+            destroyCardIds: [ctx.record.chain[0].id],
+          }),
+          onMatchOutcome: (ctx) => {
+            if (ctx.phase === 'KICKOFF') {
+              return { golesRival: 1, barraRivalMultiplier: 1.0 };
+            }
+            // FULL_TIME: anular 1 gol del usuario y sumar 2 monedas
+            return {
+              golesUsuario: Math.max(0, ctx.golesUsuario - 1),
+              coinsDelta: 2,
+            };
+          },
+        };
+
+        const matchCfg: MatchConfig = {
+          seed: 'HOOK-TEST-MATCH',
+          division: 1,
+          matchNumber: 1,
+          matchType: 'normal',
+          formation: '4-4-2',
+          maxPerkSlots: 3,
+          mutatorOverride: hookMutator,
+        };
+
+        let m = createMatchState(
+          matchCfg,
+          baseSquad,
+          createDefaultPerks(),
+          createDefaultRevulsivos(),
+          new RogueFutRng('HOOK-TEST-MATCH')
+        );
+        assert(m.chancesRegularTotal === 2, `modificarOcasiones debe fijar 2 ocasiones (fue ${m.chancesRegularTotal})`);
+        assert(m.golesRival === 1, `onMatchOutcome KICKOFF debe fijar golesRival=1 (fue ${m.golesRival})`);
+        assert(getAvailableSquadCount(m) === 10, 'filtrarCartas debe excluir al cromo prohibido del conteo disponible');
+        assert(getMinCardsRequiredForAttack(m) === 2 && getMaxCardsAllowedForAttack(m) === 3, 'filtrarCartas debe limitar tamaño de cadena a 2..3');
+
+        // Intentar añadir carta prohibida no debe surtir efecto
+        const afterForbidden = toggleActiveHandCard(m, forbiddenId);
+        assert((afterForbidden.selectedCardIds?.length ?? 0) === 0, 'Carta prohibida no debe poder seleccionarse');
+
+        // Cadena sin carta obligatoria debe dejar pendingChance=null
+        m = toggleActiveHandCard(m, baseSquad[1].id);
+        m = toggleActiveHandCard(m, baseSquad[2].id);
+        assert(m.pendingChance === null, 'Sin carta obligatoria, pendingChance debe ser null');
+
+        // Sustituir segunda carta por la obligatoria y comprobar modificarPeligro
+        m = removeActiveHandCard(m, baseSquad[2].id);
+        m = toggleActiveHandCard(m, requiredId);
+        assert(m.pendingChance !== null, 'Con carta obligatoria, la cadena debe ser válida');
+        const calcWithHook = m.pendingChance!.calculation;
+        const calcNoHook = calculateChance({
+          chain: m.pendingChance!.chain,
+          formation: '4-4-2',
+          formationChainBonusApplied: false,
+          perks: m.perks.slice(0, 3),
+          revulsivo: null,
+          barraRivalBase: m.barraRivalBase,
+          isExtraTime: false,
+          enablePokerCombos: true,
+          enableTacticalOrder: true,
+        });
+        assert(
+          calcWithHook.finalFichas > calcNoHook.finalFichas &&
+            calcWithHook.adjustedBarraRival < calcNoHook.adjustedBarraRival,
+          'modificarPeligro debe alterar fichas en PRE_PERKS y rivalBarraPct en POST_PERKS'
+        );
+
+        // Resolver ocasión 1 -> onChanceResolved da +3 monedas y destruye chain[0] manteniendo plantilla en 11
+        m = resolvePendingDuel(m, new RogueFutRng('HOOK-TEST-MATCH'));
+        assert(
+          m.squad.length === 11 &&
+            !m.squad.some((c) => c.id === baseSquad[1].id) &&
+            m.squad[1].position === baseSquad[1].position &&
+            (m.history[0].instantCoinsEarned ?? 0) >= 3,
+          'onChanceResolved debe sumar monedas y sustituir la carta destruida conservando 11 cromos'
+        );
+
+        // Verificar reglasTienda (catálogo limitado, precios x2, restricciones) y tienda cerrada
+        const shopOpen = generateShopState(
+          new RogueFutRng('HOOK-SHOP'),
+          [],
+          0,
+          1,
+          hookMutator,
+          { seed: 'HOOK-SHOP', matchNumber: 1, coins: 10 }
+        );
+        assert(
+          shopOpen.cards.length === 1 &&
+            shopOpen.perks.length === 1 &&
+            shopOpen.packPrice === 10 &&
+            shopOpen.packBought === true &&
+            shopOpen.skipChoices.length === 0 &&
+            !canSkipShop(shopOpen),
+          'reglasTienda debe limitar catálogo, duplicar precios y deshabilitar sobre/saltar'
+        );
+
+        const closedMutator: Mutator = {
+          id: 'CLOSED_SHOP_TEST',
+          titulo: { es: 'Cerrada', en: 'Closed' },
+          titularPrensa: { es: 'HUELGA', en: 'STRIKE' },
+          descripcion: { es: 'Tienda cerrada.', en: 'Shop closed.' },
+          reglasTienda: () => ({ closed: true }),
+        };
+        const closedShop = generateShopState(
+          new RogueFutRng('HOOK-SHOP-CLOSED'),
+          [],
+          0,
+          1,
+          closedMutator
+        );
+        assert(
+          closedShop.mutatorRules?.closed === true &&
+            closedShop.cards.length === 0 &&
+            closedShop.perks.length === 0,
+          'reglasTienda con closed=true debe devolver tienda vacía y marcada como cerrada'
+        );
+
+        return '5 mutadores migrados + 6 ganchos puros + protección 11 cromos + RNG por (partido, ocasión) OK';
       }
     )
   );

@@ -1,12 +1,40 @@
-import { clampAttribute } from './formulas';
-import { RogueFutRng } from './rng';
+import { deriveStreamSeed, Mulberry32Stream, RogueFutRng } from './rng';
 import {
   DailyAttemptRecord,
   DailyChallengeMeta,
   DailyModifierId,
+  LocalizedText,
+  Mutator,
+  MutatorChanceResolvedContext,
+  MutatorChanceResolvedResult,
+  MutatorFilterCardsContext,
+  MutatorFilterCardsResult,
+  MutatorMatchOutcomeContext,
+  MutatorMatchOutcomeResult,
+  MutatorModifyChancesContext,
+  MutatorModifyPeligroContext,
+  MutatorModifyPeligroResult,
+  MutatorShopRules,
+  MutatorShopRulesContext,
   PlayerCard,
   RunState,
 } from './types';
+
+export type {
+  LocalizedText,
+  Mutator,
+  MutatorChanceResolvedContext,
+  MutatorChanceResolvedResult,
+  MutatorFilterCardsContext,
+  MutatorFilterCardsResult,
+  MutatorMatchOutcomeContext,
+  MutatorMatchOutcomeResult,
+  MutatorModifyChancesContext,
+  MutatorModifyPeligroContext,
+  MutatorModifyPeligroResult,
+  MutatorShopRules,
+  MutatorShopRulesContext,
+};
 
 export const DAILY_LOCKOUT_STORAGE_KEY = 'roguefut_daily_lockout_v1';
 
@@ -14,72 +42,181 @@ export type DailyUiLang = 'es' | 'en';
 
 export interface DailyModifierLocalizedText {
   title: string;
+  headline?: string;
   description: string;
 }
 
-export const DAILY_MODIFIER_TEXTS: Record<
-  DailyModifierId,
-  Record<DailyUiLang, DailyModifierLocalizedText>
-> = {
-  DIA_DEL_BARRO: {
-    es: {
-      title: 'Día del Barro',
-      description: 'Tus cromos ganan +15 Físico y pierden 10 Calidad.',
+function clampAttributeLocal(value: number): number {
+  return Math.max(1, Math.min(99, Math.round(value)));
+}
+
+function round2Local(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+/**
+ * Derives an isolated deterministic RNG stream for a mutator hook keyed solely by
+ * (seed, division, matchNumber, chanceNumber, scope) so random rolls never depend
+ * on call order or main stream consumption.
+ */
+export function createMutatorRngStream(
+  seed: string,
+  division: number,
+  matchNumber: number,
+  chanceNumber = 0,
+  scope = 'mutator'
+): Mulberry32Stream {
+  return new Mulberry32Stream(
+    deriveStreamSeed(
+      `${seed}::MUTATOR::${scope}::D${division}::M${matchNumber}::C${chanceNumber}`,
+      'partido'
+    )
+  );
+}
+
+export const DAILY_MUTATORS: readonly Mutator[] = [
+  {
+    id: 'DIA_DEL_BARRO',
+    titulo: {
+      es: 'Día del Barro',
+      en: 'Muddy Pitch',
     },
-    en: {
-      title: 'Muddy Pitch',
-      description: 'Your cards gain +15 Physical and lose 10 Quality.',
+    titularPrensa: {
+      es: 'EL BARRO IGUALA EL FÚTBOL',
+      en: 'MUD LEVELS THE PITCH',
+    },
+    descripcion: {
+      es: 'Tus cromos ganan +15 Físico y pierden 10 Calidad.',
+      en: 'Your cards gain +15 Physical and lose 10 Quality.',
+    },
+    transformCard: (card) => ({
+      ...card,
+      attributes: {
+        ...card.attributes,
+        calidad: clampAttributeLocal(card.attributes.calidad - 10),
+        fisico: clampAttributeLocal(card.attributes.fisico + 15),
+      },
+    }),
+  },
+  {
+    id: 'FIEBRE_DE_GOLES',
+    titulo: {
+      es: 'Fiebre de Goles',
+      en: 'Goal Fever',
+    },
+    titularPrensa: {
+      es: 'LLUVIA DE GOLES EN AMBAS ÁREAS',
+      en: 'GOAL FEST AT BOTH ENDS',
+    },
+    descripcion: {
+      es: 'El rival marca 1 gol más en cada partido, pero todas tus jugadas tienen ×1,3 de Mult.',
+      en: 'The rival scores 1 more goal each match, but all your plays get ×1.3 Mult.',
+    },
+    onMatchOutcome: (ctx) => {
+      if (ctx.phase !== 'KICKOFF') return;
+      return {
+        golesRival: Math.min(4, ctx.golesRival + 1),
+      };
+    },
+    modificarPeligro: (ctx) => {
+      if (ctx.phase !== 'PRE_PERKS') return;
+      return {
+        mult: round2Local(ctx.mult * 1.3),
+      };
     },
   },
-  FIEBRE_DE_GOLES: {
-    es: {
-      title: 'Fiebre de Goles',
-      description:
-        'El rival marca 1 gol más en cada partido, pero todas tus jugadas tienen ×1,3 de Mult.',
+  {
+    id: 'BOLSILLOS_LLENOS',
+    titulo: {
+      es: 'Bolsillos Llenos',
+      en: 'Deep Pockets',
     },
-    en: {
-      title: 'Goal Fever',
-      description:
-        'The rival scores 1 more goal each match, but all your plays get ×1.3 Mult.',
+    titularPrensa: {
+      es: 'PRIMA EXTRA ANTES DEL PITIDO',
+      en: 'CASH INJECTION AT KICKOFF',
     },
-  },
-  BOLSILLOS_LLENOS: {
-    es: {
-      title: 'Bolsillos Llenos',
-      description:
-        'Empiezas con 10 monedas (4 más de lo normal), pero la Barra Rival sube un 15 %.',
+    descripcion: {
+      es: 'Empiezas con 10 monedas (4 más de lo normal), pero la Barra Rival sube un 15 %.',
+      en: 'You start with 10 coins (4 more than usual), but the Rival Bar rises 15%.',
     },
-    en: {
-      title: 'Deep Pockets',
-      description:
-        'You start with 10 coins (4 more than usual), but the Rival Bar rises 15%.',
+    startingCoins: 10,
+    onMatchOutcome: (ctx) => {
+      if (ctx.phase !== 'KICKOFF') return;
+      return {
+        barraRivalMultiplier: 1.15,
+      };
     },
   },
-  CESPED_RAPIDO: {
-    es: {
-      title: 'Césped Rápido',
-      description:
-        'Todas tus jugadas ganan +25 de Pegada base, pero la Barra Rival sube un 15 %.',
+  {
+    id: 'CESPED_RAPIDO',
+    titulo: {
+      es: 'Césped Rápido',
+      en: 'Fast Turf',
     },
-    en: {
-      title: 'Fast Turf',
-      description:
-        'All your plays gain +25 base PEGADA, but the Rival Bar rises 15%.',
+    titularPrensa: {
+      es: 'EL BALÓN CORRE COMO UN COHETE',
+      en: 'LIGHTNING-FAST SURFACE',
+    },
+    descripcion: {
+      es: 'Todas tus jugadas ganan +25 de Pegada base, pero la Barra Rival sube un 15 %.',
+      en: 'All your plays gain +25 base PEGADA, but the Rival Bar rises 15%.',
+    },
+    modificarPeligro: (ctx) => {
+      if (ctx.phase !== 'PRE_PERKS') return;
+      return {
+        fichas: round2Local(ctx.fichas + 25),
+      };
+    },
+    onMatchOutcome: (ctx) => {
+      if (ctx.phase !== 'KICKOFF') return;
+      return {
+        barraRivalMultiplier: 1.15,
+      };
     },
   },
-  ESTADIO_CALDERA: {
-    es: {
-      title: 'Estadio Caldera',
-      description:
-        'Todas tus jugadas suman +0,35 de Mult y +10 de Mentalidad, pero tus cromos pierden 10 Físico.',
+  {
+    id: 'ESTADIO_CALDERA',
+    titulo: {
+      es: 'Estadio Caldera',
+      en: 'Cauldron Stadium',
     },
-    en: {
-      title: 'Cauldron Stadium',
-      description:
-        'All your plays add +0.35 Mult and +10 Mentality, but your cards lose 10 Physical.',
+    titularPrensa: {
+      es: 'AMBIENTE ELÉCTRICO EN LA GRADA',
+      en: 'BOILING CROWD ATMOSPHERE',
+    },
+    descripcion: {
+      es: 'Todas tus jugadas suman +0,35 de Mult y +10 de Mentalidad, pero tus cromos pierden 10 Físico.',
+      en: 'All your plays add +0.35 Mult and +10 Mentality, but your cards lose 10 Physical.',
+    },
+    transformCard: (card) => ({
+      ...card,
+      attributes: {
+        ...card.attributes,
+        fisico: clampAttributeLocal(card.attributes.fisico - 10),
+        mentalidad: clampAttributeLocal(card.attributes.mentalidad + 10),
+      },
+    }),
+    modificarPeligro: (ctx) => {
+      if (ctx.phase !== 'PRE_PERKS') return;
+      return {
+        mult: round2Local(ctx.mult + 0.35),
+      };
     },
   },
-};
+];
+
+const DAILY_MUTATOR_BY_ID = new Map<string, Mutator>(
+  DAILY_MUTATORS.map((m) => [m.id, m])
+);
+
+export function getMutatorById(
+  modifierId?: DailyModifierId | string | null,
+  override?: Mutator | null
+): Mutator | null {
+  if (override) return override;
+  if (!modifierId) return null;
+  return DAILY_MUTATOR_BY_ID.get(modifierId) ?? null;
+}
 
 const DAILY_MODIFIER_ORDER: readonly DailyModifierId[] = [
   'DIA_DEL_BARRO',
@@ -89,9 +226,30 @@ const DAILY_MODIFIER_ORDER: readonly DailyModifierId[] = [
   'ESTADIO_CALDERA',
 ] as const;
 
+function buildLocalizedEntry(mutator: Mutator, lang: DailyUiLang): DailyModifierLocalizedText {
+  return {
+    title: mutator.titulo[lang] ?? mutator.titulo.es,
+    headline: mutator.titularPrensa[lang] ?? mutator.titularPrensa.es,
+    description: mutator.descripcion[lang] ?? mutator.descripcion.es,
+  };
+}
+
+export const DAILY_MODIFIER_TEXTS: Record<
+  DailyModifierId,
+  Record<DailyUiLang, DailyModifierLocalizedText>
+> = DAILY_MODIFIER_ORDER.reduce((acc, id) => {
+  const mutator = DAILY_MUTATOR_BY_ID.get(id)!;
+  acc[id] = {
+    es: buildLocalizedEntry(mutator, 'es'),
+    en: buildLocalizedEntry(mutator, 'en'),
+  };
+  return acc;
+}, {} as Record<DailyModifierId, Record<DailyUiLang, DailyModifierLocalizedText>>);
+
 interface DailyModifierSpec {
   id: DailyModifierId;
   title: string;
+  headline: string;
   description: string;
 }
 
@@ -99,6 +257,7 @@ export const DAILY_MODIFIERS: readonly DailyModifierSpec[] =
   DAILY_MODIFIER_ORDER.map((id) => ({
     id,
     title: DAILY_MODIFIER_TEXTS[id].es.title,
+    headline: DAILY_MODIFIER_TEXTS[id].es.headline ?? DAILY_MODIFIER_TEXTS[id].es.title,
     description: DAILY_MODIFIER_TEXTS[id].es.description,
   }));
 
@@ -163,39 +322,19 @@ export function getDailyChallengeMeta(
     dailySeed,
     modifierId: mod.id,
     modifierTitle: mod.title,
+    modifierHeadline: mod.headline,
     modifierDescription: mod.description,
   };
 }
 
 export function applyDailyModifierToCard(
   card: PlayerCard,
-  modifierId?: DailyModifierId | null
+  modifierId?: DailyModifierId | null,
+  mutatorOverride?: Mutator | null
 ): PlayerCard {
-  if (!modifierId) return card;
-
-  if (modifierId === 'DIA_DEL_BARRO') {
-    return {
-      ...card,
-      attributes: {
-        ...card.attributes,
-        calidad: clampAttribute(card.attributes.calidad - 10),
-        fisico: clampAttribute(card.attributes.fisico + 15),
-      },
-    };
-  }
-
-  if (modifierId === 'ESTADIO_CALDERA') {
-    return {
-      ...card,
-      attributes: {
-        ...card.attributes,
-        fisico: clampAttribute(card.attributes.fisico - 10),
-        mentalidad: clampAttribute(card.attributes.mentalidad + 10),
-      },
-    };
-  }
-
-  return card;
+  const mutator = getMutatorById(modifierId, mutatorOverride);
+  if (!mutator?.transformCard) return card;
+  return mutator.transformCard(card);
 }
 
 export function computeDailyCompositeScore(
