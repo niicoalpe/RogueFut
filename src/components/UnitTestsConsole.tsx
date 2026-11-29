@@ -5,10 +5,18 @@ import {
   CheckCircle2,
   Copy,
   Play,
+  Square,
   Terminal,
   X,
   XCircle,
 } from 'lucide-react';
+import {
+  ArchetypeBalanceReport,
+  ArchetypeBotId,
+  createArchetypeBalanceRunner,
+  formatArchetypeBalanceTextTable,
+  SimLang,
+} from '../core/archetypeBalanceSim';
 import {
   BalanceSimulationReport,
   createBalanceSimulationRunner,
@@ -18,6 +26,7 @@ import {
 
 type CategoryFilter = 'Todos' | UnitTestResult['category'];
 type ConsoleTab = 'tests' | 'balance';
+type BalanceViewMode = 'archetypes' | 'general';
 
 const CATEGORIES: readonly CategoryFilter[] = [
   'Todos',
@@ -29,22 +38,183 @@ const CATEGORIES: readonly CategoryFilter[] = [
   'Rankings',
 ];
 
-const CATEGORY_LABELS: Record<CategoryFilter, string> = {
-  Todos: 'Todos',
-  RNG: 'RNG',
-  Perks: 'Talentos',
-  Cola: 'Cola',
-  Fórmulas: 'Fórmulas',
-  Partido: 'Partido',
-  Rankings: 'Rankings',
+const CATEGORY_LABELS: Record<SimLang, Record<CategoryFilter, string>> = {
+  es: {
+    Todos: 'Todos',
+    RNG: 'RNG',
+    Perks: 'Talentos',
+    Cola: 'Cola',
+    Fórmulas: 'Fórmulas',
+    Partido: 'Partido',
+    Rankings: 'Rankings',
+  },
+  en: {
+    Todos: 'All',
+    RNG: 'RNG',
+    Perks: 'Talents',
+    Cola: 'Queue',
+    Fórmulas: 'Formulas',
+    Partido: 'Match',
+    Rankings: 'Rankings',
+  },
 };
+
+const BOT_DISPLAY_NAMES: Record<SimLang, Record<ArchetypeBotId, string>> = {
+  es: {
+    TIKI_TAKA: 'Tiki-Taka',
+    CONTRAGOLPE: 'Contragolpe',
+    MURO: 'Muro',
+    ESTRELLAS: 'Estrellas',
+    AZAR: 'Azar (Control)',
+  },
+  en: {
+    TIKI_TAKA: 'Tiki-Taka',
+    CONTRAGOLPE: 'Counter',
+    MURO: 'The Wall',
+    ESTRELLAS: 'Galácticos',
+    AZAR: 'Random (Control)',
+  },
+};
+
+const CONSOLE_TEXTS: Record<
+  SimLang,
+  {
+    consoleAria: string;
+    title: string;
+    closeAria: string;
+    tabTests: string;
+    tabBalance: string;
+    failedLabel: string;
+    btnRunArchetypes: string;
+    btnSimulating: string;
+    btnRunGeneral: string;
+    btnRunTests: string;
+    btnCancel: string;
+    btnCancelAria: string;
+    runningTestOf: (current: number, total: number) => string;
+    headerSummary: (testsCount: number, runCount: number, ms: string) => string;
+    simulatingArchetypesHeader: (bot: string, done: number, total: number, pct: number) => string;
+    simulatingGeneralHeader: (progress: string) => string;
+    promptRunTests: (count: number) => string;
+    noCategoryResults: string;
+    passedAria: string;
+    failedAria: string;
+    okBadge: string;
+    errBadge: string;
+    balancePrompt: string;
+    archetypeSummaryLine: (runsPerBot: number, totalRuns: number, ms: string) => string;
+    generalSummaryLine: (baseRuns: number, sweepRuns: number, ms: string) => string;
+    viewArchetypes: string;
+    viewGeneral: string;
+    copied: string;
+    copyTable: string;
+    tableAria: string;
+    cancelledNotice: string;
+    progressLabel: (done: number, total: number, pct: number) => string;
+  }
+> = {
+  es: {
+    consoleAria: 'Consola de Tests Unitarios',
+    title: 'Consola de Tests Unitarios',
+    closeAria: 'Cerrar consola de tests',
+    tabTests: 'Tests',
+    tabBalance: 'Equilibrio',
+    failedLabel: 'Fallidos',
+    btnRunArchetypes: 'Simular Arquetipos (4 + Azar)',
+    btnSimulating: 'Simulando...',
+    btnRunGeneral: 'Simulación General',
+    btnRunTests: 'Ejecutar tests',
+    btnCancel: 'Cancelar',
+    btnCancelAria: 'Cancelar simulación en curso',
+    runningTestOf: (current, total) => `Ejecutando ${current} de ${total}...`,
+    headerSummary: (testsCount, runCount, ms) =>
+      `Motor · ${testsCount} tests · Ejecución #${runCount} · ${ms} ms`,
+    simulatingArchetypesHeader: (bot, done, total, pct) =>
+      `Arquetipos · ${bot} · ${done}/${total} runs (${pct}%)`,
+    simulatingGeneralHeader: (progress) => `Equilibrio general · ${progress}`,
+    promptRunTests: (count) =>
+      `Pulsa «Ejecutar tests» para verificar ${count} tests del motor.`,
+    noCategoryResults: 'No hay resultados en esta categoría.',
+    passedAria: 'Superado',
+    failedAria: 'Fallido',
+    okBadge: 'OK',
+    errBadge: 'ERROR',
+    balancePrompt:
+      'Pulsa «Simular Arquetipos (4 + Azar)» para medir por separado Tiki-Taka, Contragolpe, Muro, Estrellas y Azar con los 16 Talentos de arquetipo y tienda de 2 ofertas.',
+    archetypeSummaryLine: (runsPerBot, totalRuns, ms) =>
+      `5 bots × ${runsPerBot} runs (${totalRuns} total) · 1 vida · ${ms} ms`,
+    generalSummaryLine: (baseRuns, sweepRuns, ms) =>
+      `${baseRuns} runs base · ${sweepRuns} runs/variante · 1 vida · ${ms} ms`,
+    viewArchetypes: 'Arquetipos',
+    viewGeneral: 'General',
+    copied: '¡Copiada!',
+    copyTable: 'Copiar tabla',
+    tableAria: 'Tabla de resultados de simulación de equilibrio',
+    cancelledNotice: 'Simulación cancelada por el usuario.',
+    progressLabel: (done, total, pct) => `${done} / ${total} (${pct}%)`,
+  },
+  en: {
+    consoleAria: 'Unit Tests Console',
+    title: 'Unit Tests Console',
+    closeAria: 'Close tests console',
+    tabTests: 'Tests',
+    tabBalance: 'Balance',
+    failedLabel: 'Failed',
+    btnRunArchetypes: 'Simulate Archetypes (4 + Random)',
+    btnSimulating: 'Simulating...',
+    btnRunGeneral: 'General Simulation',
+    btnRunTests: 'Run tests',
+    btnCancel: 'Cancel',
+    btnCancelAria: 'Cancel running simulation',
+    runningTestOf: (current, total) => `Running ${current} of ${total}...`,
+    headerSummary: (testsCount, runCount, ms) =>
+      `Engine · ${testsCount} tests · Run #${runCount} · ${ms} ms`,
+    simulatingArchetypesHeader: (bot, done, total, pct) =>
+      `Archetypes · ${bot} · ${done}/${total} runs (${pct}%)`,
+    simulatingGeneralHeader: (progress) => `General balance · ${progress}`,
+    promptRunTests: (count) =>
+      `Press "Run tests" to verify ${count} engine unit tests.`,
+    noCategoryResults: 'No results in this category.',
+    passedAria: 'Passed',
+    failedAria: 'Failed',
+    okBadge: 'OK',
+    errBadge: 'ERROR',
+    balancePrompt:
+      'Press "Simulate Archetypes (4 + Random)" to measure Tiki-Taka, Counter, The Wall, Galácticos, and Random separately with the 16 archetype Talents and 2-offer shop.',
+    archetypeSummaryLine: (runsPerBot, totalRuns, ms) =>
+      `5 bots × ${runsPerBot} runs (${totalRuns} total) · 1 life · ${ms} ms`,
+    generalSummaryLine: (baseRuns, sweepRuns, ms) =>
+      `${baseRuns} base runs · ${sweepRuns} runs/variant · 1 life · ${ms} ms`,
+    viewArchetypes: 'Archetypes',
+    viewGeneral: 'General',
+    copied: 'Copied!',
+    copyTable: 'Copy table',
+    tableAria: 'Balance simulation results table',
+    cancelledNotice: 'Simulation cancelled by user.',
+    progressLabel: (done, total, pct) => `${done} / ${total} (${pct}%)`,
+  },
+};
+
+interface SimProgressState {
+  mode: BalanceViewMode;
+  pct: number;
+  done: number;
+  total: number;
+  botId: ArchetypeBotId | null;
+  label: string;
+}
 
 interface UnitTestsConsoleProps {
   onClose?: () => void;
+  lang?: SimLang;
 }
 
-export const UnitTestsConsole: React.FC<UnitTestsConsoleProps> = ({ onClose }) => {
+export const UnitTestsConsole: React.FC<UnitTestsConsoleProps> = ({
+  onClose,
+  lang = 'es',
+}) => {
   const testCases = useMemo(() => getUnitTestCases(), []);
+  const [uiLang, setUiLang] = useState<SimLang>(lang);
   const [activeTab, setActiveTab] = useState<ConsoleTab>('tests');
   const [results, setResults] = useState<UnitTestResult[]>([]);
   const [filter, setFilter] = useState<CategoryFilter>('Todos');
@@ -53,13 +223,22 @@ export const UnitTestsConsole: React.FC<UnitTestsConsoleProps> = ({ onClose }) =
   const [currentTestIndex, setCurrentTestIndex] = useState(0);
 
   const [isSimulatingBalance, setIsSimulatingBalance] = useState(false);
-  const [balanceProgress, setBalanceProgress] = useState<string>('');
-  const [balanceReport, setBalanceReport] = useState<BalanceSimulationReport | null>(null);
+  const [simProgress, setSimProgress] = useState<SimProgressState | null>(null);
+  const [balanceView, setBalanceView] = useState<BalanceViewMode>('archetypes');
+  const [archetypeReport, setArchetypeReport] =
+    useState<ArchetypeBalanceReport | null>(null);
+  const [balanceReport, setBalanceReport] =
+    useState<BalanceSimulationReport | null>(null);
+  const [wasCancelled, setWasCancelled] = useState(false);
   const [copiedTable, setCopiedTable] = useState(false);
 
   const runTokenRef = useRef(0);
   const timerRef = useRef<number | null>(null);
   const tableRef = useRef<HTMLTextAreaElement | null>(null);
+
+  useEffect(() => {
+    setUiLang(lang);
+  }, [lang]);
 
   useEffect(() => {
     return () => {
@@ -71,7 +250,19 @@ export const UnitTestsConsole: React.FC<UnitTestsConsoleProps> = ({ onClose }) =
     };
   }, []);
 
+  const t = CONSOLE_TEXTS[uiLang];
   const anyRunning = isRunning || isSimulatingBalance;
+
+  const cancelActiveSimulation = () => {
+    runTokenRef.current += 1;
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    setIsSimulatingBalance(false);
+    setSimProgress(null);
+    setWasCancelled(true);
+  };
 
   const executeSuite = () => {
     if (anyRunning || testCases.length === 0) return;
@@ -124,6 +315,60 @@ export const UnitTestsConsole: React.FC<UnitTestsConsoleProps> = ({ onClose }) =
     timerRef.current = window.setTimeout(() => runStep(0), 0);
   };
 
+  const executeArchetypeSimulation = () => {
+    if (anyRunning) return;
+
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+
+    const token = runTokenRef.current + 1;
+    runTokenRef.current = token;
+
+    const runner = createArchetypeBalanceRunner(100, 5);
+    setActiveTab('balance');
+    setBalanceView('archetypes');
+    setArchetypeReport(null);
+    setWasCancelled(false);
+    setCopiedTable(false);
+    setIsSimulatingBalance(true);
+    setSimProgress({
+      mode: 'archetypes',
+      pct: 0,
+      done: 0,
+      total: runner.totalRuns,
+      botId: runner.getCurrentBotId(),
+      label: '',
+    });
+
+    const tick = () => {
+      if (runTokenRef.current !== token) return;
+      runner.runNextBatch();
+      if (runTokenRef.current !== token) return;
+
+      if (!runner.isDone()) {
+        setSimProgress({
+          mode: 'archetypes',
+          pct: runner.getProgressPct(),
+          done: runner.getCompletedRuns(),
+          total: runner.totalRuns,
+          botId: runner.getCurrentBotId(),
+          label: '',
+        });
+        timerRef.current = window.setTimeout(tick, 0);
+      } else {
+        const report = runner.finalize(uiLang);
+        setArchetypeReport(report);
+        setSimProgress(null);
+        setIsSimulatingBalance(false);
+        timerRef.current = null;
+      }
+    };
+
+    timerRef.current = window.setTimeout(tick, 10);
+  };
+
   const executeBalanceSimulation = () => {
     if (anyRunning) return;
 
@@ -137,10 +382,19 @@ export const UnitTestsConsole: React.FC<UnitTestsConsoleProps> = ({ onClose }) =
 
     const runner = createBalanceSimulationRunner(100);
     setActiveTab('balance');
+    setBalanceView('general');
     setBalanceReport(null);
+    setWasCancelled(false);
     setCopiedTable(false);
     setIsSimulatingBalance(true);
-    setBalanceProgress(`1/${runner.totalSteps} · ${runner.getNextStepLabel()}`);
+    setSimProgress({
+      mode: 'general',
+      pct: 0,
+      done: 0,
+      total: runner.totalSteps,
+      botId: null,
+      label: `1/${runner.totalSteps} · ${runner.getNextStepLabel()}`,
+    });
 
     let stepIdx = 0;
 
@@ -151,14 +405,20 @@ export const UnitTestsConsole: React.FC<UnitTestsConsoleProps> = ({ onClose }) =
       if (runTokenRef.current !== token) return;
 
       if (!runner.isDone()) {
-        setBalanceProgress(
-          `${stepIdx + 1}/${runner.totalSteps} · ${runner.getNextStepLabel()}`
-        );
+        const pct = Math.round((stepIdx / Math.max(1, runner.totalSteps)) * 100);
+        setSimProgress({
+          mode: 'general',
+          pct,
+          done: stepIdx,
+          total: runner.totalSteps,
+          botId: null,
+          label: `${stepIdx + 1}/${runner.totalSteps} · ${runner.getNextStepLabel()}`,
+        });
         timerRef.current = window.setTimeout(tick, 0);
       } else {
         const report = runner.finalize();
         setBalanceReport(report);
-        setBalanceProgress('');
+        setSimProgress(null);
         setIsSimulatingBalance(false);
         timerRef.current = null;
       }
@@ -167,11 +427,27 @@ export const UnitTestsConsole: React.FC<UnitTestsConsoleProps> = ({ onClose }) =
     timerRef.current = window.setTimeout(tick, 10);
   };
 
+  const activeTextTable = useMemo(() => {
+    if (balanceView === 'archetypes' && archetypeReport) {
+      return formatArchetypeBalanceTextTable(archetypeReport, uiLang);
+    }
+    if (balanceView === 'general' && balanceReport) {
+      return balanceReport.textTable;
+    }
+    if (archetypeReport) {
+      return formatArchetypeBalanceTextTable(archetypeReport, uiLang);
+    }
+    if (balanceReport) {
+      return balanceReport.textTable;
+    }
+    return '';
+  }, [archetypeReport, balanceReport, balanceView, uiLang]);
+
   const handleCopyBalanceTable = async () => {
-    if (!balanceReport) return;
+    if (!activeTextTable) return;
     try {
       if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(balanceReport.textTable);
+        await navigator.clipboard.writeText(activeTextTable);
       } else if (tableRef.current) {
         tableRef.current.select();
         document.execCommand('copy');
@@ -192,9 +468,32 @@ export const UnitTestsConsole: React.FC<UnitTestsConsoleProps> = ({ onClose }) =
   const visibleResults =
     filter === 'Todos' ? results : results.filter((r) => r.category === filter);
 
+  const currentBotDisplay =
+    simProgress?.botId ? BOT_DISPLAY_NAMES[uiLang][simProgress.botId] : '—';
+
+  const headerSubtitle = isSimulatingBalance
+    ? simProgress?.mode === 'archetypes'
+      ? t.simulatingArchetypesHeader(
+          currentBotDisplay,
+          simProgress.done,
+          simProgress.total,
+          simProgress.pct
+        )
+      : t.simulatingGeneralHeader(simProgress?.label ?? '')
+    : isRunning
+      ? t.runningTestOf(currentTestIndex, testCases.length)
+      : t.headerSummary(testCases.length, runCount, totalTimeMs.toFixed(2));
+
+  const effectiveView: BalanceViewMode =
+    balanceView === 'archetypes' && !archetypeReport && balanceReport
+      ? 'general'
+      : balanceView === 'general' && !balanceReport && archetypeReport
+        ? 'archetypes'
+        : balanceView;
+
   return (
     <section
-      aria-label="Consola de Tests Unitarios"
+      aria-label={t.consoleAria}
       className="dugout-shelf border-2 border-white/15 rounded-2xl overflow-hidden flex flex-col w-full h-full max-h-full min-h-0"
     >
       {/* Cabecera */}
@@ -206,28 +505,47 @@ export const UnitTestsConsole: React.FC<UnitTestsConsoleProps> = ({ onClose }) =
             </div>
             <div className="min-w-0">
               <h2 className="font-display text-lg sm:text-2xl font-bold tracking-wide text-white leading-tight truncate">
-                Consola de Tests Unitarios
+                {t.title}
               </h2>
               <p className="text-[11px] sm:text-xs text-emerald-200/80 mt-0.5 font-mono-tabular truncate">
-                {isSimulatingBalance
-                  ? `Simulando equilibrio · ${balanceProgress}`
-                  : isRunning
-                    ? `Ejecutando ${currentTestIndex} de ${testCases.length}...`
-                    : `Motor · ${testCases.length} tests · Ejecución #${runCount} · ${totalTimeMs.toFixed(2)} ms`}
+                {headerSubtitle}
               </p>
             </div>
           </div>
 
-          {onClose && (
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Cerrar consola de tests"
-              className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-900/80 border border-white/20 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff]"
+          <div className="flex items-center gap-1.5 shrink-0">
+            <div
+              role="group"
+              aria-label="Language"
+              className="inline-flex rounded-xl bg-slate-900/80 border border-white/15 p-0.5"
             >
-              <X className="w-5 h-5" aria-hidden="true" />
-            </button>
-          )}
+              {(['es', 'en'] as const).map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() => setUiLang(code)}
+                  className={`px-2 py-1 text-[10px] sm:text-[11px] font-bold uppercase rounded-lg cursor-pointer transition-colors ${
+                    uiLang === code
+                      ? 'bg-[#00f0ff] text-slate-950'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  {code}
+                </button>
+              ))}
+            </div>
+
+            {onClose && (
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label={t.closeAria}
+                className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-900/80 border border-white/20 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff]"
+              >
+                <X className="w-5 h-5" aria-hidden="true" />
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -239,7 +557,7 @@ export const UnitTestsConsole: React.FC<UnitTestsConsoleProps> = ({ onClose }) =
                 activeTab === 'tests' ? 'arcade-btn-gold' : 'arcade-btn-slate'
               }`}
             >
-              Tests ({passedCount}/{results.length || testCases.length})
+              {t.tabTests} ({passedCount}/{results.length || testCases.length})
             </button>
             <button
               type="button"
@@ -248,11 +566,11 @@ export const UnitTestsConsole: React.FC<UnitTestsConsoleProps> = ({ onClose }) =
                 activeTab === 'balance' ? 'arcade-btn-gold' : 'arcade-btn-slate'
               }`}
             >
-              Equilibrio
+              {t.tabBalance}
             </button>
             {activeTab === 'tests' && failedCount > 0 && (
               <span className="text-[11px] font-mono-tabular text-[#ff6b6b] font-bold ml-1">
-                {failedCount} Fallidos
+                {failedCount} {t.failedLabel}
               </span>
             )}
           </div>
@@ -260,23 +578,41 @@ export const UnitTestsConsole: React.FC<UnitTestsConsoleProps> = ({ onClose }) =
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={executeBalanceSimulation}
+              onClick={executeArchetypeSimulation}
               disabled={anyRunning}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-4 sm:py-2 text-xs font-bold rounded-xl transition-transform whitespace-nowrap shrink-0 ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs font-bold rounded-xl transition-transform whitespace-nowrap shrink-0 ${
                 anyRunning
                   ? 'bg-white/10 text-slate-300 border border-white/15 cursor-not-allowed'
                   : 'arcade-btn-gold cursor-pointer'
               }`}
             >
               <BarChart3 className="w-3.5 h-3.5" aria-hidden="true" />
-              {isSimulatingBalance ? 'Simulando...' : 'Simulación de equilibrio'}
+              {isSimulatingBalance && simProgress?.mode === 'archetypes'
+                ? t.btnSimulating
+                : t.btnRunArchetypes}
+            </button>
+
+            <button
+              type="button"
+              onClick={executeBalanceSimulation}
+              disabled={anyRunning}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs font-bold rounded-xl transition-transform whitespace-nowrap shrink-0 ${
+                anyRunning
+                  ? 'bg-white/10 text-slate-300 border border-white/15 cursor-not-allowed'
+                  : 'arcade-btn-slate cursor-pointer'
+              }`}
+            >
+              <BarChart3 className="w-3.5 h-3.5" aria-hidden="true" />
+              {isSimulatingBalance && simProgress?.mode === 'general'
+                ? t.btnSimulating
+                : t.btnRunGeneral}
             </button>
 
             <button
               type="button"
               onClick={executeSuite}
               disabled={anyRunning}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-4 sm:py-2 text-xs font-bold rounded-xl transition-transform whitespace-nowrap shrink-0 ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs font-bold rounded-xl transition-transform whitespace-nowrap shrink-0 ${
                 anyRunning
                   ? 'bg-white/10 text-slate-300 border border-white/15 cursor-not-allowed'
                   : 'arcade-btn-emerald cursor-pointer'
@@ -284,8 +620,8 @@ export const UnitTestsConsole: React.FC<UnitTestsConsoleProps> = ({ onClose }) =
             >
               <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
               {isRunning
-                ? `Ejecutando ${currentTestIndex} de ${testCases.length}...`
-                : 'Ejecutar tests'}
+                ? t.runningTestOf(currentTestIndex, testCases.length)
+                : t.btnRunTests}
             </button>
           </div>
         </div>
@@ -304,7 +640,7 @@ export const UnitTestsConsole: React.FC<UnitTestsConsoleProps> = ({ onClose }) =
                   filter === cat ? 'arcade-btn-gold' : 'arcade-btn-slate'
                 }`}
               >
-                {CATEGORY_LABELS[cat]}
+                {CATEGORY_LABELS[uiLang][cat]}
               </button>
             ))}
           </div>
@@ -314,35 +650,37 @@ export const UnitTestsConsole: React.FC<UnitTestsConsoleProps> = ({ onClose }) =
             {visibleResults.length === 0 ? (
               <div className="px-4 py-8 text-center text-xs font-mono-tabular text-slate-400">
                 {isRunning
-                  ? `Ejecutando ${currentTestIndex} de ${testCases.length}...`
+                  ? t.runningTestOf(currentTestIndex, testCases.length)
                   : results.length === 0
-                    ? `Pulsa «Ejecutar tests» para verificar ${testCases.length} tests del motor.`
-                    : 'No hay resultados en esta categoría.'}
+                    ? t.promptRunTests(testCases.length)
+                    : t.noCategoryResults}
               </div>
             ) : (
               visibleResults.map((test) => (
                 <div
                   key={test.id}
                   className={`px-3 py-2.5 sm:px-5 sm:py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-2 min-w-0 ${
-                    test.passed ? 'hover:bg-white/[0.03]' : 'bg-rose-950/35 hover:bg-rose-950/45'
+                    test.passed
+                      ? 'hover:bg-white/[0.03]'
+                      : 'bg-rose-950/35 hover:bg-rose-950/45'
                   }`}
                 >
                   <div className="flex items-start gap-2.5 sm:gap-3 min-w-0">
                     {test.passed ? (
                       <CheckCircle2
                         className="w-4 h-4 text-[#34d399] shrink-0 mt-0.5"
-                        aria-label="Superado"
+                        aria-label={t.passedAria}
                       />
                     ) : (
                       <XCircle
                         className="w-4 h-4 text-[#ff6b6b] shrink-0 mt-0.5"
-                        aria-label="Fallido"
+                        aria-label={t.failedAria}
                       />
                     )}
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
                         <span className="text-[11px] sm:text-xs font-mono-tabular font-bold text-[#00f0ff]">
-                          {CATEGORY_LABELS[test.category]}
+                          {CATEGORY_LABELS[uiLang][test.category]}
                         </span>
                         <span aria-hidden="true" className="text-slate-500">
                           ·
@@ -362,10 +700,18 @@ export const UnitTestsConsole: React.FC<UnitTestsConsoleProps> = ({ onClose }) =
                   </div>
 
                   <div className="flex items-center gap-2.5 pl-6 sm:pl-0 shrink-0 font-mono-tabular text-[11px] sm:text-xs">
-                    <span className={test.passed ? 'text-[#34d399] font-bold' : 'text-[#ff6b6b] font-bold'}>
-                      {test.passed ? 'OK' : 'ERROR'}
+                    <span
+                      className={
+                        test.passed
+                          ? 'text-[#34d399] font-bold'
+                          : 'text-[#ff6b6b] font-bold'
+                      }
+                    >
+                      {test.passed ? t.okBadge : t.errBadge}
                     </span>
-                    <span className="text-slate-400">{test.durationMs.toFixed(2)} ms</span>
+                    <span className="text-slate-400">
+                      {test.durationMs.toFixed(2)} ms
+                    </span>
                   </div>
                 </div>
               ))
@@ -376,50 +722,149 @@ export const UnitTestsConsole: React.FC<UnitTestsConsoleProps> = ({ onClose }) =
         <div className="flex-1 min-h-0 flex flex-col p-3 sm:p-5 gap-3 overflow-hidden">
           <div className="shrink-0 flex flex-wrap items-center justify-between gap-2">
             <div className="text-xs text-slate-300 font-mono-tabular">
-              {isSimulatingBalance
-                ? `Paso ${balanceProgress}`
-                : balanceReport
-                  ? `${balanceReport.runsPerStrategy} runs base · ${balanceReport.variantSweepRuns} runs/variante · 1 vida · ${balanceReport.durationMs.toFixed(0)} ms`
-                  : 'Simulación determinista (P50/P90/P95, %Ratio>3 y barrido V1-V4 jefes D2-D4, 1 vida, prórroga, ±10%).'}
+              {isSimulatingBalance && simProgress
+                ? simProgress.mode === 'archetypes'
+                  ? t.simulatingArchetypesHeader(
+                      currentBotDisplay,
+                      simProgress.done,
+                      simProgress.total,
+                      simProgress.pct
+                    )
+                  : t.simulatingGeneralHeader(simProgress.label)
+                : effectiveView === 'archetypes' && archetypeReport
+                  ? t.archetypeSummaryLine(
+                      archetypeReport.runsPerBot,
+                      archetypeReport.totalRuns,
+                      archetypeReport.durationMs.toFixed(0)
+                    )
+                  : balanceReport
+                    ? t.generalSummaryLine(
+                        balanceReport.runsPerStrategy,
+                        balanceReport.variantSweepRuns,
+                        balanceReport.durationMs.toFixed(0)
+                      )
+                    : wasCancelled
+                      ? t.cancelledNotice
+                      : t.balancePrompt}
             </div>
 
-            {balanceReport && (
-              <button
-                type="button"
-                onClick={() => void handleCopyBalanceTable()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl arcade-btn-slate cursor-pointer shrink-0 whitespace-nowrap"
-              >
-                {copiedTable ? (
-                  <>
-                    <Check className="w-3.5 h-3.5 text-[#34d399]" aria-hidden="true" />
-                    <span>¡Copiada!</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Copiar tabla</span>
-                  </>
-                )}
-              </button>
-            )}
+            <div className="flex items-center gap-2 shrink-0">
+              {!isSimulatingBalance && archetypeReport && balanceReport && (
+                <div className="inline-flex rounded-xl bg-slate-900/80 border border-white/15 p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setBalanceView('archetypes')}
+                    className={`px-2.5 py-1 text-[11px] font-bold rounded-lg cursor-pointer transition-colors ${
+                      effectiveView === 'archetypes'
+                        ? 'bg-amber-400 text-slate-950'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    {t.viewArchetypes}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBalanceView('general')}
+                    className={`px-2.5 py-1 text-[11px] font-bold rounded-lg cursor-pointer transition-colors ${
+                      effectiveView === 'general'
+                        ? 'bg-amber-400 text-slate-950'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    {t.viewGeneral}
+                  </button>
+                </div>
+              )}
+
+              {isSimulatingBalance && (
+                <button
+                  type="button"
+                  onClick={cancelActiveSimulation}
+                  aria-label={t.btnCancelAria}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl bg-rose-600 hover:bg-rose-500 text-white border border-rose-300/30 cursor-pointer shrink-0 whitespace-nowrap transition-colors"
+                >
+                  <Square className="w-3 h-3 fill-current" aria-hidden="true" />
+                  <span>{t.btnCancel}</span>
+                </button>
+              )}
+
+              {!isSimulatingBalance && activeTextTable && (
+                <button
+                  type="button"
+                  onClick={() => void handleCopyBalanceTable()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl arcade-btn-slate cursor-pointer shrink-0 whitespace-nowrap"
+                >
+                  {copiedTable ? (
+                    <>
+                      <Check
+                        className="w-3.5 h-3.5 text-[#34d399]"
+                        aria-hidden="true"
+                      />
+                      <span>{t.copied}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{t.copyTable}</span>
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
           </div>
 
-          {isSimulatingBalance ? (
-            <div className="flex-1 min-h-0 flex items-center justify-center text-xs font-mono-tabular text-amber-200 bg-black/30 rounded-xl border border-white/10 p-4 text-center">
-              {balanceProgress || 'Ejecutando simulación de equilibrio...'}
+          {isSimulatingBalance && simProgress ? (
+            <div className="flex-1 min-h-0 flex flex-col items-center justify-center gap-4 bg-black/30 rounded-xl border border-white/10 p-6 text-center">
+              <div className="w-full max-w-md space-y-2">
+                <div className="flex items-center justify-between text-xs font-mono-tabular text-amber-200">
+                  <span>
+                    {simProgress.mode === 'archetypes'
+                      ? currentBotDisplay
+                      : simProgress.label}
+                  </span>
+                  <span>
+                    {t.progressLabel(
+                      simProgress.done,
+                      simProgress.total,
+                      simProgress.pct
+                    )}
+                  </span>
+                </div>
+                <div
+                  role="progressbar"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={simProgress.pct}
+                  className="w-full h-3 rounded-full bg-slate-900 border border-white/15 overflow-hidden"
+                >
+                  <div
+                    className="h-full bg-gradient-to-r from-[#00f0ff] via-emerald-400 to-amber-400 transition-[width] duration-150"
+                    style={{ width: `${Math.max(2, simProgress.pct)}%` }}
+                  />
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={cancelActiveSimulation}
+                aria-label={t.btnCancelAria}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-xl bg-rose-600 hover:bg-rose-500 text-white border border-rose-300/30 cursor-pointer transition-colors"
+              >
+                <Square className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
+                <span>{t.btnCancel}</span>
+              </button>
             </div>
-          ) : balanceReport ? (
+          ) : activeTextTable ? (
             <textarea
               ref={tableRef}
               readOnly
-              aria-label="Tabla de resultados de simulación de equilibrio"
-              value={balanceReport.textTable}
+              aria-label={t.tableAria}
+              value={activeTextTable}
               onFocus={(e) => e.currentTarget.select()}
               className="flex-1 min-h-0 w-full p-3 rounded-xl bg-slate-950/90 border border-white/15 text-[11px] sm:text-xs font-mono-tabular text-emerald-100 leading-relaxed resize-none overflow-auto whitespace-pre focus:outline-none focus:border-[#00f0ff]"
             />
           ) : (
             <div className="flex-1 min-h-0 flex items-center justify-center text-xs font-mono-tabular text-slate-400 bg-black/25 rounded-xl border border-white/10 p-6 text-center">
-              Pulsa «Simulación de equilibrio» para ejecutar la medición determinista y generar la tabla copiable.
+              {wasCancelled ? t.cancelledNotice : t.balancePrompt}
             </div>
           )}
         </div>

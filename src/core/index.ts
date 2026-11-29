@@ -11,5 +11,6 @@ export * from './verification';
 export * from './autosave';
 export * from './rivalThemes';
 export * from './tests';
+export * from './archetypeBalanceSim';
 export * from './generator/namesData';
 export * from './generator/procedural';
