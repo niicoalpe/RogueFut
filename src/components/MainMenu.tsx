@@ -5,11 +5,11 @@ import {
   BookOpen,
   Calendar,
   CheckCircle2,
+  Clock,
   Coins,
   Play,
   RotateCcw,
   Settings,
-  Skull,
   Sparkles,
   Trophy,
   Volume2,
@@ -17,22 +17,29 @@ import {
 } from 'lucide-react';
 import {
   DailyUiLang,
+  formatCountdownHms,
+  formatNextUtcMidnightInLocalTime,
+  getDailyDateKeyUtc,
   getDailyModifierTexts,
   getDivisionInfo,
   getMatchesInDivision,
+  getMsUntilNextUtcMidnight,
   getPerkDiscoveryStats,
   inspectSavedRunPayload,
   loadDiscoveredPerkIds,
   OBSOLETE_SAVED_RUN_MESSAGES,
+  pickLocalizedText,
   resolveRivalTheme,
   SAVED_RUN_KEY,
 } from '../core';
 import {
   DailyAttemptRecord,
   DailyChallengeMeta,
+  LocalizedText,
   RunState,
 } from '../core/types';
 import { backend, LeaderboardEntry } from '../services/backend';
+import { DailyMutatorBadge } from './DailyMutatorBanner';
 import { PerkIllustration } from './PerkIllustration';
 import { RogueFutCrest } from './RogueFutCrest';
 import { RivalCrest } from './RivalCrest';
@@ -66,6 +73,20 @@ const DAILY_MENU_CARD_TEXTS: Record<
   },
 };
 
+const DAILY_COUNTDOWN_TEXTS: {
+  nextIn: LocalizedText;
+  localSuffix: LocalizedText;
+} = {
+  nextIn: {
+    es: 'Siguiente:',
+    en: 'Next:',
+  },
+  localSuffix: {
+    es: 'local',
+    en: 'local',
+  },
+};
+
 interface MainMenuProps {
   hasSavedRun: boolean;
   hasObsoleteSavedRun?: boolean;
@@ -73,6 +94,8 @@ interface MainMenuProps {
   dailyMeta: DailyChallengeMeta;
   dailyLockoutRecord: DailyAttemptRecord | null;
   dailyStreakSlot?: React.ReactNode;
+  serverClockOffsetMs?: number;
+  onDailyRollover?: () => void;
   lang?: MenuLang;
   soundEnabled: boolean;
   onNewRun: () => void;
@@ -252,6 +275,8 @@ export const MainMenu: React.FC<MainMenuProps> = ({
   dailyMeta,
   dailyLockoutRecord,
   dailyStreakSlot,
+  serverClockOffsetMs = 0,
+  onDailyRollover,
   lang = 'es',
   soundEnabled,
   onNewRun,
@@ -271,6 +296,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
   );
   const [confirmRestartOpen, setConfirmRestartOpen] = useState(false);
   const [dailyTopEntries, setDailyTopEntries] = useState<LeaderboardEntry[]>([]);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   const savedRun = useMemo(
     () => (hasSavedRun ? readSavedRunState() : null),
@@ -306,13 +332,33 @@ export const MainMenu: React.FC<MainMenuProps> = ({
   useEffect(() => {
     if (typeof document === 'undefined') return;
     const handleVisibilityChange = () => {
-      setIsTabHidden(document.visibilityState === 'hidden');
+      const hidden = document.visibilityState === 'hidden';
+      setIsTabHidden(hidden);
+      if (!hidden) {
+        setNowMs(Date.now());
+      }
     };
     document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
   }, []);
+
+  useEffect(() => {
+    if (isTabHidden) return;
+    const intervalId = window.setInterval(() => {
+      const current = Date.now();
+      setNowMs(current);
+      if (
+        onDailyRollover &&
+        getDailyDateKeyUtc(new Date(current + serverClockOffsetMs)) !==
+          dailyMeta.dateKey
+      ) {
+        onDailyRollover();
+      }
+    }, 1000);
+    return () => window.clearInterval(intervalId);
+  }, [isTabHidden, onDailyRollover, serverClockOffsetMs, dailyMeta.dateKey]);
 
   useEffect(() => {
     if (!confirmRestartOpen) return;
@@ -350,6 +396,10 @@ export const MainMenu: React.FC<MainMenuProps> = ({
     () => (savedRun?.opponent ? resolveRivalTheme(savedRun.opponent) : null),
     [savedRun?.opponent]
   );
+
+  const adjustedNowMs = nowMs + serverClockOffsetMs;
+  const countdownHms = formatCountdownHms(getMsUntilNextUtcMidnight(adjustedNowMs));
+  const nextLocalTimeStr = formatNextUtcMidnightInLocalTime(adjustedNowMs, lang);
 
   return (
     <div
@@ -868,20 +918,24 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                 </div>
               </div>
 
-              {/* Fila b): chip del modificador con su icono + fecha pequeña en una fila */}
-              <div className="flex items-center gap-2 min-w-0 w-full">
-                <span
-                  aria-label={`${dailyCardTexts.modifierAriaPrefix}: ${dailyModifierText.title}`}
-                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-rose-950/85 border border-amber-400/55 text-[#fde047] font-mono-tabular text-[11px] font-extrabold leading-tight shrink-0"
-                >
-                  <Skull
-                    className="w-3 h-3 text-rose-400 shrink-0"
-                    aria-hidden="true"
+              {/* Fila b): insignia ominosa del mutador + fecha UTC + cuenta atrás a 00:00 UTC (hora local) */}
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 min-w-0 w-full">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <DailyMutatorBadge
+                    modifierId={dailyMeta.modifierId}
+                    lang={lang}
+                    size="sm"
                   />
-                  <span className="whitespace-nowrap">{dailyModifierText.title}</span>
-                </span>
-                <span className="font-mono-tabular text-[11px] font-semibold text-indigo-200/80 shrink-0 whitespace-nowrap">
-                  {dailyMeta.dateKey}
+                  <span className="font-mono-tabular text-[11px] font-semibold text-indigo-200/80 shrink-0 whitespace-nowrap">
+                    {dailyMeta.dateKey}
+                  </span>
+                </div>
+                <span className="inline-flex items-center gap-1 font-mono-tabular tabular-nums text-[11px] font-bold text-[#00f0ff] shrink-0 whitespace-nowrap">
+                  <Clock className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  <span>
+                    {pickLocalizedText(DAILY_COUNTDOWN_TEXTS.nextIn, lang)} {countdownHms} (
+                    {nextLocalTimeStr} {pickLocalizedText(DAILY_COUNTDOWN_TEXTS.localSuffix, lang)})
+                  </span>
                 </span>
               </div>
 

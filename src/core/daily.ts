@@ -1,4 +1,4 @@
-import { deriveStreamSeed, Mulberry32Stream, RogueFutRng } from './rng';
+import { deriveStreamSeed, Mulberry32Stream } from './rng';
 import {
   DailyAttemptRecord,
   DailyChallengeMeta,
@@ -218,6 +218,9 @@ export function getMutatorById(
   return DAILY_MUTATOR_BY_ID.get(modifierId) ?? null;
 }
 
+export const DAILY_EPOCH_UTC = '2026-01-01';
+export const CATALOG_VERSION = 1;
+
 const DAILY_MODIFIER_ORDER: readonly DailyModifierId[] = [
   'DIA_DEL_BARRO',
   'FIEBRE_DE_GOLES',
@@ -225,6 +228,24 @@ const DAILY_MODIFIER_ORDER: readonly DailyModifierId[] = [
   'CESPED_RAPIDO',
   'ESTADIO_CALDERA',
 ] as const;
+
+export interface DailyCatalogEra {
+  readonly version: number;
+  readonly effectiveFromUtc: string;
+  readonly mutatorIds: readonly DailyModifierId[];
+}
+
+export const DAILY_CATALOG_ERAS: readonly DailyCatalogEra[] = [
+  {
+    version: CATALOG_VERSION,
+    effectiveFromUtc: DAILY_EPOCH_UTC,
+    mutatorIds: DAILY_MODIFIER_ORDER,
+  },
+] as const;
+
+export function pickLocalizedText(text: LocalizedText, lang: DailyUiLang = 'es'): string {
+  return text[lang] ?? text.es;
+}
 
 function buildLocalizedEntry(mutator: Mutator, lang: DailyUiLang): DailyModifierLocalizedText {
   return {
@@ -309,21 +330,76 @@ export function parseDateKeyFromDailySeed(seedOrDateKey: string): string {
   return trimmed;
 }
 
+const MS_PER_DAY = 86_400_000;
+
+export function parseUtcDateKeyToMs(dateKeyUtc: string): number {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateKeyUtc.trim());
+  if (!match) {
+    return parseUtcDateKeyToMs(getDailyDateKeyUtc());
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  return Date.UTC(year, month - 1, day, 0, 0, 0, 0);
+}
+
+export function daysSinceFixedDateUtc(
+  dateKeyUtc: string,
+  epochUtc: string = DAILY_EPOCH_UTC
+): number {
+  return Math.floor((parseUtcDateKeyToMs(dateKeyUtc) - parseUtcDateKeyToMs(epochUtc)) / MS_PER_DAY);
+}
+
+export function resolveDailyCatalogEra(
+  dateKeyUtc: string,
+  eras: readonly DailyCatalogEra[] = DAILY_CATALOG_ERAS
+): DailyCatalogEra {
+  const sorted = [...eras].sort((a, b) =>
+    a.effectiveFromUtc.localeCompare(b.effectiveFromUtc)
+  );
+  let active = sorted[0];
+  for (const era of sorted) {
+    if (era.effectiveFromUtc <= dateKeyUtc) {
+      active = era;
+    }
+  }
+  return active;
+}
+
+export function selectDailyMutatorForDate(
+  dateKeyUtc: string,
+  eras: readonly DailyCatalogEra[] = DAILY_CATALOG_ERAS
+): { mutator: Mutator; catalogVersion: number; dayIndex: number } {
+  const era = resolveDailyCatalogEra(dateKeyUtc, eras);
+  const dayIndex = daysSinceFixedDateUtc(dateKeyUtc, DAILY_EPOCH_UTC);
+  const n = era.mutatorIds.length;
+  const idx = ((dayIndex % n) + n) % n;
+  const mutatorId = era.mutatorIds[idx];
+  const mutator = DAILY_MUTATOR_BY_ID.get(mutatorId) ?? DAILY_MUTATORS[0];
+  return {
+    mutator,
+    catalogVersion: era.version,
+    dayIndex,
+  };
+}
+
 export function getDailyChallengeMeta(
   seedOrDateKey: string = getDailyDateKeyUtc()
 ): DailyChallengeMeta {
   const dailySeed = getDailySeedForDate(seedOrDateKey);
   const dateKey = parseDateKeyFromDailySeed(dailySeed);
-  const modRng = new RogueFutRng(`${dailySeed}-MODIFIER`).stream('partido');
-  const mod = modRng.pick(DAILY_MODIFIERS);
+  const { mutator, catalogVersion } = selectDailyMutatorForDate(dateKey);
+  const modId = mutator.id as DailyModifierId;
+  const esText = getDailyModifierTexts(modId, 'es');
 
   return {
     dateKey,
     dailySeed,
-    modifierId: mod.id,
-    modifierTitle: mod.title,
-    modifierHeadline: mod.headline,
-    modifierDescription: mod.description,
+    catalogVersion,
+    modifierId: modId,
+    modifierTitle: esText.title,
+    modifierHeadline: esText.headline ?? esText.title,
+    modifierDescription: esText.description,
   };
 }
 
@@ -346,6 +422,19 @@ export function computeDailyCompositeScore(
   return divisions * 10000 + wins * 1000 + Math.min(999999, Math.max(0, peligroTieBreaker));
 }
 
+export function isDailyAttemptLockedForDate(
+  records: Record<string, DailyAttemptRecord> | null | undefined,
+  dateKeyUtc: string
+): boolean {
+  return Boolean(records?.[dateKeyUtc] && records[dateKeyUtc].dateKey === dateKeyUtc);
+}
+
+export function hasPlayedDailyOnDate(
+  dateKeyUtc: string = getDailyDateKeyUtc()
+): boolean {
+  return loadDailyLockoutRecord(dateKeyUtc) !== null;
+}
+
 export function loadDailyLockoutRecord(
   dateKey: string = getDailyDateKeyUtc()
 ): DailyAttemptRecord | null {
@@ -354,9 +443,8 @@ export function loadDailyLockoutRecord(
     const raw = window.localStorage.getItem(DAILY_LOCKOUT_STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Record<string, DailyAttemptRecord>;
-    const record = parsed?.[dateKey];
-    if (!record || record.dateKey !== dateKey) return null;
-    return record;
+    if (!isDailyAttemptLockedForDate(parsed, dateKey)) return null;
+    return parsed[dateKey];
   } catch {
     return null;
   }
@@ -371,5 +459,45 @@ export function saveDailyLockoutRecord(record: DailyAttemptRecord): void {
     window.localStorage.setItem(DAILY_LOCKOUT_STORAGE_KEY, JSON.stringify(parsed));
   } catch {
     // Ignore storage quota or restricted iframe storage errors
+  }
+}
+
+export function getNextUtcMidnightMs(nowMs: number = Date.now()): number {
+  const d = new Date(nowMs);
+  return Date.UTC(
+    d.getUTCFullYear(),
+    d.getUTCMonth(),
+    d.getUTCDate() + 1,
+    0,
+    0,
+    0,
+    0
+  );
+}
+
+export function getMsUntilNextUtcMidnight(nowMs: number = Date.now()): number {
+  return Math.max(0, getNextUtcMidnightMs(nowMs) - nowMs);
+}
+
+export function formatCountdownHms(ms: number): string {
+  const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+}
+
+export function formatNextUtcMidnightInLocalTime(
+  nowMs: number = Date.now(),
+  lang: DailyUiLang = 'es'
+): string {
+  const target = new Date(getNextUtcMidnightMs(nowMs));
+  try {
+    return new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : 'es-ES', {
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(target);
+  } catch {
+    return `${String(target.getHours()).padStart(2, '0')}:${String(target.getMinutes()).padStart(2, '0')}`;
   }
 }

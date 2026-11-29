@@ -110,6 +110,8 @@ export interface RogueFutBackend {
   saveProfile(input: UpdateProfileInput): Promise<PlayerProfile>;
   submitRun(run: SubmittedRun): Promise<SubmitRunResult>;
   getRankings(query: RankingsQuery): Promise<RankingsResponse>;
+  getDailyDateKeyUtc(): Promise<string>;
+  getServerClockOffsetMs(): Promise<number>;
 }
 
 export interface AuthAccountStatus {
@@ -1426,6 +1428,14 @@ export class LocalStorageBackend implements RogueFutBackend {
       updatedAtIso: new Date().toISOString(),
     };
   }
+
+  async getDailyDateKeyUtc(): Promise<string> {
+    return getDailyDateKeyUtc();
+  }
+
+  async getServerClockOffsetMs(): Promise<number> {
+    return 0;
+  }
 }
 
 // ============================================================================
@@ -1491,10 +1501,14 @@ function createConfiguredSupabaseClient(): SupabaseClient | null {
 
 export const supabaseClient: SupabaseClient | null = createConfiguredSupabaseClient();
 
+const SERVER_CLOCK_CACHE_TTL_MS = 60_000;
+
 export class SupabaseBackend implements RogueFutBackend {
   private readonly client: SupabaseClient | null;
   private readonly fallback: LocalStorageBackend;
   private pendingAuthPromise: Promise<User | null> | null = null;
+  private serverClockCache: { offsetMs: number; fetchedAtMs: number } | null = null;
+  private pendingClockPromise: Promise<number> | null = null;
 
   constructor(
     client: SupabaseClient | null = supabaseClient,
@@ -1502,6 +1516,94 @@ export class SupabaseBackend implements RogueFutBackend {
   ) {
     this.client = client;
     this.fallback = fallback;
+  }
+
+  private async fetchServerUtcNowMs(): Promise<number | null> {
+    if (!this.client) return null;
+
+    if (isSupabaseConfigured() && typeof fetch === 'function') {
+      try {
+        const res = await fetch(`${SUPABASE_URL.trim()}/rest/v1/`, {
+          method: 'HEAD',
+          headers: {
+            apikey: SUPABASE_PUBLISHABLE_KEY.trim(),
+          },
+        });
+        const headerDate = res.headers.get('date');
+        if (headerDate) {
+          const parsed = Date.parse(headerDate);
+          if (Number.isFinite(parsed) && parsed > 0) {
+            return parsed;
+          }
+        }
+      } catch {
+        // Intentar respaldo RPC si la cabecera Date no está disponible
+      }
+    }
+
+    try {
+      const { data, error } = await this.client.rpc('get_server_utc_now');
+      if (!error && data !== null && data !== undefined) {
+        if (typeof data === 'number' && Number.isFinite(data) && data > 0) {
+          return data;
+        }
+        if (typeof data === 'string') {
+          const parsed = Date.parse(data);
+          if (Number.isFinite(parsed) && parsed > 0) {
+            return parsed;
+          }
+        }
+      }
+    } catch {
+      // Sin RPC opcional de reloj en servidor
+    }
+
+    return null;
+  }
+
+  async getServerClockOffsetMs(): Promise<number> {
+    if (!this.client) {
+      return this.fallback.getServerClockOffsetMs();
+    }
+
+    const now = Date.now();
+    if (
+      this.serverClockCache &&
+      now - this.serverClockCache.fetchedAtMs < SERVER_CLOCK_CACHE_TTL_MS
+    ) {
+      return this.serverClockCache.offsetMs;
+    }
+
+    if (this.pendingClockPromise) {
+      return this.pendingClockPromise;
+    }
+
+    this.pendingClockPromise = (async () => {
+      try {
+        const serverMs = await this.fetchServerUtcNowMs();
+        if (serverMs !== null) {
+          const localNow = Date.now();
+          const offsetMs = serverMs - localNow;
+          this.serverClockCache = { offsetMs, fetchedAtMs: localNow };
+          return offsetMs;
+        }
+        return this.serverClockCache?.offsetMs ?? 0;
+      } catch {
+        return this.serverClockCache?.offsetMs ?? 0;
+      } finally {
+        this.pendingClockPromise = null;
+      }
+    })();
+
+    return this.pendingClockPromise;
+  }
+
+  async getDailyDateKeyUtc(): Promise<string> {
+    if (!this.client) {
+      return this.fallback.getDailyDateKeyUtc();
+    }
+    const offsetMs = await this.getServerClockOffsetMs();
+    return getDailyDateKeyUtc(new Date(Date.now() + offsetMs));
   }
 
   private async ensureUser(): Promise<User | null> {
@@ -1788,7 +1890,7 @@ export class SupabaseBackend implements RogueFutBackend {
 
       const mode: RunMode = run.mode === 'DAILY' ? 'DAILY' : 'CAREER';
       const timestamp = parseTimestampMs(run.timestamp);
-      const dailyDate = mode === 'DAILY' ? getDailyDateKeyUtc(new Date(timestamp)) : null;
+      const dailyDate = mode === 'DAILY' ? await this.getDailyDateKeyUtc() : null;
       const normalizedRun: SubmittedRun = {
         userId: user.id,
         managerName: sanitizeNickname(run.managerName, profile.nickname),
@@ -1951,7 +2053,11 @@ export class SupabaseBackend implements RogueFutBackend {
     }
 
     try {
-      const dailyDateKey = query.dailyDateKey ?? getDailyDateKeyUtc();
+      const dailyDateKey =
+        query.dailyDateKey ??
+        (query.scope === 'DAILY'
+          ? await this.getDailyDateKeyUtc()
+          : getDailyDateKeyUtc());
       const limit = Math.max(1, Math.min(200, query.limit ?? DEFAULT_RANKINGS_LIMIT));
 
       const user = await this.ensureUser();

@@ -1,7 +1,7 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Calendar,
-  Flame,
+  Clock,
   Lock,
   Play,
   ShieldCheck,
@@ -12,10 +12,18 @@ import {
 import {
   computeDailyCompositeScore,
   DailyUiLang,
-  getDailyModifierTexts,
+  formatCountdownHms,
+  formatNextUtcMidnightInLocalTime,
+  getMsUntilNextUtcMidnight,
+  pickLocalizedText,
 } from '../core/daily';
 import { RULES_VERSION } from '../core/verification';
-import { DailyAttemptRecord, DailyChallengeMeta } from '../core/types';
+import {
+  DailyAttemptRecord,
+  DailyChallengeMeta,
+  LocalizedText,
+} from '../core/types';
+import { DailyDispatchCard } from './DailyMutatorBanner';
 
 export const DAILY_RULE_DISTINCTION_TEXTS = {
   es: {
@@ -30,11 +38,121 @@ export const DAILY_RULE_DISTINCTION_TEXTS = {
   },
 } as const;
 
+const DAILY_MODAL_TEXTS: {
+  seedPrefix: LocalizedText;
+  rulesPrefix: LocalizedText;
+  headerTitle: LocalizedText;
+  closeAria: LocalizedText;
+  rankingMetricTitle: LocalizedText;
+  rankingMetricDesc: LocalizedText;
+  sharedSquadLinePrefix: LocalizedText;
+  sharedSquadLineSuffix: LocalizedText;
+  completedTitle: LocalizedText;
+  verifiedTag: LocalizedText;
+  invalidTag: LocalizedText;
+  winsDivLabel: LocalizedText;
+  totalDangerLabel: LocalizedText;
+  pointsLabel: LocalizedText;
+  lockedHintPrefix: LocalizedText;
+  nextChallengeLabel: LocalizedText;
+  localSuffix: LocalizedText;
+  closeBtn: LocalizedText;
+  continueBtn: LocalizedText;
+  backBtn: LocalizedText;
+  startBtn: LocalizedText;
+} = {
+  seedPrefix: {
+    es: 'Semilla Global UTC',
+    en: 'Global UTC Seed',
+  },
+  rulesPrefix: {
+    es: 'Reglas',
+    en: 'Rules',
+  },
+  headerTitle: {
+    es: 'RETO DIARIO OFICIAL',
+    en: 'OFFICIAL DAILY CHALLENGE',
+  },
+  closeAria: {
+    es: 'Cerrar Reto Diario',
+    en: 'Close Daily Challenge',
+  },
+  rankingMetricTitle: {
+    es: 'Métrica de Ranking',
+    en: 'Ranking Metric',
+  },
+  rankingMetricDesc: {
+    es: 'Partidos ganados y divisiones superadas. Desempate por Peligro acumulado.',
+    en: 'Matches won and divisions cleared. Tie-breaker by cumulative Danger.',
+  },
+  sharedSquadLinePrefix: {
+    es: 'Mismo once inicial, monedas y rivales para todos los jugadores del mundo hoy',
+    en: 'Same starting XI, coins and opponents for every player worldwide today',
+  },
+  sharedSquadLineSuffix: {
+    es: 'UTC',
+    en: 'UTC',
+  },
+  completedTitle: {
+    es: 'Intento Diario Completado',
+    en: 'Daily Attempt Completed',
+  },
+  verifiedTag: {
+    es: 'VERIFICADA',
+    en: 'VERIFIED',
+  },
+  invalidTag: {
+    es: 'INVÁLIDA',
+    en: 'INVALID',
+  },
+  winsDivLabel: {
+    es: 'Victorias / Div.',
+    en: 'Wins / Div.',
+  },
+  totalDangerLabel: {
+    es: 'Peligro Total',
+    en: 'Total Danger',
+  },
+  pointsLabel: {
+    es: 'Puntos',
+    en: 'Points',
+  },
+  lockedHintPrefix: {
+    es: 'Solo se permite 1 intento oficial por fecha UTC (se reinicia a las 00:00 UTC).',
+    en: 'Only 1 official attempt per UTC date is allowed (resets at 00:00 UTC).',
+  },
+  nextChallengeLabel: {
+    es: 'Próximo reto en',
+    en: 'Next challenge in',
+  },
+  localSuffix: {
+    es: 'hora local',
+    en: 'local time',
+  },
+  closeBtn: {
+    es: 'Cerrar',
+    en: 'Close',
+  },
+  continueBtn: {
+    es: 'Continuar Reto Diario en Curso',
+    en: 'Continue Active Daily Challenge',
+  },
+  backBtn: {
+    es: 'Volver',
+    en: 'Back',
+  },
+  startBtn: {
+    es: 'INICIAR RETO DIARIO (1 INTENTO)',
+    en: 'START DAILY CHALLENGE (1 ATTEMPT)',
+  },
+};
+
 interface DailyChallengeModalProps {
   isOpen: boolean;
   dailyMeta: DailyChallengeMeta;
   lockoutRecord: DailyAttemptRecord | null;
   isCurrentlyInDaily: boolean;
+  serverClockOffsetMs?: number;
   lang?: DailyUiLang;
   onStartDaily: () => void;
   onClose: () => void;
@@ -46,13 +164,24 @@ export const DailyChallengeModal: React.FC<DailyChallengeModalProps> = React.mem
     dailyMeta,
     lockoutRecord,
     isCurrentlyInDaily,
+    serverClockOffsetMs = 0,
     lang = 'es',
     onStartDaily,
     onClose,
   }) => {
+    const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+    useEffect(() => {
+      if (!isOpen || !lockoutRecord) return;
+      setNowMs(Date.now());
+      const id = window.setInterval(() => {
+        setNowMs(Date.now());
+      }, 1000);
+      return () => window.clearInterval(id);
+    }, [isOpen, lockoutRecord]);
+
     if (!isOpen) return null;
 
-    const localizedMod = getDailyModifierTexts(dailyMeta.modifierId, lang);
     const ruleDistinction = DAILY_RULE_DISTINCTION_TEXTS[lang];
     const locked = Boolean(lockoutRecord);
     const lockedScore = lockoutRecord
@@ -62,6 +191,11 @@ export const DailyChallengeModal: React.FC<DailyChallengeModalProps> = React.mem
           totalPeligro: lockoutRecord.peligroAcumulado,
         })
       : 0;
+
+    const adjustedNowMs = nowMs + serverClockOffsetMs;
+    const msLeft = getMsUntilNextUtcMidnight(adjustedNowMs);
+    const countdownStr = formatCountdownHms(msLeft);
+    const localResetStr = formatNextUtcMidnightInLocalTime(adjustedNowMs, lang);
 
     return (
       <div
@@ -83,13 +217,14 @@ export const DailyChallengeModal: React.FC<DailyChallengeModalProps> = React.mem
               </div>
               <div className="min-w-0">
                 <div className="text-[11px] font-mono-tabular font-black uppercase tracking-wider text-[#00f0ff] truncate">
-                  Semilla Global UTC · {dailyMeta.dailySeed} · Reglas v{RULES_VERSION}
+                  {pickLocalizedText(DAILY_MODAL_TEXTS.seedPrefix, lang)} · {dailyMeta.dailySeed} ·{' '}
+                  {pickLocalizedText(DAILY_MODAL_TEXTS.rulesPrefix, lang)} v{RULES_VERSION}
                 </div>
                 <h2
                   id="daily-challenge-title"
                   className="font-display text-xl sm:text-3xl mland:text-xl font-black text-white leading-none mt-0.5"
                 >
-                  RETO DIARIO OFICIAL
+                  {pickLocalizedText(DAILY_MODAL_TEXTS.headerTitle, lang)}
                 </h2>
               </div>
             </div>
@@ -97,7 +232,7 @@ export const DailyChallengeModal: React.FC<DailyChallengeModalProps> = React.mem
             <button
               type="button"
               onClick={onClose}
-              aria-label="Cerrar Reto Diario"
+              aria-label={pickLocalizedText(DAILY_MODAL_TEXTS.closeAria, lang)}
               className="tablet-touch-target min-w-[40px] min-h-[40px] p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/15 cursor-pointer shrink-0 flex items-center justify-center"
             >
               <X className="w-5 h-5" aria-hidden="true" />
@@ -105,19 +240,8 @@ export const DailyChallengeModal: React.FC<DailyChallengeModalProps> = React.mem
           </header>
 
           <div className="flex-1 min-h-0 p-3.5 sm:p-6 mland:p-3 space-y-3 sm:space-y-4 mland:space-y-2.5 overflow-y-auto">
-            {/* Modificador Global del Día */}
-            <div className="rounded-2xl border-2 border-[#ffd700]/75 bg-gradient-to-r from-[#422006]/85 via-[#291704]/90 to-[#422006]/85 p-3 sm:p-4 mland:p-2.5 space-y-1 sm:space-y-1.5">
-              <div className="inline-flex items-center gap-1.5 text-[11px] font-mono-tabular font-black uppercase tracking-wider text-[#ffd700]">
-                <Flame className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#fb923c]" aria-hidden="true" />
-                <span>Modificador Global de Hoy</span>
-              </div>
-              <div className="font-display text-xl sm:text-2xl mland:text-lg font-extrabold text-white leading-tight">
-                {localizedMod.title}
-              </div>
-              <p className="text-xs sm:text-sm mland:text-xs text-amber-100/95 leading-snug">
-                {localizedMod.description}
-              </p>
-            </div>
+            {/* El Despacho del Día + Insignia Ominosa */}
+            <DailyDispatchCard dailyMeta={dailyMeta} lang={lang} variant="full" />
 
             {/* Reglas Oficiales del Reto */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3 mland:gap-2">
@@ -143,10 +267,10 @@ export const DailyChallengeModal: React.FC<DailyChallengeModalProps> = React.mem
                 />
                 <div>
                   <div className="text-xs font-extrabold uppercase tracking-wide text-[#00f0ff]">
-                    Métrica de Ranking
+                    {pickLocalizedText(DAILY_MODAL_TEXTS.rankingMetricTitle, lang)}
                   </div>
                   <p className="text-xs text-slate-300 mt-0.5 leading-snug">
-                    Partidos ganados y divisiones superadas. Desempate por Peligro acumulado.
+                    {pickLocalizedText(DAILY_MODAL_TEXTS.rankingMetricDesc, lang)}
                   </p>
                 </div>
               </div>
@@ -155,7 +279,8 @@ export const DailyChallengeModal: React.FC<DailyChallengeModalProps> = React.mem
             <div className="rounded-xl bg-emerald-950/55 border border-emerald-400/35 px-3 sm:px-3.5 py-2 sm:py-2.5 mland:py-1.5 flex items-center gap-2 text-xs text-emerald-100">
               <Sparkles className="w-4 h-4 text-[#34d399] shrink-0" aria-hidden="true" />
               <span>
-                Mismo once inicial, monedas y rivales para todos los jugadores del mundo hoy ({dailyMeta.dateKey} UTC).
+                {pickLocalizedText(DAILY_MODAL_TEXTS.sharedSquadLinePrefix, lang)} ({dailyMeta.dateKey}{' '}
+                {pickLocalizedText(DAILY_MODAL_TEXTS.sharedSquadLineSuffix, lang)}).
               </span>
             </div>
 
@@ -165,35 +290,43 @@ export const DailyChallengeModal: React.FC<DailyChallengeModalProps> = React.mem
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="inline-flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs font-mono-tabular font-black uppercase tracking-wider text-[#ffd700]">
                     <Lock className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" aria-hidden="true" />
-                    <span>Intento Diario Completado ({lockoutRecord.dateKey})</span>
+                    <span>
+                      {pickLocalizedText(DAILY_MODAL_TEXTS.completedTitle, lang)} ({lockoutRecord.dateKey})
+                    </span>
                   </div>
                   {lockoutRecord.verified ? (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/20 border border-[#34d399] text-[#34d399] text-[11px] font-mono-tabular font-black">
                       <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                      VERIFICADA
+                      {pickLocalizedText(DAILY_MODAL_TEXTS.verifiedTag, lang)}
                     </span>
                   ) : (
                     <span className="px-2 py-0.5 rounded bg-rose-500/20 border border-rose-400 text-rose-200 text-[11px] font-mono-tabular font-black">
-                      INVÁLIDA
+                      {pickLocalizedText(DAILY_MODAL_TEXTS.invalidTag, lang)}
                     </span>
                   )}
                 </div>
 
                 <div className="grid grid-cols-3 gap-1.5 sm:gap-2 text-center">
                   <div className="p-2 rounded-lg bg-black/50 border border-white/10">
-                    <div className="text-[11px] text-slate-400">Victorias / Div.</div>
+                    <div className="text-[11px] text-slate-400">
+                      {pickLocalizedText(DAILY_MODAL_TEXTS.winsDivLabel, lang)}
+                    </div>
                     <div className="font-display text-lg sm:text-xl font-bold text-[#34d399] tabular-nums">
-                      {lockoutRecord.partidosGanados}V · {lockoutRecord.divisionesSuperadas}D
+                      {lockoutRecord.partidosGanados}{lang === 'en' ? 'W' : 'V'} · {lockoutRecord.divisionesSuperadas}D
                     </div>
                   </div>
                   <div className="p-2 rounded-lg bg-black/50 border border-white/10">
-                    <div className="text-[11px] text-slate-400">Peligro Total</div>
+                    <div className="text-[11px] text-slate-400">
+                      {pickLocalizedText(DAILY_MODAL_TEXTS.totalDangerLabel, lang)}
+                    </div>
                     <div className="font-display text-lg sm:text-xl font-bold text-[#00f0ff] tabular-nums">
                       {Math.round(lockoutRecord.peligroAcumulado)}
                     </div>
                   </div>
                   <div className="p-2 rounded-lg bg-black/50 border border-white/10">
-                    <div className="text-[11px] text-slate-400">Puntos</div>
+                    <div className="text-[11px] text-slate-400">
+                      {pickLocalizedText(DAILY_MODAL_TEXTS.pointsLabel, lang)}
+                    </div>
                     <div className="font-display text-lg sm:text-xl font-bold text-[#ffd700] tabular-nums">
                       {lockedScore}
                     </div>
@@ -204,9 +337,17 @@ export const DailyChallengeModal: React.FC<DailyChallengeModalProps> = React.mem
                   Hash SHA-256: <strong className="text-[#00f0ff]">{lockoutRecord.hashCriptografico}</strong>
                 </div>
 
-                <p className="text-xs text-slate-300">
-                  Solo se permite 1 intento oficial al día. Vuelve mañana (00:00 UTC) para un nuevo Reto Diario.
-                </p>
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 text-xs text-slate-300">
+                  <p>{pickLocalizedText(DAILY_MODAL_TEXTS.lockedHintPrefix, lang)}</p>
+                  <span className="inline-flex items-center gap-1.5 font-mono-tabular tabular-nums text-[11px] font-bold text-[#00f0ff] shrink-0">
+                    <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>
+                      {pickLocalizedText(DAILY_MODAL_TEXTS.nextChallengeLabel, lang)}{' '}
+                      <strong className="text-white">{countdownStr}</strong> ({localResetStr}{' '}
+                      {pickLocalizedText(DAILY_MODAL_TEXTS.localSuffix, lang)})
+                    </span>
+                  </span>
+                </div>
               </div>
             )}
           </div>
@@ -220,7 +361,7 @@ export const DailyChallengeModal: React.FC<DailyChallengeModalProps> = React.mem
                   onClick={onClose}
                   className="tablet-touch-target min-h-[40px] arcade-btn-slate px-4 py-2 text-xs font-bold rounded-xl cursor-pointer"
                 >
-                  Cerrar
+                  {pickLocalizedText(DAILY_MODAL_TEXTS.closeBtn, lang)}
                 </button>
               </div>
             ) : isCurrentlyInDaily ? (
@@ -231,7 +372,7 @@ export const DailyChallengeModal: React.FC<DailyChallengeModalProps> = React.mem
                   className="tablet-touch-target min-h-[42px] arcade-btn-emerald inline-flex items-center gap-2 px-4 sm:px-5 py-2 text-xs sm:text-sm font-black rounded-xl cursor-pointer"
                 >
                   <Play className="w-4 h-4 fill-current" aria-hidden="true" />
-                  Continuar Reto Diario en Curso
+                  {pickLocalizedText(DAILY_MODAL_TEXTS.continueBtn, lang)}
                 </button>
               </div>
             ) : (
@@ -241,7 +382,7 @@ export const DailyChallengeModal: React.FC<DailyChallengeModalProps> = React.mem
                   onClick={onClose}
                   className="tablet-touch-target min-h-[42px] arcade-btn-slate px-3.5 sm:px-4 py-2 text-xs font-bold rounded-xl cursor-pointer"
                 >
-                  Volver
+                  {pickLocalizedText(DAILY_MODAL_TEXTS.backBtn, lang)}
                 </button>
                 <button
                   type="button"
@@ -249,7 +390,7 @@ export const DailyChallengeModal: React.FC<DailyChallengeModalProps> = React.mem
                   className="tablet-touch-target min-h-[42px] arcade-btn-gold animate-cta-pulse inline-flex items-center justify-center gap-1.5 sm:gap-2 px-4 sm:px-6 py-2 text-xs sm:text-base mland:text-sm font-black rounded-xl cursor-pointer flex-1 sm:flex-initial"
                 >
                   <Calendar className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>INICIAR RETO DIARIO (1 INTENTO)</span>
+                  <span>{pickLocalizedText(DAILY_MODAL_TEXTS.startBtn, lang)}</span>
                 </button>
               </div>
             )}

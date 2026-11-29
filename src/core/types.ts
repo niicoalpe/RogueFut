@@ -228,6 +228,7 @@ export interface Mutator {
 export interface DailyChallengeMeta {
   dateKey: string; // YYYY-MM-DD (UTC)
   dailySeed: string; // DAILY-YYYY-MM-DD
+  catalogVersion?: number;
   modifierId: DailyModifierId;
   modifierTitle: string;
   modifierHeadline?: string;

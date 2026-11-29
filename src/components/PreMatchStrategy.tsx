@@ -20,6 +20,7 @@ import {
 } from '../core';
 import { FormationId, PlayerCard, Position, RunState } from '../core/types';
 import { useMobileLandscape } from '../utils/device';
+import { DailyDispatchCard } from './DailyMutatorBanner';
 import { PerksMedalRack } from './PerksMedalRack';
 import { RivalCrest } from './RivalCrest';
 
@@ -407,6 +408,16 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
               </div>
             </div>
 
+            {/* Despacho del Día (Reto Diario) */}
+            {run.isDailyChallenge && run.dailyChallenge && (
+              <DailyDispatchCard
+                dailyMeta={run.dailyChallenge}
+                lang={lang}
+                variant="compact"
+                className="shrink-0"
+              />
+            )}
+
             {/* 3 tarjetas de datos en horizontal */}
             <div className="grid grid-cols-3 gap-1.5 shrink-0 items-stretch">
               <div className="p-2 rounded-xl bg-black/40 border border-white/15 flex flex-col justify-between gap-0.5 min-w-0">
@@ -635,6 +646,16 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
               </p>
             </div>
           </div>
+
+          {/* Despacho del Día (Reto Diario) */}
+          {run.isDailyChallenge && run.dailyChallenge && (
+            <DailyDispatchCard
+              dailyMeta={run.dailyChallenge}
+              lang={lang}
+              variant="compact"
+              className="shrink-0"
+            />
+          )}
 
           {/* Alerta de Modificador de Jefe en móvil si existe */}
           {opponent.bossModifier !== 'NONE' && (
@@ -873,6 +894,17 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
             </button>
           </div>
         </div>
+
+        {/* Despacho del Día (Reto Diario) */}
+        {run.isDailyChallenge && run.dailyChallenge && (
+          <div className="px-4 pc:px-5 pt-2 pb-1.5 border-b border-white/15 bg-black/30 shrink-0">
+            <DailyDispatchCard
+              dailyMeta={run.dailyChallenge}
+              lang={lang}
+              variant="compact"
+            />
+          </div>
+        )}
 
         {/* Informe del Rival + Plantilla (3 columnas) */}
         <div className="p-4 pc:px-5 pc:py-[clamp(8px,1.25dvh,16px)] grid grid-cols-3 gap-3 border-b border-white/15 bg-black/20 shrink-0">

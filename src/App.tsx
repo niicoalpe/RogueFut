@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Coins,
-  Flame,
   Home,
   RotateCcw,
   Settings,
@@ -21,6 +20,7 @@ import {
   createDailyRun,
   createInitialRun,
   createRandomRunSeed,
+  DAILY_LOCKOUT_STORAGE_KEY,
   dismissBoosterPack,
   enterShopAfterPromotion,
   generateStarterPerkChoices,
@@ -29,6 +29,7 @@ import {
   getDailyModifierTexts,
   getDivisionInfo,
   getMatchesInDivision,
+  getMsUntilNextUtcMidnight,
   inspectSavedRunPayload,
   levelUpCardInShop,
   loadDailyLockoutRecord,
@@ -74,6 +75,7 @@ import { AlbumModal } from './components/AlbumModal';
 import { ArcadeLogo } from './components/ArcadeLogo';
 import { CompactPerksBar } from './components/CompactPerksBar';
 import { DailyChallengeModal } from './components/DailyChallengeModal';
+import { DailyMutatorBadge } from './components/DailyMutatorBanner';
 import { DailyVerificationModal } from './components/DailyVerificationModal';
 import { GameArena } from './components/GameArena';
 import { GoldenGoalOverlay } from './components/GoldenGoalOverlay';
@@ -437,13 +439,47 @@ export default function App() {
     loadDiscoveredPerkIds()
   );
 
-  const dailyDateKey = useMemo(() => getDailyDateKeyUtc(), []);
+  const [dailyDateKey, setDailyDateKey] = useState<string>(() => getDailyDateKeyUtc());
+  const [serverClockOffsetMs, setServerClockOffsetMs] = useState<number>(0);
   const dailyMeta = useMemo(
     () => getDailyChallengeMeta(dailyDateKey),
     [dailyDateKey]
   );
   const [dailyLockoutRecord, setDailyLockoutRecord] =
     useState<DailyAttemptRecord | null>(() => loadDailyLockoutRecord(dailyDateKey));
+
+  const refreshDailyDateKey = useCallback(async () => {
+    try {
+      const [offsetMs, resolvedDateKey] = await Promise.all([
+        backend.getServerClockOffsetMs(),
+        backend.getDailyDateKeyUtc(),
+      ]);
+      setServerClockOffsetMs(offsetMs);
+      setDailyDateKey((prev) => (prev === resolvedDateKey ? prev : resolvedDateKey));
+      setDailyLockoutRecord(loadDailyLockoutRecord(resolvedDateKey));
+    } catch {
+      const fallbackKey = getDailyDateKeyUtc();
+      setDailyDateKey((prev) => (prev === fallbackKey ? prev : fallbackKey));
+      setDailyLockoutRecord(loadDailyLockoutRecord(fallbackKey));
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshDailyDateKey();
+  }, [refreshDailyDateKey]);
+
+  useEffect(() => {
+    setDailyLockoutRecord(loadDailyLockoutRecord(dailyDateKey));
+  }, [dailyDateKey]);
+
+  useEffect(() => {
+    const msUntilRollover =
+      getMsUntilNextUtcMidnight(Date.now() + serverClockOffsetMs) + 500;
+    const timerId = window.setTimeout(() => {
+      void refreshDailyDateKey();
+    }, Math.min(msUntilRollover, 86_400_500));
+    return () => window.clearTimeout(timerId);
+  }, [dailyDateKey, serverClockOffsetMs, refreshDailyDateKey]);
 
   const initialSetup = useMemo(() => {
     const saved = loadSavedRun();
@@ -746,7 +782,7 @@ export default function App() {
       localStorage.removeItem(HALL_OF_FAME_KEY);
       localStorage.removeItem(BEST_RECORD_KEY);
       localStorage.removeItem(UI_RUN_META_KEY);
-      localStorage.removeItem(`roguefut_daily_lockout_v1_${dailyMeta.dateKey}`);
+      localStorage.removeItem(DAILY_LOCKOUT_STORAGE_KEY);
     } catch {
       // ignore
     }
@@ -1168,6 +1204,8 @@ export default function App() {
           dailyMeta={dailyMeta}
           dailyLockoutRecord={dailyLockoutRecord}
           dailyStreakSlot={dailyStreakHeaderSlot}
+          serverClockOffsetMs={serverClockOffsetMs}
+          onDailyRollover={refreshDailyDateKey}
           soundEnabled={soundEnabled}
           onNewRun={handleNewCareer}
           onContinueRun={handleContinueRun}
@@ -1195,6 +1233,7 @@ export default function App() {
           dailyMeta={dailyMeta}
           lockoutRecord={dailyLockoutRecord}
           isCurrentlyInDaily={false}
+          serverClockOffsetMs={serverClockOffsetMs}
           onStartDaily={handleStartDailyChallenge}
           onClose={() => setDailyModalOpen(false)}
         />
@@ -1721,10 +1760,11 @@ export default function App() {
                 <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-[#00f0ff] text-slate-950 font-mono-tabular font-black text-[9px] mland:text-[11px] shrink-0">
                   DIARIO · {runState.dailyChallenge.dateKey}
                 </span>
-                <span className="inline-flex items-center gap-1 font-bold text-[#ffd700] text-[10px] mland:text-[11px] pc:text-[11px] shrink-0 max-w-full truncate">
-                  <Flame className="w-3 h-3 text-[#fb923c] shrink-0" aria-hidden="true" />
-                  <span className="truncate">{activeDailyMod.title}</span>
-                </span>
+                <DailyMutatorBadge
+                  modifierId={runState.dailyChallenge.modifierId}
+                  lang="es"
+                  size="sm"
+                />
                 <span className="hidden xl:inline text-[11px] text-cyan-100/80 truncate min-w-0">
                   · {activeDailyMod.description}
                 </span>
@@ -1891,6 +1931,7 @@ export default function App() {
         dailyMeta={dailyMeta}
         lockoutRecord={dailyLockoutRecord}
         isCurrentlyInDaily={Boolean(runState.isDailyChallenge)}
+        serverClockOffsetMs={serverClockOffsetMs}
         onStartDaily={handleStartDailyChallenge}
         onClose={() => setDailyModalOpen(false)}
       />

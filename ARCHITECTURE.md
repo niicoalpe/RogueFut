@@ -512,10 +512,19 @@ Recompensa post-partido: `baseCoins(4) + goalAdvantage + floor(coins/5) + bossBo
 
 ```
 src/core/daily.ts
+src/components/DailyMutatorBanner.tsx
 ```
 
-- Semilla fija: `DAILY-YYYY-MM-DD` (UTC), igual para todos los jugadores ese día.
-- **1 sola vida** (muerte súbita, compartida con el modo Carrera; un único intento diario).
+- **Semilla y fecha autoritativa:** semilla fija `DAILY-YYYY-MM-DD` (UTC), idéntica para todos los jugadores ese día. Para rankings y envíos en `SupabaseBackend`, la fecha UTC se obtiene del servidor (cabecera HTTP `Date` / RPC opcional `get_server_utc_now`); en modo simulado local (`LocalStorageBackend`), se usa la fecha del dispositivo.
+- **Calendario determinista y versionado de catálogo (`CATALOG_VERSION = 1`):**
+  - Fecha de origen fija: `DAILY_EPOCH_UTC = '2026-01-01'`.
+  - Selección diaria mediante `selectDailyMutatorForDate`: calcula `(díasDesdeFechaFija(fechaUTC) % N)` sobre la lista ordenada fija de la era activa en `DAILY_CATALOG_ERAS`.
+  - Cada ampliación del catálogo añade una nueva entrada en `DAILY_CATALOG_ERAS` con su `effectiveFromUtc` (fecha de corte) y nueva versión, garantizando que las fechas pasadas sigan resolviendo exactamente el mismo mutador.
+- **1 sola vida y 1 intento único por fecha UTC:** muerte súbita compartida con Carrera y un único intento por fecha UTC (sin ventana móvil de 24 h: jugar a las 23:55 UTC permite jugar el siguiente reto a las 00:05 UTC). El bloqueo se persiste en `localStorage` (`roguefut_daily_lockout_v1` vía `loadDailyLockoutRecord` / `saveDailyLockoutRecord` / `isDailyAttemptLockedForDate`) y se desbloquea automáticamente al cruzar las `00:00 UTC`.
+- **Interfaz y localización (`LocalizedText` `{ es, en }`):**
+  - `DailyMutatorBadge`: insignia ominosa con el nombre del mutador activo (menú principal, cabecera diaria, prepartido y modal).
+  - `DailyDispatchCard` («El Despacho del Día» / «The Daily Dispatch»): recorte de prensa canalla con el titular (`titularPrensa`) y la regla activa en `DailyChallengeModal` (`variant="full"`) y `PreMatchStrategy` (`variant="compact"`).
+  - Cuenta atrás en vivo en `MainMenu` (y en el estado bloqueado de `DailyChallengeModal`) hasta las `00:00 UTC`, mostrando el tiempo restante (`HH:MM:SS`) y la hora local equivalente (`formatNextUtcMidnightInLocalTime`).
 - **Sistema de Mutadores por ganchos (`Mutator` en `src/core/daily.ts` y `src/core/types.ts`):**
   - Cada mutador define `{ id, titulo, titularPrensa, descripcion }` con textos `{ es, en }`, opciones iniciales opcionales (`startingCoins`, `transformCard`) y 6 ganchos opcionales de lógica **100% pura** (sin `window`, `localStorage` ni `Math.random`, usando `createMutatorRngStream`):
     - `filtrarCartas` (`engine.ts`): cartas prohibidas/obligatorias, límites de cadena (`minCards`/`maxCards`) y validación de orden.
@@ -534,7 +543,6 @@ src/core/daily.ts
 | Césped Rápido (`CESPED_RAPIDO`) | Todas tus jugadas ganan +25 de Pegada base, pero la Barra Rival sube un 15 %. |
 | Estadio Caldera (`ESTADIO_CALDERA`) | Todas tus jugadas suman +0,35 de Mult y +10 de Mentalidad, pero tus cromos pierden 10 Físico. |
 
-- **Lockout:** un único intento por día, guardado en `localStorage` (`roguefut_daily_lockout_v1`).
 - Al finalizar, se ejecuta verificación automática y se muestra el resultado con hash SHA-256.
 - **Score compuesto:** `divisionsCleared × 10000 + matchesWon × 1000 + min(999999, peligroTotal)`.
 

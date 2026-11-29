@@ -62,11 +62,21 @@ import {
 } from './formulas';
 import {
   applyDailyModifierToCard,
+  CATALOG_VERSION,
   computeDailyCompositeScore,
   createMutatorRngStream,
+  DAILY_CATALOG_ERAS,
+  DAILY_EPOCH_UTC,
   DAILY_MUTATORS,
+  daysSinceFixedDateUtc,
+  formatCountdownHms,
+  formatNextUtcMidnightInLocalTime,
   getDailyChallengeMeta,
+  getDailyDateKeyUtc,
+  getMsUntilNextUtcMidnight,
   getMutatorById,
+  isDailyAttemptLockedForDate,
+  selectDailyMutatorForDate,
 } from './daily';
 import { RogueFutRng } from './rng';
 import {
@@ -4979,6 +4989,116 @@ export function getUnitTestCases(): UnitTestCase[] {
         );
 
         return '5 mutadores migrados + 6 ganchos puros + protección 11 cromos + RNG por (partido, ocasión) OK';
+      }
+    )
+  );
+
+  cases.push(
+    defineTest(
+      'daily-calendar-versioning-lockout-and-countdown',
+      'Reto Diario: calendario (días % N) desde 2026-01-01 UTC, catálogo versionado por fecha de corte, intento único por fecha UTC y cuenta atrás',
+      'Partido',
+      () => {
+        assert(
+          DAILY_EPOCH_UTC === '2026-01-01',
+          `La fecha origen fija debe ser 2026-01-01, fue ${DAILY_EPOCH_UTC}`
+        );
+        assert(
+          CATALOG_VERSION >= 1 && DAILY_CATALOG_ERAS.length >= 1,
+          'Debe existir CATALOG_VERSION >= 1 y al menos una era de catálogo'
+        );
+
+        assert(
+          daysSinceFixedDateUtc('2026-01-01') === 0 &&
+            daysSinceFixedDateUtc('2026-01-06') === 5,
+          'daysSinceFixedDateUtc debe contar días exactos desde 2026-01-01 UTC'
+        );
+
+        const baseEra = DAILY_CATALOG_ERAS[0];
+        const expectedDay0 = baseEra.mutatorIds[0];
+        const expectedDay3 = baseEra.mutatorIds[3 % baseEra.mutatorIds.length];
+        assert(
+          selectDailyMutatorForDate('2026-01-01').mutator.id === expectedDay0 &&
+            selectDailyMutatorForDate('2026-01-04').mutator.id === expectedDay3,
+          'selectDailyMutatorForDate debe elegir (díasDesdeFechaFija % N) sobre la lista ordenada fija'
+        );
+
+        const metaSample = getDailyChallengeMeta('2026-11-29');
+        assert(
+          metaSample.dailySeed === 'DAILY-2026-11-29' &&
+            metaSample.catalogVersion === CATALOG_VERSION &&
+            metaSample.modifierId === selectDailyMutatorForDate('2026-11-29').mutator.id,
+          'getDailyChallengeMeta debe sincronizarse con selectDailyMutatorForDate y la semilla DAILY-YYYY-MM-DD'
+        );
+
+        // Simular ampliación del catálogo con fecha de corte futura: las fechas pasadas NO deben cambiar
+        const expandedEras = [
+          ...DAILY_CATALOG_ERAS,
+          {
+            version: CATALOG_VERSION + 1,
+            effectiveFromUtc: '2027-01-01',
+            mutatorIds: [
+              ...baseEra.mutatorIds,
+              'DIA_DEL_BARRO' as const,
+            ],
+          },
+        ];
+        const testPastDates = ['2026-01-01', '2026-05-14', '2026-11-29', '2026-12-31'];
+        for (const d of testPastDates) {
+          const before = selectDailyMutatorForDate(d, DAILY_CATALOG_ERAS);
+          const after = selectDailyMutatorForDate(d, expandedEras);
+          assert(
+            before.mutator.id === after.mutator.id && before.catalogVersion === after.catalogVersion,
+            `Añadir catálogo futuro no debe alterar el mutador pasado de ${d}`
+          );
+        }
+        const futureSelection = selectDailyMutatorForDate('2027-01-01', expandedEras);
+        assert(
+          futureSelection.catalogVersion === CATALOG_VERSION + 1,
+          'A partir de la fecha de corte debe aplicarse la nueva versión de catálogo'
+        );
+
+        // Intento único por fecha UTC (no 24 h): 23:55 UTC bloqueado, 00:05 UTC del día siguiente libre
+        const dateBeforeMidnight = getDailyDateKeyUtc(new Date('2026-11-29T23:55:00Z'));
+        const dateAfterMidnight = getDailyDateKeyUtc(new Date('2026-11-30T00:05:00Z'));
+        const lockoutMap = {
+          [dateBeforeMidnight]: {
+            dateKey: dateBeforeMidnight,
+            dailySeed: `DAILY-${dateBeforeMidnight}`,
+            modifierTitle: metaSample.modifierTitle,
+            modifierDescription: metaSample.modifierDescription,
+            completedAtIso: '2026-11-29T23:55:00.000Z',
+            verified: true,
+            hashCriptografico: 'a'.repeat(64),
+            partidosGanados: 2,
+            divisionesSuperadas: 0,
+            peligroAcumulado: 540,
+            golesTotales: 4,
+            decisionesCount: 12,
+            invalidReason: null,
+          },
+        };
+        assert(
+          isDailyAttemptLockedForDate(lockoutMap, dateBeforeMidnight) === true &&
+            isDailyAttemptLockedForDate(lockoutMap, dateAfterMidnight) === false,
+          'El bloqueo debe ser por fecha UTC (23:55 UTC bloqueado hoy, 00:05 UTC desbloqueado mañana)'
+        );
+
+        // Cuenta atrás hasta 00:00 UTC + hora local
+        const fiveMinutesBeforeMidnight = Date.UTC(2026, 10, 29, 23, 55, 0);
+        const msUntil = getMsUntilNextUtcMidnight(fiveMinutesBeforeMidnight);
+        assert(
+          msUntil === 5 * 60 * 1000 && formatCountdownHms(msUntil) === '00:05:00',
+          `La cuenta atrás a 5 min de medianoche UTC debe ser 00:05:00 (fue ${formatCountdownHms(msUntil)})`
+        );
+        const localStrEs = formatNextUtcMidnightInLocalTime(fiveMinutesBeforeMidnight, 'es');
+        const localStrEn = formatNextUtcMidnightInLocalTime(fiveMinutesBeforeMidnight, 'en');
+        assert(
+          Boolean(localStrEs.trim()) && Boolean(localStrEn.trim()),
+          'formatNextUtcMidnightInLocalTime debe devolver la hora local formateada en ES y EN'
+        );
+
+        return `Calendario v${CATALOG_VERSION} desde ${DAILY_EPOCH_UTC} · Corte sin retroactividad · Bloqueo UTC · Countdown ${formatCountdownHms(msUntil)} OK`;
       }
     )
   );
