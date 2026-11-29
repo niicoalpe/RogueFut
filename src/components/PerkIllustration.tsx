@@ -871,6 +871,138 @@ export const PerkIllustration: React.FC<PerkIllustrationProps> = ({
         </svg>
       );
 
+    case 'perk-metronomo-centro':
+      return (
+        <svg viewBox="0 0 48 48" fill="none" aria-hidden="true" className={className}>
+          <path d="M16 40L24 10L32 40H16Z" fill="#0f172a" stroke="#00f0ff" strokeWidth="2.2" strokeLinejoin="round" />
+          <path d="M24 36L35 16" stroke="#fde047" strokeWidth="2.8" strokeLinecap="round" />
+          <circle cx="35" cy="16" r="3.5" fill="#fde047" />
+          <circle cx="24" cy="35" r="2.5" fill="#34d399" />
+        </svg>
+      );
+
+    case 'perk-caja-b-masia':
+      return (
+        <svg viewBox="0 0 48 48" fill="none" aria-hidden="true" className={className}>
+          <rect x="9" y="14" width="30" height="22" rx="4" fill="#14532d" stroke="#fde047" strokeWidth="2.2" />
+          <path d="M9 21H39" stroke="#fde047" strokeWidth="2" />
+          <circle cx="24" cy="27" r="6" fill="#f59e0b" stroke="#ffffff" strokeWidth="1.6" />
+          <path d="M24 24V30M21.5 27H26.5" stroke="#0f172a" strokeWidth="2" strokeLinecap="round" />
+          <circle cx="34" cy="11" r="4" fill="#fde047" />
+        </svg>
+      );
+
+    case 'perk-cerebro-total':
+      return (
+        <svg viewBox="0 0 48 48" fill="none" aria-hidden="true" className={className}>
+          <path
+            d="M17 14C12.5 14 9.5 17.5 10 22C8 24 8.5 29 12 31C12.5 34.5 16 37 20 36.5H28C32 37 35.5 34.5 36 31C39.5 29 40 24 38 22C38.5 17.5 35.5 14 31 14C28.5 11.5 19.5 11.5 17 14Z"
+            fill="#1e1b4b"
+            stroke="#00f0ff"
+            strokeWidth="2.2"
+          />
+          <path d="M24 13V36M16 21L24 24L32 21M16 29L24 26L32 29" stroke="#fde047" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+      );
+
+    case 'perk-balon-en-largo':
+      return (
+        <svg viewBox="0 0 48 48" fill="none" aria-hidden="true" className={className}>
+          <path d="M8 36C14 16 26 12 38 14" stroke="#00f0ff" strokeWidth="2.6" strokeDasharray="4 3" strokeLinecap="round" />
+          <path d="M33 10L39 14L34 19" stroke="#00f0ff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+          <circle cx="10" cy="36" r="5" fill="#ffffff" stroke="#0f172a" strokeWidth="1.8" />
+          <circle cx="38" cy="14" r="3" fill="#fde047" />
+        </svg>
+      );
+
+    case 'perk-zancada-supersonica':
+      return (
+        <svg viewBox="0 0 48 48" fill="none" aria-hidden="true" className={className}>
+          <path d="M6 19H21M9 26H24M6 33H19" stroke="#00f0ff" strokeWidth="2.4" strokeLinecap="round" />
+          <path
+            d="M23 14L31 19L39 16L34 26L41 34L27 32L21 26L23 14Z"
+            fill="#f59e0b"
+            stroke="#ffffff"
+            strokeWidth="1.8"
+            strokeLinejoin="round"
+          />
+        </svg>
+      );
+
+    case 'perk-contragolpe-quirurgico':
+      return (
+        <svg viewBox="0 0 48 48" fill="none" aria-hidden="true" className={className}>
+          <circle cx="24" cy="24" r="15" stroke="#ff6b6b" strokeWidth="2.2" />
+          <circle cx="24" cy="24" r="7" stroke="#fde047" strokeWidth="2" />
+          <path d="M12 36L36 12" stroke="#00f0ff" strokeWidth="3" strokeLinecap="round" />
+          <path d="M29 12H36V19" stroke="#00f0ff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
+
+    case 'perk-doble-cerrojo':
+      return (
+        <svg viewBox="0 0 48 48" fill="none" aria-hidden="true" className={className}>
+          <rect x="10" y="13" width="28" height="24" rx="4" fill="#1e293b" stroke="#60a5fa" strokeWidth="2.2" />
+          <rect x="7" y="19" width="34" height="4" rx="2" fill="#fde047" />
+          <rect x="7" y="27" width="34" height="4" rx="2" fill="#00f0ff" />
+          <circle cx="24" cy="21" r="2.2" fill="#0f172a" />
+          <circle cx="24" cy="29" r="2.2" fill="#0f172a" />
+        </svg>
+      );
+
+    case 'perk-hormigon-armado':
+      return (
+        <svg viewBox="0 0 48 48" fill="none" aria-hidden="true" className={className}>
+          <rect x="9" y="12" width="30" height="26" rx="3" fill="#334155" stroke="#94a3b8" strokeWidth="2.2" />
+          <path d="M9 21H39M9 30H39M19 12V21M29 21V30M19 30V38" stroke="#0f172a" strokeWidth="2" />
+          <path d="M14 10V38M34 10V38" stroke="#fde047" strokeWidth="1.6" strokeDasharray="3 2" />
+        </svg>
+      );
+
+    case 'perk-bus-dos-pisos':
+      return (
+        <svg viewBox="0 0 48 48" fill="none" aria-hidden="true" className={className}>
+          <rect x="8" y="10" width="32" height="24" rx="4" fill="#dc2626" stroke="#fde047" strokeWidth="2.2" />
+          <rect x="12" y="14" width="6" height="5" rx="1" fill="#bae6fd" />
+          <rect x="21" y="14" width="6" height="5" rx="1" fill="#bae6fd" />
+          <rect x="30" y="14" width="6" height="5" rx="1" fill="#bae6fd" />
+          <rect x="12" y="23" width="10" height="5" rx="1" fill="#fde047" />
+          <rect x="25" y="23" width="11" height="5" rx="1" fill="#bae6fd" />
+          <circle cx="15" cy="36" r="3.5" fill="#0f172a" stroke="#ffffff" strokeWidth="1.6" />
+          <circle cx="33" cy="36" r="3.5" fill="#0f172a" stroke="#ffffff" strokeWidth="1.6" />
+        </svg>
+      );
+
+    case 'perk-ojeador-elite':
+      return (
+        <svg viewBox="0 0 48 48" fill="none" aria-hidden="true" className={className}>
+          <circle cx="21" cy="21" r="11" fill="#0f172a" stroke="#00f0ff" strokeWidth="2.4" />
+          <path d="M29 29L39 39" stroke="#fde047" strokeWidth="3.6" strokeLinecap="round" />
+          <polygon points="21,14 23,19 28,19 24,22 25.5,27 21,24 16.5,27 18,22 14,19 19,19" fill="#fde047" />
+        </svg>
+      );
+
+    case 'perk-ego-galactico':
+      return (
+        <svg viewBox="0 0 48 48" fill="none" aria-hidden="true" className={className}>
+          <path d="M11 32L14 16L24 23L34 16L37 32H11Z" fill="#f59e0b" stroke="#fde047" strokeWidth="2" strokeLinejoin="round" />
+          <circle cx="24" cy="13" r="3.5" fill="#00f0ff" stroke="#ffffff" strokeWidth="1.4" />
+          <circle cx="14" cy="15" r="2.5" fill="#fde047" />
+          <circle cx="34" cy="15" r="2.5" fill="#fde047" />
+          <rect x="11" y="34" width="26" height="4" rx="2" fill="#fde047" />
+        </svg>
+      );
+
+    case 'perk-tridente-galactico':
+      return (
+        <svg viewBox="0 0 48 48" fill="none" aria-hidden="true" className={className}>
+          <path d="M24 8V40M13 13V22C13 26 17 28 24 28C31 28 35 26 35 22V13" stroke="#fde047" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M21 12L24 7L27 12" stroke="#00f0ff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M10 16L13 11L16 16" stroke="#00f0ff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M32 16L35 11L38 16" stroke="#00f0ff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
+
     default:
       return (
         <svg viewBox="0 0 48 48" fill="none" aria-hidden="true" className={className}>

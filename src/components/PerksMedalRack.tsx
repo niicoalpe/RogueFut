@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import {
+  getLocalizedPerkText,
   getPerkPurchasePrice,
   getPerkSellPrice,
   getScaledPerkValue,
@@ -245,7 +246,8 @@ function formatMedalEffect(
   isHomeGame: boolean,
   inyeccionUsed: boolean,
   sueroUsed: boolean,
-  totalRunGoals = 0
+  totalRunGoals = 0,
+  lang: TalentsLang = 'es'
 ): { label: string; colorClass: string } {
   switch (perk.specialEffect) {
     case 'MALETIN_KICKOFF_15':
@@ -344,6 +346,66 @@ function formatMedalEffect(
       const val = getScaledPerkValue(perk, totalRunGoals);
       return { label: `+${val.toFixed(2)} Mult`, colorClass: 'text-amber-300' };
     }
+    case 'METRONOMO_CENTRO_4CARDS_2MED_MULT':
+      return {
+        label: lang === 'en' ? '+0.75 Mult (4+ / 2 MID)' : '+0.75 Mult (4+ / 2 MED)',
+        colorClass: 'text-amber-300',
+      };
+    case 'CAJA_B_MASIA_WIN_COINS':
+      return {
+        label: lang === 'en' ? '+4 MON / Win' : '+4 MON / Vic.',
+        colorClass: 'text-[#ffd700]',
+      };
+    case 'CEREBRO_TOTAL_5CARDS_3MED_XMULT':
+      return {
+        label: lang === 'en' ? 'x1.80 Mult (5 / 3+ MID)' : 'x1.80 Mult (5 / 3+ MED)',
+        colorClass: 'text-[#ff8585]',
+      };
+    case 'BALON_LARGO_FAST_CHIPS':
+      return {
+        label: lang === 'en' ? '+35 PEGADA (Direct)' : '+35 PEGADA (Directo)',
+        colorClass: 'text-[#00f0ff]',
+      };
+    case 'ZANCADA_SUPERSONICA_DEL_FIS75_MULT':
+      return {
+        label: lang === 'en' ? '+0.80 Mult (FWD FIS>=75)' : '+0.80 Mult (DEL FIS>=75)',
+        colorClass: 'text-amber-300',
+      };
+    case 'CONTRAGOLPE_QUIRURGICO_FAST_XMULT':
+      return {
+        label: lang === 'en' ? 'x1.70 Mult (2-3 Cards)' : 'x1.70 Mult (2-3 Cartas)',
+        colorClass: 'text-[#ff8585]',
+      };
+    case 'DOBLE_CERROJO_DEFPOR_CHIPS':
+      return {
+        label: lang === 'en' ? '+16 PEGADA / DEF·GK' : '+16 PEGADA / DEF·POR',
+        colorClass: 'text-[#00f0ff]',
+      };
+    case 'HORMIGON_ARMADO_RIVAL_PCT':
+      return {
+        label: lang === 'en' ? '-16% Rival Bar' : '-16% Barra Rival',
+        colorClass: 'text-[#ffd700]',
+      };
+    case 'BUS_DOS_PISOS_3DEFPOR_XMULT':
+      return {
+        label: lang === 'en' ? 'x1.75 Mult (3+ DEF·GK)' : 'x1.75 Mult (3+ DEF·POR)',
+        colorClass: 'text-[#ff8585]',
+      };
+    case 'OJEADOR_ELITE_RARE_DISCOUNT':
+      return {
+        label: lang === 'en' ? '-2 MON Rare+' : '-2 MON Raros+',
+        colorClass: 'text-[#ffd700]',
+      };
+    case 'EGO_GALACTICO_SHORT_STAR_MULT':
+      return {
+        label: lang === 'en' ? '+0.85 Mult (<=2 Star)' : '+0.85 Mult (<=2 Top)',
+        colorClass: 'text-amber-300',
+      };
+    case 'TRIDENTE_GALACTICO_3STARS_XMULT':
+      return {
+        label: lang === 'en' ? 'x1.80 Mult (3 Rare+)' : 'x1.80 Mult (3 Raros+)',
+        colorClass: 'text-[#ff8585]',
+      };
     default:
       break;
   }
@@ -491,14 +553,17 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
 
     const inspectedRarity = inspectedPerk?.rarity ?? 'COMUN';
     const inspectedRarityStyle = RARITY_SLOT_STYLE[inspectedRarity];
+    const inspectedText = inspectedPerk
+      ? getLocalizedPerkText(inspectedPerk, lang)
+      : null;
 
     const modalNode =
-      inspectedPerk && inspectedIdx !== null ? (
+      inspectedPerk && inspectedText && inspectedIdx !== null ? (
         <div
           onClick={() => setInspectedIdx(null)}
           role="dialog"
           aria-modal="true"
-          aria-label={t.inspectAria(inspectedPerk.name)}
+          aria-label={t.inspectAria(inspectedText.name)}
           className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center overlay-safe-padding overflow-hidden"
         >
           <div
@@ -526,7 +591,7 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
                   <h3
                     className={`font-display text-2xl font-bold mt-1 leading-tight break-words ${inspectedRarityStyle.nameClass}`}
                   >
-                    {inspectedPerk.name}
+                    {inspectedText.name}
                   </h3>
                 </div>
               </div>
@@ -542,7 +607,7 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
             </div>
 
             <p className="text-sm text-slate-200 leading-relaxed bg-black/35 border border-white/10 rounded-xl p-3.5">
-              {inspectedPerk.description}
+              {inspectedText.description}
             </p>
 
             {(() => {
@@ -729,12 +794,14 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
 
               const rarity: PerkRarity = perk.rarity ?? 'COMUN';
               const rarityStyle = RARITY_SLOT_STYLE[rarity];
+              const perkText = getLocalizedPerkText(perk, lang);
               const effect = formatMedalEffect(
                 perk,
                 isHomeGame,
                 inyeccionUsed,
                 sueroUsed,
-                totalRunGoals
+                totalRunGoals,
+                lang
               );
               const isLit = activePerkIndex === idx;
               const isDropTarget = dragOverIdx === idx && draggedIdx !== idx;
@@ -792,7 +859,7 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
                   onClick={() => {
                     if (!locked) setInspectedIdx(idx);
                   }}
-                  title={t.inspectTooltip(perk.description)}
+                  title={t.inspectTooltip(perkText.description)}
                   className={`gpu-layer group relative flex flex-col justify-between rounded-xl border transition-[transform,opacity,border-color] duration-150 min-w-0 ${
                     compactEmbedded
                       ? 'p-1.5 gap-1'
@@ -893,7 +960,7 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
                             : 'text-[12.5px] pc:text-[13px] xl:text-[14px]'
                         } ${rarityStyle.nameClass}`}
                       >
-                        {perk.name}
+                        {perkText.name}
                       </div>
 
                       <div
@@ -972,8 +1039,8 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
                             type="button"
                             disabled={idx === 0}
                             onClick={() => onReorderPerks?.(idx, idx - 1)}
-                            aria-label={t.moveLeftAria(perk.name)}
-                            title={t.moveLeftAria(perk.name)}
+                            aria-label={t.moveLeftAria(perkText.name)}
+                            title={t.moveLeftAria(perkText.name)}
                             className="mland:min-w-[40px] mland:min-h-[40px] inline-flex items-center justify-center p-0.5 pc:p-1 rounded hover:bg-white/15 text-slate-300 hover:text-white disabled:opacity-25 disabled:pointer-events-none cursor-pointer"
                           >
                             <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
@@ -982,8 +1049,8 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
                             type="button"
                             disabled={idx === activePerks.length - 1}
                             onClick={() => onReorderPerks?.(idx, idx + 1)}
-                            aria-label={t.moveRightAria(perk.name)}
-                            title={t.moveRightAria(perk.name)}
+                            aria-label={t.moveRightAria(perkText.name)}
+                            title={t.moveRightAria(perkText.name)}
                             className="mland:min-w-[40px] mland:min-h-[40px] inline-flex items-center justify-center p-0.5 pc:p-1 rounded hover:bg-white/15 text-slate-300 hover:text-white disabled:opacity-25 disabled:pointer-events-none cursor-pointer"
                           >
                             <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />

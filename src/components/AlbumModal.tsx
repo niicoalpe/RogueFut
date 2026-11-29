@@ -126,6 +126,30 @@ function getPerkSynergyTip(perk: Perk): string {
       return 'Sinergia: Juega al menos 2 DEF en alguna jugada (p. ej. Contragolpe Letal o 5-3-2) en cada victoria.';
     case 'CLAUSULA_RESCISION_SHOP_MULT':
       return 'Sinergia: Invierte en fichajes, entrenamientos y mejoras Foil en la tienda para escalar su +Mult.';
+    case 'METRONOMO_CENTRO_4CARDS_2MED_MULT':
+      return 'Sinergia: Juega cadenas de 4+ cartas con al menos 2 MED (ideal en 3-5-2 junto a Pared Infinita y Rondo Eterno).';
+    case 'CAJA_B_MASIA_WIN_COINS':
+      return 'Sinergia: Activa Pared Rápida (2 MED seguidos) o Control Total (3 MED) en el partido para cobrar +4 MON al ganar.';
+    case 'CEREBRO_TOTAL_5CARDS_3MED_XMULT':
+      return 'Sinergia: Colócalo a la derecha de Metrónomo del Centro y juega cadenas de 5 cartas con 3+ MED (Asedio Masivo + Control Total).';
+    case 'BALON_LARGO_FAST_CHIPS':
+      return 'Sinergia: Juega 2-3 cartas sin MED o saltando directo de DEF a DEL (Contragolpe Directo / Contragolpe Letal).';
+    case 'ZANCADA_SUPERSONICA_DEL_FIS75_MULT':
+      return 'Sinergia: Remata cadenas cortas (<=3 cartas) con un DEL de Físico >= 75, combinando con El 9 Tanque y Bota de Fuego.';
+    case 'CONTRAGOLPE_QUIRURGICO_FAST_XMULT':
+      return 'Sinergia: Potencia al máximo las jugadas rápidas de 2-3 cartas junto a Aspersor Traicionero y Zancada Supersónica.';
+    case 'DOBLE_CERROJO_DEFPOR_CHIPS':
+      return 'Sinergia: Acumula DEF y POR en la cadena (5-3-2 Muro Defensivo) para sumar +16 PEGADA por cada defensa o portero.';
+    case 'HORMIGON_ARMADO_RIVAL_PCT':
+      return 'Sinergia: Reduce un 16% la Barra Rival desde el primer ataque en cualquier ocasión; apílalo con El Maletín y Marcaje.';
+    case 'BUS_DOS_PISOS_3DEFPOR_XMULT':
+      return 'Sinergia: Juega 3 o más DEF/POR en la cadena (Muro Infranqueable / 5-3-2) y coloca este Talento a la derecha de tus +Mult.';
+    case 'OJEADOR_ELITE_RARE_DISCOUNT':
+      return 'Sinergia: Ahorra 2 MON al fichar cromos Raros o Legendarios en la tienda para escalar Cláusula de Rescisión y Tridente Galáctico.';
+    case 'EGO_GALACTICO_SHORT_STAR_MULT':
+      return 'Sinergia: Brilla en jugadas de 1-2 cartas cuando incluyes cromos Raros, Legendarios o Foil (Foil también suma +20 PEGADA).';
+    case 'TRIDENTE_GALACTICO_3STARS_XMULT':
+      return 'Sinergia: Juega exactamente 3 cromos Raros/Legendarios o Foil; mejora cromos a Foil al saltar tienda o ficha en mercado.';
     default:
       if (perk.operation === '+mult') {
         return 'Sinergia: Colócalo a la IZQUIERDA de tus talentos xMult para multiplicar esta suma.';

@@ -406,13 +406,13 @@ Los cromos **agotados** tras participar no pueden volver a usarse hasta que se r
 src/core/data/perksData.ts
 ```
 
-**44 talentos** (modelados internamente como `Perk`) organizados en 3 raridades:
+**56 talentos** (modelados internamente como `Perk`) organizados en 3 raridades:
 
 | Rareza | Count | Precio compra | Precio venta |
 |--------|-------|--------------|-------------|
-| COMÚN | 21 | 6 MON | 3 MON |
-| RARA | 17 | 9 MON | 4 MON |
-| LEGENDARIA | 6 | 14 MON | 7 MON |
+| COMÚN | 24 | 6 MON | 3 MON |
+| RARA | 22 | 9 MON | 4 MON |
+| LEGENDARIA | 10 | 14 MON | 7 MON |
 
 ### Tipos de operación, arquetipos y escalado (`PERK_BALANCE`)
 
@@ -421,9 +421,9 @@ type PerkOperation = '+fichas' | '+mult' | 'x_mult' | 'rival_barra_pct'
 type BuildArchetype = 'TIKI_TAKA' | 'CONTRAGOLPE' | 'MURO' | 'ESTRELLAS' | 'FLEX'
 ```
 
-Los talentos se evalúan **de izquierda a derecha** (orden importa: `+mult` antes de `x_mult` maximiza el multiplicador). Cada nueva run (Carrera o Reto Diario, `RULES_VERSION = '2.2.0'`) arranca en la fase `STARTER_PICK` con `perks: []` y ofrece exactamente **3 Talentos** de rareza `COMUN` o `RARA` pertenecientes a 3 arquetipos distintos mediante el stream aislado `${runSeed}-STARTER-PERK` (`generateStarterPerkChoices`). Al elegir uno (`ELEGIR_PERK_INICIAL` / `chooseStarterPerk`), se equipa en el primer hueco de `run.perks`, se registra en `perkDiscovery` y la run avanza a `PRE_MATCH` del primer partido (`verifyRun` exige una elección válida de las 3 ofrecidas antes de iniciar el partido 1). El jugador adquiere más talentos en La Tienda del Míster y puede reordenarlos libremente en `PRE_MATCH` y durante el partido.
+Los talentos se evalúan **de izquierda a derecha** (orden importa: `+mult` antes de `x_mult` maximiza el multiplicador). Cada nueva run (Carrera o Reto Diario, `RULES_VERSION = '2.3.0'`) arranca en la fase `STARTER_PICK` con `perks: []` y ofrece exactamente **3 Talentos** de rareza `COMUN` o `RARA` pertenecientes a 3 arquetipos distintos mediante el stream aislado `${runSeed}-STARTER-PERK` (`generateStarterPerkChoices`). Al elegir uno (`ELEGIR_PERK_INICIAL` / `chooseStarterPerk`), se equipa en el primer hueco de `run.perks`, se registra en `perkDiscovery` y la run avanza a `PRE_MATCH` del primer partido (`verifyRun` exige una elección válida de las 3 ofrecidas antes de iniciar el partido 1). El jugador adquiere más talentos en La Tienda del Míster y puede reordenarlos libremente en `PRE_MATCH` y durante el partido.
 
-Cada `Perk` admite `archetype?: BuildArchetype` y `scalingStacks?: number` (estado de instancia dentro de `run.perks`; vender el talento descarta sus stacks). Todos los valores numéricos de los talentos escalables viven centralizados en `PERK_BALANCE` (`perksData.ts`) y se leen mediante `getScaledPerkValue(perk, totalRunGoals)`. `evaluatePerksLeftToRight` recibe el total de goles de la run (`run.totalGoalsScored + matchState.golesUsuario`) y los stacks **solo** se incrementan al resolver el duelo real (`resolvePendingDuel` / `runResolveDuel`) o al confirmar la acción correspondiente en tienda (nunca en vista previa).
+Cada `Perk` admite `archetype?: BuildArchetype`, `scalingStacks?: number` (estado de instancia dentro de `run.perks`; vender el talento descarta sus stacks) e `i18n?: { es, en }` consultado mediante `getLocalizedPerkText(perk, lang)` en la interfaz. Todos los valores numéricos de los talentos escalables y de Tanda 3 viven centralizados en `PERK_BALANCE` (`perksData.ts`); los escalables se leen mediante `getScaledPerkValue(perk, totalRunGoals)`. `evaluatePerksLeftToRight` recibe el total de goles de la run (`run.totalGoalsScored + matchState.golesUsuario`) y los stacks **solo** se incrementan al resolver el duelo real (`resolvePendingDuel` / `runResolveDuel`) o al confirmar la acción correspondiente en tienda (nunca en vista previa).
 
 ### Descubrimiento en el Álbum del Míster (`perkDiscovery.ts`)
 
@@ -445,6 +445,18 @@ Los talentos equipados o usados en cualquier run (Carrera o Reto Diario) quedan 
 | `CAZAGOLES_CONTRA_GOALS_MULT` | Cazagoles de Contra (`CONTRAGOLPE`) | +0.12 Mult por cada gol marcado en esta run |
 | `FORTIN_INEXPUGNABLE_2DEF_WIN` | Fortín Inexpugnable (`MURO`) | Empieza en +15 PEGADA y suma +12 PEGADA permanente al ganar un partido habiendo usado ≥2 DEF en alguna jugada |
 | `CLAUSULA_RESCISION_SHOP_MULT` | Cláusula de Rescisión (`ESTRELLAS`) | +0.08 Mult permanente cada vez que fichas, entrenas o mejoras a Foil un cromo en la tienda |
+| `METRONOMO_CENTRO_4CARDS_2MED_MULT` | Metrónomo del Centro (`TIKI_TAKA`) | +0.75 Mult si la cadena tiene ≥4 cartas y ≥2 MED |
+| `CAJA_B_MASIA_WIN_COINS` | Caja B de la Masía (`TIKI_TAKA`) | +4 MON extra al ganar un partido habiendo activado Pared Rápida o Control Total |
+| `CEREBRO_TOTAL_5CARDS_3MED_XMULT` | Cerebro Total (`TIKI_TAKA`, Legendaria) | ×1.80 Mult si la cadena tiene 5 cartas y ≥3 MED |
+| `BALON_LARGO_FAST_CHIPS` | Balón en Largo (`CONTRAGOLPE`) | +35 PEGADA en cadenas de 2–3 cartas sin MED o con salto directo DEF → DEL |
+| `ZANCADA_SUPERSONICA_DEL_FIS75_MULT` | Zancada Supersónica (`CONTRAGOLPE`) | +0.80 Mult en cadenas de ≤3 cartas rematadas por DEL con Físico ≥75 |
+| `CONTRAGOLPE_QUIRURGICO_FAST_XMULT` | Contragolpe Quirúrgico (`CONTRAGOLPE`, Legendaria) | ×1.70 Mult en cadenas rápidas de 2–3 cartas |
+| `DOBLE_CERROJO_DEFPOR_CHIPS` | Doble Cerrojo (`MURO`) | +16 PEGADA por cada DEF o POR en la cadena |
+| `HORMIGON_ARMADO_RIVAL_PCT` | Hormigón Armado (`MURO`) | −16% Barra Rival en todas las ocasiones |
+| `BUS_DOS_PISOS_3DEFPOR_XMULT` | Bus de Dos Pisos (`MURO`, Legendaria) | ×1.75 Mult si la cadena incluye ≥3 DEF/POR |
+| `OJEADOR_ELITE_RARE_DISCOUNT` | Ojeador de Élite (`ESTRELLAS`) | Rebaja 2 MON el fichaje de cromos Raros o Legendarios en la tienda |
+| `EGO_GALACTICO_SHORT_STAR_MULT` | Ego Galáctico (`ESTRELLAS`) | +0.85 Mult en cadenas de ≤2 cartas con al menos 1 cromo Raro, Legendario o Foil |
+| `TRIDENTE_GALACTICO_3STARS_XMULT` | Tridente Galáctico (`ESTRELLAS`, Legendaria) | ×1.80 Mult en cadenas exactas de 3 cartas si todas son Raras/Legendarias o Foil |
 
 ### Revulsivos (banco)
 
@@ -464,7 +476,8 @@ Aparece después de cada victoria (o al ascender de división).
 | Ítem | Precio |
 |------|--------|
 | Cromo COMÚN | 4 MON |
-| Cromo RARO | 7 MON |
+| Cromo RARO | 7 MON (−2 MON con *Ojeador de Élite*) |
+| Cromo LEGENDARIO | 11 MON (−2 MON con *Ojeador de Élite*) |
 | Talento (precio según rareza) | 6 / 9 / 14 MON |
 | Sobre Booster (3 cromos) | 5 MON |
 | Refresco de tienda | 2 MON + 1 MON por refresco adicional |
@@ -486,7 +499,7 @@ Si ya se ha realizado alguna compra en la tienda actual, el botón **Saltar Tien
 
 ### Sistema de intereses
 
-Recompensa post-partido: `baseCoins(4) + goalAdvantage + floor(coins/5)` (máximo +5 de interés), incentivando el ahorro.
+Recompensa post-partido: `baseCoins(4) + goalAdvantage + floor(coins/5) + bossBonus + perkBonusCoins` (máximo +5 de interés; *Caja B de la Masía* añade +4 MON si se activó Pared Rápida o Control Total durante la victoria), incentivando el ahorro.
 
 ---
 

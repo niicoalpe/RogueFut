@@ -33,6 +33,7 @@ import {
   canReplaceSquadCardWithPosition,
   canSkipShop,
   getCardLevelUpCost,
+  getShopCardEffectivePrice,
   REVULSIVO_RESTOCK_COST,
 } from './shop';
 import {
@@ -44,7 +45,7 @@ import {
 } from './types';
 
 export const CONTENT_VERSION = '1.0.0';
-export const RULES_VERSION = '2.2.0';
+export const RULES_VERSION = '2.3.0';
 
 const SHA256_K = new Uint32Array([
   0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1,
@@ -550,7 +551,13 @@ export function verifyRun(
           );
         }
         const offer = run.shop.cards.find((c) => c.offerId === accion.offerId);
-        if (!offer || offer.sold || run.coins < offer.price) {
+        const effectivePrice = offer
+          ? getShopCardEffectivePrice(
+              offer,
+              run.perks.slice(0, run.maxPerkSlots)
+            )
+          : 0;
+        if (!offer || offer.sold || run.coins < effectivePrice) {
           return buildInvalid(
             `Decisión #${i + 1}: oferta de cromo inválida, vendida o sin saldo.`,
             i,

@@ -11,6 +11,7 @@ import {
 import {
   computePeligro,
   evaluatePerksLeftToRight,
+  getLocalizedPerkText,
   getScaledPerkValue,
 } from '../core';
 import { PERK_CATALOG } from '../core/data';
@@ -238,11 +239,12 @@ export const ActivePerksBar: React.FC<ActivePerksBarProps> = ({
             const rarity: PerkRarity = perk.rarity ?? 'COMUN';
             const rarityStyle = RARITY_SLOT_STYLE[rarity];
             const isNewlyEquipped = Boolean(newlyEquippedIds[perk.id]);
+            const perkText = getLocalizedPerkText(perk, lang);
 
             return (
               <div
                 key={perk.id}
-                title={perk.description}
+                title={perkText.description}
                 className={`relative border-2 ${rarityStyle.cardClass} rounded-xl p-3.5 flex flex-col justify-between min-h-[126px] shadow-[0_8px_18px_rgba(0,0,0,0.45)] transition-transform duration-150 hover:-translate-y-0.5 ${
                   isNewlyEquipped ? 'animate-talent-equip' : ''
                 }`}
@@ -269,8 +271,8 @@ export const ActivePerksBar: React.FC<ActivePerksBarProps> = ({
                     {!campaignMode && (
                       <button
                         type="button"
-                        aria-label={`Quitar ${perk.name}`}
-                        title={`Quitar ${perk.name}`}
+                        aria-label={`Quitar ${perkText.name}`}
+                        title={`Quitar ${perkText.name}`}
                         onClick={() => onRemovePerk(slotIdx)}
                         className="p-1 rounded-md text-slate-300 hover:text-white hover:bg-white/15 transition-colors cursor-pointer"
                       >
@@ -286,7 +288,7 @@ export const ActivePerksBar: React.FC<ActivePerksBarProps> = ({
                       <PerkIllustration perk={perk} className="w-full h-full" />
                     </div>
                     <div className={`font-display text-lg font-bold leading-tight break-words min-w-0 ${rarityStyle.nameClass}`}>
-                      {perk.name}
+                      {perkText.name}
                     </div>
                   </div>
 
@@ -301,7 +303,7 @@ export const ActivePerksBar: React.FC<ActivePerksBarProps> = ({
                 <div className="flex items-center justify-between gap-1.5 mt-3 pt-2 border-t border-white/10">
                   <button
                     type="button"
-                    aria-label={`Mover ${perk.name} a la izquierda`}
+                    aria-label={`Mover ${perkText.name} a la izquierda`}
                     disabled={locked || slotIdx === 0}
                     onClick={() => onMovePerk(slotIdx, slotIdx - 1)}
                     className="arcade-btn-slate inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-md disabled:opacity-30 disabled:pointer-events-none transition-transform cursor-pointer"
@@ -311,7 +313,7 @@ export const ActivePerksBar: React.FC<ActivePerksBarProps> = ({
                   </button>
                   <button
                     type="button"
-                    aria-label={`Mover ${perk.name} a la derecha`}
+                    aria-label={`Mover ${perkText.name} a la derecha`}
                     disabled={locked || slotIdx === activePerks.length - 1}
                     onClick={() => onMovePerk(slotIdx, slotIdx + 1)}
                     className="arcade-btn-slate inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-md disabled:opacity-30 disabled:pointer-events-none transition-transform cursor-pointer"
@@ -336,22 +338,25 @@ export const ActivePerksBar: React.FC<ActivePerksBarProps> = ({
                 Todos los talentos del catálogo están equipados.
               </span>
             ) : (
-              availableToAdd.map((item) => (
+              availableToAdd.map((item) => {
+                const itemText = getLocalizedPerkText(item, lang);
+                return (
                 <button
                   key={item.id}
                   type="button"
-                  title={item.description}
+                  title={itemText.description}
                   disabled={activePerks.length >= maxSlots}
                   onClick={() => onAddPerk(item)}
                   className="arcade-btn-slate inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg disabled:opacity-35 disabled:pointer-events-none transition-transform whitespace-nowrap cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
-                  <span>{item.name}</span>
+                  <span>{itemText.name}</span>
                   <span className="font-mono-tabular text-slate-300">
                     ({formatOperationLabel(item.operation, item.value)})
                   </span>
                 </button>
-              ))
+                );
+              })
             )}
           </div>
         )}

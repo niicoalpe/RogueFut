@@ -1,6 +1,6 @@
 import React from 'react';
 import { Calendar, Flame, Shield, Sparkles, Star, Swords, Zap } from 'lucide-react';
-import { getPerkArchetype } from '../core';
+import { getLocalizedPerkText, getPerkArchetype } from '../core';
 import { BuildArchetype, Perk, PerkRarity } from '../core/types';
 import { useMobileLandscape } from '../utils/device';
 import { PerkIllustration } from './PerkIllustration';
@@ -150,6 +150,7 @@ export const StarterPerkPicker: React.FC<StarterPerkPickerProps> = ({
           const ArchIcon = archStyle.Icon;
           const archLabel = texts.archetypes[archetype];
           const rarityLabel = talentTexts.rarity[rarity];
+          const perkText = getLocalizedPerkText(perk, lang);
 
           return (
             <div
@@ -216,7 +217,7 @@ export const StarterPerkPicker: React.FC<StarterPerkPickerProps> = ({
                         : 'text-base sm:text-lg pc:text-2xl'
                     }`}
                   >
-                    {perk.name}
+                    {perkText.name}
                   </h2>
 
                   <p
@@ -226,7 +227,7 @@ export const StarterPerkPicker: React.FC<StarterPerkPickerProps> = ({
                         : 'text-[11px] sm:text-xs pc:text-sm'
                     }`}
                   >
-                    {perk.description}
+                    {perkText.description}
                   </p>
                 </div>
               </div>
@@ -235,7 +236,7 @@ export const StarterPerkPicker: React.FC<StarterPerkPickerProps> = ({
               <button
                 type="button"
                 onClick={() => onChoosePerk(perk.id)}
-                aria-label={texts.chooseAria(perk.name, archLabel)}
+                aria-label={texts.chooseAria(perkText.name, archLabel)}
                 className={`w-full rounded-xl arcade-btn-gold tablet-touch-target font-display font-black tracking-wide uppercase flex items-center justify-center gap-1.5 cursor-pointer transition-transform active:scale-[0.98] shrink-0 ${
                   isMobileLandscape
                     ? 'min-h-[40px] py-1.5 px-2 text-xs'

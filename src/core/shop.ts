@@ -2,7 +2,11 @@ import {
   INTERNATIONAL_PLAYER_POOLS,
   TRAITS_BY_POSITION,
 } from './data';
-import { PERK_CATALOG, PERK_RARITY_PRICE } from './data/perksData';
+import {
+  PERK_BALANCE,
+  PERK_CATALOG,
+  PERK_RARITY_PRICE,
+} from './data/perksData';
 import { clampAttribute, getMatchesInDivision } from './formulas';
 import { RogueFutRng } from './rng';
 import {
@@ -81,7 +85,24 @@ export { PERK_RARITY_PRICE };
 export const CARD_RARITY_PRICE: Record<CardRarity, number> = {
   COMUN: 4,
   RARA: 7,
+  LEGENDARIA: 11,
 };
+
+export function getShopCardEffectivePrice(
+  offer: Pick<ShopCardOffer, 'rarity' | 'price'>,
+  activePerks: readonly Perk[]
+): number {
+  if (
+    offer.rarity !== 'COMUN' &&
+    activePerks.some((p) => p.specialEffect === 'OJEADOR_ELITE_RARE_DISCOUNT')
+  ) {
+    return Math.max(
+      PERK_BALANCE.OJEADOR_ELITE.minPrice,
+      offer.price - PERK_BALANCE.OJEADOR_ELITE.discountCoins
+    );
+  }
+  return offer.price;
+}
 
 export function getCardLevelUpCost(card: PlayerCard): number {
   return card.attributes.calidad < 35 ? 5 : 8;
@@ -126,6 +147,7 @@ export function generateProceduralCard(
     id: `proc-${idSuffix}-${Math.floor(s.next() * 100000)}`,
     name: `${first} ${last}`,
     position,
+    rarity,
     attributes: {
       calidad: clampAttribute(calidad),
       fisico: clampAttribute(fisico),
@@ -171,6 +193,7 @@ export function computePostMatchRewards(
       goalAdvantageBonus: 0,
       interestBonus: 0,
       bossBonus: 0,
+      perkBonusCoins: 0,
       totalCoinsEarned: 0,
       isDivisionBossWin: false,
       isContinentalTrophyWin: false,
@@ -198,13 +221,30 @@ export function computePostMatchRewards(
       : null;
   const bossBonus = isDivisionBossWin ? (matchState.config.division >= 4 ? 15 : 10) : 0;
 
+  const activePerks = matchState.perks.slice(0, matchState.config.maxPerkSlots);
+  const hasCajaBMasia = activePerks.some(
+    (p) => p.specialEffect === 'CAJA_B_MASIA_WIN_COINS'
+  );
+  const triggeredParedOrControl = matchState.history.some((rec) =>
+    Boolean(
+      rec.calculation.tacticalSequence?.paredRapidaActive ||
+        rec.calculation.pokerCombos?.some((c) => c.id === 'CONTROL_TOTAL')
+    )
+  );
+  const perkBonusCoins =
+    hasCajaBMasia && triggeredParedOrControl
+      ? PERK_BALANCE.CAJA_B_MASIA.bonusCoins
+      : 0;
+
   return {
     victory: true,
     baseCoins,
     goalAdvantageBonus,
     interestBonus,
     bossBonus,
-    totalCoinsEarned: baseCoins + goalAdvantageBonus + interestBonus + bossBonus,
+    perkBonusCoins,
+    totalCoinsEarned:
+      baseCoins + goalAdvantageBonus + interestBonus + bossBonus + perkBonusCoins,
     isDivisionBossWin,
     isContinentalTrophyWin,
     unlockedPerkSlot,

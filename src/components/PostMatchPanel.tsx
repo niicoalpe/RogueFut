@@ -364,6 +364,12 @@ export const PostMatchPanel: React.FC<PostMatchPanelProps> = ({
                     <span className="shrink-0">+{lastRewards.bossBonus} MON</span>
                   </div>
                 )}
+                {(lastRewards.perkBonusCoins ?? 0) > 0 && (
+                  <div className="px-2.5 py-1.5 [@media(max-height:700px)]:py-1 pc:px-4 pc:py-2 flex items-center justify-between gap-2 bg-amber-950/50 text-amber-200 font-bold">
+                    <span className="min-w-0 truncate">Prima de Talento (Caja B de la Masía)</span>
+                    <span className="shrink-0">+{lastRewards.perkBonusCoins} MON</span>
+                  </div>
+                )}
                 <div className="px-2.5 py-2 [@media(max-height:700px)]:py-1.5 pc:px-4 pc:py-2.5 bg-[#ffd700]/12 flex flex-wrap items-center justify-between gap-1.5 pc:gap-2 text-xs pc:text-base font-black">
                   <span className="text-white inline-flex items-center gap-1.5 pc:gap-2">
                     <Coins className="w-4 h-4 pc:w-5 pc:h-5 text-[#ffd700]" aria-hidden="true" />

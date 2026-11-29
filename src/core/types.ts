@@ -30,6 +30,7 @@ export interface PlayerCard {
   id: string;
   name: string;
   position: Position;
+  rarity?: CardRarity;
   attributes: CardAttributes;
   edition: CardEdition;
   tags: SynergyTag[];
@@ -58,7 +59,7 @@ export type BuildArchetype =
   | 'ESTRELLAS'
   | 'FLEX';
 
-export type CardRarity = 'COMUN' | 'RARA';
+export type CardRarity = 'COMUN' | 'RARA' | 'LEGENDARIA';
 
 export type BossModifierId =
   | 'NONE'
@@ -118,7 +119,24 @@ export type PerkSpecialEffect =
   | 'RONDO_ETERNO_PARED_CONTROL'
   | 'CAZAGOLES_CONTRA_GOALS_MULT'
   | 'FORTIN_INEXPUGNABLE_2DEF_WIN'
-  | 'CLAUSULA_RESCISION_SHOP_MULT';
+  | 'CLAUSULA_RESCISION_SHOP_MULT'
+  | 'METRONOMO_CENTRO_4CARDS_2MED_MULT'
+  | 'CAJA_B_MASIA_WIN_COINS'
+  | 'CEREBRO_TOTAL_5CARDS_3MED_XMULT'
+  | 'BALON_LARGO_FAST_CHIPS'
+  | 'ZANCADA_SUPERSONICA_DEL_FIS75_MULT'
+  | 'CONTRAGOLPE_QUIRURGICO_FAST_XMULT'
+  | 'DOBLE_CERROJO_DEFPOR_CHIPS'
+  | 'HORMIGON_ARMADO_RIVAL_PCT'
+  | 'BUS_DOS_PISOS_3DEFPOR_XMULT'
+  | 'OJEADOR_ELITE_RARE_DISCOUNT'
+  | 'EGO_GALACTICO_SHORT_STAR_MULT'
+  | 'TRIDENTE_GALACTICO_3STARS_XMULT';
+
+export interface PerkLocalizedText {
+  name: string;
+  description: string;
+}
 
 export interface Perk {
   id: string;
@@ -130,6 +148,10 @@ export interface Perk {
   specialEffect?: PerkSpecialEffect;
   archetype?: BuildArchetype;
   scalingStacks?: number;
+  i18n?: {
+    es: PerkLocalizedText;
+    en: PerkLocalizedText;
+  };
 }
 
 export interface PerkEvaluationStep {
@@ -365,6 +387,7 @@ export interface PostMatchRewards {
   goalAdvantageBonus: number;
   interestBonus: number;
   bossBonus: number;
+  perkBonusCoins?: number;
   totalCoinsEarned: number;
   isDivisionBossWin: boolean;
   isContinentalTrophyWin?: boolean;

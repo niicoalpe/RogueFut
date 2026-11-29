@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Coins, Droplets, Plus, Star, Syringe, X } from 'lucide-react';
-import { getPerkSellPrice } from '../core';
+import { getLocalizedPerkText, getPerkSellPrice } from '../core';
 import { BossModifierId, Perk, PerkRarity } from '../core/types';
 import { PerkIllustration } from './PerkIllustration';
 import {
@@ -158,14 +158,17 @@ export const CompactPerksBar: React.FC<CompactPerksBarProps> = React.memo(
 
     const inspectedRarity: PerkRarity = inspectedPerk?.rarity ?? 'COMUN';
     const inspectedRarityStyle = RARITY_SLOT_STYLE[inspectedRarity];
+    const inspectedText = inspectedPerk
+      ? getLocalizedPerkText(inspectedPerk, lang)
+      : null;
 
     const modalNode =
-      inspectedPerk && inspectedIdx !== null ? (
+      inspectedPerk && inspectedText && inspectedIdx !== null ? (
         <div
           onClick={() => setInspectedIdx(null)}
           role="dialog"
           aria-modal="true"
-          aria-label={t.inspectAria(inspectedPerk.name)}
+          aria-label={t.inspectAria(inspectedText.name)}
           className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center overlay-safe-padding overflow-hidden"
         >
           <div
@@ -193,7 +196,7 @@ export const CompactPerksBar: React.FC<CompactPerksBarProps> = React.memo(
                   <h3
                     className={`font-display text-xl font-bold leading-tight break-words mt-0.5 ${inspectedRarityStyle.nameClass}`}
                   >
-                    {inspectedPerk.name}
+                    {inspectedText.name}
                   </h3>
                 </div>
               </div>
@@ -209,7 +212,7 @@ export const CompactPerksBar: React.FC<CompactPerksBarProps> = React.memo(
             </div>
 
             <p className="text-xs text-slate-200 leading-relaxed bg-black/40 border border-white/10 rounded-xl p-3">
-              {inspectedPerk.description}
+              {inspectedText.description}
             </p>
 
             {(() => {
@@ -389,6 +392,7 @@ export const CompactPerksBar: React.FC<CompactPerksBarProps> = React.memo(
             }
 
             const rarity: PerkRarity = perk.rarity ?? 'COMUN';
+            const perkText = getLocalizedPerkText(perk, lang);
             const isLit = activePerkIndex === idx;
             const isNewlyEquipped = Boolean(newlyEquippedIds[perk.id]);
             const isRevivingActive =
@@ -406,8 +410,8 @@ export const CompactPerksBar: React.FC<CompactPerksBarProps> = React.memo(
                 onClick={() => {
                   if (!locked) setInspectedIdx(idx);
                 }}
-                title={t.inspectTooltip(perk.name)}
-                aria-label={t.inspectAria(perk.name)}
+                title={t.inspectTooltip(perkText.name)}
+                aria-label={t.inspectAria(perkText.name)}
                 className={`gpu-layer relative ${slotSizeClass} rounded-full ${
                   isChip ? 'p-0.5' : 'p-1 mland:p-1.5'
                 } border flex items-center justify-center transition-transform shrink-0 ${

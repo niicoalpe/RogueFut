@@ -2,6 +2,7 @@ import { Perk, PlayerCard, Revulsivo } from './types';
 import { PERK_CATALOG } from './data/perksData';
 
 export {
+  getLocalizedPerkText,
   getPerkArchetype,
   getPerkPurchasePrice,
   getPerkSellPrice,

@@ -3,6 +3,7 @@ import {
   createDefaultRevulsivos,
   createDefaultSquad,
   createProceduralStartingSquad,
+  getLocalizedPerkText,
   getPerkArchetype,
   getPerkPurchasePrice,
   getPerkSellPrice,
@@ -99,6 +100,7 @@ import {
   generateBoosterPack,
   generateShopState,
   getEligibleSquadIndicesForPosition,
+  getShopCardEffectivePrice,
   rollCardEdition,
 } from './shop';
 import {
@@ -1738,16 +1740,16 @@ export function getUnitTestCases(): UnitTestCase[] {
   cases.push(
     defineTest(
       '40-perk-catalog-counts-and-sell',
-      'Catálogo completo de 44 Perks (21 Comunes 6m, 17 Raros 9m, 6 Legendarios 14m) y venta al 50%',
+      'Catálogo completo de 56 Talentos (24 Comunes 6m, 22 Raros 9m, 10 Legendarios 14m) y venta al 50%',
       'Perks',
       () => {
-        assert(PERK_CATALOG.length === 44, `Deben existir exactamente 44 perks (hay ${PERK_CATALOG.length})`);
-        assert(PERK_CATALOG_STATS.comun === 21, `Comunes debe ser 21 (hay ${PERK_CATALOG_STATS.comun})`);
-        assert(PERK_CATALOG_STATS.rara === 17, `Raros debe ser 17 (hay ${PERK_CATALOG_STATS.rara})`);
-        assert(PERK_CATALOG_STATS.legendaria === 6, `Legendarios debe ser 6 (hay ${PERK_CATALOG_STATS.legendaria})`);
+        assert(PERK_CATALOG.length === 56, `Deben existir exactamente 56 talentos (hay ${PERK_CATALOG.length})`);
+        assert(PERK_CATALOG_STATS.comun === 24, `Comunes debe ser 24 (hay ${PERK_CATALOG_STATS.comun})`);
+        assert(PERK_CATALOG_STATS.rara === 22, `Raros debe ser 22 (hay ${PERK_CATALOG_STATS.rara})`);
+        assert(PERK_CATALOG_STATS.legendaria === 10, `Legendarios debe ser 10 (hay ${PERK_CATALOG_STATS.legendaria})`);
 
         const uniqueIds = new Set(PERK_CATALOG.map((p) => p.id));
-        assert(uniqueIds.size === 44, 'Todos los 44 perks deben tener id único');
+        assert(uniqueIds.size === 56, 'Todos los 56 talentos deben tener id único');
 
         const comun = PERK_CATALOG.find((p) => p.rarity === 'COMUN')!;
         const rara = PERK_CATALOG.find((p) => p.rarity === 'RARA')!;
@@ -1764,10 +1766,10 @@ export function getUnitTestCases(): UnitTestCase[] {
         const afterSell = runSellPerk(run, 1); // vende legendario (+7 MON)
         assert(
           afterSell.coins === 17 && afterSell.perks.length === 1 && afterSell.perks[0].id === comun.id,
-          'Vender perk debe reembolsar mitad del precio y liberar su hueco'
+          'Vender talento debe reembolsar mitad del precio y liberar su hueco'
         );
 
-        return `44 Perks (21C/17R/6L) · Venta Leg 14 -> +7 MON (coins ${run.coins}->${afterSell.coins})`;
+        return `56 Talentos (24C/22R/10L) · Venta Leg 14 -> +7 MON (coins ${run.coins}->${afterSell.coins})`;
       }
     )
   );
@@ -2357,8 +2359,8 @@ export function getUnitTestCases(): UnitTestCase[] {
           resumenCliente,
         });
         assert(
-          RULES_VERSION === '2.2.0',
-          `RULES_VERSION actual debe ser 2.2.0 (fue ${RULES_VERSION})`
+          RULES_VERSION === '2.3.0',
+          `RULES_VERSION actual debe ser 2.3.0 (fue ${RULES_VERSION})`
         );
 
         const outdatedRules = verifyRun({
@@ -3685,6 +3687,489 @@ export function getUnitTestCases(): UnitTestCase[] {
     )
   );
 
+  cases.push(
+    defineTest(
+      'tanda3-catalog-i18n-and-balance',
+      'Tanda 3: 12 Talentos (3 por arquetipo, 4 legendarios en x1.70-x1.80) con i18n {es, en} y sin "Perk" visible',
+      'Perks',
+      () => {
+        const tanda3Ids = [
+          'perk-metronomo-centro',
+          'perk-caja-b-masia',
+          'perk-cerebro-total',
+          'perk-balon-en-largo',
+          'perk-zancada-supersonica',
+          'perk-contragolpe-quirurgico',
+          'perk-doble-cerrojo',
+          'perk-hormigon-armado',
+          'perk-bus-dos-pisos',
+          'perk-ojeador-elite',
+          'perk-ego-galactico',
+          'perk-tridente-galactico',
+        ] as const;
+
+        const found = tanda3Ids.map((id) => {
+          const p = PERK_CATALOG.find((item) => item.id === id);
+          assert(Boolean(p), `Falta el Talento ${id} en PERK_CATALOG`);
+          return p!;
+        });
+
+        const archCounts = new Map<string, number>();
+        for (const p of found) {
+          const arch = getPerkArchetype(p);
+          archCounts.set(arch, (archCounts.get(arch) ?? 0) + 1);
+          assert(
+            Boolean(p.i18n?.es?.name && p.i18n?.es?.description && p.i18n?.en?.name && p.i18n?.en?.description),
+            `El Talento ${p.id} debe incluir i18n completo en {es, en}`
+          );
+          const esText = getLocalizedPerkText(p, 'es');
+          const enText = getLocalizedPerkText(p, 'en');
+          assert(
+            !/\bperk\b/i.test(esText.name) &&
+              !/\bperk\b/i.test(esText.description) &&
+              !/\bperk\b/i.test(enText.name) &&
+              !/\bperk\b/i.test(enText.description),
+            `Los textos visibles de ${p.id} no deben usar "Perk", sino "Talento"/"Talent"`
+          );
+          if (p.rarity === 'LEGENDARIA') {
+            assert(
+              p.operation === 'x_mult' && p.value >= 1.7 && p.value <= 1.85,
+              `Multiplicador legendario moderado esperado para ${p.id} (fue x${p.value})`
+            );
+          }
+        }
+
+        assert(
+          archCounts.get('TIKI_TAKA') === 3 &&
+            archCounts.get('CONTRAGOLPE') === 3 &&
+            archCounts.get('MURO') === 3 &&
+            archCounts.get('ESTRELLAS') === 3,
+          'Debe haber exactamente 3 Talentos nuevos por cada arquetipo'
+        );
+
+        return `12 Talentos Tanda 3 verificados (3x4 arquetipos, 4 legendarios x1.70-x1.80, i18n {es,en} OK)`;
+      }
+    )
+  );
+
+  cases.push(
+    defineTest(
+      'tanda3-combat-talents-logic',
+      'Tanda 3 combate: evalúa los 10 Talentos de combate (positivos, negativos y bloqueo Petrodólares)',
+      'Perks',
+      () => {
+        const makeTestCard = (
+          id: string,
+          position: PlayerCard['position'],
+          opts: Partial<PlayerCard> & { calidad?: number; fisico?: number } = {}
+        ): PlayerCard => ({
+          id,
+          name: `Test ${id}`,
+          position,
+          rarity: opts.rarity,
+          attributes: {
+            calidad: opts.calidad ?? 30,
+            fisico: opts.fisico ?? 70,
+            mentalidad: 70,
+          },
+          edition: opts.edition ?? 'NORMAL',
+          tags: opts.tags ?? [],
+        });
+
+        const byId = (id: string) => PERK_CATALOG.find((p) => p.id === id)!;
+        const por = makeTestCard('por', 'POR', { rarity: 'COMUN' });
+        const def1 = makeTestCard('def1', 'DEF', { rarity: 'COMUN' });
+        const def2 = makeTestCard('def2', 'DEF', { rarity: 'COMUN' });
+        const med1 = makeTestCard('med1', 'MED', { rarity: 'RARA', calidad: 40 });
+        const med2 = makeTestCard('med2', 'MED', { rarity: 'RARA', calidad: 40 });
+        const med3 = makeTestCard('med3', 'MED', { rarity: 'COMUN', edition: 'FOIL' });
+        const delFast = makeTestCard('delFast', 'DEL', {
+          rarity: 'RARA',
+          calidad: 42,
+          fisico: 80,
+        });
+        const delSlow = makeTestCard('delSlow', 'DEL', {
+          rarity: 'COMUN',
+          calidad: 28,
+          fisico: 65,
+        });
+
+        // 1. Tiki-Taka: Metrónomo del Centro (4+ cartas, 2+ MED) + Cerebro Total (5 cartas, 3+ MED)
+        const metro = byId('perk-metronomo-centro');
+        const cerebro = byId('perk-cerebro-total');
+        const tkHit = evaluatePerksLeftToRight([metro, cerebro], 100, 1.0, 0, {
+          chain: [def1, med1, med2, med3, delFast],
+        });
+        assert(
+          tkHit.mult === round2((1.0 + PERK_BALANCE.METRONOMO_CENTRO.multBonus) * PERK_BALANCE.CEREBRO_TOTAL.multFactor),
+          `Metrónomo + Cerebro Total deben activar con 5 cartas y 3 MED (mult=${tkHit.mult})`
+        );
+        const tkMiss = evaluatePerksLeftToRight([metro, cerebro], 100, 1.0, 0, {
+          chain: [def1, med1, delFast],
+        });
+        assert(
+          tkMiss.mult === 1.0,
+          `Metrónomo y Cerebro Total no deben activar con 3 cartas y 1 MED (mult=${tkMiss.mult})`
+        );
+
+        // 2. Contragolpe: Balón en Largo + Zancada Supersónica + Contragolpe Quirúrgico
+        const balon = byId('perk-balon-en-largo');
+        const zancada = byId('perk-zancada-supersonica');
+        const quirurgico = byId('perk-contragolpe-quirurgico');
+        const contraHit = evaluatePerksLeftToRight(
+          [balon, zancada, quirurgico],
+          100,
+          1.0,
+          0,
+          { chain: [def1, delFast] }
+        );
+        assert(
+          contraHit.fichas === 100 + PERK_BALANCE.BALON_EN_LARGO.chipsBonus &&
+            contraHit.mult ===
+              round2(
+                (1.0 + PERK_BALANCE.ZANCADA_SUPERSONICA.multBonus) *
+                  PERK_BALANCE.CONTRAGOLPE_QUIRURGICO.multFactor
+              ),
+          `Contragolpe Tanda 3 debe activar en DEF->DEL de 2 cartas (fichas=${contraHit.fichas}, mult=${contraHit.mult})`
+        );
+        // Salto directo DEF -> DEL en cadena de 3 con MED también activa Balón en Largo
+        const contraJumpHit = evaluatePerksLeftToRight([balon], 100, 1.0, 0, {
+          chain: [def1, delFast, med1],
+        });
+        assert(
+          contraJumpHit.fichas === 100 + PERK_BALANCE.BALON_EN_LARGO.chipsBonus,
+          'Balón en Largo debe activar con salto directo DEF -> DEL en cadena de 3 cartas'
+        );
+        // 3 cartas DEF -> MED -> DEL sin salto directo y con DEL Físico < 75
+        const contraMiss = evaluatePerksLeftToRight([balon, zancada], 100, 1.0, 0, {
+          chain: [def1, med1, delSlow],
+        });
+        assert(
+          contraMiss.fichas === 100 && contraMiss.mult === 1.0,
+          'Balón en Largo no debe activar en DEF->MED->DEL ni Zancada con FIS < 75'
+        );
+
+        // 3. Muro: Doble Cerrojo + Hormigón Armado + Bus de Dos Pisos
+        const cerrojo = byId('perk-doble-cerrojo');
+        const hormigon = byId('perk-hormigon-armado');
+        const bus = byId('perk-bus-dos-pisos');
+        const muroHit = evaluatePerksLeftToRight([cerrojo, hormigon, bus], 100, 1.0, 0, {
+          chain: [por, def1, def2, delFast],
+        });
+        assert(
+          muroHit.fichas === 100 + 3 * PERK_BALANCE.DOBLE_CERROJO.chipsPerDefPor &&
+            muroHit.rivalBarraPct === PERK_BALANCE.HORMIGON_ARMADO.rivalBarraPct &&
+            muroHit.mult === PERK_BALANCE.BUS_DOS_PISOS.multFactor,
+          `Muro Tanda 3 debe activar con 3 DEF/POR (fichas=${muroHit.fichas}, rival=${muroHit.rivalBarraPct}, mult=${muroHit.mult})`
+        );
+        const muroMissBus = evaluatePerksLeftToRight([cerrojo, hormigon, bus], 100, 1.0, 0, {
+          chain: [def1, med1],
+        });
+        assert(
+          muroMissBus.fichas === 100 + PERK_BALANCE.DOBLE_CERROJO.chipsPerDefPor &&
+            muroMissBus.rivalBarraPct === PERK_BALANCE.HORMIGON_ARMADO.rivalBarraPct &&
+            muroMissBus.mult === 1.0,
+          'Bus de Dos Pisos requiere >=3 DEF/POR mientras Hormigón Armado reduce siempre la barra rival'
+        );
+
+        // 4. Estrellas: Ego Galáctico + Tridente Galáctico
+        const ego = byId('perk-ego-galactico');
+        const tridente = byId('perk-tridente-galactico');
+        const egoHit = evaluatePerksLeftToRight([ego], 100, 1.0, 0, {
+          chain: [def1, med3], // med3 es FOIL
+        });
+        assert(
+          egoHit.mult === round2(1.0 + PERK_BALANCE.EGO_GALACTICO.multBonus),
+          'Ego Galáctico debe activar en <=2 cartas con al menos una Rara/Legendaria/Foil'
+        );
+        const tridenteHit = evaluatePerksLeftToRight([tridente], 100, 1.0, 0, {
+          chain: [med1, med3, delFast], // RARA + FOIL + RARA
+        });
+        assert(
+          tridenteHit.mult === PERK_BALANCE.TRIDENTE_GALACTICO.multFactor,
+          'Tridente Galáctico debe activar con exactamente 3 cartas Rara+/Foil'
+        );
+        const tridenteMiss = evaluatePerksLeftToRight([tridente], 100, 1.0, 0, {
+          chain: [def1, med1, delFast], // def1 es COMUN NORMAL
+        });
+        assert(
+          tridenteMiss.mult === 1.0,
+          'Tridente Galáctico no debe activar si alguna carta es Común no-Foil'
+        );
+
+        // 5. Petrodólares bloquea los x_mult < 2.0 (cerebro, quirurgico, bus, tridente)
+        const petroBlock = evaluatePerksLeftToRight(
+          [cerebro, quirurgico, bus, tridente],
+          100,
+          1.0,
+          0,
+          {
+            bossModifier: 'PETRODOLARES_MIN_X2',
+            chain: [med1, med2, med3],
+          }
+        );
+        assert(
+          petroBlock.mult === 1.0 &&
+            petroBlock.steps.some((s) => s.blockedByBossModifier === true),
+          'PETRODOLARES_MIN_X2 debe bloquear los multiplicadores legendarios < x2.0'
+        );
+
+        return `10 Talentos de combate Tanda 3 verificados + bloqueo Petrodólares OK`;
+      }
+    )
+  );
+
+  cases.push(
+    defineTest(
+      'tanda3-economy-talents',
+      'Tanda 3 economía: Caja B de la Masía (+4 MON al ganar con Pared/Control) y Ojeador de Élite (-2 MON Raros+)',
+      'Perks',
+      () => {
+        const cajaB = PERK_CATALOG.find((p) => p.id === 'perk-caja-b-masia')!;
+        const ojeador = PERK_CATALOG.find((p) => p.id === 'perk-ojeador-elite')!;
+
+        // 1. Caja B de la Masía: victoria con Pared Rápida activa -> +4 MON extra
+        let run = createInitialRun('TANDA3-ECON-CAJAB');
+        run = chooseStarterPerk(run, run.starterPerkOffers![0].id);
+        run = { ...run, perks: [{ ...cajaB }], coins: 0 };
+        run = startRunMatch(run);
+        const meds = run.squad.filter((c) => c.position === 'MED').slice(0, 2);
+        const dels = run.squad.filter((c) => c.position === 'DEL').slice(0, 1);
+        const matchRng = new RogueFutRng(run.matchState.config.seed);
+        run = {
+          ...run,
+          matchState: {
+            ...run.matchState,
+            golesRival: 0,
+            golesUsuario: 1,
+            barraRivalBase: 1,
+          },
+        };
+        for (const c of [...meds, ...dels]) {
+          run = runInsertCardAt(run, c.id);
+        }
+        run = runResolveDuel(run, matchRng);
+        // Completar hasta 4 ocasiones con victoria garantizada
+        while (run.phase === 'IN_MATCH') {
+          const available = run.squad.filter(
+            (c) => !(run.matchState.exhaustedCardIds ?? []).includes(c.id)
+          );
+          for (const c of available.slice(0, 2)) {
+            run = runInsertCardAt(run, c.id);
+          }
+          run = runResolveDuel(run, matchRng);
+        }
+        assert(
+          run.phase === 'POST_MATCH' &&
+            run.matchState.status === 'VICTORIA' &&
+            run.lastRewards?.perkBonusCoins === PERK_BALANCE.CAJA_B_MASIA.bonusCoins,
+          `Caja B de la Masía debe otorgar +${PERK_BALANCE.CAJA_B_MASIA.bonusCoins} MON tras ganar con Pared Rápida (fue ${run.lastRewards?.perkBonusCoins})`
+        );
+
+        // Victoria sin Pared Rápida ni Control Total -> perkBonusCoins = 0
+        const noComboRewards = computePostMatchRewards(
+          {
+            ...run.matchState,
+            history: [],
+          },
+          0
+        );
+        assert(
+          noComboRewards.perkBonusCoins === 0,
+          'Caja B de la Masía no debe pagar si no se activó Pared Rápida ni Control Total'
+        );
+
+        // 2. Ojeador de Élite: rebaja cromo RARO (7 -> 5) y LEGENDARIO (11 -> 9), no COMUN (4 -> 4)
+        const rareOffer = {
+          offerId: 'o-rare',
+          card: {
+            ...run.squad.find((c) => c.position === 'MED')!,
+            id: 'shop-rare',
+            rarity: 'RARA' as const,
+          },
+          rarity: 'RARA' as const,
+          price: 7,
+          sold: false,
+        };
+        const legOffer = {
+          offerId: 'o-leg',
+          card: {
+            ...rareOffer.card,
+            id: 'shop-leg',
+            rarity: 'LEGENDARIA' as const,
+          },
+          rarity: 'LEGENDARIA' as const,
+          price: 11,
+          sold: false,
+        };
+        const commonOffer = {
+          offerId: 'o-com',
+          card: {
+            ...rareOffer.card,
+            id: 'shop-com',
+            rarity: 'COMUN' as const,
+          },
+          rarity: 'COMUN' as const,
+          price: 4,
+          sold: false,
+        };
+
+        assert(
+          getShopCardEffectivePrice(commonOffer, [ojeador]) === 4 &&
+            getShopCardEffectivePrice(rareOffer, [ojeador]) === 7 - PERK_BALANCE.OJEADOR_ELITE.discountCoins &&
+            getShopCardEffectivePrice(legOffer, [ojeador]) === 11 - PERK_BALANCE.OJEADOR_ELITE.discountCoins,
+          'Ojeador de Élite debe rebajar Raros y Legendarios pero no Comunes'
+        );
+
+        const shopRun: RunState = {
+          ...run,
+          phase: 'SHOP',
+          coins: 5,
+          perks: [{ ...ojeador }],
+          shop: {
+            cards: [commonOffer, rareOffer],
+            perk: null,
+            packPrice: 5,
+            packBought: false,
+            hasPurchased: false,
+            rerollCount: 0,
+            rerollCost: 2,
+            skipChoices: [],
+          },
+        };
+        const replaceIdx = shopRun.squad.findIndex((c) => c.position === 'MED');
+        const boughtRare = buyShopCardAndReplace(shopRun, 'o-rare', replaceIdx);
+        assert(
+          boughtRare.coins === 0 && boughtRare.squad[replaceIdx].id === 'shop-rare',
+          `Con 5 MON y Ojeador de Élite debe poder fichar el cromo Raro rebajado de 7 a 5 (coins=${boughtRare.coins})`
+        );
+
+        return `Caja B +${PERK_BALANCE.CAJA_B_MASIA.bonusCoins} MON OK · Ojeador 7->5 y 11->9 MON OK`;
+      }
+    )
+  );
+
+  cases.push(
+    defineTest(
+      'tanda3-verify-run-integration',
+      'verifyRun v2.3.0 valida una run determinista con Talentos de Tanda 3 (combate y economía)',
+      'Perks',
+      () => {
+        const tanda3TargetIds = new Set([
+          'perk-balon-en-largo',
+          'perk-doble-cerrojo',
+          'perk-ojeador-elite',
+          'perk-metronomo-centro',
+          'perk-caja-b-masia',
+          'perk-zancada-supersonica',
+          'perk-hormigon-armado',
+          'perk-ego-galactico',
+        ]);
+
+        let foundSeed: string | null = null;
+        let decisions: AccionJugador[] = [];
+        let expectedRun: RunState | null = null;
+        let starterId = '';
+
+        for (let attempt = 1; attempt <= 60 && !foundSeed; attempt++) {
+          const seed = `TANDA3-VERIFY-${attempt}`;
+          const offers = generateStarterPerkChoices(seed);
+          const matchOffer = offers.find((p) => tanda3TargetIds.has(p.id));
+          if (!matchOffer) continue;
+
+          let sim = createInitialRun(seed);
+          const rec: AccionJugador[] = [];
+          sim = chooseStarterPerk(sim, matchOffer.id);
+          rec.push({ tipo: 'ELEGIR_PERK_INICIAL', perkId: matchOffer.id });
+          sim = startRunMatch(sim);
+          rec.push({ tipo: 'INICIAR_PARTIDO' });
+          const mRng = new RogueFutRng(sim.matchState.config.seed);
+
+          while (sim.phase === 'IN_MATCH') {
+            const avail = sim.squad.filter(
+              (c) => !(sim.matchState.exhaustedCardIds ?? []).includes(c.id)
+            );
+            const pick = avail.slice(0, Math.min(3, avail.length));
+            if (pick.length === 0) break;
+            const idx = sim.matchState.history.length + 1;
+            for (const c of pick) {
+              sim = runInsertCardAt(sim, c.id);
+            }
+            sim = runResolveDuel(sim, mRng);
+            rec.push({
+              tipo: 'EJECUTAR_ATAQUE',
+              indiceAtaque: idx,
+              cardIds: pick.map((c) => c.id),
+              revulsivoSlot: null,
+            });
+          }
+
+          if (sim.phase === 'POST_MATCH' && sim.matchState.status === 'VICTORIA') {
+            const rRng = new RogueFutRng(sim.runSeed);
+            sim = proceedAfterPostMatch(sim, rRng);
+            rec.push({ tipo: 'AVANZAR_POST_PARTIDO' });
+            if (sim.phase === 'SHOP' && sim.shop) {
+              const rareOffer = sim.shop.cards.find((o) => o.rarity === 'RARA');
+              const replaceIdx = rareOffer
+                ? sim.squad.findIndex((c) => c.position === rareOffer.card.position)
+                : -1;
+              if (
+                rareOffer &&
+                replaceIdx >= 0 &&
+                sim.coins >=
+                  getShopCardEffectivePrice(
+                    rareOffer,
+                    sim.perks.slice(0, sim.maxPerkSlots)
+                  )
+              ) {
+                sim = buyShopCardAndReplace(sim, rareOffer.offerId, replaceIdx);
+                rec.push({
+                  tipo: 'COMPRAR_CROMO_TIENDA',
+                  offerId: rareOffer.offerId,
+                  replaceSquadIndex: replaceIdx,
+                });
+              }
+            }
+            foundSeed = seed;
+            decisions = rec;
+            expectedRun = sim;
+            starterId = matchOffer.id;
+          }
+        }
+
+        assert(
+          foundSeed !== null && expectedRun !== null,
+          'Debe encontrarse una semilla determinista que complete partido 1 con un Talento de Tanda 3'
+        );
+
+        const verification = verifyRun({
+          versionContenido: CONTENT_VERSION,
+          versionReglas: RULES_VERSION,
+          semilla: foundSeed!,
+          esRetoDiario: false,
+          decisiones: decisions,
+          resumenCliente: {
+            partidosGanados: expectedRun!.matchesWon,
+            divisionesSuperadas: expectedRun!.divisionsCleared ?? 0,
+            peligroAcumulado: round2(expectedRun!.totalPeligro ?? 0),
+            golesTotales: expectedRun!.totalGoalsScored,
+            faseFinal: expectedRun!.phase,
+          },
+        });
+
+        assert(
+          verification.valida === true &&
+            verification.versionReglas === '2.3.0' &&
+            verification.finalRunState?.perks[0]?.id === starterId &&
+            verification.finalRunState?.coins === expectedRun!.coins,
+          `verifyRun debe validar la partida con Talento Tanda 3 (${verification.motivoInvalidez ?? 'ok'})`
+        );
+
+        return `verifyRun v${verification.versionReglas} OK (${foundSeed}, ${starterId}, coins=${verification.finalRunState?.coins})`;
+      }
+    )
+  );
+
   return cases;
 }
 
@@ -3974,6 +4459,18 @@ function estimatePerkScore(perk: Perk): number {
   if (eff === 'CAZAGOLES_CONTRA_GOALS_MULT') return 34;
   if (eff === 'FORTIN_INEXPUGNABLE_2DEF_WIN') return 28;
   if (eff === 'CLAUSULA_RESCISION_SHOP_MULT') return 30;
+  if (eff === 'METRONOMO_CENTRO_4CARDS_2MED_MULT') return 26;
+  if (eff === 'CAJA_B_MASIA_WIN_COINS') return 20;
+  if (eff === 'CEREBRO_TOTAL_5CARDS_3MED_XMULT') return 58;
+  if (eff === 'BALON_LARGO_FAST_CHIPS') return 22;
+  if (eff === 'ZANCADA_SUPERSONICA_DEL_FIS75_MULT') return 27;
+  if (eff === 'CONTRAGOLPE_QUIRURGICO_FAST_XMULT') return 60;
+  if (eff === 'DOBLE_CERROJO_DEFPOR_CHIPS') return 23;
+  if (eff === 'HORMIGON_ARMADO_RIVAL_PCT') return 24;
+  if (eff === 'BUS_DOS_PISOS_3DEFPOR_XMULT') return 56;
+  if (eff === 'OJEADOR_ELITE_RARE_DISCOUNT') return 19;
+  if (eff === 'EGO_GALACTICO_SHORT_STAR_MULT') return 28;
+  if (eff === 'TRIDENTE_GALACTICO_3STARS_XMULT') return 58;
 
   switch (perk.operation) {
     case 'x_mult':

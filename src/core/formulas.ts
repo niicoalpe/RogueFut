@@ -1,4 +1,4 @@
-import { getScaledPerkValue } from './data/perksData';
+import { getScaledPerkValue, PERK_BALANCE } from './data/perksData';
 import {
   BossModifierId,
   CardContribution,
@@ -235,6 +235,13 @@ export interface PerkEvaluationContext {
   totalRunGoals?: number;
 }
 
+export function isRareOrSuperiorOrFoilCard(card: PlayerCard): boolean {
+  if (card.edition === 'FOIL') return true;
+  if (card.rarity === 'RARA' || card.rarity === 'LEGENDARIA') return true;
+  if (card.rarity === 'COMUN') return false;
+  return card.attributes.calidad >= 36;
+}
+
 /**
  * Evaluates active perks strictly from left to right (index 0 .. N-1).
  */
@@ -263,17 +270,31 @@ export function evaluatePerksLeftToRight(
   const totalRunGoals = Math.max(0, context.totalRunGoals ?? 0);
 
   const defCount = chain.filter((c) => c.position === 'DEF').length;
+  const porCount = chain.filter((c) => c.position === 'POR').length;
+  const defPorCount = defCount + porCount;
   const medCount = chain.filter((c) => c.position === 'MED').length;
   const delCount = chain.filter(
     (c) => c.position === 'DEL' || (falso9CardId !== null && c.id === falso9CardId)
   ).length;
-  const hasPor = chain.some((c) => c.position === 'POR');
+  const hasPor = porCount > 0;
   const canteranoCount = chain.filter(
     (c) => c.tags.includes('Canterano') || c.edition === 'CANTERANO'
   ).length;
   const crackCount = chain.filter((c) => c.tags.includes('Crack')).length;
   const hasConsecutiveMeds = chain.some(
     (c, idx) => idx > 0 && chain[idx - 1].position === 'MED' && c.position === 'MED'
+  );
+  const lastCard = chain[chain.length - 1];
+  const lastIsDel = Boolean(
+    lastCard &&
+      (lastCard.position === 'DEL' ||
+        (falso9CardId !== null && lastCard.id === falso9CardId))
+  );
+  const hasDirectDefToDelJump = chain.some(
+    (c, idx) =>
+      idx > 0 &&
+      chain[idx - 1].position === 'DEF' &&
+      (c.position === 'DEL' || (falso9CardId !== null && c.id === falso9CardId))
   );
 
   for (let i = 0; i < perks.length; i++) {
@@ -295,7 +316,9 @@ export function evaluatePerksLeftToRight(
       case 'FALSO_9':
       case 'LASER_VERDE_MULT3':
       case 'MANO_DE_DIOS_PALO_GOL':
-        // Regla especial aplicada en inicio, duelo, activación o selección de Falso 9
+      case 'CAJA_B_MASIA_WIN_COINS':
+      case 'OJEADOR_ELITE_RARE_DISCOUNT':
+        // Regla especial aplicada en inicio, duelo, tienda o post-partido
         break;
 
       case 'HOOLIGANS_HOME_15':
@@ -492,6 +515,126 @@ export function evaluatePerksLeftToRight(
         stepValue = getScaledPerkValue(perk, totalRunGoals);
         mult = round2(mult + stepValue);
         break;
+
+      case 'METRONOMO_CENTRO_4CARDS_2MED_MULT': {
+        const cfg = PERK_BALANCE.METRONOMO_CENTRO;
+        stepValue = cfg.multBonus;
+        if (chain.length >= cfg.minCards && medCount >= cfg.minMed) {
+          mult = round2(mult + cfg.multBonus);
+        }
+        break;
+      }
+
+      case 'CEREBRO_TOTAL_5CARDS_3MED_XMULT': {
+        const cfg = PERK_BALANCE.CEREBRO_TOTAL;
+        stepValue = cfg.multFactor;
+        if (chain.length === cfg.exactCards && medCount >= cfg.minMed) {
+          if (bossModifier === 'PETRODOLARES_MIN_X2' && cfg.multFactor < 2.0) {
+            blockedByBossModifier = true;
+          } else {
+            mult = round2(mult * cfg.multFactor);
+          }
+        }
+        break;
+      }
+
+      case 'BALON_LARGO_FAST_CHIPS': {
+        const cfg = PERK_BALANCE.BALON_EN_LARGO;
+        stepValue = cfg.chipsBonus;
+        if (
+          chain.length >= cfg.minCards &&
+          chain.length <= cfg.maxCards &&
+          (medCount === 0 || hasDirectDefToDelJump)
+        ) {
+          fichas = round2(fichas + cfg.chipsBonus);
+        }
+        break;
+      }
+
+      case 'ZANCADA_SUPERSONICA_DEL_FIS75_MULT': {
+        const cfg = PERK_BALANCE.ZANCADA_SUPERSONICA;
+        stepValue = cfg.multBonus;
+        if (
+          chain.length > 0 &&
+          chain.length <= cfg.maxCards &&
+          lastIsDel &&
+          lastCard!.attributes.fisico >= cfg.minFisico
+        ) {
+          mult = round2(mult + cfg.multBonus);
+        }
+        break;
+      }
+
+      case 'CONTRAGOLPE_QUIRURGICO_FAST_XMULT': {
+        const cfg = PERK_BALANCE.CONTRAGOLPE_QUIRURGICO;
+        stepValue = cfg.multFactor;
+        if (chain.length >= cfg.minCards && chain.length <= cfg.maxCards) {
+          if (bossModifier === 'PETRODOLARES_MIN_X2' && cfg.multFactor < 2.0) {
+            blockedByBossModifier = true;
+          } else {
+            mult = round2(mult * cfg.multFactor);
+          }
+        }
+        break;
+      }
+
+      case 'DOBLE_CERROJO_DEFPOR_CHIPS': {
+        const cfg = PERK_BALANCE.DOBLE_CERROJO;
+        stepValue = cfg.chipsPerDefPor;
+        if (defPorCount > 0) {
+          fichas = round2(fichas + defPorCount * cfg.chipsPerDefPor);
+        }
+        break;
+      }
+
+      case 'HORMIGON_ARMADO_RIVAL_PCT': {
+        const cfg = PERK_BALANCE.HORMIGON_ARMADO;
+        stepValue = cfg.rivalBarraPct;
+        rivalBarraPct = round2(rivalBarraPct + cfg.rivalBarraPct);
+        break;
+      }
+
+      case 'BUS_DOS_PISOS_3DEFPOR_XMULT': {
+        const cfg = PERK_BALANCE.BUS_DOS_PISOS;
+        stepValue = cfg.multFactor;
+        if (defPorCount >= cfg.minDefPor) {
+          if (bossModifier === 'PETRODOLARES_MIN_X2' && cfg.multFactor < 2.0) {
+            blockedByBossModifier = true;
+          } else {
+            mult = round2(mult * cfg.multFactor);
+          }
+        }
+        break;
+      }
+
+      case 'EGO_GALACTICO_SHORT_STAR_MULT': {
+        const cfg = PERK_BALANCE.EGO_GALACTICO;
+        stepValue = cfg.multBonus;
+        if (
+          chain.length > 0 &&
+          chain.length <= cfg.maxCards &&
+          chain.some((c) => isRareOrSuperiorOrFoilCard(c))
+        ) {
+          mult = round2(mult + cfg.multBonus);
+        }
+        break;
+      }
+
+      case 'TRIDENTE_GALACTICO_3STARS_XMULT': {
+        const cfg = PERK_BALANCE.TRIDENTE_GALACTICO;
+        stepValue = cfg.multFactor;
+        if (
+          chain.length === cfg.exactCards &&
+          chain.every((c) => isRareOrSuperiorOrFoilCard(c))
+        ) {
+          if (bossModifier === 'PETRODOLARES_MIN_X2' && cfg.multFactor < 2.0) {
+            blockedByBossModifier = true;
+          } else {
+            mult = round2(mult * cfg.multFactor);
+          }
+        }
+        break;
+      }
 
       case 'NONE':
       default:

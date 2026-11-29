@@ -42,6 +42,7 @@ import {
   generateBoosterPack,
   generateShopState,
   getCardLevelUpCost,
+  getShopCardEffectivePrice,
   restockRevulsivoSlot,
   REVULSIVO_RESTOCK_COST,
 } from './shop';
@@ -1057,7 +1058,10 @@ export function buyShopCardAndReplace(
 ): RunState {
   if (!run.shop) return run;
   const offer = run.shop.cards.find((c) => c.offerId === offerId);
-  if (!offer || offer.sold || run.coins < offer.price) return run;
+  const effectivePrice = offer
+    ? getShopCardEffectivePrice(offer, run.perks.slice(0, run.maxPerkSlots))
+    : 0;
+  if (!offer || offer.sold || run.coins < effectivePrice) return run;
   if (
     !canReplaceSquadCardWithPosition(
       run.squad,
@@ -1082,7 +1086,7 @@ export function buyShopCardAndReplace(
 
   return {
     ...run,
-    coins: run.coins - offer.price,
+    coins: run.coins - effectivePrice,
     squad: nextSquad,
     perks: nextPerks,
     shop: { ...run.shop, cards: nextCards, hasPurchased: true },

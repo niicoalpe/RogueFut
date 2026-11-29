@@ -32,7 +32,90 @@ export const PERK_BALANCE = {
     initialMult: 0,
     stepMult: 0.08,
   },
+  METRONOMO_CENTRO: {
+    rarity: 'RARA' as PerkRarity,
+    archetype: 'TIKI_TAKA' as BuildArchetype,
+    minCards: 4,
+    minMed: 2,
+    multBonus: 0.75,
+  },
+  CAJA_B_MASIA: {
+    rarity: 'RARA' as PerkRarity,
+    archetype: 'TIKI_TAKA' as BuildArchetype,
+    bonusCoins: 4,
+  },
+  CEREBRO_TOTAL: {
+    rarity: 'LEGENDARIA' as PerkRarity,
+    archetype: 'TIKI_TAKA' as BuildArchetype,
+    exactCards: 5,
+    minMed: 3,
+    multFactor: 1.8,
+  },
+  BALON_EN_LARGO: {
+    rarity: 'COMUN' as PerkRarity,
+    archetype: 'CONTRAGOLPE' as BuildArchetype,
+    minCards: 2,
+    maxCards: 3,
+    chipsBonus: 35,
+  },
+  ZANCADA_SUPERSONICA: {
+    rarity: 'RARA' as PerkRarity,
+    archetype: 'CONTRAGOLPE' as BuildArchetype,
+    maxCards: 3,
+    minFisico: 75,
+    multBonus: 0.8,
+  },
+  CONTRAGOLPE_QUIRURGICO: {
+    rarity: 'LEGENDARIA' as PerkRarity,
+    archetype: 'CONTRAGOLPE' as BuildArchetype,
+    minCards: 2,
+    maxCards: 3,
+    multFactor: 1.7,
+  },
+  DOBLE_CERROJO: {
+    rarity: 'COMUN' as PerkRarity,
+    archetype: 'MURO' as BuildArchetype,
+    chipsPerDefPor: 16,
+  },
+  HORMIGON_ARMADO: {
+    rarity: 'RARA' as PerkRarity,
+    archetype: 'MURO' as BuildArchetype,
+    rivalBarraPct: -0.16,
+  },
+  BUS_DOS_PISOS: {
+    rarity: 'LEGENDARIA' as PerkRarity,
+    archetype: 'MURO' as BuildArchetype,
+    minDefPor: 3,
+    multFactor: 1.75,
+  },
+  OJEADOR_ELITE: {
+    rarity: 'COMUN' as PerkRarity,
+    archetype: 'ESTRELLAS' as BuildArchetype,
+    discountCoins: 2,
+    minPrice: 1,
+  },
+  EGO_GALACTICO: {
+    rarity: 'RARA' as PerkRarity,
+    archetype: 'ESTRELLAS' as BuildArchetype,
+    maxCards: 2,
+    multBonus: 0.85,
+  },
+  TRIDENTE_GALACTICO: {
+    rarity: 'LEGENDARIA' as PerkRarity,
+    archetype: 'ESTRELLAS' as BuildArchetype,
+    exactCards: 3,
+    multFactor: 1.8,
+  },
 } as const;
+
+export function getLocalizedPerkText(
+  perk: Pick<Perk, 'name' | 'description' | 'i18n'>,
+  lang: 'es' | 'en' = 'es'
+): { name: string; description: string } {
+  const localized = perk.i18n?.[lang];
+  if (localized) return localized;
+  return { name: perk.name, description: perk.description };
+}
 
 export function getScaledPerkValue(
   perk: Pick<Perk, 'specialEffect' | 'value' | 'scalingStacks'>,
@@ -88,7 +171,7 @@ export function getPerkSellPrice(perk: Pick<Perk, 'rarity'>): number {
 }
 
 /**
- * Catálogo completo de 44 Perks (21 Comunes, 17 Raros, 6 Legendarios).
+ * Catálogo completo de 56 Talentos (24 Comunes, 22 Raros, 10 Legendarios).
  * Se conservan los índices base [0, 1, 2, 5, 11] por compatibilidad de inicio y pruebas.
  */
 export const PERK_CATALOG: readonly Perk[] = [
@@ -572,6 +655,260 @@ export const PERK_CATALOG: readonly Perk[] = [
     rarity: PERK_BALANCE.CLAUSULA_RESCISION.rarity,
     archetype: PERK_BALANCE.CLAUSULA_RESCISION.archetype,
     specialEffect: 'CLAUSULA_RESCISION_SHOP_MULT',
+  },
+
+  // --- TALENTOS DE ARQUETIPO RESTANTES (TANDA 3: 12 Talentos) ---
+  // [44] R18 (TIKI_TAKA)
+  {
+    id: 'perk-metronomo-centro',
+    name: 'Metrónomo del Centro',
+    description: `+${PERK_BALANCE.METRONOMO_CENTRO.multBonus.toFixed(2)} Mult si la cadena tiene ${PERK_BALANCE.METRONOMO_CENTRO.minCards} o más cromos y al menos ${PERK_BALANCE.METRONOMO_CENTRO.minMed} MED.`,
+    operation: '+mult',
+    value: PERK_BALANCE.METRONOMO_CENTRO.multBonus,
+    rarity: PERK_BALANCE.METRONOMO_CENTRO.rarity,
+    archetype: PERK_BALANCE.METRONOMO_CENTRO.archetype,
+    specialEffect: 'METRONOMO_CENTRO_4CARDS_2MED_MULT',
+    i18n: {
+      es: {
+        name: 'Metrónomo del Centro',
+        description: `Talento: suma +${PERK_BALANCE.METRONOMO_CENTRO.multBonus.toFixed(2)} Mult si la cadena tiene ${PERK_BALANCE.METRONOMO_CENTRO.minCards} o más cartas y al menos ${PERK_BALANCE.METRONOMO_CENTRO.minMed} MED.`,
+      },
+      en: {
+        name: 'Midfield Metronome',
+        description: `Talent: adds +${PERK_BALANCE.METRONOMO_CENTRO.multBonus.toFixed(2)} Mult if the chain has ${PERK_BALANCE.METRONOMO_CENTRO.minCards}+ cards and at least ${PERK_BALANCE.METRONOMO_CENTRO.minMed} MID.`,
+      },
+    },
+  },
+  // [45] R19 (TIKI_TAKA)
+  {
+    id: 'perk-caja-b-masia',
+    name: 'Caja B de la Masía',
+    description: `Al ganar un partido habiendo activado Pared Rápida o Control Total, ganas +${PERK_BALANCE.CAJA_B_MASIA.bonusCoins} MON extra.`,
+    operation: '+fichas',
+    value: 0,
+    rarity: PERK_BALANCE.CAJA_B_MASIA.rarity,
+    archetype: PERK_BALANCE.CAJA_B_MASIA.archetype,
+    specialEffect: 'CAJA_B_MASIA_WIN_COINS',
+    i18n: {
+      es: {
+        name: 'Caja B de la Masía',
+        description: `Talento: al ganar un partido habiendo activado Pared Rápida o Control Total, ganas +${PERK_BALANCE.CAJA_B_MASIA.bonusCoins} MON extra.`,
+      },
+      en: {
+        name: 'Academy Slush Fund',
+        description: `Talent: winning a match after triggering Quick Wall or Total Control grants +${PERK_BALANCE.CAJA_B_MASIA.bonusCoins} bonus MON.`,
+      },
+    },
+  },
+  // [46] L7 (TIKI_TAKA)
+  {
+    id: 'perk-cerebro-total',
+    name: 'Cerebro Total',
+    description: `Multiplica el Peligro total x${PERK_BALANCE.CEREBRO_TOTAL.multFactor.toFixed(2)} si la cadena tiene ${PERK_BALANCE.CEREBRO_TOTAL.exactCards} cartas y al menos ${PERK_BALANCE.CEREBRO_TOTAL.minMed} MED.`,
+    operation: 'x_mult',
+    value: PERK_BALANCE.CEREBRO_TOTAL.multFactor,
+    rarity: PERK_BALANCE.CEREBRO_TOTAL.rarity,
+    archetype: PERK_BALANCE.CEREBRO_TOTAL.archetype,
+    specialEffect: 'CEREBRO_TOTAL_5CARDS_3MED_XMULT',
+    i18n: {
+      es: {
+        name: 'Cerebro Total',
+        description: `Talento: multiplica el Peligro total x${PERK_BALANCE.CEREBRO_TOTAL.multFactor.toFixed(2)} si la cadena tiene ${PERK_BALANCE.CEREBRO_TOTAL.exactCards} cartas y al menos ${PERK_BALANCE.CEREBRO_TOTAL.minMed} MED.`,
+      },
+      en: {
+        name: 'Total Mastermind',
+        description: `Talent: multiplies total Danger by x${PERK_BALANCE.CEREBRO_TOTAL.multFactor.toFixed(2)} if the chain has ${PERK_BALANCE.CEREBRO_TOTAL.exactCards} cards and at least ${PERK_BALANCE.CEREBRO_TOTAL.minMed} MID.`,
+      },
+    },
+  },
+  // [47] C22 (CONTRAGOLPE)
+  {
+    id: 'perk-balon-en-largo',
+    name: 'Balón en Largo',
+    description: `+${PERK_BALANCE.BALON_EN_LARGO.chipsBonus} PEGADA si la cadena tiene exactamente ${PERK_BALANCE.BALON_EN_LARGO.minCards} o ${PERK_BALANCE.BALON_EN_LARGO.maxCards} cartas sin MED o con salto directo DEF → DEL.`,
+    operation: '+fichas',
+    value: PERK_BALANCE.BALON_EN_LARGO.chipsBonus,
+    rarity: PERK_BALANCE.BALON_EN_LARGO.rarity,
+    archetype: PERK_BALANCE.BALON_EN_LARGO.archetype,
+    specialEffect: 'BALON_LARGO_FAST_CHIPS',
+    i18n: {
+      es: {
+        name: 'Balón en Largo',
+        description: `Talento: suma +${PERK_BALANCE.BALON_EN_LARGO.chipsBonus} PEGADA si la cadena tiene ${PERK_BALANCE.BALON_EN_LARGO.minCards}-${PERK_BALANCE.BALON_EN_LARGO.maxCards} cartas sin MED o con salto directo DEF → DEL.`,
+      },
+      en: {
+        name: 'Long Ball',
+        description: `Talent: adds +${PERK_BALANCE.BALON_EN_LARGO.chipsBonus} PEGADA if the chain has ${PERK_BALANCE.BALON_EN_LARGO.minCards}-${PERK_BALANCE.BALON_EN_LARGO.maxCards} cards with no MID or a direct DEF → FWD link.`,
+      },
+    },
+  },
+  // [48] R20 (CONTRAGOLPE)
+  {
+    id: 'perk-zancada-supersonica',
+    name: 'Zancada Supersónica',
+    description: `+${PERK_BALANCE.ZANCADA_SUPERSONICA.multBonus.toFixed(2)} Mult si la cadena tiene ${PERK_BALANCE.ZANCADA_SUPERSONICA.maxCards} cartas o menos y la última es DEL con Físico >= ${PERK_BALANCE.ZANCADA_SUPERSONICA.minFisico}.`,
+    operation: '+mult',
+    value: PERK_BALANCE.ZANCADA_SUPERSONICA.multBonus,
+    rarity: PERK_BALANCE.ZANCADA_SUPERSONICA.rarity,
+    archetype: PERK_BALANCE.ZANCADA_SUPERSONICA.archetype,
+    specialEffect: 'ZANCADA_SUPERSONICA_DEL_FIS75_MULT',
+    i18n: {
+      es: {
+        name: 'Zancada Supersónica',
+        description: `Talento: suma +${PERK_BALANCE.ZANCADA_SUPERSONICA.multBonus.toFixed(2)} Mult si la cadena tiene ${PERK_BALANCE.ZANCADA_SUPERSONICA.maxCards} cartas o menos y la última es DEL con Físico >= ${PERK_BALANCE.ZANCADA_SUPERSONICA.minFisico}.`,
+      },
+      en: {
+        name: 'Supersonic Stride',
+        description: `Talent: adds +${PERK_BALANCE.ZANCADA_SUPERSONICA.multBonus.toFixed(2)} Mult if the chain has ${PERK_BALANCE.ZANCADA_SUPERSONICA.maxCards} or fewer cards and ends with a FWD having Physical >= ${PERK_BALANCE.ZANCADA_SUPERSONICA.minFisico}.`,
+      },
+    },
+  },
+  // [49] L8 (CONTRAGOLPE)
+  {
+    id: 'perk-contragolpe-quirurgico',
+    name: 'Contragolpe Quirúrgico',
+    description: `Multiplica el Peligro total x${PERK_BALANCE.CONTRAGOLPE_QUIRURGICO.multFactor.toFixed(2)} en cadenas rápidas de ${PERK_BALANCE.CONTRAGOLPE_QUIRURGICO.minCards}-${PERK_BALANCE.CONTRAGOLPE_QUIRURGICO.maxCards} cartas.`,
+    operation: 'x_mult',
+    value: PERK_BALANCE.CONTRAGOLPE_QUIRURGICO.multFactor,
+    rarity: PERK_BALANCE.CONTRAGOLPE_QUIRURGICO.rarity,
+    archetype: PERK_BALANCE.CONTRAGOLPE_QUIRURGICO.archetype,
+    specialEffect: 'CONTRAGOLPE_QUIRURGICO_FAST_XMULT',
+    i18n: {
+      es: {
+        name: 'Contragolpe Quirúrgico',
+        description: `Talento: multiplica el Peligro total x${PERK_BALANCE.CONTRAGOLPE_QUIRURGICO.multFactor.toFixed(2)} en cadenas rápidas de ${PERK_BALANCE.CONTRAGOLPE_QUIRURGICO.minCards}-${PERK_BALANCE.CONTRAGOLPE_QUIRURGICO.maxCards} cartas.`,
+      },
+      en: {
+        name: 'Surgical Counter',
+        description: `Talent: multiplies total Danger by x${PERK_BALANCE.CONTRAGOLPE_QUIRURGICO.multFactor.toFixed(2)} on fast ${PERK_BALANCE.CONTRAGOLPE_QUIRURGICO.minCards}-${PERK_BALANCE.CONTRAGOLPE_QUIRURGICO.maxCards} card chains.`,
+      },
+    },
+  },
+  // [50] C23 (MURO)
+  {
+    id: 'perk-doble-cerrojo',
+    name: 'Doble Cerrojo',
+    description: `+${PERK_BALANCE.DOBLE_CERROJO.chipsPerDefPor} PEGADA por cada carta DEF o POR en la cadena.`,
+    operation: '+fichas',
+    value: PERK_BALANCE.DOBLE_CERROJO.chipsPerDefPor,
+    rarity: PERK_BALANCE.DOBLE_CERROJO.rarity,
+    archetype: PERK_BALANCE.DOBLE_CERROJO.archetype,
+    specialEffect: 'DOBLE_CERROJO_DEFPOR_CHIPS',
+    i18n: {
+      es: {
+        name: 'Doble Cerrojo',
+        description: `Talento: suma +${PERK_BALANCE.DOBLE_CERROJO.chipsPerDefPor} PEGADA por cada carta DEF o POR en la cadena.`,
+      },
+      en: {
+        name: 'Double Deadbolt',
+        description: `Talent: adds +${PERK_BALANCE.DOBLE_CERROJO.chipsPerDefPor} PEGADA for each DEF or GK card in the chain.`,
+      },
+    },
+  },
+  // [51] R21 (MURO)
+  {
+    id: 'perk-hormigon-armado',
+    name: 'Hormigón Armado',
+    description: `Reduce la Barra Rival un ${Math.round(Math.abs(PERK_BALANCE.HORMIGON_ARMADO.rivalBarraPct) * 100)}% en todas las ocasiones.`,
+    operation: 'rival_barra_pct',
+    value: PERK_BALANCE.HORMIGON_ARMADO.rivalBarraPct,
+    rarity: PERK_BALANCE.HORMIGON_ARMADO.rarity,
+    archetype: PERK_BALANCE.HORMIGON_ARMADO.archetype,
+    specialEffect: 'HORMIGON_ARMADO_RIVAL_PCT',
+    i18n: {
+      es: {
+        name: 'Hormigón Armado',
+        description: `Talento: reduce la Barra Rival un ${Math.round(Math.abs(PERK_BALANCE.HORMIGON_ARMADO.rivalBarraPct) * 100)}% en todas las ocasiones.`,
+      },
+      en: {
+        name: 'Reinforced Concrete',
+        description: `Talent: reduces the Rival Bar by ${Math.round(Math.abs(PERK_BALANCE.HORMIGON_ARMADO.rivalBarraPct) * 100)}% on every chance.`,
+      },
+    },
+  },
+  // [52] L9 (MURO)
+  {
+    id: 'perk-bus-dos-pisos',
+    name: 'Bus de Dos Pisos',
+    description: `Multiplica el Peligro total x${PERK_BALANCE.BUS_DOS_PISOS.multFactor.toFixed(2)} si juegas ${PERK_BALANCE.BUS_DOS_PISOS.minDefPor} o más DEF/POR en la cadena.`,
+    operation: 'x_mult',
+    value: PERK_BALANCE.BUS_DOS_PISOS.multFactor,
+    rarity: PERK_BALANCE.BUS_DOS_PISOS.rarity,
+    archetype: PERK_BALANCE.BUS_DOS_PISOS.archetype,
+    specialEffect: 'BUS_DOS_PISOS_3DEFPOR_XMULT',
+    i18n: {
+      es: {
+        name: 'Bus de Dos Pisos',
+        description: `Talento: multiplica el Peligro total x${PERK_BALANCE.BUS_DOS_PISOS.multFactor.toFixed(2)} si juegas ${PERK_BALANCE.BUS_DOS_PISOS.minDefPor} o más DEF/POR en la cadena.`,
+      },
+      en: {
+        name: 'Double-Decker Bus',
+        description: `Talent: multiplies total Danger by x${PERK_BALANCE.BUS_DOS_PISOS.multFactor.toFixed(2)} if you play ${PERK_BALANCE.BUS_DOS_PISOS.minDefPor}+ DEF/GK in the chain.`,
+      },
+    },
+  },
+  // [53] C24 (ESTRELLAS)
+  {
+    id: 'perk-ojeador-elite',
+    name: 'Ojeador de Élite',
+    description: `Rebaja ${PERK_BALANCE.OJEADOR_ELITE.discountCoins} MON el coste de fichar cromos Raros o Legendarios en la tienda.`,
+    operation: '+fichas',
+    value: 0,
+    rarity: PERK_BALANCE.OJEADOR_ELITE.rarity,
+    archetype: PERK_BALANCE.OJEADOR_ELITE.archetype,
+    specialEffect: 'OJEADOR_ELITE_RARE_DISCOUNT',
+    i18n: {
+      es: {
+        name: 'Ojeador de Élite',
+        description: `Talento: rebaja ${PERK_BALANCE.OJEADOR_ELITE.discountCoins} MON el coste de fichar cromos Raros o Legendarios en la tienda.`,
+      },
+      en: {
+        name: 'Elite Scout',
+        description: `Talent: discounts signing Rare or Legendary cards in the shop by ${PERK_BALANCE.OJEADOR_ELITE.discountCoins} MON.`,
+      },
+    },
+  },
+  // [54] R22 (ESTRELLAS)
+  {
+    id: 'perk-ego-galactico',
+    name: 'Ego Galáctico',
+    description: `+${PERK_BALANCE.EGO_GALACTICO.multBonus.toFixed(2)} Mult si la cadena tiene ${PERK_BALANCE.EGO_GALACTICO.maxCards} cartas o menos y al menos una es Rara, Legendaria o Foil.`,
+    operation: '+mult',
+    value: PERK_BALANCE.EGO_GALACTICO.multBonus,
+    rarity: PERK_BALANCE.EGO_GALACTICO.rarity,
+    archetype: PERK_BALANCE.EGO_GALACTICO.archetype,
+    specialEffect: 'EGO_GALACTICO_SHORT_STAR_MULT',
+    i18n: {
+      es: {
+        name: 'Ego Galáctico',
+        description: `Talento: suma +${PERK_BALANCE.EGO_GALACTICO.multBonus.toFixed(2)} Mult si la cadena tiene ${PERK_BALANCE.EGO_GALACTICO.maxCards} cartas o menos y al menos una es Rara, Legendaria o Foil.`,
+      },
+      en: {
+        name: 'Galáctico Ego',
+        description: `Talent: adds +${PERK_BALANCE.EGO_GALACTICO.multBonus.toFixed(2)} Mult if the chain has ${PERK_BALANCE.EGO_GALACTICO.maxCards} or fewer cards and at least one is Rare, Legendary, or Foil.`,
+      },
+    },
+  },
+  // [55] L10 (ESTRELLAS)
+  {
+    id: 'perk-tridente-galactico',
+    name: 'Tridente Galáctico',
+    description: `Multiplica el Peligro total x${PERK_BALANCE.TRIDENTE_GALACTICO.multFactor.toFixed(2)} si juegas exactamente ${PERK_BALANCE.TRIDENTE_GALACTICO.exactCards} cartas y todas son Raras o superiores (o Foil).`,
+    operation: 'x_mult',
+    value: PERK_BALANCE.TRIDENTE_GALACTICO.multFactor,
+    rarity: PERK_BALANCE.TRIDENTE_GALACTICO.rarity,
+    archetype: PERK_BALANCE.TRIDENTE_GALACTICO.archetype,
+    specialEffect: 'TRIDENTE_GALACTICO_3STARS_XMULT',
+    i18n: {
+      es: {
+        name: 'Tridente Galáctico',
+        description: `Talento: multiplica el Peligro total x${PERK_BALANCE.TRIDENTE_GALACTICO.multFactor.toFixed(2)} si juegas exactamente ${PERK_BALANCE.TRIDENTE_GALACTICO.exactCards} cartas y todas son Raras o superiores (o Foil).`,
+      },
+      en: {
+        name: 'Galáctico Trident',
+        description: `Talent: multiplies total Danger by x${PERK_BALANCE.TRIDENTE_GALACTICO.multFactor.toFixed(2)} if you play exactly ${PERK_BALANCE.TRIDENTE_GALACTICO.exactCards} cards and all are Rare+ (or Foil).`,
+      },
+    },
   },
 ];
 

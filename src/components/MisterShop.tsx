@@ -17,11 +17,12 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { FORMATIONS } from '../core';
+import { FORMATIONS, getLocalizedPerkText } from '../core';
 import {
   canSkipShop,
   getCardLevelUpCost,
   getEligibleSquadIndicesForPosition,
+  getShopCardEffectivePrice,
   REVULSIVO_RESTOCK_COST,
 } from '../core/shop';
 import {
@@ -302,6 +303,8 @@ export const MisterShop: React.FC<MisterShopProps> = ({
 
   const interestPreview = Math.min(5, Math.floor(coins / 5));
   const skipAllowed = canSkipShop(shop);
+  const activePerks = perks.slice(0, maxPerkSlots);
+  const shopPerkText = shop.perk ? getLocalizedPerkText(shop.perk.perk, lang) : null;
   const pendingCardOffer = pendingCardOfferId
     ? shop.cards.find((c) => c.offerId === pendingCardOfferId) ?? null
     : null;
@@ -490,7 +493,9 @@ export const MisterShop: React.FC<MisterShopProps> = ({
               const hasMatchingPosition =
                 getEligibleSquadIndicesForPosition(squad, offer.card.position).length > 0;
               const pos = POSITION_BANNER[offer.card.position];
-              const canBuy = !offer.sold && coins >= offer.price && hasMatchingPosition;
+              const effectivePrice = getShopCardEffectivePrice(offer, activePerks);
+              const isDiscounted = effectivePrice < offer.price;
+              const canBuy = !offer.sold && coins >= effectivePrice && hasMatchingPosition;
               const { editionLabel, filteredTags } = getCardDisplayMeta(offer.card, lang);
               const primaryTrait = offer.card.trait?.trim() || null;
               const primaryTag = filteredTags[0] ?? null;
@@ -575,7 +580,12 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                       <>
                         <span className="inline-flex items-center gap-0.5 font-mono-tabular text-xs font-black text-[#ffd700] shrink-0">
                           <Coins className="w-3 h-3" aria-hidden="true" />
-                          {offer.price}
+                          {isDiscounted && (
+                            <span className="line-through text-slate-400 font-normal text-[10px] mr-0.5">
+                              {offer.price}
+                            </span>
+                          )}
+                          {effectivePrice}
                         </span>
                         <button
                           type="button"
@@ -605,6 +615,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
           {perkOffers.length > 0 ? (
             <div className="space-y-1.5">
               {perkOffers.map((perkOffer) => {
+                const perkText = getLocalizedPerkText(perkOffer.perk, lang);
                 const rarityTextClass =
                   perkOffer.rarity === 'LEGENDARIA'
                     ? 'text-[#ffd700]'
@@ -636,7 +647,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-1 min-w-0">
                         <span className="font-display text-[15px] font-bold text-white leading-tight truncate">
-                          {perkOffer.perk.name}
+                          {perkText.name}
                         </span>
                         <span
                           className={`text-[10px] font-mono-tabular font-bold shrink-0 ${rarityTextClass}`}
@@ -645,7 +656,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                         </span>
                       </div>
                       <p className="text-[11px] text-slate-300 leading-snug line-clamp-2 mt-0.5">
-                        {perkOffer.perk.description}
+                        {perkText.description}
                       </p>
                     </div>
 
@@ -1023,7 +1034,9 @@ export const MisterShop: React.FC<MisterShopProps> = ({
               const hasMatchingPosition =
                 getEligibleSquadIndicesForPosition(squad, offer.card.position).length > 0;
               const pos = POSITION_BANNER[offer.card.position];
-              const canBuy = !offer.sold && coins >= offer.price && hasMatchingPosition;
+              const effectivePrice = getShopCardEffectivePrice(offer, activePerks);
+              const isDiscounted = effectivePrice < offer.price;
+              const canBuy = !offer.sold && coins >= effectivePrice && hasMatchingPosition;
               const editionLabel = EDITION_META_I18N[lang][offer.card.edition].label;
               return (
                 <div
@@ -1094,7 +1107,12 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                   <div className="pt-1 border-t border-white/10 flex items-center justify-between gap-1.5">
                     <span className="inline-flex items-center gap-0.5 font-mono-tabular text-xs font-black text-[#ffd700] shrink-0">
                       <Coins className="w-3 h-3" aria-hidden="true" />
-                      {offer.price}
+                      {isDiscounted && (
+                        <span className="line-through text-slate-400 font-normal text-[10px] mr-0.5">
+                          {offer.price}
+                        </span>
+                      )}
+                      {effectivePrice}
                     </span>
                     <button
                       type="button"
@@ -1154,7 +1172,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                       <PerkIllustration perk={shop.perk.perk} className="w-full h-full" />
                     </div>
                     <div className="font-display text-base font-bold text-white leading-tight line-clamp-2 min-w-0">
-                      {shop.perk.perk.name}
+                      {shopPerkText?.name ?? shop.perk.perk.name}
                     </div>
                   </div>
 
@@ -1494,7 +1512,9 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                 const hasMatchingPosition =
                   getEligibleSquadIndicesForPosition(squad, offer.card.position).length > 0;
                 const pos = POSITION_BANNER[offer.card.position];
-                const canBuy = !offer.sold && coins >= offer.price && hasMatchingPosition;
+                const effectivePrice = getShopCardEffectivePrice(offer, activePerks);
+                const isDiscounted = effectivePrice < offer.price;
+                const canBuy = !offer.sold && coins >= effectivePrice && hasMatchingPosition;
                 const { editionLabel, filteredTags } = getCardDisplayMeta(offer.card, lang);
                 const primaryTrait = offer.card.trait?.trim() || null;
                 const primaryTag = filteredTags[0] ?? null;
@@ -1579,7 +1599,12 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                         <>
                           <span className="inline-flex items-center gap-0.5 font-mono-tabular text-xs font-black text-[#ffd700] shrink-0">
                             <Coins className="w-3.5 h-3.5" aria-hidden="true" />
-                            {offer.price}
+                            {isDiscounted && (
+                              <span className="line-through text-slate-400 font-normal text-[10px] mr-0.5">
+                                {offer.price}
+                              </span>
+                            )}
+                            {effectivePrice}
                           </span>
                           <button
                             type="button"
@@ -1604,6 +1629,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
           {/* Talento + Sobre */}
           <div className="grid grid-cols-1 gap-1.5">
             {perkOffers.map((perkOffer) => {
+              const perkText = getLocalizedPerkText(perkOffer.perk, lang);
               const rarityTextClass =
                 perkOffer.rarity === 'LEGENDARIA'
                   ? 'text-[#ffd700]'
@@ -1635,14 +1661,14 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-1 min-w-0">
                       <span className="font-display text-sm font-bold text-white leading-tight truncate">
-                        {perkOffer.perk.name}
+                        {perkText.name}
                       </span>
                       <span className={`text-[11px] font-mono-tabular font-bold shrink-0 ${rarityTextClass}`}>
                         · {RARITY_LABEL_I18N[lang][perkOffer.rarity]}
                       </span>
                     </div>
                     <p className="text-[11px] text-slate-300 leading-snug line-clamp-2 mt-0.5">
-                      {perkOffer.perk.description}
+                      {perkText.description}
                     </p>
                   </div>
 
@@ -1896,6 +1922,8 @@ export const MisterShop: React.FC<MisterShopProps> = ({
             {inspectedItem.kind === 'card' && inspectedCardOffer && (() => {
               const hasMatchingPosition =
                 getEligibleSquadIndicesForPosition(squad, inspectedCardOffer.card.position).length > 0;
+              const effectivePrice = getShopCardEffectivePrice(inspectedCardOffer, activePerks);
+              const isDiscounted = effectivePrice < inspectedCardOffer.price;
               return (
                 <>
                   <div className="flex items-center justify-between text-xs font-mono-tabular">
@@ -1904,7 +1932,12 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                     </span>
                     <span className="inline-flex items-center gap-1 text-[#ffd700] font-bold">
                       <Coins className="w-3.5 h-3.5" aria-hidden="true" />
-                      {inspectedCardOffer.price} MON
+                      {isDiscounted && (
+                        <span className="line-through text-slate-400 font-normal">
+                          {inspectedCardOffer.price}
+                        </span>
+                      )}
+                      {effectivePrice} MON
                     </span>
                   </div>
                   <div className={inspectedCardOffer.sold ? 'opacity-40 pointer-events-none' : ''}>
@@ -1927,7 +1960,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                     type="button"
                     disabled={
                       inspectedCardOffer.sold ||
-                      coins < inspectedCardOffer.price ||
+                      coins < effectivePrice ||
                       !hasMatchingPosition
                     }
                     onClick={() => {
@@ -1941,7 +1974,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                       ? t.signed
                       : !hasMatchingPosition
                       ? t.noPosShort(inspectedCardOffer.card.position)
-                      : t.signFor(inspectedCardOffer.price)}
+                      : t.signFor(effectivePrice)}
                   </button>
                 </>
               );
@@ -1966,11 +1999,11 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                     <PerkIllustration perk={shop.perk.perk} className="w-full h-full" />
                   </div>
                   <div className="font-display text-2xl font-bold text-white leading-tight">
-                    {shop.perk.perk.name}
+                    {shopPerkText?.name ?? shop.perk.perk.name}
                   </div>
                 </div>
                 <p className="text-sm text-slate-200 leading-relaxed">
-                  {shop.perk.perk.description}
+                  {shopPerkText?.description ?? shop.perk.perk.description}
                 </p>
                 <button
                   type="button"
@@ -2196,6 +2229,8 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                 {shop.cards.map((offer, idx) => {
                   const hasMatchingPosition =
                     getEligibleSquadIndicesForPosition(squad, offer.card.position).length > 0;
+                  const effectivePrice = getShopCardEffectivePrice(offer, activePerks);
+                  const isDiscounted = effectivePrice < offer.price;
                   return (
                     <div key={offer.offerId} className="flex flex-col gap-1.5 min-w-0">
                       <div className="flex items-center justify-between text-[11px] font-mono-tabular px-0.5">
@@ -2204,7 +2239,12 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                         </span>
                         <span className="inline-flex items-center gap-1 text-[#ffd700] font-bold shrink-0">
                           <Coins className="w-3 h-3" aria-hidden="true" />
-                          {offer.price} MON
+                          {isDiscounted && (
+                            <span className="line-through text-slate-400 font-normal">
+                              {offer.price}
+                            </span>
+                          )}
+                          {effectivePrice} MON
                         </span>
                       </div>
                       <button
@@ -2233,7 +2273,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                       )}
                       <button
                         type="button"
-                        disabled={offer.sold || coins < offer.price || !hasMatchingPosition}
+                        disabled={offer.sold || coins < effectivePrice || !hasMatchingPosition}
                         onClick={() => setPendingCardOfferId(offer.offerId)}
                         className="tablet-touch-target arcade-btn-gold py-1.5 px-2.5 text-xs font-bold rounded-xl disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer"
                       >
@@ -2241,7 +2281,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                           ? 'FICHADO'
                           : !hasMatchingPosition
                           ? `Sin ${offer.card.position}`
-                          : `Fichar (${offer.price} MON)`}
+                          : `Fichar (${effectivePrice} MON)`}
                       </button>
                     </div>
                   );
@@ -2324,7 +2364,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                       </div>
                       <div className="min-w-0">
                         <div className="font-display text-lg xl:text-xl font-bold text-white leading-tight">
-                          {shop.perk.perk.name}
+                          {shopPerkText?.name ?? shop.perk.perk.name}
                         </div>
                         <div className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-mono-tabular text-[#ffd700] font-bold">
                           <Coins className="w-3 h-3" aria-hidden="true" />
@@ -2333,7 +2373,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                       </div>
                     </div>
                     <p className="text-xs text-slate-300 leading-snug">
-                      {shop.perk.perk.description}
+                      {shopPerkText?.description ?? shop.perk.perk.description}
                     </p>
                   </div>
                 ) : (
@@ -2512,30 +2552,33 @@ export const MisterShop: React.FC<MisterShopProps> = ({
             <div className="p-3.5 sm:p-5 space-y-3 overflow-y-auto">
               <p className="text-xs text-slate-300">
                 Sustituye uno de tus {maxPerkSlots} talentos actuales por{' '}
-                <strong className="text-[#ffd700]">{shop.perk.perk.name}</strong>.
+                <strong className="text-[#ffd700]">{shopPerkText?.name ?? shop.perk.perk.name}</strong>.
               </p>
               <div className="space-y-2">
-                {perks.slice(0, maxPerkSlots).map((p, idx) => (
-                  <button
-                    key={`${p.id}-${idx}`}
-                    type="button"
-                    onClick={() => {
-                      onBuyPerk(idx);
-                      setPendingPerkReplace(false);
-                    }}
-                    className="w-full p-2.5 sm:p-3 rounded-xl bg-black/40 hover:bg-emerald-500/20 border border-white/15 hover:border-[#ffd700] text-left flex items-center gap-3 cursor-pointer"
-                  >
-                    <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-slate-950/90 border border-white/15 flex items-center justify-center p-1.5 shrink-0">
-                      <PerkIllustration perk={p} className="w-full h-full" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="font-display text-base sm:text-lg font-bold text-white truncate">
-                        Hueco #{idx + 1}: {p.name}
+                {perks.slice(0, maxPerkSlots).map((p, idx) => {
+                  const pText = getLocalizedPerkText(p, lang);
+                  return (
+                    <button
+                      key={`${p.id}-${idx}`}
+                      type="button"
+                      onClick={() => {
+                        onBuyPerk(idx);
+                        setPendingPerkReplace(false);
+                      }}
+                      className="w-full p-2.5 sm:p-3 rounded-xl bg-black/40 hover:bg-emerald-500/20 border border-white/15 hover:border-[#ffd700] text-left flex items-center gap-3 cursor-pointer"
+                    >
+                      <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-slate-950/90 border border-white/15 flex items-center justify-center p-1.5 shrink-0">
+                        <PerkIllustration perk={p} className="w-full h-full" />
                       </div>
-                      <div className="text-xs text-slate-300">{p.description}</div>
-                    </div>
-                  </button>
-                ))}
+                      <div className="min-w-0">
+                        <div className="font-display text-base sm:text-lg font-bold text-white truncate">
+                          Hueco #{idx + 1}: {pText.name}
+                        </div>
+                        <div className="text-xs text-slate-300">{pText.description}</div>
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -2711,36 +2754,39 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                     Orden de Medallas (Izquierda a Derecha)
                   </div>
                   <div className="grid grid-cols-1 mland:grid-cols-2 sm:grid-cols-2 gap-2">
-                    {perks.slice(0, maxPerkSlots).map((perk, idx) => (
-                      <div
-                        key={`${perk.id}-${idx}`}
-                        className="px-3 py-2 rounded-xl bg-black/40 border border-white/15 flex items-center justify-between gap-2"
-                      >
-                        <span className="text-xs font-bold text-white truncate">
-                          #{idx + 1} · {perk.name}
-                        </span>
-                        <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            disabled={idx === 0}
-                            onClick={() => onMovePerk(idx, idx - 1)}
-                            aria-label={`Mover ${perk.name} a la izquierda`}
-                            className="tablet-touch-target mland:min-w-[40px] mland:min-h-[40px] p-1 rounded bg-slate-800 text-slate-200 disabled:opacity-30 cursor-pointer flex items-center justify-center"
-                          >
-                            <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            disabled={idx === perks.length - 1}
-                            onClick={() => onMovePerk(idx, idx + 1)}
-                            aria-label={`Mover ${perk.name} a la derecha`}
-                            className="tablet-touch-target mland:min-w-[40px] mland:min-h-[40px] p-1 rounded bg-slate-800 text-slate-200 disabled:opacity-30 cursor-pointer flex items-center justify-center"
-                          >
-                            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                          </button>
+                    {perks.slice(0, maxPerkSlots).map((perk, idx) => {
+                      const perkText = getLocalizedPerkText(perk, lang);
+                      return (
+                        <div
+                          key={`${perk.id}-${idx}`}
+                          className="px-3 py-2 rounded-xl bg-black/40 border border-white/15 flex items-center justify-between gap-2"
+                        >
+                          <span className="text-xs font-bold text-white truncate">
+                            #{idx + 1} · {perkText.name}
+                          </span>
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              disabled={idx === 0}
+                              onClick={() => onMovePerk(idx, idx - 1)}
+                              aria-label={`Mover ${perkText.name} a la izquierda`}
+                              className="tablet-touch-target mland:min-w-[40px] mland:min-h-[40px] p-1 rounded bg-slate-800 text-slate-200 disabled:opacity-30 cursor-pointer flex items-center justify-center"
+                            >
+                              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={idx === perks.length - 1}
+                              onClick={() => onMovePerk(idx, idx + 1)}
+                              aria-label={`Mover ${perkText.name} a la derecha`}
+                              className="tablet-touch-target mland:min-w-[40px] mland:min-h-[40px] p-1 rounded bg-slate-800 text-slate-200 disabled:opacity-30 cursor-pointer flex items-center justify-center"
+                            >
+                              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               )}
