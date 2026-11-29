@@ -1040,9 +1040,9 @@ export default function App() {
     commitRun(buyShopCardAndReplace(runStateRef.current, offerId, replaceSquadIndex));
   };
 
-  const handleBuyShopPerk = (replaceSlotIndex: number | null) => {
-    recordDecision({ tipo: 'COMPRAR_PERK_TIENDA', replaceSlotIndex });
-    const next = buyShopPerk(runStateRef.current, replaceSlotIndex);
+  const handleBuyShopPerk = (offerId: string, replaceSlotIndex: number | null) => {
+    recordDecision({ tipo: 'COMPRAR_PERK_TIENDA', offerId, replaceSlotIndex });
+    const next = buyShopPerk(runStateRef.current, offerId, replaceSlotIndex);
     registerDiscoveredPerks(next.perks);
     commitRun(next);
   };

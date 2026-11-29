@@ -630,7 +630,7 @@ export function getUnitTestCases(): UnitTestCase[] {
   cases.push(
     defineTest(
       'shop-pack-and-reroll',
-      'La Tienda genera 2 cromos, 1 perk, sobre de 3 cromos y escala el coste de refresco',
+      'La Tienda genera 2 cromos, 2 talentos distintos, sobre de 3 cromos y escala el coste de refresco',
       'Cola',
       () => {
         const rng = new RogueFutRng('TIENDA-TEST');
@@ -640,11 +640,207 @@ export function getUnitTestCases(): UnitTestCase[] {
 
         assert(shop0.cards.length === 2, 'Tienda debe ofrecer 2 cromos');
         assert(shop0.cards[0].price === 4 && shop0.cards[1].price === 7, 'Precios deben ser 4 y 7');
-        assert(shop0.perk !== null, 'Tienda debe ofrecer 1 perk');
+        assert(shop0.perks.length === 2, 'Tienda debe ofrecer 2 talentos');
+        assert(
+          shop0.perks[0].perk.id !== shop0.perks[1].perk.id &&
+            shop0.perks[0].offerId !== shop0.perks[1].offerId,
+          'Los 2 talentos ofrecidos deben ser distintos entre sí'
+        );
+        assert(
+          shop0.perks.every((p) => p.perk.id !== 'perk-botas-hierro'),
+          'La tienda debe evitar duplicar talentos ya equipados'
+        );
+        assert(shop1.perks.length === 2, 'Al refrescar debe ofrecer 2 talentos');
         assert(shop0.rerollCost === 2 && shop1.rerollCost === 3, 'Refresco debe escalar 2 -> 3');
         assert(pack.cards.length === 3, 'El sobre debe revelar 3 cromos');
         assert(shop0.hasPurchased === false && canSkipShop(shop0) === true, 'Tienda recién abierta debe permitir saltar');
-        return `2 cromos (4/7m), 1 perk (${shop0.perk!.price}m), sobre 3 cromos, refresco ${shop0.rerollCost}->${shop1.rerollCost}m`;
+        return `2 cromos (4/7m), 2 talentos (${shop0.perks[0].price}/${shop0.perks[1].price}m), sobre 3 cromos, refresco ${shop0.rerollCost}->${shop1.rerollCost}m`;
+      }
+    )
+  );
+
+  cases.push(
+    defineTest(
+      'shop-two-perks-and-verify',
+      'Tienda ofrece 2 talentos distintos, comprar uno marca solo ese como vendido y verifyRun valida por offerId',
+      'Cola',
+      () => {
+        const rng = new RogueFutRng('SHOP-TWO-PERKS-SEED');
+        let run = createInitialRun('SHOP-TWO-PERKS-SEED');
+        run = chooseStarterPerk(run, run.starterPerkOffers![0].id);
+        const starterId = run.perks[0].id;
+
+        // (a) Múltiples semillas y refrescos generan siempre 2 talentos distintos sin duplicar equipados
+        for (let rr = 0; rr < 5; rr++) {
+          const s = generateShopState(rng, [starterId], rr);
+          assert(s.perks.length === 2, `Reroll ${rr} debe generar 2 talentos`);
+          assert(
+            s.perks[0].perk.id !== s.perks[1].perk.id &&
+              s.perks[0].offerId !== s.perks[1].offerId,
+            `Reroll ${rr} no debe repetir talento ni offerId`
+          );
+          assert(
+            s.perks.every((p) => p.perk.id !== starterId),
+            `Reroll ${rr} no debe ofrecer el talento inicial equipado`
+          );
+        }
+
+        // (b) Comprar una oferta marca solo esa como vendida y permite comprar la segunda
+        const shop = generateShopState(new RogueFutRng('SHOP-BUY-ONE'), [starterId], 0);
+        const [offerA, offerB] = shop.perks;
+        const shopRun: RunState = {
+          ...run,
+          phase: 'SHOP',
+          coins: 50,
+          shop,
+        };
+        const afterFirst = buyShopPerk(shopRun, offerA.offerId, null);
+        assert(
+          afterFirst.coins === 50 - offerA.price &&
+            afterFirst.perks.some((p) => p.id === offerA.perk.id) &&
+            afterFirst.shop!.perks[0].sold === true &&
+            afterFirst.shop!.perks[1].sold === false,
+          'Comprar la 1ª oferta debe marcar solo esa como vendida y conservar la 2ª disponible'
+        );
+
+        const retryFirst = buyShopPerk(afterFirst, offerA.offerId, null);
+        assert(
+          retryFirst.coins === afterFirst.coins && retryFirst.perks.length === afterFirst.perks.length,
+          'Recomprar la oferta ya vendida debe ignorarse'
+        );
+
+        const afterSecond = buyShopPerk(afterFirst, offerB.offerId, null);
+        assert(
+          afterSecond.coins === afterFirst.coins - offerB.price &&
+            afterSecond.perks.some((p) => p.id === offerB.perk.id) &&
+            afterSecond.shop!.perks[0].sold === true &&
+            afterSecond.shop!.perks[1].sold === true,
+          'Debe poder comprarse la 2ª oferta de talento de forma independiente'
+        );
+
+        // (c) Replay real con verifyRun validando offerId válido, duplicado e inválido
+        let verifiedShopReplay = false;
+        for (let seedAttempt = 0; seedAttempt < 40 && !verifiedShopReplay; seedAttempt++) {
+          const simSeed = `VERIFY-TWO-PERKS-RUN-${seedAttempt}`;
+          const simRunRng = new RogueFutRng(simSeed);
+          let simRun = createInitialRun(simSeed);
+          const decisiones: AccionJugador[] = [];
+
+          const pickId = simRun.starterPerkOffers![0].id;
+          simRun = chooseStarterPerk(simRun, pickId);
+          decisiones.push({ tipo: 'ELEGIR_PERK_INICIAL', perkId: pickId });
+
+          simRun = startRunMatch(simRun);
+          decisiones.push({ tipo: 'INICIAR_PARTIDO' });
+
+          const mRng = new RogueFutRng(simRun.matchState.config.seed);
+          let guard = 0;
+          while (simRun.phase === 'IN_MATCH' && guard < 12) {
+            guard += 1;
+            const exhausted = new Set(simRun.matchState.exhaustedCardIds ?? []);
+            const avail = simRun.squad
+              .filter((c) => !exhausted.has(c.id))
+              .sort((a, b) => b.attributes.calidad - a.attributes.calidad);
+            if (avail.length === 0) break;
+            const chosen = avail.slice(0, Math.min(3, avail.length));
+            const idx = simRun.matchState.history.length + 1;
+            for (const c of chosen) {
+              simRun = runInsertCardAt(simRun, c.id);
+            }
+            simRun = runResolveDuel(simRun, mRng);
+            decisiones.push({
+              tipo: 'EJECUTAR_ATAQUE',
+              indiceAtaque: idx,
+              cardIds: chosen.map((c) => c.id),
+              revulsivoSlot: null,
+            });
+          }
+
+          if (simRun.phase !== 'POST_MATCH' || simRun.matchState.status !== 'VICTORIA') {
+            continue;
+          }
+          simRun = proceedAfterPostMatch(simRun, simRunRng);
+          decisiones.push({ tipo: 'AVANZAR_POST_PARTIDO' });
+
+          if (simRun.phase === 'SHOP' && simRun.shop) {
+            const chosenOffer =
+              simRun.shop.perks.find((p) => simRun.coins >= p.price) ?? null;
+            if (!chosenOffer) continue;
+
+            const validDecisiones: AccionJugador[] = [
+              ...decisiones,
+              {
+                tipo: 'COMPRAR_PERK_TIENDA',
+                offerId: chosenOffer.offerId,
+                replaceSlotIndex: null,
+              },
+            ];
+            const simAfterBuy = buyShopPerk(simRun, chosenOffer.offerId, null);
+            const okVerify = verifyRun({
+              versionContenido: CONTENT_VERSION,
+              versionReglas: RULES_VERSION,
+              semilla: simSeed,
+              esRetoDiario: false,
+              decisiones: validDecisiones,
+              resumenCliente: {
+                partidosGanados: simAfterBuy.matchesWon,
+                divisionesSuperadas: simAfterBuy.divisionsCleared ?? 0,
+                peligroAcumulado: round2(simAfterBuy.totalPeligro ?? 0),
+                golesTotales: simAfterBuy.totalGoalsScored,
+                faseFinal: simAfterBuy.phase,
+              },
+            });
+            assert(
+              okVerify.valida === true,
+              `verifyRun debe validar compra por offerId (${okVerify.motivoInvalidez ?? 'ok'})`
+            );
+
+            const dupVerify = verifyRun({
+              versionContenido: CONTENT_VERSION,
+              versionReglas: RULES_VERSION,
+              semilla: simSeed,
+              esRetoDiario: false,
+              decisiones: [
+                ...validDecisiones,
+                {
+                  tipo: 'COMPRAR_PERK_TIENDA',
+                  offerId: chosenOffer.offerId,
+                  replaceSlotIndex: null,
+                },
+              ],
+            });
+            assert(
+              dupVerify.valida === false,
+              'verifyRun debe rechazar recomprar el mismo offerId vendido'
+            );
+
+            const forgedVerify = verifyRun({
+              versionContenido: CONTENT_VERSION,
+              versionReglas: RULES_VERSION,
+              semilla: simSeed,
+              esRetoDiario: false,
+              decisiones: [
+                ...decisiones,
+                {
+                  tipo: 'COMPRAR_PERK_TIENDA',
+                  offerId: 'offer-perk-falso-r0',
+                  replaceSlotIndex: null,
+                },
+              ],
+            });
+            assert(
+              forgedVerify.valida === false,
+              'verifyRun debe rechazar un offerId inexistente'
+            );
+            verifiedShopReplay = true;
+          }
+        }
+        assert(
+          verifiedShopReplay,
+          'Debe haberse completado al menos un replay verificable comprando talento por offerId'
+        );
+
+        return `2 talentos distintos OK · venta individual por offerId OK · verifyRun válid/duplicado/falso OK`;
       }
     )
   );
@@ -765,7 +961,7 @@ export function getUnitTestCases(): UnitTestCase[] {
         );
 
         // Tras comprar perk, sobre, entrenar o reponer revulsivo -> también bloqueado incluso tras refrescar
-        const afterPerk = buyShopPerk(baseRun, null);
+        const afterPerk = buyShopPerk(baseRun, baseShop.perks[0].offerId, null);
         const afterPack = buyBoosterPackInRun(baseRun, rng);
         const afterTrain = levelUpCardInShop(baseRun, 0);
         const usedRevRun = {
@@ -2359,8 +2555,8 @@ export function getUnitTestCases(): UnitTestCase[] {
           resumenCliente,
         });
         assert(
-          RULES_VERSION === '2.3.0',
-          `RULES_VERSION actual debe ser 2.3.0 (fue ${RULES_VERSION})`
+          RULES_VERSION === '2.4.0',
+          `RULES_VERSION actual debe ser 2.4.0 (fue ${RULES_VERSION})`
         );
 
         const outdatedRules = verifyRun({
@@ -3413,15 +3609,17 @@ export function getUnitTestCases(): UnitTestCase[] {
 
           // Comprobar oferta inicial o hasta 2 rerolls si hay dinero
           let shopMatchPerkId: string | null = null;
+          let shopMatchOfferId: string | null = null;
           for (let rr = 0; rr <= 2; rr++) {
-            const perkOffer = simRun.shop?.perk;
-            if (
-              perkOffer &&
-              !perkOffer.sold &&
-              STACK_SCALING_IDS.has(perkOffer.perk.id) &&
-              simRun.coins >= perkOffer.price
-            ) {
+            const perkOffer = simRun.shop?.perks.find(
+              (po) =>
+                !po.sold &&
+                STACK_SCALING_IDS.has(po.perk.id) &&
+                simRun.coins >= po.price
+            );
+            if (perkOffer) {
               shopMatchPerkId = perkOffer.perk.id;
+              shopMatchOfferId = perkOffer.offerId;
               break;
             }
             if (rr < 2 && simRun.shop && simRun.coins >= simRun.shop.rerollCost + 9) {
@@ -3432,11 +3630,15 @@ export function getUnitTestCases(): UnitTestCase[] {
             }
           }
 
-          if (!shopMatchPerkId) continue;
+          if (!shopMatchPerkId || !shopMatchOfferId) continue;
 
           // Comprar el perk escalable
-          simRun = buyShopPerk(simRun);
-          decisions.push({ tipo: 'COMPRAR_PERK_TIENDA', replaceSlotIndex: null });
+          simRun = buyShopPerk(simRun, shopMatchOfferId);
+          decisions.push({
+            tipo: 'COMPRAR_PERK_TIENDA',
+            offerId: shopMatchOfferId,
+            replaceSlotIndex: null,
+          });
 
           // Si es Cláusula de Rescisión y hay MON para entrenar, entrenar 1 cromo en tienda
           if (shopMatchPerkId === 'perk-clausula-rescision' && simRun.coins >= 5) {
@@ -4028,7 +4230,7 @@ export function getUnitTestCases(): UnitTestCase[] {
           perks: [{ ...ojeador }],
           shop: {
             cards: [commonOffer, rareOffer],
-            perk: null,
+            perks: [],
             packPrice: 5,
             packBought: false,
             hasPurchased: false,
@@ -4159,7 +4361,7 @@ export function getUnitTestCases(): UnitTestCase[] {
 
         assert(
           verification.valida === true &&
-            verification.versionReglas === '2.3.0' &&
+            verification.versionReglas === RULES_VERSION &&
             verification.finalRunState?.perks[0]?.id === starterId &&
             verification.finalRunState?.coins === expectedRun!.coins,
           `verifyRun debe validar la partida con Talento Tanda 3 (${verification.motivoInvalidez ?? 'ok'})`
@@ -5089,14 +5291,17 @@ function runExpertShopAndPreMatch(
   }
 
   if (run.phase === 'SHOP' && run.shop) {
-    // 1. Evaluar Perk en tienda
-    const perkOffer = run.shop.perk;
-    if (perkOffer && !perkOffer.sold && run.coins >= perkOffer.price) {
+    // 1. Evaluar Perks en tienda (elegir mejor oferta asequible)
+    const affordablePerkOffers = [...run.shop.perks]
+      .filter((p) => !p.sold && run.coins >= p.price)
+      .sort((a, b) => estimatePerkScore(b.perk) - estimatePerkScore(a.perk));
+    for (const perkOffer of affordablePerkOffers) {
+      if (run.coins < perkOffer.price) continue;
       const offerScore = estimatePerkScore(perkOffer.perk);
       if (run.perks.length < run.maxPerkSlots) {
         if (offerScore >= 14 || run.division >= 2) {
           const before = run.coins;
-          run = buyShopPerk(run, null);
+          run = buyShopPerk(run, perkOffer.offerId, null);
           coinsSpentInShop += Math.max(0, before - run.coins);
         }
       } else {
@@ -5111,7 +5316,7 @@ function runExpertShopAndPreMatch(
         });
         if (offerScore > worstScore + 12) {
           const before = run.coins;
-          run = buyShopPerk(run, worstIdx);
+          run = buyShopPerk(run, perkOffer.offerId, worstIdx);
           coinsSpentInShop += Math.max(0, before - run.coins);
         }
       }
@@ -5215,15 +5420,15 @@ function runMedioShopAndPreMatch(
   }
 
   if (run.phase === 'SHOP' && run.shop) {
-    // Jugador medio: compra perk si tiene hueco libre, o cromo si mejora calidad base, sin optimizar orden
-    const perkOffer = run.shop.perk;
+    // Jugador medio: compra primer perk asequible si tiene hueco libre, o cromo si mejora calidad base, sin optimizar orden
+    const perkOffer = run.shop.perks.find(
+      (p) => !p.sold && run.coins >= p.price
+    );
     if (
       perkOffer &&
-      !perkOffer.sold &&
-      run.perks.length < run.maxPerkSlots &&
-      run.coins >= perkOffer.price
+      run.perks.length < run.maxPerkSlots
     ) {
-      run = buyShopPerk(run, null);
+      run = buyShopPerk(run, perkOffer.offerId, null);
     }
 
     if (run.shop) {

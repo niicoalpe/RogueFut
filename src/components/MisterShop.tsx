@@ -32,6 +32,7 @@ import {
   Position,
   Revulsivo,
   RunState,
+  ShopPerkOffer,
   SkipRewardType,
 } from '../core/types';
 import { playShopCoinFx } from '../utils/audio';
@@ -54,7 +55,7 @@ interface MisterShopProps {
   lang?: CardLang;
   onRerollShop: () => void;
   onBuyCardAndReplace: (offerId: string, replaceSquadIndex: number) => void;
-  onBuyPerk: (replaceSlotIndex: number | null) => void;
+  onBuyPerk: (offerId: string, replaceSlotIndex: number | null) => void;
   onBuyBoosterPack: () => void;
   onPickPackCard: (packCardIndex: number, replaceSquadIndex: number) => void;
   onDismissPack: () => void;
@@ -71,7 +72,7 @@ type ShopTab = 'cards' | 'perk' | 'pack' | 'revulsivos' | 'training';
 
 type InspectedShopItem =
   | { kind: 'card'; offerId: string; orderIndex: number }
-  | { kind: 'perk' }
+  | { kind: 'perk'; offerId: string }
   | { kind: 'pack' }
   | { kind: 'revulsivo'; rev: Revulsivo; idx: number }
   | { kind: 'training'; card: PlayerCard; idx: number };
@@ -278,7 +279,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
   const [pendingCardOfferId, setPendingCardOfferId] = useState<string | null>(null);
   const [pendingPackCardIdx, setPendingPackCardIdx] = useState<number | null>(null);
   const [revealedPackKey, setRevealedPackKey] = useState<string | null>(null);
-  const [pendingPerkReplace, setPendingPerkReplace] = useState(false);
+  const [pendingPerkOfferId, setPendingPerkOfferId] = useState<string | null>(null);
   const [showSkipModal, setShowSkipModal] = useState(false);
   const [pickingFoilTarget, setPickingFoilTarget] = useState(false);
   const [showTacticsModal, setShowTacticsModal] = useState(false);
@@ -304,14 +305,27 @@ export const MisterShop: React.FC<MisterShopProps> = ({
   const interestPreview = Math.min(5, Math.floor(coins / 5));
   const skipAllowed = canSkipShop(shop);
   const activePerks = perks.slice(0, maxPerkSlots);
-  const shopPerkText = shop.perk ? getLocalizedPerkText(shop.perk.perk, lang) : null;
+  const perkOffers = shop.perks ?? [];
   const pendingCardOffer = pendingCardOfferId
     ? shop.cards.find((c) => c.offerId === pendingCardOfferId) ?? null
+    : null;
+  const pendingPerkOffer = pendingPerkOfferId
+    ? perkOffers.find((p) => p.offerId === pendingPerkOfferId) ?? null
     : null;
   const pendingPackCard =
     activePack && pendingPackCardIdx !== null
       ? activePack.cards[pendingPackCardIdx] ?? null
       : null;
+
+  const handlePerkBuyClick = (perkOffer: ShopPerkOffer) => {
+    if (perkOffer.sold || coins < perkOffer.price) return;
+    if (perks.length < maxPerkSlots) {
+      playShopCoinFx(soundEnabled);
+      onBuyPerk(perkOffer.offerId, null);
+    } else {
+      setPendingPerkOfferId(perkOffer.offerId);
+    }
+  };
 
   const renderSquadSwapList = (
     title: string,
@@ -397,7 +411,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
   };
 
   const unsoldCardsCount = shop.cards.filter((c) => !c.sold).length;
-  const perkAvailableCount = shop.perk && !shop.perk.sold ? 1 : 0;
+  const perkAvailableCount = perkOffers.filter((p) => !p.sold).length;
   const packAvailableCount = shop.packBought ? 0 : 1;
   const usedRevulsivosCount = revulsivos.filter((r) => r.used).length;
   const trainableCount = squad.filter((c) => c.attributes.calidad < 99).length;
@@ -414,8 +428,10 @@ export const MisterShop: React.FC<MisterShopProps> = ({
     inspectedItem?.kind === 'card'
       ? shop.cards.find((c) => c.offerId === inspectedItem.offerId) ?? null
       : null;
-
-  const perkOffers = shop.perk ? [shop.perk] : [];
+  const inspectedPerkOffer =
+    inspectedItem?.kind === 'perk'
+      ? perkOffers.find((p) => p.offerId === inspectedItem.offerId) ?? null
+      : null;
 
   const renderMobilePortraitShop = () => (
     <section
@@ -607,67 +623,64 @@ export const MisterShop: React.FC<MisterShopProps> = ({
           </div>
         </div>
 
-        {/* 2. Talentos (tarjetas horizontales a ancho completo, apilables) */}
+        {/* 2. Talentos (escaparate compacto en 2 columnas) */}
         <div className="space-y-1">
           <h3 className="text-[11px] font-bold uppercase tracking-wider text-emerald-200 px-0.5">
             {t.tabs.perk}
           </h3>
           {perkOffers.length > 0 ? (
-            <div className="space-y-1.5">
+            <div className="grid grid-cols-2 gap-1.5">
               {perkOffers.map((perkOffer) => {
                 const perkText = getLocalizedPerkText(perkOffer.perk, lang);
-                const rarityTextClass =
-                  perkOffer.rarity === 'LEGENDARIA'
-                    ? 'text-[#ffd700]'
-                    : perkOffer.rarity === 'RARA'
-                    ? 'text-[#00f0ff]'
-                    : 'text-slate-300';
                 return (
                   <div
                     key={perkOffer.offerId}
                     role="button"
                     tabIndex={0}
-                    onClick={() => setInspectedItem({ kind: 'perk' })}
+                    onClick={() => setInspectedItem({ kind: 'perk', offerId: perkOffer.offerId })}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
-                        setInspectedItem({ kind: 'perk' });
+                        setInspectedItem({ kind: 'perk', offerId: perkOffer.offerId });
                       }
                     }}
-                    className={`w-full min-h-[64px] px-2.5 py-1.5 rounded-xl bg-black/40 border flex items-center gap-2.5 cursor-pointer transition-colors ${
+                    className={`p-2 rounded-xl bg-black/40 border text-left flex flex-col justify-between gap-1.5 cursor-pointer transition-colors min-w-0 ${
                       perkOffer.sold
                         ? 'opacity-50 border-white/10'
                         : 'border-white/15 hover:border-[#ffd700]/60'
                     }`}
                   >
-                    <div className="w-10 h-10 rounded-xl bg-slate-950/90 border border-white/20 flex items-center justify-center p-1.5 shrink-0">
-                      <PerkIllustration perk={perkOffer.perk} className="w-full h-full" />
-                    </div>
-
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-1 min-w-0">
-                        <span className="font-display text-[15px] font-bold text-white leading-tight truncate">
-                          {perkText.name}
-                        </span>
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex items-center justify-between gap-1 min-w-0">
+                        <div className="w-8 h-8 rounded-lg bg-slate-950/90 border border-white/20 flex items-center justify-center p-1 shrink-0">
+                          <PerkIllustration perk={perkOffer.perk} className="w-full h-full" />
+                        </div>
                         <span
-                          className={`text-[10px] font-mono-tabular font-bold shrink-0 ${rarityTextClass}`}
+                          className={`px-1.5 py-0.5 rounded border text-[9px] font-mono-tabular font-bold truncate ${
+                            RARITY_BADGE[perkOffer.rarity]
+                          }`}
                         >
-                          · {RARITY_LABEL_I18N[lang][perkOffer.rarity]}
+                          {RARITY_LABEL_I18N[lang][perkOffer.rarity]}
                         </span>
                       </div>
-                      <p className="text-[11px] text-slate-300 leading-snug line-clamp-2 mt-0.5">
+
+                      <div className="font-display text-[14.5px] font-bold text-white leading-tight truncate">
+                        {perkText.name}
+                      </div>
+
+                      <p className="text-[10.5px] text-slate-300 leading-snug line-clamp-2">
                         {perkText.description}
                       </p>
                     </div>
 
-                    <div className="shrink-0 flex flex-col items-end justify-center gap-1">
+                    <div className="pt-1 border-t border-white/10 flex items-center justify-between gap-1.5">
                       {perkOffer.sold ? (
-                        <span className="px-2 py-1 rounded-lg bg-emerald-950/60 border border-emerald-500/35 text-[10.5px] font-mono-tabular font-black text-emerald-300">
+                        <span className="w-full text-center py-0.5 rounded-lg bg-emerald-950/60 border border-emerald-500/35 text-[10.5px] font-mono-tabular font-black text-emerald-300">
                           {t.equipped}
                         </span>
                       ) : (
                         <>
-                          <span className="inline-flex items-center gap-0.5 font-mono-tabular text-xs font-black text-[#ffd700]">
+                          <span className="inline-flex items-center gap-0.5 font-mono-tabular text-xs font-black text-[#ffd700] shrink-0">
                             <Coins className="w-3 h-3" aria-hidden="true" />
                             {perkOffer.price}
                           </span>
@@ -676,14 +689,9 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                             disabled={coins < perkOffer.price}
                             onClick={(e) => {
                               e.stopPropagation();
-                              if (perks.length < maxPerkSlots) {
-                                playShopCoinFx(soundEnabled);
-                                onBuyPerk(null);
-                              } else {
-                                setPendingPerkReplace(true);
-                              }
+                              handlePerkBuyClick(perkOffer);
                             }}
-                            className="arcade-btn-emerald px-2.5 py-1 min-h-[28px] text-[11px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none cursor-pointer whitespace-nowrap"
+                            className="arcade-btn-emerald px-2 py-1 min-h-[28px] text-[10.5px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none cursor-pointer whitespace-nowrap truncate"
                           >
                             {perks.length < maxPerkSlots ? t.buyShort : t.replaceShort}
                           </button>
@@ -1138,77 +1146,77 @@ export const MisterShop: React.FC<MisterShopProps> = ({
 
         {activeTab === 'perk' && (
           <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
-            {shop.perk ? (
-              <div
-                role="button"
-                tabIndex={0}
-                onClick={() => setInspectedItem({ kind: 'perk' })}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    setInspectedItem({ kind: 'perk' });
-                  }
-                }}
-                className={`p-2.5 rounded-xl bg-black/40 border border-white/15 hover:border-[#ffd700]/60 flex flex-col justify-between gap-2 cursor-pointer ${
-                  shop.perk.sold ? 'opacity-45' : ''
-                }`}
-              >
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-200 truncate">
-                      {t.talentLabel}
-                    </span>
-                    <span
-                      className={`px-1.5 py-0.5 rounded border text-[9px] font-mono-tabular font-bold shrink-0 ${
-                        RARITY_BADGE[shop.perk.rarity]
-                      }`}
-                    >
-                      {RARITY_LABEL_I18N[lang][shop.perk.rarity]}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <div className="w-10 h-10 rounded-xl bg-slate-950/90 border border-white/20 flex items-center justify-center p-1.5 shrink-0">
-                      <PerkIllustration perk={shop.perk.perk} className="w-full h-full" />
-                    </div>
-                    <div className="font-display text-base font-bold text-white leading-tight line-clamp-2 min-w-0">
-                      {shopPerkText?.name ?? shop.perk.perk.name}
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-1 text-[10px] text-slate-400">
-                    <Info className="w-3 h-3 shrink-0" aria-hidden="true" />
-                    <span className="truncate">{t.tapDetail}</span>
-                  </div>
-                </div>
-
-                <div className="pt-1 border-t border-white/10 flex items-center justify-between gap-1.5">
-                  <span className="inline-flex items-center gap-0.5 font-mono-tabular text-xs font-black text-[#ffd700] shrink-0">
-                    <Coins className="w-3 h-3" aria-hidden="true" />
-                    {shop.perk.price}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={shop.perk.sold || coins < shop.perk.price}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (perks.length < maxPerkSlots) {
-                        playShopCoinFx(soundEnabled);
-                        onBuyPerk(null);
-                      } else {
-                        setPendingPerkReplace(true);
+            {perkOffers.length > 0 ? (
+              perkOffers.map((perkOffer) => {
+                const perkText = getLocalizedPerkText(perkOffer.perk, lang);
+                return (
+                  <div
+                    key={perkOffer.offerId}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setInspectedItem({ kind: 'perk', offerId: perkOffer.offerId })}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setInspectedItem({ kind: 'perk', offerId: perkOffer.offerId });
                       }
                     }}
-                    className="arcade-btn-emerald px-2.5 py-1 text-[11px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none cursor-pointer truncate"
+                    className={`p-2.5 rounded-xl bg-black/40 border border-white/15 hover:border-[#ffd700]/60 flex flex-col justify-between gap-2 cursor-pointer ${
+                      perkOffer.sold ? 'opacity-45' : ''
+                    }`}
                   >
-                    {shop.perk.sold
-                      ? t.equipped
-                      : perks.length < maxPerkSlots
-                      ? t.buyShort
-                      : t.replaceShort}
-                  </button>
-                </div>
-              </div>
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-200 truncate">
+                          {t.talentLabel}
+                        </span>
+                        <span
+                          className={`px-1.5 py-0.5 rounded border text-[9px] font-mono-tabular font-bold shrink-0 ${
+                            RARITY_BADGE[perkOffer.rarity]
+                          }`}
+                        >
+                          {RARITY_LABEL_I18N[lang][perkOffer.rarity]}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <div className="w-10 h-10 rounded-xl bg-slate-950/90 border border-white/20 flex items-center justify-center p-1.5 shrink-0">
+                          <PerkIllustration perk={perkOffer.perk} className="w-full h-full" />
+                        </div>
+                        <div className="font-display text-base font-bold text-white leading-tight line-clamp-2 min-w-0">
+                          {perkText.name}
+                        </div>
+                      </div>
+
+                      <p className="text-[11px] text-slate-300 leading-snug line-clamp-2">
+                        {perkText.description}
+                      </p>
+                    </div>
+
+                    <div className="pt-1 border-t border-white/10 flex items-center justify-between gap-1.5">
+                      <span className="inline-flex items-center gap-0.5 font-mono-tabular text-xs font-black text-[#ffd700] shrink-0">
+                        <Coins className="w-3 h-3" aria-hidden="true" />
+                        {perkOffer.price}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={perkOffer.sold || coins < perkOffer.price}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handlePerkBuyClick(perkOffer);
+                        }}
+                        className="arcade-btn-emerald px-2.5 py-1 text-[11px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none cursor-pointer truncate"
+                      >
+                        {perkOffer.sold
+                          ? t.equipped
+                          : perks.length < maxPerkSlots
+                          ? t.buyShort
+                          : t.replaceShort}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })
             ) : (
               <p className="col-span-2 text-xs text-slate-400 p-2">{t.noTalents}</p>
             )}
@@ -1626,7 +1634,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
             </div>
           </div>
 
-          {/* Talento + Sobre */}
+          {/* Talentos + Sobre */}
           <div className="grid grid-cols-1 gap-1.5">
             {perkOffers.map((perkOffer) => {
               const perkText = getLocalizedPerkText(perkOffer.perk, lang);
@@ -1641,11 +1649,11 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                   key={perkOffer.offerId}
                   role="button"
                   tabIndex={0}
-                  onClick={() => setInspectedItem({ kind: 'perk' })}
+                  onClick={() => setInspectedItem({ kind: 'perk', offerId: perkOffer.offerId })}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault();
-                      setInspectedItem({ kind: 'perk' });
+                      setInspectedItem({ kind: 'perk', offerId: perkOffer.offerId });
                     }
                   }}
                   className={`w-full px-2.5 py-2 rounded-xl bg-black/40 border flex items-center gap-2 cursor-pointer transition-colors ${
@@ -1683,12 +1691,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                         disabled={coins < perkOffer.price}
                         onClick={(e) => {
                           e.stopPropagation();
-                          if (perks.length < maxPerkSlots) {
-                            playShopCoinFx(soundEnabled);
-                            onBuyPerk(null);
-                          } else {
-                            setPendingPerkReplace(true);
-                          }
+                          handlePerkBuyClick(perkOffer);
                         }}
                         className="arcade-btn-emerald px-2.5 min-h-[40px] text-[11px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none cursor-pointer whitespace-nowrap inline-flex items-center gap-1"
                       >
@@ -1980,53 +1983,51 @@ export const MisterShop: React.FC<MisterShopProps> = ({
               );
             })()}
 
-            {inspectedItem.kind === 'perk' && shop.perk && (
-              <>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold uppercase tracking-wider text-emerald-200">
-                    {t.talentLabel}
-                  </span>
-                  <span
-                    className={`px-2 py-0.5 rounded border text-[10px] font-mono-tabular font-bold ${
-                      RARITY_BADGE[shop.perk.rarity]
-                    }`}
+            {inspectedItem.kind === 'perk' && inspectedPerkOffer && (() => {
+              const inspectedPerkText = getLocalizedPerkText(inspectedPerkOffer.perk, lang);
+              return (
+                <>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold uppercase tracking-wider text-emerald-200">
+                      {t.talentLabel}
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded border text-[10px] font-mono-tabular font-bold ${
+                        RARITY_BADGE[inspectedPerkOffer.rarity]
+                      }`}
+                    >
+                      {RARITY_LABEL_I18N[lang][inspectedPerkOffer.rarity]}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <div className="w-14 h-14 rounded-2xl bg-slate-950/90 border border-white/20 flex items-center justify-center p-2 shrink-0">
+                      <PerkIllustration perk={inspectedPerkOffer.perk} className="w-full h-full" />
+                    </div>
+                    <div className="font-display text-2xl font-bold text-white leading-tight">
+                      {inspectedPerkText.name}
+                    </div>
+                  </div>
+                  <p className="text-sm text-slate-200 leading-relaxed">
+                    {inspectedPerkText.description}
+                  </p>
+                  <button
+                    type="button"
+                    disabled={inspectedPerkOffer.sold || coins < inspectedPerkOffer.price}
+                    onClick={() => {
+                      setInspectedItem(null);
+                      handlePerkBuyClick(inspectedPerkOffer);
+                    }}
+                    className="arcade-btn-emerald w-full min-h-[44px] py-2.5 px-4 text-xs font-bold rounded-xl disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
                   >
-                    {RARITY_LABEL_I18N[lang][shop.perk.rarity]}
-                  </span>
-                </div>
-                <div className="flex items-center gap-3">
-                  <div className="w-14 h-14 rounded-2xl bg-slate-950/90 border border-white/20 flex items-center justify-center p-2 shrink-0">
-                    <PerkIllustration perk={shop.perk.perk} className="w-full h-full" />
-                  </div>
-                  <div className="font-display text-2xl font-bold text-white leading-tight">
-                    {shopPerkText?.name ?? shop.perk.perk.name}
-                  </div>
-                </div>
-                <p className="text-sm text-slate-200 leading-relaxed">
-                  {shopPerkText?.description ?? shop.perk.perk.description}
-                </p>
-                <button
-                  type="button"
-                  disabled={shop.perk.sold || coins < shop.perk.price}
-                  onClick={() => {
-                    setInspectedItem(null);
-                    if (perks.length < maxPerkSlots) {
-                      playShopCoinFx(soundEnabled);
-                      onBuyPerk(null);
-                    } else {
-                      setPendingPerkReplace(true);
-                    }
-                  }}
-                  className="arcade-btn-emerald w-full min-h-[44px] py-2.5 px-4 text-xs font-bold rounded-xl disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
-                >
-                  {shop.perk.sold
-                    ? t.equipped
-                    : perks.length < maxPerkSlots
-                    ? t.buyFor(shop.perk.price)
-                    : t.buyAndReplaceFor(shop.perk.price)}
-                </button>
-              </>
-            )}
+                    {inspectedPerkOffer.sold
+                      ? t.equipped
+                      : perks.length < maxPerkSlots
+                      ? t.buyFor(inspectedPerkOffer.price)
+                      : t.buyAndReplaceFor(inspectedPerkOffer.price)}
+                  </button>
+                </>
+              );
+            })()}
 
             {inspectedItem.kind === 'pack' && (
               <>
@@ -2336,80 +2337,101 @@ export const MisterShop: React.FC<MisterShopProps> = ({
             </div>
           </div>
 
-          {/* Columna Central (3 cols): Talento Táctico + Sobre de Cromos apilados */}
-          <div className="col-span-3 flex flex-col min-h-0 gap-2.5 overflow-y-auto no-scrollbar pc-scroll-pane-fallback">
-            {/* Talento Táctico */}
-            <div className="flex-1 min-h-0 flex flex-col justify-between p-3 rounded-2xl bg-black/35 border border-white/15">
-              <div className="min-h-0">
-                <div className="flex items-center justify-between gap-1.5 mb-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-200 truncate">
-                    Talento Táctico
-                  </span>
-                  {shop.perk && (
-                    <span
-                      className={`px-1.5 py-0.5 rounded border text-[9.5px] font-mono-tabular font-bold shrink-0 ${
-                        RARITY_BADGE[shop.perk.rarity]
-                      }`}
-                    >
-                      {RARITY_LABEL[shop.perk.rarity]}
-                    </span>
-                  )}
-                </div>
-
-                {shop.perk ? (
-                  <div className={shop.perk.sold ? 'opacity-40' : ''}>
-                    <div className="flex items-center gap-2.5 mb-2">
-                      <div className="w-11 h-11 rounded-xl bg-slate-950/90 border border-white/20 flex items-center justify-center p-1.5 shrink-0 shadow-[0_6px_16px_rgba(0,0,0,0.45)]">
-                        <PerkIllustration perk={shop.perk.perk} className="w-full h-full" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="font-display text-lg xl:text-xl font-bold text-white leading-tight">
-                          {shopPerkText?.name ?? shop.perk.perk.name}
-                        </div>
-                        <div className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-mono-tabular text-[#ffd700] font-bold">
-                          <Coins className="w-3 h-3" aria-hidden="true" />
-                          {shop.perk.price} MON
-                        </div>
-                      </div>
-                    </div>
-                    <p className="text-xs text-slate-300 leading-snug">
-                      {shopPerkText?.description ?? shop.perk.perk.description}
-                    </p>
-                  </div>
-                ) : (
-                  <p className="text-xs text-slate-400">Sin talentos disponibles.</p>
-                )}
+          {/* Columna Central (3 cols): 2 Talentos Tácticos + Sobre de Cromos apilados sin scroll de página */}
+          <div className="col-span-3 flex flex-col min-h-0 gap-2 overflow-y-auto no-scrollbar pc-scroll-pane-fallback">
+            {/* 2 Talentos Tácticos */}
+            <div className="flex flex-col gap-1.5 shrink-0">
+              <div className="flex items-center justify-between gap-1.5 px-0.5">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-200 truncate">
+                  {t.tabs.perk}
+                </span>
+                <span className="text-[10px] font-mono-tabular text-slate-300/80 shrink-0">
+                  {perkAvailableCount}/{perkOffers.length}
+                </span>
               </div>
 
-              {shop.perk && (
-                <button
-                  type="button"
-                  disabled={shop.perk.sold || coins < shop.perk.price}
-                  onClick={() => {
-                    if (perks.length < maxPerkSlots) {
-                      playShopCoinFx(soundEnabled);
-                      onBuyPerk(null);
-                    } else {
-                      setPendingPerkReplace(true);
-                    }
-                  }}
-                  className="tablet-touch-target arcade-btn-emerald mt-2.5 py-2 px-3 text-xs font-bold rounded-xl disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer shrink-0"
-                >
-                  {shop.perk.sold
-                    ? 'EQUIPADO'
-                    : perks.length < maxPerkSlots
-                    ? `Comprar (${shop.perk.price} MON)`
-                    : `Sustituir (${shop.perk.price} MON)`}
-                </button>
+              {perkOffers.length > 0 ? (
+                perkOffers.map((perkOffer) => {
+                  const perkText = getLocalizedPerkText(perkOffer.perk, lang);
+                  return (
+                    <div
+                      key={perkOffer.offerId}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => setInspectedItem({ kind: 'perk', offerId: perkOffer.offerId })}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setInspectedItem({ kind: 'perk', offerId: perkOffer.offerId });
+                        }
+                      }}
+                      className={`p-2.5 rounded-2xl bg-black/35 border flex flex-col justify-between gap-1.5 cursor-pointer transition-colors ${
+                        perkOffer.sold
+                          ? 'opacity-45 border-white/10'
+                          : 'border-white/15 hover:border-[#ffd700]/60'
+                      }`}
+                    >
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex items-center justify-between gap-1.5">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <div className="w-9 h-9 rounded-xl bg-slate-950/90 border border-white/20 flex items-center justify-center p-1 shrink-0 shadow-[0_4px_12px_rgba(0,0,0,0.45)]">
+                              <PerkIllustration perk={perkOffer.perk} className="w-full h-full" />
+                            </div>
+                            <div className="min-w-0">
+                              <div className="font-display text-base xl:text-lg font-bold text-white leading-tight truncate">
+                                {perkText.name}
+                              </div>
+                              <div className="inline-flex items-center gap-1 text-[11px] font-mono-tabular text-[#ffd700] font-bold">
+                                <Coins className="w-3 h-3" aria-hidden="true" />
+                                {perkOffer.price} MON
+                              </div>
+                            </div>
+                          </div>
+                          <span
+                            className={`px-1.5 py-0.5 rounded border text-[9px] font-mono-tabular font-bold shrink-0 ${
+                              RARITY_BADGE[perkOffer.rarity]
+                            }`}
+                          >
+                            {RARITY_LABEL_I18N[lang][perkOffer.rarity]}
+                          </span>
+                        </div>
+
+                        <p className="text-[11px] xl:text-xs text-slate-300 leading-snug line-clamp-2">
+                          {perkText.description}
+                        </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={perkOffer.sold || coins < perkOffer.price}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handlePerkBuyClick(perkOffer);
+                        }}
+                        className="tablet-touch-target arcade-btn-emerald py-1.5 px-2.5 text-xs font-bold rounded-xl disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer shrink-0"
+                      >
+                        {perkOffer.sold
+                          ? t.equipped
+                          : perks.length < maxPerkSlots
+                          ? t.buyFor(perkOffer.price)
+                          : t.buyAndReplaceFor(perkOffer.price)}
+                      </button>
+                    </div>
+                  );
+                })
+              ) : (
+                <div className="p-3 rounded-2xl bg-black/35 border border-white/15">
+                  <p className="text-xs text-slate-400">{t.noTalents}</p>
+                </div>
               )}
             </div>
 
             {/* Sobre de Cromos */}
-            <div className="flex-1 min-h-0 flex flex-col justify-between p-3 rounded-2xl bg-gradient-to-b from-[#1e1b4b]/90 to-[#0f172a] border-2 border-[#00f0ff]/60">
+            <div className="flex-1 min-h-0 flex flex-col justify-between p-2.5 rounded-2xl bg-gradient-to-b from-[#1e1b4b]/90 to-[#0f172a] border-2 border-[#00f0ff]/60">
               <div className="min-h-0">
-                <div className="flex items-center justify-between gap-1.5 mb-2">
+                <div className="flex items-center justify-between gap-1.5 mb-1.5">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-[#00f0ff] truncate">
-                    Sobre de Cromos
+                    {t.packLabel}
                   </span>
                   <span className="inline-flex items-center gap-1 font-mono-tabular text-[11px] font-bold text-[#ffd700] shrink-0">
                     <Coins className="w-3 h-3" aria-hidden="true" />
@@ -2417,16 +2439,16 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                   </span>
                 </div>
 
-                <div className="flex items-center gap-2.5 mb-2">
-                  <div className="w-10 h-10 rounded-xl bg-[#00f0ff]/20 border border-[#00f0ff]/50 flex items-center justify-center text-[#00f0ff] shrink-0">
+                <div className="flex items-center gap-2 mb-1.5">
+                  <div className="w-9 h-9 rounded-xl bg-[#00f0ff]/20 border border-[#00f0ff]/50 flex items-center justify-center text-[#00f0ff] shrink-0">
                     <PackageOpen className="w-5 h-5" aria-hidden="true" />
                   </div>
-                  <div className="font-display text-lg xl:text-xl font-bold text-white leading-tight">
-                    Sobre Clásico (3 Cromos)
+                  <div className="font-display text-base xl:text-lg font-bold text-white leading-tight">
+                    {t.packTitle}
                   </div>
                 </div>
-                <p className="text-xs text-slate-300 leading-snug">
-                  Abre un sobre y elige 1 de entre 3 cromos generados para reforzar tu Once Titular.
+                <p className="text-[11px] xl:text-xs text-slate-300 leading-snug line-clamp-2">
+                  {t.packDesc}
                 </p>
               </div>
 
@@ -2437,7 +2459,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                   playShopCoinFx(soundEnabled);
                   onBuyBoosterPack();
                 }}
-                className="tablet-touch-target arcade-btn-gold mt-2.5 py-2 px-3 text-xs font-bold rounded-xl disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer shrink-0"
+                className="tablet-touch-target arcade-btn-gold mt-2 py-1.5 px-3 text-xs font-bold rounded-xl disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer shrink-0"
               >
                 {shop.packBought
                   ? 'SOBRE ABIERTO'
@@ -2533,7 +2555,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
         )}
 
       {/* Modal: Sustituir Perk si los Huecos están Llenos */}
-      {pendingPerkReplace && shop.perk && (
+      {pendingPerkOffer && (
         <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-2.5 sm:p-4 overlay-safe-padding">
           <div className="dugout-shelf border-2 border-[#ffd700]/70 rounded-2xl max-w-lg w-full max-h-[92dvh] flex flex-col overflow-hidden shadow-[0_12px_28px_rgba(0,0,0,0.75)]">
             <div className="px-4 py-3 sm:px-5 sm:py-4 border-b border-white/15 bg-black/35 flex items-center justify-between gap-2 shrink-0">
@@ -2542,7 +2564,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
               </h3>
               <button
                 type="button"
-                onClick={() => setPendingPerkReplace(false)}
+                onClick={() => setPendingPerkOfferId(null)}
                 aria-label="Cerrar selector de talento"
                 className="tablet-touch-target mland:min-w-[40px] mland:min-h-[40px] p-1 text-slate-300 hover:text-white cursor-pointer shrink-0 flex items-center justify-center"
               >
@@ -2552,7 +2574,9 @@ export const MisterShop: React.FC<MisterShopProps> = ({
             <div className="p-3.5 sm:p-5 space-y-3 overflow-y-auto">
               <p className="text-xs text-slate-300">
                 Sustituye uno de tus {maxPerkSlots} talentos actuales por{' '}
-                <strong className="text-[#ffd700]">{shopPerkText?.name ?? shop.perk.perk.name}</strong>.
+                <strong className="text-[#ffd700]">
+                  {getLocalizedPerkText(pendingPerkOffer.perk, lang).name}
+                </strong>.
               </p>
               <div className="space-y-2">
                 {perks.slice(0, maxPerkSlots).map((p, idx) => {
@@ -2562,8 +2586,9 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                       key={`${p.id}-${idx}`}
                       type="button"
                       onClick={() => {
-                        onBuyPerk(idx);
-                        setPendingPerkReplace(false);
+                        playShopCoinFx(soundEnabled);
+                        onBuyPerk(pendingPerkOffer.offerId, idx);
+                        setPendingPerkOfferId(null);
                       }}
                       className="w-full p-2.5 sm:p-3 rounded-xl bg-black/40 hover:bg-emerald-500/20 border border-white/15 hover:border-[#ffd700] text-left flex items-center gap-3 cursor-pointer"
                     >

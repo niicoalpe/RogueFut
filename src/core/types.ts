@@ -426,7 +426,7 @@ export interface BoosterPackState {
 
 export interface ShopState {
   cards: ShopCardOffer[];
-  perk: ShopPerkOffer | null;
+  perks: ShopPerkOffer[];
   packPrice: number;
   packBought: boolean;
   hasPurchased?: boolean;
@@ -513,7 +513,7 @@ export type AccionJugador =
   | { tipo: 'ENTRAR_TIENDA_ASCENSO' }
   | { tipo: 'REFRESCAR_TIENDA' }
   | { tipo: 'COMPRAR_CROMO_TIENDA'; offerId: string; replaceSquadIndex: number }
-  | { tipo: 'COMPRAR_PERK_TIENDA'; replaceSlotIndex: number | null }
+  | { tipo: 'COMPRAR_PERK_TIENDA'; offerId: string; replaceSlotIndex: number | null }
   | { tipo: 'COMPRAR_SOBRE' }
   | { tipo: 'ELEGIR_CROMO_SOBRE'; packCardIndex: number; replaceSquadIndex: number }
   | { tipo: 'DESCARTAR_SOBRE' }

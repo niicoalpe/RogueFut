@@ -31,6 +31,7 @@ import {
 export const REVULSIVO_RESTOCK_COST = 3;
 export const BOOSTER_PACK_COST = 5;
 export const BASE_REROLL_COST = 2;
+export const SHOP_PERK_OFFERS_COUNT = 2;
 
 const FIRST_NAMES = [
   'Mateo',
@@ -302,29 +303,41 @@ export function generateShopState(
     },
   ];
 
-  // Pick 1 unowned perk, prioritizing rule-breaking special perks when available
-  const unowned = PERK_CATALOG.filter((p) => !ownedPerkIds.includes(p.id));
-  const pool = unowned.length > 0 ? unowned : PERK_CATALOG;
-  const unownedSpecial = pool.filter(
-    (p) => p.specialEffect && p.specialEffect !== 'NONE'
-  );
-  const chosenPerk =
-    unownedSpecial.length > 0 && s.next() < 0.75
-      ? s.pick(unownedSpecial)
-      : s.pick(pool);
-  const rarity: PerkRarity = chosenPerk.rarity ?? 'COMUN';
+  // Pick 2 distinct unowned perks, prioritizing rule-breaking special perks when available
+  const excludedIds = new Set<string>(ownedPerkIds);
+  const pickedIds = new Set<string>();
+  const perks: ShopPerkOffer[] = [];
 
-  const perk: ShopPerkOffer = {
-    offerId: `offer-perk-${chosenPerk.id}-${tag}`,
-    perk: { ...chosenPerk },
-    rarity,
-    price: PERK_RARITY_PRICE[rarity],
-    sold: false,
-  };
+  for (let i = 0; i < SHOP_PERK_OFFERS_COUNT; i++) {
+    const unowned = PERK_CATALOG.filter((p) => !excludedIds.has(p.id));
+    const fallbackDistinct =
+      unowned.length > 0
+        ? unowned
+        : PERK_CATALOG.filter((p) => !pickedIds.has(p.id));
+    const pool = fallbackDistinct.length > 0 ? fallbackDistinct : PERK_CATALOG;
+    const poolSpecial = pool.filter(
+      (p) => p.specialEffect && p.specialEffect !== 'NONE'
+    );
+    const chosenPerk =
+      poolSpecial.length > 0 && s.next() < 0.75
+        ? s.pick(poolSpecial)
+        : s.pick(pool);
+    excludedIds.add(chosenPerk.id);
+    pickedIds.add(chosenPerk.id);
+    const rarity: PerkRarity = chosenPerk.rarity ?? 'COMUN';
+
+    perks.push({
+      offerId: `offer-perk-${i + 1}-${chosenPerk.id}-${tag}`,
+      perk: { ...chosenPerk },
+      rarity,
+      price: PERK_RARITY_PRICE[rarity],
+      sold: false,
+    });
+  }
 
   return {
     cards,
-    perk,
+    perks,
     packPrice: BOOSTER_PACK_COST,
     packBought: false,
     hasPurchased: false,
@@ -370,6 +383,6 @@ export function canSkipShop(shop: ShopState | null): boolean {
   if (shop.hasPurchased) return false;
   if (shop.packBought) return false;
   if (shop.cards.some((c) => c.sold)) return false;
-  if (shop.perk?.sold) return false;
+  if (shop.perks.some((p) => p.sold)) return false;
   return true;
 }

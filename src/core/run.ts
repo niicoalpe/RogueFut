@@ -1095,11 +1095,12 @@ export function buyShopCardAndReplace(
 
 export function buyShopPerk(
   run: RunState,
+  offerId: string,
   replaceSlotIndex: number | null = null
 ): RunState {
-  if (!run.shop || !run.shop.perk || run.shop.perk.sold) return run;
-  const perkOffer = run.shop.perk;
-  if (run.coins < perkOffer.price) return run;
+  if (!run.shop) return run;
+  const perkOffer = run.shop.perks.find((p) => p.offerId === offerId);
+  if (!perkOffer || perkOffer.sold || run.coins < perkOffer.price) return run;
 
   let nextPerks = [...run.perks];
   if (nextPerks.length < run.maxPerkSlots) {
@@ -1122,7 +1123,9 @@ export function buyShopPerk(
     perks: nextPerks,
     shop: {
       ...run.shop,
-      perk: { ...perkOffer, sold: true },
+      perks: run.shop.perks.map((p) =>
+        p.offerId === offerId ? { ...p, sold: true } : p
+      ),
       hasPurchased: true,
     },
   };

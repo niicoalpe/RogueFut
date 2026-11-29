@@ -45,7 +45,7 @@ import {
 } from './types';
 
 export const CONTENT_VERSION = '1.0.0';
-export const RULES_VERSION = '2.3.0';
+export const RULES_VERSION = '2.4.0';
 
 const SHA256_K = new Uint32Array([
   0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1,
@@ -596,11 +596,26 @@ export function verifyRun(
       }
 
       case 'COMPRAR_PERK_TIENDA': {
+        if (run.phase !== 'SHOP' || !run.shop) {
+          return buildInvalid(
+            `Decisión #${i + 1}: compra de perk fuera de tienda.`,
+            i,
+            run
+          );
+        }
+        const perkOffer = run.shop.perks.find(
+          (p) => p.offerId === accion.offerId
+        );
+        const validReplaceSlot =
+          run.perks.length < run.maxPerkSlots ||
+          (accion.replaceSlotIndex !== null &&
+            accion.replaceSlotIndex >= 0 &&
+            accion.replaceSlotIndex < run.maxPerkSlots);
         if (
-          run.phase !== 'SHOP' ||
-          !run.shop?.perk ||
-          run.shop.perk.sold ||
-          run.coins < run.shop.perk.price
+          !perkOffer ||
+          perkOffer.sold ||
+          run.coins < perkOffer.price ||
+          !validReplaceSlot
         ) {
           return buildInvalid(
             `Decisión #${i + 1}: compra de perk inválida o sin saldo.`,
@@ -608,7 +623,7 @@ export function verifyRun(
             run
           );
         }
-        run = buyShopPerk(run, accion.replaceSlotIndex);
+        run = buyShopPerk(run, accion.offerId, accion.replaceSlotIndex);
         break;
       }
 
