@@ -1,4 +1,8 @@
-import { applyDailyModifierToCard } from './daily';
+import {
+  applyDailyModifierToCard,
+  parseDateKeyFromDailySeed,
+  resolveDailyContextForServerDate,
+} from './daily';
 import { round2 } from './formulas';
 import { RogueFutRng } from './rng';
 import {
@@ -830,5 +834,178 @@ export function verifyRun(
     decisionesValidadas: decisiones.length,
     resumenVerificado,
     finalRunState: run,
+  };
+}
+
+// ============================================================================
+// Verificación SERVIDOR del Reto Diario (Edge Function / modo local simulado)
+// ============================================================================
+
+/** Límite defensivo del log de decisiones aceptado por el servidor. */
+export const DAILY_SERVER_MAX_DECISIONS = 5000;
+
+export type DailyServerErrorCode =
+  | 'DAILY_DATE_EXPIRED'
+  | 'DAILY_DATE_INVALID'
+  | 'DAILY_SEED_INVALID'
+  | 'RULES_VERSION_MISMATCH'
+  | 'CONTENT_VERSION_MISMATCH'
+  | 'CATALOG_VERSION_MISMATCH'
+  | 'MUTATOR_MISMATCH'
+  | 'DECISIONS_MISSING'
+  | 'DECISIONS_TOO_MANY'
+  | 'REPLAY_INVALID';
+
+export interface DailyServerVerifyPayload {
+  semilla: string;
+  versionContenido?: string;
+  versionReglas?: string;
+  versionCatalogo?: number;
+  /**
+   * Mutador que el cliente DICE haber jugado. Se ignora para derivar la run:
+   * solo se usa para detectar falsificaciones (si difiere del derivado => rechazo).
+   */
+  modificadorId?: string | null;
+  decisiones: AccionJugador[];
+  resumenCliente?: RunClientSummary;
+}
+
+export interface DailyServerVerificationResult {
+  ok: boolean;
+  errorCode: DailyServerErrorCode | null;
+  message: string | null;
+  /** Contexto autoritativo derivado de la hora del servidor */
+  dateKey: string;
+  catalogVersion: number;
+  modifierId: string;
+  verification: VerificationResult | null;
+}
+
+/**
+ * Verificación autoritativa de una run del Reto Diario.
+ * - La fecha, el mutador y la versión de catálogo se derivan SIEMPRE de `serverNow` (UTC).
+ * - Rechazo estricto si la semilla no es la del día UTC del servidor (`DAILY_DATE_EXPIRED`).
+ * - Comprueba RULES_VERSION, CONTENT_VERSION y versión de catálogo de la era vigente.
+ * - Rejuega las decisiones con el motor determinista (ganchos del mutador y RNG aislado incluidos).
+ * - La puntuación válida es `verification.resumenVerificado`, nunca el resumen del cliente.
+ */
+export function verifyDailyRunServer(
+  payload: DailyServerVerifyPayload,
+  serverNow: Date
+): DailyServerVerificationResult {
+  const ctx = resolveDailyContextForServerDate(serverNow);
+  const fail = (
+    errorCode: DailyServerErrorCode,
+    message: string,
+    verification: VerificationResult | null = null
+  ): DailyServerVerificationResult => ({
+    ok: false,
+    errorCode,
+    message,
+    dateKey: ctx.dateKey,
+    catalogVersion: ctx.catalogVersion,
+    modifierId: ctx.modifierId,
+    verification,
+  });
+
+  const semilla = (payload?.semilla ?? '').toString().trim().toUpperCase();
+  if (!semilla.startsWith('DAILY-')) {
+    return fail('DAILY_SEED_INVALID', 'La semilla no corresponde a un reto diario.');
+  }
+  const seedDate = parseDateKeyFromDailySeed(semilla);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(seedDate)) {
+    return fail('DAILY_SEED_INVALID', `Fecha de semilla malformada (${seedDate}).`);
+  }
+  if (seedDate < ctx.dateKey) {
+    return fail(
+      'DAILY_DATE_EXPIRED',
+      `El reto del ${seedDate} ha caducado (hoy es ${ctx.dateKey} UTC).`
+    );
+  }
+  if (seedDate > ctx.dateKey) {
+    return fail(
+      'DAILY_DATE_INVALID',
+      `La semilla (${seedDate}) es posterior a la fecha del servidor (${ctx.dateKey}).`
+    );
+  }
+
+  const versionReglas = payload.versionReglas;
+  if (versionReglas !== RULES_VERSION) {
+    return fail(
+      'RULES_VERSION_MISMATCH',
+      `Versión de reglas incompatible (${String(versionReglas)} !== ${RULES_VERSION}).`
+    );
+  }
+  const versionContenido = payload.versionContenido;
+  if (versionContenido !== CONTENT_VERSION) {
+    return fail(
+      'CONTENT_VERSION_MISMATCH',
+      `Versión de contenido incompatible (${String(versionContenido)} !== ${CONTENT_VERSION}).`
+    );
+  }
+  if (payload.versionCatalogo !== ctx.catalogVersion) {
+    return fail(
+      'CATALOG_VERSION_MISMATCH',
+      `Versión de catálogo incompatible (${String(payload.versionCatalogo)} !== ${ctx.catalogVersion}).`
+    );
+  }
+  if (
+    payload.modificadorId !== undefined &&
+    payload.modificadorId !== null &&
+    payload.modificadorId !== ctx.modifierId
+  ) {
+    return fail(
+      'MUTATOR_MISMATCH',
+      `El mutador declarado (${payload.modificadorId}) no coincide con el del día (${ctx.modifierId}).`
+    );
+  }
+
+  if (!Array.isArray(payload.decisiones) || payload.decisiones.length === 0) {
+    return fail('DECISIONS_MISSING', 'El registro de decisiones está vacío.');
+  }
+  if (payload.decisiones.length > DAILY_SERVER_MAX_DECISIONS) {
+    return fail(
+      'DECISIONS_TOO_MANY',
+      `Demasiadas decisiones (${payload.decisiones.length} > ${DAILY_SERVER_MAX_DECISIONS}).`
+    );
+  }
+
+  const verification = verifyRun({
+    versionContenido: CONTENT_VERSION,
+    versionReglas: RULES_VERSION,
+    semilla: ctx.dailySeed,
+    esRetoDiario: true,
+    decisiones: payload.decisiones,
+    resumenCliente: payload.resumenCliente,
+  });
+  if (!verification.valida) {
+    return fail(
+      'REPLAY_INVALID',
+      verification.motivoInvalidez ?? 'La re-simulación determinista falló.',
+      verification
+    );
+  }
+
+  const finalMeta = verification.finalRunState?.dailyChallenge;
+  if (
+    !finalMeta ||
+    finalMeta.modifierId !== ctx.modifierId ||
+    finalMeta.catalogVersion !== ctx.catalogVersion
+  ) {
+    return fail(
+      'MUTATOR_MISMATCH',
+      'La run rejugada no usa el mutador/catálogo derivado de la fecha del servidor.',
+      verification
+    );
+  }
+
+  return {
+    ok: true,
+    errorCode: null,
+    message: null,
+    dateKey: ctx.dateKey,
+    catalogVersion: ctx.catalogVersion,
+    modifierId: ctx.modifierId,
+    verification,
   };
 }

@@ -531,6 +531,33 @@ export function selectDailyMutatorForDate(
   };
 }
 
+export interface DailyServerContext {
+  /** Fecha UTC autoritativa (YYYY-MM-DD) */
+  dateKey: string;
+  /** Semilla diaria canónica (`DAILY-YYYY-MM-DD`) */
+  dailySeed: string;
+  /** Versión de la era del catálogo vigente en `dateKey` */
+  catalogVersion: number;
+  /** Mutador activo derivado ÚNICAMENTE de la fecha UTC */
+  modifierId: DailyModifierId;
+}
+
+/**
+ * Deriva el contexto del reto diario exclusivamente a partir de un instante
+ * (hora del servidor). Pura y sin acceso a `window`/`localStorage`, por lo que
+ * es segura en Deno / Edge Functions. Nunca recibe datos del cliente.
+ */
+export function resolveDailyContextForServerDate(serverNow: Date): DailyServerContext {
+  const dateKey = getDailyDateKeyUtc(serverNow);
+  const { mutator, catalogVersion } = selectDailyMutatorForDate(dateKey);
+  return {
+    dateKey,
+    dailySeed: getDailySeedForDate(dateKey),
+    catalogVersion,
+    modifierId: mutator.id as DailyModifierId,
+  };
+}
+
 export function getDailyChallengeMeta(
   seedOrDateKey: string = getDailyDateKeyUtc(),
   forcedModifierId?: DailyModifierId | null

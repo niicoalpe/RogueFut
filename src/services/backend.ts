@@ -2,7 +2,13 @@ import { createClient, SupabaseClient, User } from '@supabase/supabase-js';
 import { computeDailyCompositeScore, getDailyDateKeyUtc } from '../core/daily';
 import { getDivisionInfo } from '../core/formulas';
 import { RogueFutRng } from '../core/rng';
-import { RunState, VerificationResult } from '../core/types';
+import { AccionJugador, RunClientSummary, RunState, VerificationResult } from '../core/types';
+import {
+  CONTENT_VERSION,
+  DailyServerErrorCode,
+  RULES_VERSION,
+  verifyDailyRunServer,
+} from '../core/verification';
 import {
   isSupabaseConfigured,
   SUPABASE_PUBLISHABLE_KEY,
@@ -36,6 +42,21 @@ export interface UpdateProfileInput {
   countryFlag?: string;
 }
 
+/**
+ * Material de re-simulación que viaja con una run DAILY. El servidor (Edge Function
+ * verify-daily-run) lo rejuega; nunca confía en el resumen ni en el mutador del cliente.
+ */
+export interface DailyReplaySubmission {
+  semilla: string;
+  versionContenido: string;
+  versionReglas: string;
+  versionCatalogo: number;
+  /** Mutador declarado por el cliente: solo sirve para detectar falsificaciones. */
+  modificadorId: string | null;
+  decisiones: AccionJugador[];
+  resumenCliente?: RunClientSummary;
+}
+
 export interface SubmittedRun {
   userId: string;
   managerName: string;
@@ -46,6 +67,8 @@ export interface SubmittedRun {
   totalScore: number;
   verifiedHash: string | null;
   timestamp: number;
+  /** Solo para mode === 'DAILY'. No se persiste en el respaldo local. */
+  dailyReplay?: DailyReplaySubmission;
 }
 
 export type SubmittedRunInput = SubmittedRun;
@@ -93,12 +116,18 @@ export type SubmitRunStatus =
   | 'NEW_PERSONAL_BEST'
   | 'NOT_PERSONAL_BEST'
   | 'DAILY_ACCEPTED'
-  | 'DAILY_ALREADY_PLAYED';
+  | 'DAILY_ALREADY_PLAYED'
+  | 'DAILY_REJECTED';
+
+/** Códigos de rechazo de una run diaria (p. ej. DAILY_DATE_EXPIRED si termina pasada la medianoche UTC). */
+export type DailySubmitErrorCode = DailyServerErrorCode | 'REPLAY_MISSING';
 
 export interface SubmitRunResult {
   accepted: boolean;
   isPersonalBest: boolean;
   status: SubmitRunStatus;
+  /** Presente solo cuando status === 'DAILY_REJECTED' */
+  errorCode?: DailySubmitErrorCode;
   message: string;
   entry: LeaderboardEntry;
   profile: PlayerProfile;
@@ -250,7 +279,8 @@ export function computeRunScore(params: {
 export function buildSubmittedRunFromState(
   run: RunState,
   verification?: VerificationResult | null,
-  profile?: Pick<PlayerProfile, 'guestId' | 'nickname' | 'countryCode'> | null
+  profile?: Pick<PlayerProfile, 'guestId' | 'nickname' | 'countryCode'> | null,
+  decisiones?: readonly AccionJugador[] | null
 ): SubmittedRun {
   const summary = verification?.resumenVerificado;
   const matchesWon = summary?.partidosGanados ?? run.matchesWon;
@@ -272,6 +302,49 @@ export function buildSubmittedRunFromState(
     totalScore: Math.round(Math.max(0, totalPeligro) * 100) / 100,
     verifiedHash: verification?.hashCriptografico ?? null,
     timestamp: Date.now(),
+    ...(run.isDailyChallenge && decisiones
+      ? {
+          dailyReplay: {
+            semilla: run.runSeed,
+            versionContenido: CONTENT_VERSION,
+            versionReglas: RULES_VERSION,
+            versionCatalogo: run.dailyChallenge?.catalogVersion ?? 0,
+            modificadorId: run.dailyChallenge?.modifierId ?? null,
+            decisiones: [...decisiones],
+            resumenCliente: {
+              partidosGanados: run.matchesWon,
+              divisionesSuperadas: run.divisionsCleared ?? 0,
+              peligroAcumulado: Math.round((run.totalPeligro ?? 0) * 100) / 100,
+              golesTotales: run.totalGoalsScored,
+              faseFinal: run.phase,
+            },
+          } satisfies DailyReplaySubmission,
+        }
+      : {}),
+  };
+}
+
+/** Construye la respuesta de rechazo de una run diaria (sin escribir nada). */
+function buildRejectedDailyResult(params: {
+  run: SubmittedRun;
+  profile: PlayerProfile;
+  errorCode: DailySubmitErrorCode;
+  message: string;
+}): SubmitRunResult {
+  return {
+    accepted: false,
+    isPersonalBest: false,
+    status: 'DAILY_REJECTED',
+    errorCode: params.errorCode,
+    message: params.message,
+    entry: toLeaderboardEntry({
+      run: params.run,
+      id: `rejected-daily-${params.errorCode}`,
+      isCurrentUser: true,
+      isSimulated: false,
+    }),
+    profile: params.profile,
+    ranks: { DAILY: null, MUNDIAL: null, NACIONAL: null },
   };
 }
 
@@ -1285,6 +1358,40 @@ export class LocalStorageBackend implements RogueFutBackend {
       timestamp: parseTimestampMs(run.timestamp),
     };
 
+    // Modo simulado local: misma verificación autoritativa que la Edge Function,
+    // usando el reloj del dispositivo como "hora del servidor".
+    if (normalizedRun.mode === 'DAILY') {
+      if (!run.dailyReplay) {
+        return buildRejectedDailyResult({
+          run: normalizedRun,
+          profile,
+          errorCode: 'REPLAY_MISSING',
+          message: 'Falta el registro de decisiones de la run diaria.',
+        });
+      }
+      const localCheck = verifyDailyRunServer(run.dailyReplay, new Date());
+      if (!localCheck.ok) {
+        return buildRejectedDailyResult({
+          run: normalizedRun,
+          profile,
+          errorCode: localCheck.errorCode ?? 'REPLAY_INVALID',
+          message: localCheck.message ?? 'Run diaria rechazada.',
+        });
+      }
+      const verified = localCheck.verification!;
+      normalizedRun.divisionReached = Math.max(
+        1,
+        Math.round(verified.resumenVerificado.divisionesSuperadas) + 1
+      );
+      normalizedRun.matchesWon = Math.max(
+        0,
+        Math.round(verified.resumenVerificado.partidosGanados)
+      );
+      normalizedRun.totalScore =
+        Math.round(Math.max(0, verified.resumenVerificado.peligroAcumulado) * 100) / 100;
+      normalizedRun.verifiedHash = verified.hashCriptografico;
+    }
+
     const existingRuns = this.readUserRuns(profile.guestId);
     const dailyDateKey = getDailyDateKeyUtc(new Date(normalizedRun.timestamp));
 
@@ -1873,10 +1980,10 @@ export class SupabaseBackend implements RogueFutBackend {
       return this.fallback.submitRun(run);
     }
 
-    // IMPORTANTE (anti-trampa):
-    // En producción, verifyRun() (src/core/verification.ts) DEBE repetirse en el
-    // servidor (por ejemplo, en una Supabase Edge Function con el log completo de
-    // decisiones) antes de aceptar e insertar una run en la tabla `public.runs`.
+    // Anti-trampa:
+    // - DAILY: la verificación autoritativa ocurre en la Edge Function `verify-daily-run`
+    //   (verifyDailyRunServer sobre el log de decisiones y la hora del servidor).
+    // - CAREER: pendiente de verificación en servidor (usa la RPC submit_career_run).
     try {
       const user = await this.ensureUser();
       if (!user) {
@@ -1946,55 +2053,53 @@ export class SupabaseBackend implements RogueFutBackend {
         targetRow = rpcRow;
         targetEntry = this.mapRunRowToLeaderboardEntry(rpcRow, user.id);
       } else {
-        const { data: insertedRow, error: insertError } = await this.client
-          .from('runs')
-          .insert({
-            user_id: user.id,
-            manager_name: normalizedRun.managerName,
-            country: normalizedRun.country,
-            mode: 'DAILY',
-            division_reached: normalizedRun.divisionReached,
-            matches_won: normalizedRun.matchesWon,
-            total_score: normalizedRun.totalScore,
-            verified_hash: normalizedRun.verifiedHash,
-            daily_date: dailyDate,
-          })
-          .select(
-            'id, user_id, manager_name, country, mode, division_reached, matches_won, total_score, verified_hash, daily_date, created_at'
-          )
-          .single<SupabaseRunRow>();
-
-        if (insertError) {
-          // 23505 = índice único (una sola run DAILY por usuario y día)
-          if (insertError.code === '23505' && dailyDate) {
-            accepted = false;
-            isPersonalBest = false;
-            status = 'DAILY_ALREADY_PLAYED';
-            message = 'Ya existe una marca para hoy';
-            const { data: existingDaily } = await this.client
-              .from('runs')
-              .select(
-                'id, user_id, manager_name, country, mode, division_reached, matches_won, total_score, verified_hash, daily_date, created_at'
-              )
-              .eq('user_id', user.id)
-              .eq('mode', 'DAILY')
-              .eq('daily_date', dailyDate)
-              .maybeSingle<SupabaseRunRow>();
-
-            if (!existingDaily) {
-              throw insertError;
-            }
-            targetRow = existingDaily;
-            targetEntry = this.mapRunRowToLeaderboardEntry(existingDaily, user.id);
-          } else {
-            throw insertError;
-          }
-        } else if (!insertedRow) {
-          throw new Error('No se recibió la fila insertada desde Supabase.');
-        } else {
-          targetRow = insertedRow;
-          targetEntry = this.mapRunRowToLeaderboardEntry(insertedRow, user.id);
+        // El cliente ya NO inserta runs DAILY: la Edge Function verify-daily-run rejuega la
+        // partida con la hora del servidor, deriva el mutador de la fecha UTC y la inserta.
+        const replay = run.dailyReplay;
+        if (!replay) {
+          return buildRejectedDailyResult({
+            run: normalizedRun,
+            profile,
+            errorCode: 'REPLAY_MISSING',
+            message: 'Falta el registro de decisiones de la run diaria.',
+          });
         }
+
+        const { data: fnData, error: fnError } = await this.client.functions.invoke(
+          'verify-daily-run',
+          { body: { dailyReplay: replay } }
+        );
+        if (fnError) {
+          throw fnError;
+        }
+        const fnResult = fnData as {
+          ok?: boolean;
+          status?: 'DAILY_ACCEPTED' | 'DAILY_ALREADY_PLAYED';
+          errorCode?: DailySubmitErrorCode;
+          message?: string;
+          row?: SupabaseRunRow;
+        } | null;
+
+        if (!fnResult || fnResult.ok !== true) {
+          return buildRejectedDailyResult({
+            run: normalizedRun,
+            profile,
+            errorCode: fnResult?.errorCode ?? 'REPLAY_INVALID',
+            message: fnResult?.message ?? 'Run diaria rechazada por el servidor.',
+          });
+        }
+        if (!fnResult.row) {
+          throw new Error('La Edge Function no devolvió la fila de la run diaria.');
+        }
+
+        if (fnResult.status === 'DAILY_ALREADY_PLAYED') {
+          accepted = false;
+          isPersonalBest = false;
+          status = 'DAILY_ALREADY_PLAYED';
+          message = 'Ya existe una marca para hoy';
+        }
+        targetRow = fnResult.row;
+        targetEntry = this.mapRunRowToLeaderboardEntry(fnResult.row, user.id);
       }
 
       // Reflejar la marca vigente en el respaldo local para consultas sin conexión
@@ -2009,7 +2114,7 @@ export class SupabaseBackend implements RogueFutBackend {
           ? this.getExactRankForRow({
               scope: 'DAILY',
               row: targetRow,
-              dailyDateKey: dailyDate,
+              dailyDateKey: targetRow.daily_date ?? dailyDate,
             })
           : Promise.resolve(null),
         mode === 'CAREER'

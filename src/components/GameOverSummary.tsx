@@ -18,7 +18,7 @@ import {
   resolveRivalTheme,
 } from '../core';
 import { RunState } from '../core/types';
-import { RankingScope, SubmitRunStatus } from '../services/backend';
+import { DailySubmitErrorCode, RankingScope, SubmitRunStatus } from '../services/backend';
 import { playGameOverSummaryFx } from '../utils/audio';
 import {
   DefeatLang,
@@ -39,6 +39,8 @@ export interface AvailableRankInfo {
   scope: RankingScope;
   rank: number | null;
   submitStatus?: SubmitRunStatus;
+  /** Código de rechazo del servidor (p. ej. DAILY_DATE_EXPIRED) cuando submitStatus === 'DAILY_REJECTED' */
+  submitErrorCode?: DailySubmitErrorCode;
   isPersonalBest?: boolean;
 }
 
@@ -103,6 +105,9 @@ const GAME_OVER_TEXTS = {
     },
     careerNewPersonalBest: '¡Nuevo récord personal!',
     careerNotPersonalBest: 'No supera tu mejor run',
+    dailyDateExpired:
+      'El reto diario ha caducado (pasó la medianoche UTC): la marca no se ha registrado.',
+    dailyRejected: 'El servidor ha rechazado la marca del reto diario.',
     buttons: {
       newRun: 'NUEVA PARTIDA',
       rankings: 'Rankings',
@@ -150,6 +155,9 @@ const GAME_OVER_TEXTS = {
     },
     careerNewPersonalBest: 'New personal best!',
     careerNotPersonalBest: 'Does not beat your best run',
+    dailyDateExpired:
+      'The daily challenge expired (UTC midnight passed): your score was not recorded.',
+    dailyRejected: 'The server rejected your daily challenge score.',
     buttons: {
       newRun: 'NEW RUN',
       rankings: 'Rankings',
@@ -545,6 +553,19 @@ export const GameOverSummary: React.FC<GameOverSummaryProps> = ({
           <div className="flex items-center gap-2 text-xs sm:text-[13px] font-mono-tabular text-slate-300">
             <Medal className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
             <span>{t.careerNotPersonalBest}</span>
+          </div>
+        )}
+
+        {run.isDailyChallenge && availableRank?.submitStatus === 'DAILY_REJECTED' && (
+          <div
+            role="alert"
+            className="flex items-center gap-2 text-xs sm:text-[13px] font-mono-tabular text-rose-300 font-bold"
+          >
+            <span>
+              {availableRank.submitErrorCode === 'DAILY_DATE_EXPIRED'
+                ? t.dailyDateExpired
+                : t.dailyRejected}
+            </span>
           </div>
         )}
 

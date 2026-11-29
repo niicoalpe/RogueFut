@@ -139,10 +139,11 @@ import {
   PlayerCard,
   Revulsivo,
   RNG_STREAMS,
+  RunClientSummary,
   RunState,
 } from './types';
 import { buildSavedRunPayload, inspectSavedRunPayload } from './autosave';
-import { CONTENT_VERSION, RULES_VERSION, verifyRun } from './verification';
+import { CONTENT_VERSION, RULES_VERSION, verifyDailyRunServer, verifyRun } from './verification';
 import {
   computeExactRankFromPool,
   isBetterCareerRun,
@@ -2672,6 +2673,263 @@ export function getUnitTestCases(): UnitTestCase[] {
         );
 
         return `SHA-256 ${verifA.hashCriptografico.slice(0, 16)}… · ${verifA.decisionesValidadas} decisiones · Peligro ${verifA.resumenVerificado.peligroAcumulado} · Anti-cheat OK`;
+      }
+    )
+  );
+
+  // ---------------------------------------------------------------------------
+  // Verificación SERVIDOR del Reto Diario (verifyDailyRunServer)
+  // ---------------------------------------------------------------------------
+  const playDailyFirstMatchForServerTests = (
+    dateKey: string
+  ): { decisiones: AccionJugador[]; resumenCliente: RunClientSummary } => {
+    let simRun = createDailyRun(`DAILY-${dateKey}`);
+    const decisiones: AccionJugador[] = [];
+
+    const starterId = simRun.starterPerkOffers![0].id;
+    decisiones.push({ tipo: 'ELEGIR_PERK_INICIAL', perkId: starterId });
+    simRun = chooseStarterPerk(simRun, starterId);
+
+    decisiones.push({ tipo: 'INICIAR_PARTIDO' });
+    simRun = startRunMatch(simRun);
+    const matchRng = new RogueFutRng(simRun.matchState.config.seed);
+
+    let attackIdx = 1;
+    let guard = 0;
+    while (simRun.phase === 'IN_MATCH') {
+      guard += 1;
+      if (guard > 20) {
+        throw new Error(`bucle interrumpido en ${dateKey}: fase ${simRun.phase}`);
+      }
+      let exhausted = new Set(simRun.matchState.exhaustedCardIds);
+      let available = simRun.squad.filter((c) => !exhausted.has(c.id));
+      if (available.length === 0) {
+        decisiones.push({ tipo: 'ULTIMO_ALIENTO' });
+        simRun = runEmergencyLastBreath(simRun);
+        exhausted = new Set(simRun.matchState.exhaustedCardIds);
+        available = simRun.squad.filter((c) => !exhausted.has(c.id));
+      }
+      const maxAllowed = getMaxCardsAllowedForAttack(simRun.matchState);
+      const cardIds = available
+        .slice(0, Math.min(maxAllowed, available.length))
+        .map((c) => c.id);
+      for (const cid of cardIds) {
+        simRun = runInsertCardAt(simRun, cid);
+      }
+      decisiones.push({
+        tipo: 'EJECUTAR_ATAQUE',
+        indiceAtaque: attackIdx,
+        cardIds,
+        revulsivoSlot: null,
+      });
+      simRun = runResolveDuel(simRun, matchRng);
+      attackIdx += 1;
+    }
+
+    return {
+      decisiones,
+      resumenCliente: {
+        partidosGanados: simRun.matchesWon,
+        divisionesSuperadas: simRun.divisionsCleared ?? 0,
+        peligroAcumulado: simRun.totalPeligro ?? 0,
+        golesTotales: simRun.totalGoalsScored,
+        faseFinal: simRun.phase,
+      },
+    };
+  };
+
+  const serverNoonUtc = (dateKey: string): Date => new Date(`${dateKey}T12:00:00.000Z`);
+
+  cases.push(
+    defineTest(
+      'verify-daily-server-valid-replay-per-mutator',
+      'verifyDailyRunServer: replay válido para cada mutador del catálogo v2 y era v1 (derivados solo de la fecha del servidor)',
+      'RNG',
+      () => {
+        const eraV2 = DAILY_CATALOG_ERAS.find((e) => e.version === CATALOG_VERSION)!;
+        const seen = new Set<string>();
+        const startMs = Date.parse(`${eraV2.effectiveFromUtc}T00:00:00.000Z`);
+
+        for (let i = 0; i < eraV2.mutatorIds.length; i++) {
+          const dateKey = getDailyDateKeyUtc(new Date(startMs + i * 86_400_000));
+          const expected = selectDailyMutatorForDate(dateKey);
+          const { decisiones, resumenCliente } =
+            playDailyFirstMatchForServerTests(dateKey);
+
+          const res = verifyDailyRunServer(
+            {
+              semilla: `DAILY-${dateKey}`,
+              versionContenido: CONTENT_VERSION,
+              versionReglas: RULES_VERSION,
+              versionCatalogo: CATALOG_VERSION,
+              modificadorId: expected.mutator.id,
+              decisiones,
+              resumenCliente,
+            },
+            serverNoonUtc(dateKey)
+          );
+          assert(
+            res.ok === true && res.errorCode === null,
+            `Replay válido rechazado (${dateKey}/${expected.mutator.id}): ${res.errorCode} ${res.message}`
+          );
+          assert(
+            res.modifierId === expected.mutator.id &&
+              res.catalogVersion === CATALOG_VERSION,
+            `El servidor debe derivar ${expected.mutator.id} v${CATALOG_VERSION} de ${dateKey}`
+          );
+          assert(
+            res.verification?.finalRunState?.dailyChallenge?.modifierId ===
+              expected.mutator.id,
+            'La run rejugada debe usar el mutador derivado de la fecha'
+          );
+          assert(
+            res.verification!.hashCriptografico.length === 64,
+            'El hash certificado debe tener 64 hex chars'
+          );
+          seen.add(res.modifierId);
+        }
+        assert(
+          seen.size === eraV2.mutatorIds.length,
+          `Debían cubrirse ${eraV2.mutatorIds.length} mutadores, se cubrieron ${seen.size}`
+        );
+
+        // Era v1 (hoy 2026-11-29 UTC): catálogo 1
+        const v1Date = '2026-11-29';
+        const v1 = playDailyFirstMatchForServerTests(v1Date);
+        const v1Ok = verifyDailyRunServer(
+          {
+            semilla: `DAILY-${v1Date}`,
+            versionContenido: CONTENT_VERSION,
+            versionReglas: RULES_VERSION,
+            versionCatalogo: 1,
+            ...v1,
+          },
+          serverNoonUtc(v1Date)
+        );
+        assert(
+          v1Ok.ok === true && v1Ok.catalogVersion === 1,
+          `Run de la era v1 debe validar con versionCatalogo 1: ${v1Ok.errorCode}`
+        );
+
+        // Borde exacto 00:00:00.000 UTC del mismo día sigue siendo válido
+        const edge = verifyDailyRunServer(
+          {
+            semilla: `DAILY-${v1Date}`,
+            versionContenido: CONTENT_VERSION,
+            versionReglas: RULES_VERSION,
+            versionCatalogo: 1,
+            ...v1,
+          },
+          new Date(`${v1Date}T00:00:00.000Z`)
+        );
+        assert(edge.ok === true, 'A las 00:00:00.000 UTC del día la run sigue siendo válida');
+
+        return `${seen.size} mutadores v${CATALOG_VERSION} + era v1 validados`;
+      }
+    )
+  );
+
+  cases.push(
+    defineTest(
+      'verify-daily-server-rejections',
+      'verifyDailyRunServer: rechaza fecha distinta (DAILY_DATE_EXPIRED), versionCatalogo, mutador falsificado y RULES_VERSION incorrectos',
+      'RNG',
+      () => {
+        assert(RULES_VERSION === '2.6.0', `RULES_VERSION debe ser 2.6.0 (fue ${RULES_VERSION})`);
+        assert(CATALOG_VERSION === 2, `CATALOG_VERSION debe ser 2 (fue ${CATALOG_VERSION})`);
+
+        const dateKey = '2026-11-30';
+        const expected = selectDailyMutatorForDate(dateKey);
+        const log = playDailyFirstMatchForServerTests(dateKey);
+        const base = {
+          semilla: `DAILY-${dateKey}`,
+          versionContenido: CONTENT_VERSION,
+          versionReglas: RULES_VERSION,
+          versionCatalogo: CATALOG_VERSION,
+          modificadorId: expected.mutator.id,
+          ...log,
+        };
+        const now = serverNoonUtc(dateKey);
+        assert(
+          verifyDailyRunServer(base, now).ok === true,
+          'La carga base debe ser válida antes de manipularla'
+        );
+
+        // 1. Fecha distinta: terminar pasada la medianoche UTC => DAILY_DATE_EXPIRED
+        const expired = verifyDailyRunServer(base, new Date('2026-12-01T00:00:00.000Z'));
+        assert(
+          expired.ok === false && expired.errorCode === 'DAILY_DATE_EXPIRED',
+          `Debe devolver DAILY_DATE_EXPIRED, devolvió ${expired.errorCode}`
+        );
+        const future = verifyDailyRunServer(base, new Date('2026-11-29T23:59:59.999Z'));
+        assert(
+          future.ok === false && future.errorCode === 'DAILY_DATE_INVALID',
+          `Semilla futura debe devolver DAILY_DATE_INVALID, devolvió ${future.errorCode}`
+        );
+        const badSeed = verifyDailyRunServer({ ...base, semilla: 'MI-SEMILLA' }, now);
+        assert(
+          badSeed.errorCode === 'DAILY_SEED_INVALID',
+          `Semilla no diaria debe devolver DAILY_SEED_INVALID, devolvió ${badSeed.errorCode}`
+        );
+
+        // 2. versionCatalogo incorrecta (o ausente)
+        const wrongCatalog = verifyDailyRunServer({ ...base, versionCatalogo: 1 }, now);
+        assert(
+          wrongCatalog.ok === false && wrongCatalog.errorCode === 'CATALOG_VERSION_MISMATCH',
+          `Catálogo incorrecto debe devolver CATALOG_VERSION_MISMATCH, devolvió ${wrongCatalog.errorCode}`
+        );
+        const missingCatalog = verifyDailyRunServer(
+          { ...base, versionCatalogo: undefined },
+          now
+        );
+        assert(
+          missingCatalog.errorCode === 'CATALOG_VERSION_MISMATCH',
+          'versionCatalogo ausente debe rechazarse'
+        );
+
+        // 3. Mutador falsificado (el cliente declara otro mutador)
+        const forgedId = DAILY_MUTATORS.find((m) => m.id !== expected.mutator.id)!.id;
+        const forged = verifyDailyRunServer({ ...base, modificadorId: forgedId }, now);
+        assert(
+          forged.ok === false && forged.errorCode === 'MUTATOR_MISMATCH',
+          `Mutador falsificado debe devolver MUTATOR_MISMATCH, devolvió ${forged.errorCode}`
+        );
+        assert(
+          forged.modifierId === expected.mutator.id,
+          'El mutador autoritativo debe seguir siendo el derivado de la fecha'
+        );
+
+        // 4. RULES_VERSION incorrecta (o ausente)
+        const oldRules = verifyDailyRunServer({ ...base, versionReglas: '2.5.0' }, now);
+        assert(
+          oldRules.ok === false && oldRules.errorCode === 'RULES_VERSION_MISMATCH',
+          `Reglas antiguas deben devolver RULES_VERSION_MISMATCH, devolvió ${oldRules.errorCode}`
+        );
+        const noRules = verifyDailyRunServer({ ...base, versionReglas: undefined }, now);
+        assert(
+          noRules.errorCode === 'RULES_VERSION_MISMATCH',
+          'versionReglas ausente debe rechazarse'
+        );
+
+        // 5. Log vacío y resumen manipulado
+        const empty = verifyDailyRunServer({ ...base, decisiones: [] }, now);
+        assert(empty.errorCode === 'DECISIONS_MISSING', 'Log vacío debe rechazarse');
+        const tampered = verifyDailyRunServer(
+          {
+            ...base,
+            resumenCliente: {
+              ...log.resumenCliente,
+              peligroAcumulado: log.resumenCliente.peligroAcumulado + 500,
+            },
+          },
+          now
+        );
+        assert(
+          tampered.ok === false && tampered.errorCode === 'REPLAY_INVALID',
+          `Resumen manipulado debe devolver REPLAY_INVALID, devolvió ${tampered.errorCode}`
+        );
+
+        return `Rechazos OK para ${expected.mutator.id}: DATE_EXPIRED, CATALOG, MUTATOR, RULES, REPLAY`;
       }
     )
   );

@@ -96,6 +96,7 @@ import {
   buildSubmittedRunFromState,
   RankingScope,
   SubmitRunStatus,
+  DailySubmitErrorCode,
 } from './services/backend';
 import { playPerkShiftFx, playShopCoinFx } from './utils/audio';
 import { useMobileLandscape, useTabletOrientation } from './utils/device';
@@ -514,6 +515,7 @@ export default function App() {
     scope: RankingScope;
     rank: number | null;
     submitStatus: SubmitRunStatus;
+    submitErrorCode?: DailySubmitErrorCode;
     isPersonalBest: boolean;
   } | null>(null);
   const [dangerVignette, setDangerVignette] = useState(false);
@@ -858,7 +860,8 @@ export default function App() {
             const submittedRun = buildSubmittedRunFromState(
               finalRun,
               verification,
-              profile
+              profile,
+              decisionLogRef.current
             );
             const submitResult = await backend.submitRun(submittedRun);
             const targetScope: RankingScope = finalRun.isDailyChallenge
@@ -873,6 +876,7 @@ export default function App() {
                   ? rankValue
                   : null,
               submitStatus: submitResult.status,
+              submitErrorCode: submitResult.errorCode,
               isPersonalBest: submitResult.isPersonalBest,
             });
           } catch {
@@ -1889,6 +1893,7 @@ export default function App() {
                     scope: lastSubmittedRank.scope,
                     rank: lastSubmittedRank.rank,
                     submitStatus: lastSubmittedRank.submitStatus,
+                    submitErrorCode: lastSubmittedRank.submitErrorCode,
                     isPersonalBest: lastSubmittedRank.isPersonalBest,
                   }
                 : null
