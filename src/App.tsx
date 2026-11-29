@@ -1583,11 +1583,19 @@ export default function App() {
           <div className="mobile-landscape-header hidden md:flex w-full min-w-0 max-w-[1440px] mx-auto px-3 xl:px-4 py-1.5 pc:py-1 items-center justify-between gap-2 pc:gap-3 flex-nowrap overflow-hidden">
             {/* Zona 1: Logo Arcade limpio */}
             <div className="flex items-center shrink-0">
-              <ArcadeLogo />
+              <button
+                type="button"
+                onClick={() => setAppView('menu')}
+                aria-label={headerTexts.homeAria}
+                title={headerTexts.homeAria}
+                className="cursor-pointer rounded-lg transition-all duration-150 hover:opacity-85 hover:brightness-110 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffd700]/80"
+              >
+                <ArcadeLogo />
+              </button>
             </div>
 
             {/* Zona 2: División + Marcador integrado (en partido) + Monedas + Perks */}
-            <div className="flex items-center justify-center gap-2 pc:gap-2.5 min-w-0 flex-1">
+            <div className="flex items-center justify-center gap-2 lg:gap-4 min-w-0 flex-1">
               <div className="inline-flex items-center gap-1.5 text-xs font-bold text-white whitespace-nowrap min-w-0">
                 <Trophy
                   className={`w-3.5 h-3.5 shrink-0 ${
@@ -1603,21 +1611,26 @@ export default function App() {
               </div>
 
               {inGameArena && (
-                <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-black/70 border border-white/20 font-display text-sm pc:text-[15px] font-black tabular-nums whitespace-nowrap shrink-0">
-                  <span className="text-[#34d399]">
-                    <span className="hidden pc:inline text-[11px] font-bold tracking-wider mr-1 text-emerald-200/80">
-                      TÚ
+                <div
+                  aria-label={headerTexts.scoreAria(matchState.golesUsuario, matchState.golesRival)}
+                  className={`gpu-layer inline-flex items-center gap-1.5 lg:gap-2.5 px-2 py-0.5 lg:px-3.5 lg:py-1 rounded-lg lg:rounded-xl bg-black/70 lg:bg-gradient-to-r lg:from-emerald-950/90 lg:via-slate-950/95 lg:to-amber-950/85 border border-white/20 lg:border-[#ffd700]/55 lg:shadow-[0_0_16px_rgba(255,215,0,0.18)] font-display text-sm lg:text-base font-black tabular-nums whitespace-nowrap shrink-0 ${
+                    scoreHudPop ? 'animate-score-pop' : ''
+                  }`}
+                >
+                  <span className="text-[#34d399] inline-flex items-baseline">
+                    <span className="hidden lg:inline text-xs font-extrabold tracking-wider mr-1.5 text-emerald-200/90">
+                      {headerTexts.scoreUserLabel}
                     </span>
-                    {matchState.golesUsuario}
+                    <span className="lg:text-lg leading-none">{matchState.golesUsuario}</span>
                   </span>
-                  <span className="text-slate-500">-</span>
-                  <span className="text-[#ff6b6b]">
-                    {matchState.golesRival}
-                    <span className="hidden pc:inline text-[11px] font-bold tracking-wider ml-1 text-rose-200/80">
-                      RIVAL
+                  <span className="text-slate-400 lg:text-slate-300">-</span>
+                  <span className="text-[#ff6b6b] inline-flex items-baseline">
+                    <span className="lg:text-lg leading-none">{matchState.golesRival}</span>
+                    <span className="hidden lg:inline text-xs font-extrabold tracking-wider ml-1.5 text-rose-200/90">
+                      {headerTexts.scoreRivalLabel}
                     </span>
                   </span>
-                  <span className="hidden pc:inline-flex items-center pl-1.5 ml-0.5 border-l border-white/15 font-mono-tabular text-[11px] font-bold text-[#ffd700] tracking-normal">
+                  <span className="hidden lg:inline-flex items-center pl-2.5 ml-0.5 border-l border-[#ffd700]/35 font-mono-tabular text-xs font-extrabold text-[#ffd700] tracking-normal">
                     {formatGoalTargetText(matchState.golesUsuario, matchState.golesRival)}
                   </span>
                 </div>

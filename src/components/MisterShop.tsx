@@ -162,6 +162,7 @@ const SHOP_TEXTS: Record<
     shopCostLabel: string;
     sellValueLabel: string;
     sellFor: (price: number) => string;
+    sellBadgeLabel: (price: number) => string;
     moveLeftAria: (name: string) => string;
     moveRightAria: (name: string) => string;
     inspectTalentAria: (name: string) => string;
@@ -231,6 +232,7 @@ const SHOP_TEXTS: Record<
     shopCostLabel: 'Coste tienda',
     sellValueLabel: 'Venta',
     sellFor: (price) => `Vender (+${price} MON)`,
+    sellBadgeLabel: (price) => `Vender +${price}`,
     moveLeftAria: (name) => `Mover ${name} a la izquierda`,
     moveRightAria: (name) => `Mover ${name} a la derecha`,
     inspectTalentAria: (name) => `Inspeccionar talento ${name}`,
@@ -299,6 +301,7 @@ const SHOP_TEXTS: Record<
     shopCostLabel: 'Shop cost',
     sellValueLabel: 'Sell value',
     sellFor: (price) => `Sell (+${price} MON)`,
+    sellBadgeLabel: (price) => `Sell +${price}`,
     moveLeftAria: (name) => `Move ${name} left`,
     moveRightAria: (name) => `Move ${name} right`,
     inspectTalentAria: (name) => `Inspect talent ${name}`,
@@ -2701,9 +2704,10 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                               }}
                               title={t.sellFor(sellPrice)}
                               aria-label={`${t.sellFor(sellPrice)} — ${perkText.name}`}
-                              className="px-1.5 py-1 rounded bg-amber-500/15 border border-[#ffd700]/45 text-[#ffd700] hover:bg-amber-500/25 text-[10px] font-mono-tabular font-bold cursor-pointer inline-flex items-center gap-0.5"
+                              className="px-2 py-1 rounded-lg bg-amber-500/20 border border-[#ffd700]/60 text-[#ffd700] hover:bg-[#ffd700] hover:text-slate-950 hover:border-[#ffd700] text-[10px] font-mono-tabular font-extrabold cursor-pointer inline-flex items-center gap-1 transition-colors shadow-sm whitespace-nowrap"
                             >
-                              +{sellPrice}
+                              <Coins className="w-3 h-3 shrink-0" aria-hidden="true" />
+                              <span>{t.sellBadgeLabel(sellPrice)} MON</span>
                             </button>
                           )}
                         </div>
