@@ -24,6 +24,10 @@ import {
   RankingsResponse,
 } from '../services/backend';
 import { usePrefersReducedMotion } from './DefeatScreen';
+import {
+  ManagerProfileModal,
+  ManagerProfilePreview,
+} from './ManagerProfileModal';
 import { RivalCrest } from './RivalCrest';
 
 export type LeaderboardsLang = 'es' | 'en';
@@ -36,6 +40,8 @@ interface LeaderboardsModalProps {
   hasSavedCareerRun?: boolean;
   onPlayCareer?: () => void;
   onPlayDaily?: () => void;
+  onSelectPlayer?: (target: ManagerProfilePreview) => void;
+  isNestedModalOpen?: boolean;
 }
 
 const ARCHETYPES: readonly RivalElementalArchetype[] = [
@@ -109,6 +115,7 @@ const LEADERBOARDS_TEXTS = {
     noMarkOfflineHint: 'Sin conexión · No hay marca local guardada para este ámbito',
     playBtn: 'Jugar',
     startFreshBtn: 'Empezar de cero',
+    viewProfileAria: (name: string) => `Ver perfil público de ${name}`,
   },
   en: {
     eyebrow: 'Hall of Fame · RogueFut',
@@ -171,6 +178,7 @@ const LEADERBOARDS_TEXTS = {
     noMarkOfflineHint: 'Offline · No local score saved for this ranking',
     playBtn: 'Play',
     startFreshBtn: 'Start fresh',
+    viewProfileAria: (name: string) => `View public profile of ${name}`,
   },
 } as const;
 
@@ -261,10 +269,11 @@ interface LeaderboardRowProps {
   scope: RankingScope;
   rowIndex: number;
   lang: LeaderboardsLang;
+  onSelect?: (target: ManagerProfilePreview) => void;
 }
 
 const LeaderboardRow: React.FC<LeaderboardRowProps> = React.memo(
-  ({ entry, scope, rowIndex, lang }) => {
+  ({ entry, scope, rowIndex, lang, onSelect }) => {
     const t = LEADERBOARDS_TEXTS[lang];
     const theme = useMemo(() => resolveManagerCrestTheme(entry), [entry]);
     const { medal, label } = getRankDisplay(entry.rank, lang);
@@ -291,9 +300,20 @@ const LeaderboardRow: React.FC<LeaderboardRowProps> = React.memo(
     const scoreText = formatNumberLocale(entry.totalScore, lang);
 
     return (
-      <div
+      <button
+        type="button"
+        onClick={() =>
+          onSelect?.({
+            userId: entry.userId,
+            managerName: entry.managerName,
+            country: entry.country,
+            countryFlag: entry.countryFlag,
+            isCurrentUser: entry.isCurrentUser,
+          })
+        }
+        aria-label={t.viewProfileAria(entry.managerName)}
         data-current-user={entry.isCurrentUser ? 'true' : undefined}
-        className={`rounded-xl border px-2.5 py-2 sm:px-3.5 sm:py-2.5 transition-colors ${rowStyle}`}
+        className={`w-full text-left rounded-xl border px-2.5 py-2 sm:px-3.5 sm:py-2.5 transition-colors cursor-pointer hover:border-[#00f0ff]/65 hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff] ${rowStyle}`}
       >
         {/* Vista Móvil Vertical (< sm): 100% contenida sin desborde horizontal */}
         <div className="flex sm:hidden items-center gap-2 min-w-0">
@@ -413,7 +433,7 @@ const LeaderboardRow: React.FC<LeaderboardRowProps> = React.memo(
             </span>
           </div>
         </div>
-      </div>
+      </button>
     );
   }
 );
@@ -446,6 +466,8 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
   hasSavedCareerRun = false,
   onPlayCareer,
   onPlayDaily,
+  onSelectPlayer,
+  isNestedModalOpen = false,
 }) => {
   const t = LEADERBOARDS_TEXTS[lang];
   const reducedMotion = usePrefersReducedMotion();
@@ -454,6 +476,8 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
   const [response, setResponse] = useState<RankingsResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [internalProfileTarget, setInternalProfileTarget] =
+    useState<ManagerProfilePreview | null>(null);
 
   const loadSeqRef = useRef(0);
   const userRowRef = useRef<HTMLDivElement | null>(null);
@@ -521,15 +545,29 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
   }, [isOpen, activeTab, loadRankings]);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      setInternalProfileTarget(null);
+      return;
+    }
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !isNestedModalOpen && !internalProfileTarget) {
         onClose();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, isNestedModalOpen, internalProfileTarget]);
+
+  const handleSelectRow = useCallback(
+    (target: ManagerProfilePreview) => {
+      if (onSelectPlayer) {
+        onSelectPlayer(target);
+      } else {
+        setInternalProfileTarget(target);
+      }
+    },
+    [onSelectPlayer]
+  );
 
   const handleScrollToUserRow = useCallback(() => {
     if (!userRowRef.current) return;
@@ -777,6 +815,7 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
                   scope={activeTab}
                   rowIndex={idx}
                   lang={lang}
+                  onSelect={handleSelectRow}
                 />
               </div>
             ))
@@ -955,6 +994,15 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
           </div>
         </footer>
       </div>
+
+      {!onSelectPlayer && (
+        <ManagerProfileModal
+          isOpen={Boolean(internalProfileTarget)}
+          target={internalProfileTarget}
+          lang={lang}
+          onClose={() => setInternalProfileTarget(null)}
+        />
+      )}
     </div>
   );
 };

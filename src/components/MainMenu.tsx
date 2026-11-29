@@ -12,6 +12,7 @@ import {
   Settings,
   Sparkles,
   Trophy,
+  User,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -40,6 +41,7 @@ import {
 } from '../core/types';
 import { backend, LeaderboardEntry } from '../services/backend';
 import { DailyMutatorBadge } from './DailyMutatorBanner';
+import type { ManagerProfilePreview } from './ManagerProfileModal';
 import { PerkIllustration } from './PerkIllustration';
 import { RogueFutCrest } from './RogueFutCrest';
 import { RivalCrest } from './RivalCrest';
@@ -106,6 +108,8 @@ interface MainMenuProps {
   onToggleSound: () => void;
   onOpenSettings: () => void;
   onOpenRankings: () => void;
+  onOpenOwnProfile?: () => void;
+  onSelectManagerProfile?: (target: ManagerProfilePreview) => void;
 }
 
 function readSavedRunState(): RunState | null {
@@ -287,6 +291,8 @@ export const MainMenu: React.FC<MainMenuProps> = ({
   onToggleSound,
   onOpenSettings,
   onOpenRankings,
+  onOpenOwnProfile,
+  onSelectManagerProfile,
 }) => {
   const isMobileLandscape = useMobileLandscape();
   const dailyCardTexts = DAILY_MENU_CARD_TEXTS[lang];
@@ -1010,28 +1016,44 @@ export const MainMenu: React.FC<MainMenuProps> = ({
               <button
                 type="button"
                 onClick={onOpenAlbum}
-                className={`tablet-touch-target flex-1 ${
+                className={`tablet-touch-target flex-1 min-w-0 ${
                   isMobileLandscape ? 'min-h-[40px] py-1.5 flex-row gap-1.5' : 'py-2 flex-col sm:flex-row gap-1 sm:gap-1.5'
-                } px-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 flex items-center justify-center transition-colors cursor-pointer`}
+                } px-1.5 sm:px-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 flex items-center justify-center transition-colors cursor-pointer`}
               >
-                <BookOpen className="w-4 h-4 text-[#ffd700]" />
-                <span className={`${isMobileLandscape ? 'text-xs' : 'text-[11px]'} font-display font-bold`}>Álbum</span>
+                <BookOpen className="w-4 h-4 text-[#ffd700] shrink-0" />
+                <span className={`${isMobileLandscape ? 'text-xs' : 'text-[11px]'} font-display font-bold truncate`}>Álbum</span>
               </button>
+
+              {/* Perfil del Míster */}
+              {onOpenOwnProfile && (
+                <button
+                  type="button"
+                  onClick={onOpenOwnProfile}
+                  className={`tablet-touch-target flex-1 min-w-0 ${
+                    isMobileLandscape ? 'min-h-[40px] py-1.5 flex-row gap-1.5' : 'py-2 flex-col sm:flex-row gap-1 sm:gap-1.5'
+                  } px-1.5 sm:px-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff]`}
+                >
+                  <User className="w-4 h-4 text-[#34d399] shrink-0" aria-hidden="true" />
+                  <span className={`${isMobileLandscape ? 'text-xs' : 'text-[11px]'} font-display font-bold truncate`}>
+                    {lang === 'en' ? 'Profile' : 'Perfil'}
+                  </span>
+                </button>
+              )}
 
               {/* Jukebox / Audio */}
               <button
                 type="button"
                 onClick={onToggleSound}
-                className={`tablet-touch-target flex-1 ${
+                className={`tablet-touch-target flex-1 min-w-0 ${
                   isMobileLandscape ? 'min-h-[40px] py-1.5 flex-row gap-1.5' : 'py-2 flex-col sm:flex-row gap-1 sm:gap-1.5'
-                } px-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 flex items-center justify-center transition-colors cursor-pointer`}
+                } px-1.5 sm:px-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 flex items-center justify-center transition-colors cursor-pointer`}
               >
                 {soundEnabled ? (
-                  <Volume2 className="w-4 h-4 text-[#00f0ff]" />
+                  <Volume2 className="w-4 h-4 text-[#00f0ff] shrink-0" />
                 ) : (
-                  <VolumeX className="w-4 h-4 text-slate-500" />
+                  <VolumeX className="w-4 h-4 text-slate-500 shrink-0" />
                 )}
-                <span className={`${isMobileLandscape ? 'text-xs' : 'text-[11px]'} font-display font-bold`}>
+                <span className={`${isMobileLandscape ? 'text-xs' : 'text-[11px]'} font-display font-bold truncate`}>
                   {soundEnabled ? 'Audio ON' : 'Audio OFF'}
                 </span>
               </button>
@@ -1040,12 +1062,12 @@ export const MainMenu: React.FC<MainMenuProps> = ({
               <button
                 type="button"
                 onClick={onOpenSettings}
-                className={`tablet-touch-target flex-1 ${
+                className={`tablet-touch-target flex-1 min-w-0 ${
                   isMobileLandscape ? 'min-h-[40px] py-1.5 flex-row gap-1.5' : 'py-2 flex-col sm:flex-row gap-1 sm:gap-1.5'
-                } px-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 flex items-center justify-center transition-colors cursor-pointer`}
+                } px-1.5 sm:px-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 flex items-center justify-center transition-colors cursor-pointer`}
               >
-                <Settings className="w-4 h-4 text-slate-300" />
-                <span className={`${isMobileLandscape ? 'text-xs' : 'text-[11px]'} font-display font-bold`}>Ajustes</span>
+                <Settings className="w-4 h-4 text-slate-300 shrink-0" />
+                <span className={`${isMobileLandscape ? 'text-xs' : 'text-[11px]'} font-display font-bold truncate`}>Ajustes</span>
               </button>
             </div>
           </footer>
@@ -1068,46 +1090,76 @@ export const MainMenu: React.FC<MainMenuProps> = ({
 
             {dailyTopEntries.length > 0 ? (
               <div className="divide-y divide-white/15">
-                {dailyTopEntries.map((entry) => (
-                  <div
-                    key={entry.id}
-                    className="py-1.5 first:pt-1 last:pb-1 flex items-center justify-between gap-2 min-w-0"
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="font-mono-tabular tabular-nums text-[13px] font-black w-6 text-center text-white shrink-0">
-                        {formatDailyRankBadge(entry.rank)}
-                      </span>
-                      <span className="text-base shrink-0" aria-hidden="true">
-                        {entry.countryFlag}
-                      </span>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1 min-w-0">
-                          <span
-                            className={`text-[13px] lg:text-[clamp(13px,1vw,14px)] font-display font-bold truncate ${
-                              entry.isCurrentUser ? 'text-[#00f0ff]' : 'text-white'
-                            }`}
-                          >
-                            {entry.managerName}
-                          </span>
-                          {entry.isCurrentUser && (
-                            <span className="text-[12px] font-mono-tabular font-bold text-[#00f0ff] shrink-0">
-                              (Tú)
+                {dailyTopEntries.map((entry) => {
+                  const rowContent = (
+                    <>
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="font-mono-tabular tabular-nums text-[13px] font-black w-6 text-center text-white shrink-0">
+                          {formatDailyRankBadge(entry.rank)}
+                        </span>
+                        <span className="text-base shrink-0" aria-hidden="true">
+                          {entry.countryFlag}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1 min-w-0">
+                            <span
+                              className={`text-[13px] lg:text-[clamp(13px,1vw,14px)] font-display font-bold truncate ${
+                                entry.isCurrentUser ? 'text-[#00f0ff]' : 'text-white'
+                              }`}
+                            >
+                              {entry.managerName}
                             </span>
-                          )}
-                        </div>
-                        <div className="font-mono-tabular tabular-nums text-[12px] font-medium text-slate-200 truncate">
-                          {entry.matchesWon}V · Div. {entry.divisionReached}
+                            {entry.isCurrentUser && (
+                              <span className="text-[12px] font-mono-tabular font-bold text-[#00f0ff] shrink-0">
+                                (Tú)
+                              </span>
+                            )}
+                          </div>
+                          <div className="font-mono-tabular tabular-nums text-[12px] font-medium text-slate-200 truncate">
+                            {entry.matchesWon}V · Div. {entry.divisionReached}
+                          </div>
                         </div>
                       </div>
-                    </div>
 
-                    <div className="text-right shrink-0 font-mono-tabular tabular-nums">
-                      <span className="text-[13px] lg:text-[clamp(13px,1vw,15px)] font-black text-[#ffd700]">
-                        {Math.round(entry.totalScore).toLocaleString('es-ES')}
-                      </span>
+                      <div className="text-right shrink-0 font-mono-tabular tabular-nums">
+                        <span className="text-[13px] lg:text-[clamp(13px,1vw,15px)] font-black text-[#ffd700]">
+                          {Math.round(entry.totalScore).toLocaleString('es-ES')}
+                        </span>
+                      </div>
+                    </>
+                  );
+
+                  if (onSelectManagerProfile) {
+                    return (
+                      <button
+                        key={entry.id}
+                        type="button"
+                        onClick={() =>
+                          onSelectManagerProfile({
+                            userId: entry.userId,
+                            managerName: entry.managerName,
+                            country: entry.country,
+                            countryFlag: entry.countryFlag,
+                            isCurrentUser: entry.isCurrentUser,
+                          })
+                        }
+                        aria-label={`Ver perfil de ${entry.managerName}`}
+                        className="w-full text-left py-1.5 first:pt-1 last:pb-1 px-1.5 -mx-1.5 rounded-lg hover:bg-white/[0.06] transition-colors flex items-center justify-between gap-2 min-w-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff]"
+                      >
+                        {rowContent}
+                      </button>
+                    );
+                  }
+
+                  return (
+                    <div
+                      key={entry.id}
+                      className="py-1.5 first:pt-1 last:pb-1 flex items-center justify-between gap-2 min-w-0"
+                    >
+                      {rowContent}
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             ) : (
               <p className="py-2 text-[13px] text-slate-200">

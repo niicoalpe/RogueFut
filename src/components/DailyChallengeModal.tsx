@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Calendar,
   Clock,
@@ -16,6 +16,7 @@ import {
   formatNextUtcMidnightInLocalTime,
   getMsUntilNextUtcMidnight,
   pickLocalizedText,
+  resolveEffectiveDailyStreak,
 } from '../core/daily';
 import { RULES_VERSION } from '../core/verification';
 import {
@@ -23,6 +24,12 @@ import {
   DailyChallengeMeta,
   LocalizedText,
 } from '../core/types';
+import { backend, DailyCommunityStats } from '../services/backend';
+import { loadDailyStreakState } from '../services/dailyStreak';
+import {
+  DailyCommunityStatsCard,
+  DailyPersonalBestSummary,
+} from './DailyCommunityStatsCard';
 import { DailyDispatchCard } from './DailyMutatorBanner';
 
 export const DAILY_RULE_DISTINCTION_TEXTS = {
@@ -152,6 +159,7 @@ interface DailyChallengeModalProps {
   dailyMeta: DailyChallengeMeta;
   lockoutRecord: DailyAttemptRecord | null;
   isCurrentlyInDaily: boolean;
+  personalStats?: DailyPersonalBestSummary;
   serverClockOffsetMs?: number;
   lang?: DailyUiLang;
   onStartDaily: () => void;
@@ -164,12 +172,17 @@ export const DailyChallengeModal: React.FC<DailyChallengeModalProps> = React.mem
     dailyMeta,
     lockoutRecord,
     isCurrentlyInDaily,
+    personalStats,
     serverClockOffsetMs = 0,
     lang = 'es',
     onStartDaily,
     onClose,
   }) => {
     const [nowMs, setNowMs] = useState<number>(() => Date.now());
+    const [communityStats, setCommunityStats] =
+      useState<DailyCommunityStats | null>(null);
+    const [communityStatsLoading, setCommunityStatsLoading] =
+      useState<boolean>(false);
 
     useEffect(() => {
       if (!isOpen || !lockoutRecord) return;
@@ -179,6 +192,74 @@ export const DailyChallengeModal: React.FC<DailyChallengeModalProps> = React.mem
       }, 1000);
       return () => window.clearInterval(id);
     }, [isOpen, lockoutRecord]);
+
+    useEffect(() => {
+      if (!isOpen || !lockoutRecord) {
+        setCommunityStats(null);
+        setCommunityStatsLoading(false);
+        return;
+      }
+
+      let cancelled = false;
+      setCommunityStatsLoading(true);
+      void backend
+        .getDailyCommunityStats(dailyMeta.dateKey)
+        .then((stats) => {
+          if (!cancelled) {
+            setCommunityStats(stats);
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setCommunityStats(null);
+          }
+        })
+        .finally(() => {
+          if (!cancelled) {
+            setCommunityStatsLoading(false);
+          }
+        });
+
+      return () => {
+        cancelled = true;
+      };
+    }, [isOpen, lockoutRecord, dailyMeta.dateKey]);
+
+    const effectivePersonalStats = useMemo<DailyPersonalBestSummary>(() => {
+      const recordWins = lockoutRecord?.partidosGanados ?? 0;
+      const recordDiv = lockoutRecord
+        ? Math.max(1, Math.round((lockoutRecord.divisionesSuperadas ?? 0) + 1))
+        : 1;
+      const recordPeligro = Math.round(lockoutRecord?.peligroAcumulado ?? 0);
+
+      if (personalStats) {
+        return {
+          bestMatchesWon: Math.max(personalStats.bestMatchesWon, recordWins),
+          bestDivisionReached: Math.max(
+            personalStats.bestDivisionReached,
+            recordDiv
+          ),
+          bestTotalPeligro: Math.max(
+            personalStats.bestTotalPeligro,
+            recordPeligro
+          ),
+          currentStreak: personalStats.currentStreak,
+          bestStreak: personalStats.bestStreak,
+        };
+      }
+
+      const streak = resolveEffectiveDailyStreak(
+        loadDailyStreakState(),
+        dailyMeta.dateKey
+      );
+      return {
+        bestMatchesWon: recordWins,
+        bestDivisionReached: recordDiv,
+        bestTotalPeligro: recordPeligro,
+        currentStreak: streak.currentStreak,
+        bestStreak: streak.bestStreak,
+      };
+    }, [personalStats, lockoutRecord, dailyMeta.dateKey]);
 
     if (!isOpen) return null;
 
@@ -348,6 +429,17 @@ export const DailyChallengeModal: React.FC<DailyChallengeModalProps> = React.mem
                     </span>
                   </span>
                 </div>
+
+                <DailyCommunityStatsCard
+                  stats={communityStats}
+                  loading={communityStatsLoading}
+                  playerEndMatch={Math.min(
+                    16,
+                    Math.max(1, Math.round((lockoutRecord.partidosGanados ?? 0) + 1))
+                  )}
+                  personalStats={effectivePersonalStats}
+                  lang={lang}
+                />
               </div>
             )}
           </div>

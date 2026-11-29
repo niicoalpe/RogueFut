@@ -87,6 +87,10 @@ import { GameArena } from './components/GameArena';
 import { GoldenGoalOverlay } from './components/GoldenGoalOverlay';
 import { LeaderboardsModal } from './components/LeaderboardsModal';
 import { MainMenu } from './components/MainMenu';
+import {
+  ManagerProfileModal,
+  ManagerProfilePreview,
+} from './components/ManagerProfileModal';
 import { MisterShop } from './components/MisterShop';
 import { PerksMedalRack } from './components/PerksMedalRack';
 import { PostMatchPanel } from './components/PostMatchPanel';
@@ -544,6 +548,8 @@ export default function App() {
     useState<DailyCommunityStats | null>(null);
   const [dailyCommunityStatsLoading, setDailyCommunityStatsLoading] =
     useState<boolean>(false);
+  const [managerProfileTarget, setManagerProfileTarget] =
+    useState<ManagerProfilePreview | null>(null);
   const [dangerVignette, setDangerVignette] = useState(false);
   const [coinHudPop, setCoinHudPop] = useState(false);
   const [scoreHudPop, setScoreHudPop] = useState(false);
@@ -666,6 +672,22 @@ export default function App() {
     let bestDivisionReached = runState.isDailyChallenge ? runState.division : 1;
     let bestTotalPeligro = runState.isDailyChallenge ? runState.totalPeligro ?? 0 : 0;
 
+    if (dailyLockoutRecord) {
+      if (dailyLockoutRecord.partidosGanados > bestMatchesWon) {
+        bestMatchesWon = dailyLockoutRecord.partidosGanados;
+      }
+      const lockoutDiv = Math.max(
+        1,
+        Math.round((dailyLockoutRecord.divisionesSuperadas ?? 0) + 1)
+      );
+      if (lockoutDiv > bestDivisionReached) {
+        bestDivisionReached = lockoutDiv;
+      }
+      if ((dailyLockoutRecord.peligroAcumulado ?? 0) > bestTotalPeligro) {
+        bestTotalPeligro = dailyLockoutRecord.peligroAcumulado ?? 0;
+      }
+    }
+
     for (const entry of hallOfFame) {
       if (!entry.isDaily) continue;
       if (entry.matchesWon > bestMatchesWon) {
@@ -689,6 +711,7 @@ export default function App() {
     };
   }, [
     hallOfFame,
+    dailyLockoutRecord,
     runState.isDailyChallenge,
     runState.matchesWon,
     runState.division,
@@ -696,6 +719,24 @@ export default function App() {
     activeDailyStreakResult,
     effectiveDailyStreak,
   ]);
+
+  const handleOpenOwnProfile = useCallback(async () => {
+    try {
+      const profile = await backend.getProfile();
+      setManagerProfileTarget({
+        userId: profile.guestId,
+        managerName: profile.nickname,
+        country: profile.countryCode,
+        countryFlag: profile.countryFlag,
+        isCurrentUser: true,
+      });
+    } catch {
+      setManagerProfileTarget({
+        userId: '',
+        isCurrentUser: true,
+      });
+    }
+  }, []);
 
   useEffect(() => {
     const historyMax = runState.matchState.history.reduce(
@@ -1369,6 +1410,8 @@ export default function App() {
             setRankingsInitialTab('DAILY');
             setRankingsOpen(true);
           }}
+          onOpenOwnProfile={() => void handleOpenOwnProfile()}
+          onSelectManagerProfile={setManagerProfileTarget}
         />
 
         <AlbumModal
@@ -1384,6 +1427,7 @@ export default function App() {
           dailyMeta={dailyMeta}
           lockoutRecord={dailyLockoutRecord}
           isCurrentlyInDaily={false}
+          personalStats={dailyPersonalStats}
           serverClockOffsetMs={serverClockOffsetMs}
           onStartDaily={handleStartDailyChallenge}
           onClose={() => setDailyModalOpen(false)}
@@ -1407,6 +1451,15 @@ export default function App() {
               setDailyModalOpen(true);
             }
           }}
+          onSelectPlayer={setManagerProfileTarget}
+          isNestedModalOpen={Boolean(managerProfileTarget)}
+        />
+
+        <ManagerProfileModal
+          isOpen={Boolean(managerProfileTarget)}
+          target={managerProfileTarget}
+          lang="es"
+          onClose={() => setManagerProfileTarget(null)}
         />
 
         <SettingsModal
@@ -2113,6 +2166,7 @@ export default function App() {
         dailyMeta={dailyMeta}
         lockoutRecord={dailyLockoutRecord}
         isCurrentlyInDaily={Boolean(runState.isDailyChallenge)}
+        personalStats={dailyPersonalStats}
         serverClockOffsetMs={serverClockOffsetMs}
         onStartDaily={handleStartDailyChallenge}
         onClose={() => setDailyModalOpen(false)}
@@ -2144,6 +2198,15 @@ export default function App() {
             setDailyModalOpen(true);
           }
         }}
+        onSelectPlayer={setManagerProfileTarget}
+        isNestedModalOpen={Boolean(managerProfileTarget)}
+      />
+
+      <ManagerProfileModal
+        isOpen={Boolean(managerProfileTarget)}
+        target={managerProfileTarget}
+        lang="es"
+        onClose={() => setManagerProfileTarget(null)}
       />
 
       <SettingsModal

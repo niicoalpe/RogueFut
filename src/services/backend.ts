@@ -1,14 +1,28 @@
 import { createClient, SupabaseClient, User } from '@supabase/supabase-js';
-import { computeDailyCompositeScore, getDailyDateKeyUtc } from '../core/daily';
+import {
+  computeDailyCompositeScore,
+  getDailyDateKeyUtc,
+  getUtcDateDayDiff,
+  isValidUtcDateKey,
+  resolveEffectiveDailyStreak,
+  selectDailyMutatorForDate,
+} from '../core/daily';
 import { getDivisionInfo } from '../core/formulas';
 import { RogueFutRng } from '../core/rng';
-import { AccionJugador, RunClientSummary, RunState, VerificationResult } from '../core/types';
+import {
+  AccionJugador,
+  DailyModifierId,
+  RunClientSummary,
+  RunState,
+  VerificationResult,
+} from '../core/types';
 import {
   CONTENT_VERSION,
   DailyServerErrorCode,
   RULES_VERSION,
   verifyDailyRunServer,
 } from '../core/verification';
+import { loadDailyStreakState } from './dailyStreak';
 import {
   isSupabaseConfigured,
   SUPABASE_PUBLISHABLE_KEY,
@@ -160,12 +174,48 @@ export interface DailyCommunityStats {
   deathByMatch: DailyMatchDeathBucket[];
 }
 
+export interface PublicManagerCareerSummary {
+  bestScore: number;
+  maxDivision: number;
+  maxMatchesWon: number;
+  totalRuns: number;
+}
+
+export interface PublicManagerDailySummary {
+  bestScore: number;
+  bestMatchesWon: number;
+  bestDivisionReached: number;
+  totalPlayed: number;
+  currentStreak: number;
+  bestStreak: number;
+}
+
+export interface PublicManagerDailyHistoryItem {
+  dailyDate: string;
+  mutatorId: DailyModifierId | string | null;
+  matchesWon: number;
+  divisionReached: number;
+  totalScore: number;
+}
+
+export interface PublicManagerProfile {
+  userId: string;
+  managerName: string;
+  country: string;
+  countryFlag: string;
+  career: PublicManagerCareerSummary;
+  daily: PublicManagerDailySummary;
+  recentDaily: PublicManagerDailyHistoryItem[];
+  isCurrentUser: boolean;
+}
+
 export interface RogueFutBackend {
   getProfile(): Promise<PlayerProfile>;
   saveProfile(input: UpdateProfileInput): Promise<PlayerProfile>;
   submitRun(run: SubmittedRun): Promise<SubmitRunResult>;
   getRankings(query: RankingsQuery): Promise<RankingsResponse>;
   getDailyCommunityStats(dailyDateKey?: string): Promise<DailyCommunityStats>;
+  getPublicManagerProfile(userId: string): Promise<PublicManagerProfile | null>;
   getDailyDateKeyUtc(): Promise<string>;
   getServerClockOffsetMs(): Promise<number>;
 }
@@ -224,6 +274,40 @@ const DEFAULT_NICKNAME = 'Míster_Invitado';
 
 const UUID_V4_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const UUID_ANY_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function computeStreaksFromDateKeys(
+  dateKeys: readonly string[],
+  todayUtc: string
+): { currentStreak: number; bestStreak: number } {
+  const uniqueSorted = Array.from(
+    new Set(dateKeys.filter((d) => isValidUtcDateKey(d)))
+  ).sort();
+  if (uniqueSorted.length === 0) {
+    return { currentStreak: 0, bestStreak: 0 };
+  }
+
+  let bestStreak = 1;
+  let running = 1;
+  for (let i = 1; i < uniqueSorted.length; i++) {
+    const diff = getUtcDateDayDiff(uniqueSorted[i - 1], uniqueSorted[i]);
+    if (diff === 1) {
+      running += 1;
+      if (running > bestStreak) {
+        bestStreak = running;
+      }
+    } else {
+      running = 1;
+    }
+  }
+
+  const lastDate = uniqueSorted[uniqueSorted.length - 1];
+  const diffToToday = getUtcDateDayDiff(lastDate, todayUtc);
+  const currentStreak = diffToToday >= 0 && diffToToday <= 1 ? running : 0;
+
+  return { currentStreak, bestStreak };
+}
 
 /**
  * Convierte un código ISO 3166-1 alpha-2 ("ES", "AR", etc.) en su emoji de bandera.
@@ -1575,6 +1659,214 @@ export class LocalStorageBackend implements RogueFutBackend {
     };
   }
 
+  async getPublicManagerProfile(userId: string): Promise<PublicManagerProfile | null> {
+    const trimmedId = userId.trim();
+    if (!trimmedId) return null;
+
+    const profile = await this.getProfile();
+    const todayUtc = getDailyDateKeyUtc();
+    const isCurrentUser = trimmedId === profile.guestId;
+    const storedRuns = this.readUserRuns(profile.guestId);
+
+    if (isCurrentUser) {
+      const userRuns = storedRuns.filter((r) => r.userId === profile.guestId);
+      const careerRuns = userRuns.filter((r) => r.mode === 'CAREER');
+      const verifiedDailyRuns = userRuns.filter(
+        (r) => r.mode === 'DAILY' && Boolean(r.verifiedHash)
+      );
+
+      let careerBestScore = 0;
+      let careerMaxDivision = 0;
+      let careerMaxMatchesWon = 0;
+      for (const r of careerRuns) {
+        if (r.totalScore > careerBestScore) careerBestScore = r.totalScore;
+        if (r.divisionReached > careerMaxDivision) careerMaxDivision = r.divisionReached;
+        if (r.matchesWon > careerMaxMatchesWon) careerMaxMatchesWon = r.matchesWon;
+      }
+
+      const dailyWithDate = verifiedDailyRuns
+        .map((r) => ({
+          run: r,
+          dailyDate: getDailyDateKeyUtc(new Date(r.timestamp)),
+        }))
+        .sort((a, b) => {
+          if (b.dailyDate !== a.dailyDate) return b.dailyDate.localeCompare(a.dailyDate);
+          return b.run.timestamp - a.run.timestamp;
+        });
+
+      const distinctDailyDates = Array.from(new Set(dailyWithDate.map((item) => item.dailyDate)));
+      let dailyBestScore = 0;
+      let bestDailyRun: SubmittedRun | null = null;
+      for (const { run } of dailyWithDate) {
+        if (run.totalScore > dailyBestScore) dailyBestScore = run.totalScore;
+        if (
+          !bestDailyRun ||
+          run.divisionReached > bestDailyRun.divisionReached ||
+          (run.divisionReached === bestDailyRun.divisionReached &&
+            run.matchesWon > bestDailyRun.matchesWon) ||
+          (run.divisionReached === bestDailyRun.divisionReached &&
+            run.matchesWon === bestDailyRun.matchesWon &&
+            run.totalScore > bestDailyRun.totalScore)
+        ) {
+          bestDailyRun = run;
+        }
+      }
+
+      const streakFromStorage = resolveEffectiveDailyStreak(
+        loadDailyStreakState(),
+        todayUtc
+      );
+      const computedFromRuns = computeStreaksFromDateKeys(distinctDailyDates, todayUtc);
+
+      const recentDaily: PublicManagerDailyHistoryItem[] = dailyWithDate
+        .slice(0, 5)
+        .map(({ run, dailyDate }) => ({
+          dailyDate,
+          mutatorId:
+            run.dailyReplay?.modificadorId ??
+            selectDailyMutatorForDate(dailyDate).mutator.id,
+          matchesWon: run.matchesWon,
+          divisionReached: run.divisionReached,
+          totalScore: Math.round(Math.max(0, run.totalScore) * 100) / 100,
+        }));
+
+      return {
+        userId: profile.guestId,
+        managerName: profile.nickname,
+        country: profile.countryCode,
+        countryFlag: profile.countryFlag,
+        career: {
+          bestScore: Math.round(Math.max(0, careerBestScore) * 100) / 100,
+          maxDivision: careerMaxDivision,
+          maxMatchesWon: careerMaxMatchesWon,
+          totalRuns: careerRuns.length,
+        },
+        daily: {
+          bestScore: Math.round(Math.max(0, dailyBestScore) * 100) / 100,
+          bestMatchesWon: bestDailyRun?.matchesWon ?? 0,
+          bestDivisionReached: bestDailyRun?.divisionReached ?? 0,
+          totalPlayed: distinctDailyDates.length,
+          currentStreak: Math.max(
+            streakFromStorage.currentStreak,
+            computedFromRuns.currentStreak
+          ),
+          bestStreak: Math.max(
+            streakFromStorage.bestStreak,
+            computedFromRuns.bestStreak
+          ),
+        },
+        recentDaily,
+        isCurrentUser: true,
+      };
+    }
+
+    // Jugador externo / simulado del ranking en modo local
+    const natMatch = /^sim-user-nat-([A-Z]{2})-/i.exec(trimmedId);
+    const dailyMatch = /^sim-user-daily-(\d{4}-\d{2}-\d{2})-/i.exec(trimmedId);
+    const targetCountryCode = natMatch ? natMatch[1].toUpperCase() : profile.countryCode;
+    const dailyDateKey = dailyMatch ? dailyMatch[1] : todayUtc;
+
+    const pool = this.buildCombinedPool({
+      profile,
+      targetCountryCode,
+      dailyDateKey,
+    });
+
+    const localMatchingRuns = storedRuns
+      .filter((r) => r.userId === trimmedId)
+      .map((run) =>
+        toLeaderboardEntry({
+          run,
+          id: buildRunRecordId(run),
+          isCurrentUser: false,
+          isSimulated: false,
+        })
+      );
+
+    const seenKeys = new Set<string>();
+    const playerEntries: LeaderboardEntry[] = [];
+    for (const entry of [...localMatchingRuns, ...pool]) {
+      if (entry.userId !== trimmedId) continue;
+      const dedupeKey = `${entry.mode}:${entry.dailyDateKey ?? ''}:${entry.timestamp}:${entry.totalScore}`;
+      if (seenKeys.has(dedupeKey)) continue;
+      seenKeys.add(dedupeKey);
+      playerEntries.push(entry);
+    }
+
+    if (playerEntries.length === 0) {
+      return null;
+    }
+
+    const latestEntry = [...playerEntries].sort((a, b) => b.timestamp - a.timestamp)[0];
+    const careerEntries = playerEntries.filter((e) => e.mode === 'CAREER');
+    const dailyEntries = playerEntries.filter(
+      (e) => e.mode === 'DAILY' && (Boolean(e.verifiedHash) || e.isSimulated)
+    );
+
+    let careerBestScore = 0;
+    let careerMaxDivision = 0;
+    let careerMaxMatchesWon = 0;
+    for (const e of careerEntries) {
+      if (e.totalScore > careerBestScore) careerBestScore = e.totalScore;
+      if (e.divisionReached > careerMaxDivision) careerMaxDivision = e.divisionReached;
+      if (e.matchesWon > careerMaxMatchesWon) careerMaxMatchesWon = e.matchesWon;
+    }
+
+    const dailyWithDate = dailyEntries
+      .map((e) => ({
+        entry: e,
+        dailyDate: e.dailyDateKey ?? getDailyDateKeyUtc(new Date(e.timestamp)),
+      }))
+      .sort((a, b) => {
+        if (b.dailyDate !== a.dailyDate) return b.dailyDate.localeCompare(a.dailyDate);
+        return b.entry.timestamp - a.entry.timestamp;
+      });
+
+    const distinctDailyDates = Array.from(new Set(dailyWithDate.map((item) => item.dailyDate)));
+    let dailyBestScore = 0;
+    let bestDailyEntry: LeaderboardEntry | null = null;
+    for (const { entry } of dailyWithDate) {
+      if (entry.totalScore > dailyBestScore) dailyBestScore = entry.totalScore;
+      if (!bestDailyEntry || compareDailyEntries(entry, bestDailyEntry) < 0) {
+        bestDailyEntry = entry;
+      }
+    }
+
+    const computedStreaks = computeStreaksFromDateKeys(distinctDailyDates, todayUtc);
+    const recentDaily: PublicManagerDailyHistoryItem[] = dailyWithDate
+      .slice(0, 5)
+      .map(({ entry, dailyDate }) => ({
+        dailyDate,
+        mutatorId: selectDailyMutatorForDate(dailyDate).mutator.id,
+        matchesWon: entry.matchesWon,
+        divisionReached: entry.divisionReached,
+        totalScore: Math.round(Math.max(0, entry.totalScore) * 100) / 100,
+      }));
+
+    return {
+      userId: trimmedId,
+      managerName: latestEntry.managerName,
+      country: latestEntry.country,
+      countryFlag: latestEntry.countryFlag,
+      career: {
+        bestScore: Math.round(Math.max(0, careerBestScore) * 100) / 100,
+        maxDivision: careerMaxDivision,
+        maxMatchesWon: careerMaxMatchesWon,
+        totalRuns: careerEntries.length,
+      },
+      daily: {
+        bestScore: Math.round(Math.max(0, dailyBestScore) * 100) / 100,
+        bestMatchesWon: bestDailyEntry?.matchesWon ?? 0,
+        bestDivisionReached: bestDailyEntry?.divisionReached ?? 0,
+        totalPlayed: distinctDailyDates.length,
+        currentStreak: computedStreaks.currentStreak,
+        bestStreak: computedStreaks.bestStreak,
+      },
+      recentDaily,
+      isCurrentUser: false,
+    };
+  }
+
   async getDailyDateKeyUtc(): Promise<string> {
     return getDailyDateKeyUtc();
   }
@@ -2436,6 +2728,130 @@ export class SupabaseBackend implements RogueFutBackend {
     } catch {
       return this.fallback.getDailyCommunityStats(targetDate);
     }
+  }
+
+  async getPublicManagerProfile(userId: string): Promise<PublicManagerProfile | null> {
+    const trimmedId = userId.trim();
+    if (!trimmedId) return null;
+
+    if (!this.client || !UUID_ANY_REGEX.test(trimmedId)) {
+      return this.fallback.getPublicManagerProfile(trimmedId);
+    }
+
+    let currentUserId: string | null = null;
+    try {
+      const { data: sessionData } = await this.client.auth.getSession();
+      currentUserId = sessionData.session?.user?.id ?? null;
+    } catch {
+      currentUserId = null;
+    }
+
+    const { data, error } = await this.client.rpc('get_public_manager_profile', {
+      p_user_id: trimmedId,
+    });
+
+    if (error) {
+      const localProfile = await this.fallback.getProfile();
+      if (
+        (currentUserId && trimmedId === currentUserId) ||
+        trimmedId === localProfile.guestId
+      ) {
+        return this.fallback.getPublicManagerProfile(trimmedId);
+      }
+      throw error;
+    }
+
+    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+      return null;
+    }
+
+    const raw = data as Record<string, unknown>;
+    const toNonNegInt = (val: unknown): number => {
+      if (typeof val === 'number' && Number.isFinite(val)) {
+        return Math.max(0, Math.floor(val));
+      }
+      if (typeof val === 'string' && val.trim() !== '') {
+        const parsed = Number(val);
+        if (Number.isFinite(parsed)) return Math.max(0, Math.floor(parsed));
+      }
+      return 0;
+    };
+    const toNonNegScore = (val: unknown): number => {
+      if (typeof val === 'number' && Number.isFinite(val)) {
+        return Math.round(Math.max(0, val) * 100) / 100;
+      }
+      if (typeof val === 'string' && val.trim() !== '') {
+        const parsed = Number(val);
+        if (Number.isFinite(parsed)) {
+          return Math.round(Math.max(0, parsed) * 100) / 100;
+        }
+      }
+      return 0;
+    };
+
+    const resolvedUserId =
+      typeof raw.user_id === 'string' && raw.user_id.trim() ? raw.user_id.trim() : trimmedId;
+    const country = normalizeCountryCode(
+      typeof raw.country === 'string' ? raw.country : undefined,
+      DEFAULT_COUNTRY_CODE
+    );
+    const careerRaw =
+      raw.career && typeof raw.career === 'object' && !Array.isArray(raw.career)
+        ? (raw.career as Record<string, unknown>)
+        : {};
+    const dailyRaw =
+      raw.daily && typeof raw.daily === 'object' && !Array.isArray(raw.daily)
+        ? (raw.daily as Record<string, unknown>)
+        : {};
+
+    const recentDaily: PublicManagerDailyHistoryItem[] = Array.isArray(raw.recent_daily)
+      ? raw.recent_daily
+          .map((item): PublicManagerDailyHistoryItem | null => {
+            if (!item || typeof item !== 'object' || Array.isArray(item)) return null;
+            const obj = item as Record<string, unknown>;
+            const dailyDate =
+              typeof obj.daily_date === 'string' ? obj.daily_date.trim() : '';
+            if (!dailyDate) return null;
+            const rawMutator =
+              typeof obj.mutator_id === 'string' && obj.mutator_id.trim()
+                ? obj.mutator_id.trim()
+                : null;
+            return {
+              dailyDate,
+              mutatorId: rawMutator,
+              matchesWon: toNonNegInt(obj.matches_won),
+              divisionReached: Math.max(1, toNonNegInt(obj.division_reached) || 1),
+              totalScore: toNonNegScore(obj.total_score),
+            };
+          })
+          .filter((row): row is PublicManagerDailyHistoryItem => row !== null)
+      : [];
+
+    return {
+      userId: resolvedUserId,
+      managerName: sanitizeNickname(
+        typeof raw.manager_name === 'string' ? raw.manager_name : undefined,
+        DEFAULT_NICKNAME
+      ),
+      country,
+      countryFlag: countryCodeToFlagEmoji(country),
+      career: {
+        bestScore: toNonNegScore(careerRaw.best_score),
+        maxDivision: toNonNegInt(careerRaw.max_division),
+        maxMatchesWon: toNonNegInt(careerRaw.max_matches_won),
+        totalRuns: toNonNegInt(careerRaw.total_runs),
+      },
+      daily: {
+        bestScore: toNonNegScore(dailyRaw.best_score),
+        bestMatchesWon: toNonNegInt(dailyRaw.best_matches_won),
+        bestDivisionReached: toNonNegInt(dailyRaw.best_division_reached),
+        totalPlayed: toNonNegInt(dailyRaw.total_played),
+        currentStreak: toNonNegInt(dailyRaw.current_streak),
+        bestStreak: toNonNegInt(dailyRaw.best_streak),
+      },
+      recentDaily,
+      isCurrentUser: Boolean(currentUserId && resolvedUserId === currentUserId),
+    };
   }
 
   async getAuthStatus(): Promise<AuthAccountStatus> {
