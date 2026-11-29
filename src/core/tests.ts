@@ -3892,7 +3892,7 @@ export function getUnitTestCases(): UnitTestCase[] {
   cases.push(
     defineTest(
       'tanda3-catalog-i18n-and-balance',
-      'Tanda 3: 12 Talentos (3 por arquetipo, 4 legendarios en x1.70-x1.80) con i18n {es, en} y sin "Perk" visible',
+      'Tanda 3: 12 Talentos (3 por arquetipo, 4 legendarios en x1.70-x2.00) con i18n {es, en} y sin "Perk" visible',
       'Perks',
       () => {
         const tanda3Ids = [
@@ -3935,7 +3935,7 @@ export function getUnitTestCases(): UnitTestCase[] {
           );
           if (p.rarity === 'LEGENDARIA') {
             assert(
-              p.operation === 'x_mult' && p.value >= 1.7 && p.value <= 1.85,
+              p.operation === 'x_mult' && p.value >= 1.7 && p.value <= 2.0,
               `Multiplicador legendario moderado esperado para ${p.id} (fue x${p.value})`
             );
           }
@@ -3949,7 +3949,7 @@ export function getUnitTestCases(): UnitTestCase[] {
           'Debe haber exactamente 3 Talentos nuevos por cada arquetipo'
         );
 
-        return `12 Talentos Tanda 3 verificados (3x4 arquetipos, 4 legendarios x1.70-x1.80, i18n {es,en} OK)`;
+        return `12 Talentos Tanda 3 verificados (3x4 arquetipos, 4 legendarios x1.70-x2.00, i18n {es,en} OK)`;
       }
     )
   );

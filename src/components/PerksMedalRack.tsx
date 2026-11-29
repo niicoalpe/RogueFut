@@ -16,6 +16,7 @@ import {
   getPerkPurchasePrice,
   getPerkSellPrice,
   getScaledPerkValue,
+  PERK_BALANCE,
 } from '../core';
 import { BossModifierId, Perk, PerkRarity } from '../core/types';
 import { PerkIllustration } from './PerkIllustration';
@@ -346,21 +347,25 @@ function formatMedalEffect(
       const val = getScaledPerkValue(perk, totalRunGoals);
       return { label: `+${val.toFixed(2)} Mult`, colorClass: 'text-amber-300' };
     }
-    case 'METRONOMO_CENTRO_4CARDS_2MED_MULT':
+    case 'METRONOMO_CENTRO_4CARDS_2MED_MULT': {
+      const m = PERK_BALANCE.METRONOMO_CENTRO.multBonus.toFixed(2);
       return {
-        label: lang === 'en' ? '+0.75 Mult (4+ / 2 MID)' : '+0.75 Mult (4+ / 2 MED)',
+        label: lang === 'en' ? `+${m} Mult (4+ / 2 MID)` : `+${m} Mult (4+ / 2 MED)`,
         colorClass: 'text-amber-300',
       };
+    }
     case 'CAJA_B_MASIA_WIN_COINS':
       return {
         label: lang === 'en' ? '+4 MON / Win' : '+4 MON / Vic.',
         colorClass: 'text-[#ffd700]',
       };
-    case 'CEREBRO_TOTAL_5CARDS_3MED_XMULT':
+    case 'CEREBRO_TOTAL_5CARDS_3MED_XMULT': {
+      const m = PERK_BALANCE.CEREBRO_TOTAL.multFactor.toFixed(2);
       return {
-        label: lang === 'en' ? 'x1.80 Mult (5 / 3+ MID)' : 'x1.80 Mult (5 / 3+ MED)',
+        label: lang === 'en' ? `x${m} Mult (5 / 3+ MID)` : `x${m} Mult (5 / 3+ MED)`,
         colorClass: 'text-[#ff8585]',
       };
+    }
     case 'BALON_LARGO_FAST_CHIPS':
       return {
         label: lang === 'en' ? '+35 PEGADA (Direct)' : '+35 PEGADA (Directo)',
@@ -381,11 +386,13 @@ function formatMedalEffect(
         label: lang === 'en' ? '+16 PEGADA / DEF·GK' : '+16 PEGADA / DEF·POR',
         colorClass: 'text-[#00f0ff]',
       };
-    case 'HORMIGON_ARMADO_RIVAL_PCT':
+    case 'HORMIGON_ARMADO_RIVAL_PCT': {
+      const pct = Math.round(Math.abs(PERK_BALANCE.HORMIGON_ARMADO.rivalBarraPct) * 100);
       return {
-        label: lang === 'en' ? '-16% Rival Bar' : '-16% Barra Rival',
+        label: lang === 'en' ? `-${pct}% Rival Bar` : `-${pct}% Barra Rival`,
         colorClass: 'text-[#ffd700]',
       };
+    }
     case 'BUS_DOS_PISOS_3DEFPOR_XMULT':
       return {
         label: lang === 'en' ? 'x1.75 Mult (3+ DEF·GK)' : 'x1.75 Mult (3+ DEF·POR)',
@@ -396,11 +403,13 @@ function formatMedalEffect(
         label: lang === 'en' ? '-2 MON Rare+' : '-2 MON Raros+',
         colorClass: 'text-[#ffd700]',
       };
-    case 'EGO_GALACTICO_SHORT_STAR_MULT':
+    case 'EGO_GALACTICO_SHORT_STAR_MULT': {
+      const m = PERK_BALANCE.EGO_GALACTICO.multBonus.toFixed(2);
       return {
-        label: lang === 'en' ? '+0.85 Mult (<=2 Star)' : '+0.85 Mult (<=2 Top)',
+        label: lang === 'en' ? `+${m} Mult (<=2 Star)` : `+${m} Mult (<=2 Top)`,
         colorClass: 'text-amber-300',
       };
+    }
     case 'TRIDENTE_GALACTICO_3STARS_XMULT':
       return {
         label: lang === 'en' ? 'x1.80 Mult (3 Rare+)' : 'x1.80 Mult (3 Raros+)',

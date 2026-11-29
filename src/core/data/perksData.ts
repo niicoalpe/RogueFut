@@ -17,7 +17,7 @@ export const PERK_BALANCE = {
     rarity: 'RARA' as PerkRarity,
     archetype: 'CONTRAGOLPE' as BuildArchetype,
     initialMult: 0,
-    multPerGoal: 0.12,
+    multPerGoal: 0.07,
   },
   FORTIN_INEXPUGNABLE: {
     rarity: 'RARA' as PerkRarity,
@@ -30,14 +30,14 @@ export const PERK_BALANCE = {
     rarity: 'RARA' as PerkRarity,
     archetype: 'ESTRELLAS' as BuildArchetype,
     initialMult: 0,
-    stepMult: 0.08,
+    stepMult: 0.15,
   },
   METRONOMO_CENTRO: {
     rarity: 'RARA' as PerkRarity,
     archetype: 'TIKI_TAKA' as BuildArchetype,
     minCards: 4,
     minMed: 2,
-    multBonus: 0.75,
+    multBonus: 1.0,
   },
   CAJA_B_MASIA: {
     rarity: 'RARA' as PerkRarity,
@@ -49,7 +49,7 @@ export const PERK_BALANCE = {
     archetype: 'TIKI_TAKA' as BuildArchetype,
     exactCards: 5,
     minMed: 3,
-    multFactor: 1.8,
+    multFactor: 2.0,
   },
   BALON_EN_LARGO: {
     rarity: 'COMUN' as PerkRarity,
@@ -80,7 +80,7 @@ export const PERK_BALANCE = {
   HORMIGON_ARMADO: {
     rarity: 'RARA' as PerkRarity,
     archetype: 'MURO' as BuildArchetype,
-    rivalBarraPct: -0.16,
+    rivalBarraPct: -0.22,
   },
   BUS_DOS_PISOS: {
     rarity: 'LEGENDARIA' as PerkRarity,
@@ -98,7 +98,7 @@ export const PERK_BALANCE = {
     rarity: 'RARA' as PerkRarity,
     archetype: 'ESTRELLAS' as BuildArchetype,
     maxCards: 2,
-    multBonus: 0.85,
+    multBonus: 1.15,
   },
   TRIDENTE_GALACTICO: {
     rarity: 'LEGENDARIA' as PerkRarity,

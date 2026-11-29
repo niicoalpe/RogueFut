@@ -16,6 +16,7 @@ import {
   getPerkDiscoveryStats,
   getPerkPurchasePrice,
   getPerkSellPrice,
+  PERK_BALANCE,
   PERK_CATALOG,
 } from '../core';
 import {
@@ -141,7 +142,7 @@ function getPerkSynergyTip(perk: Perk): string {
     case 'DOBLE_CERROJO_DEFPOR_CHIPS':
       return 'Sinergia: Acumula DEF y POR en la cadena (5-3-2 Muro Defensivo) para sumar +16 PEGADA por cada defensa o portero.';
     case 'HORMIGON_ARMADO_RIVAL_PCT':
-      return 'Sinergia: Reduce un 16% la Barra Rival desde el primer ataque en cualquier ocasión; apílalo con El Maletín y Marcaje.';
+      return `Sinergia: Reduce un ${Math.round(Math.abs(PERK_BALANCE.HORMIGON_ARMADO.rivalBarraPct) * 100)}% la Barra Rival desde el primer ataque en cualquier ocasión; apílalo con El Maletín y Marcaje.`;
     case 'BUS_DOS_PISOS_3DEFPOR_XMULT':
       return 'Sinergia: Juega 3 o más DEF/POR en la cadena (Muro Infranqueable / 5-3-2) y coloca este Talento a la derecha de tus +Mult.';
     case 'OJEADOR_ELITE_RARE_DISCOUNT':
