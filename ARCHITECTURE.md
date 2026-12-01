@@ -713,14 +713,16 @@ Todas las funciones del core son **puras** y devuelven nuevo estado; `commitRun`
 ## 14. Audio Generativo
 
 ```
-src/utils/audio.ts
+src/utils/audio.ts   # Efectos de sonido (SFX) y AudioContext compartido
+src/utils/music.ts   # Bucle de música de fondo generativa
 ```
 
-Sin archivos de audio externos. Todo el sonido se genera programáticamente con **Web Audio API**:
+Sin archivos de audio externos. Todo el sonido se genera programáticamente con **Web Audio API** compartiendo un único `AudioContext` y canales maestros independientes (`sfxMasterGain` y `musicMasterGain`):
 
-- **Osciladores:** `triangle`, `sine`, `sawtooth`, `square` con rampas exponenciales de frecuencia y ganancia.
-- **Ruido de multitud:** Buffer PCM generado con LCG determinista (cero `Math.random`) + filtro bandpass.
-- Efectos: tap de cromo, flash de combo, cambio de talento, kick de disparo, resultado de duelo (gol/palo/parada), victoria, apertura de sobre (slot machine), corazón roto.
+- **Efectos (`audio.ts`):** Osciladores (`triangle`, `sine`, `sawtooth`, `square`) con rampas exponenciales y ruido de multitud/cristal mediante buffer PCM con LCG determinista (cero `Math.random`) y filtros bandpass/highpass. Incluye tap de cromo, flash de combo, cambio de talento, kick de disparo, resultado de duelo (gol/palo/parada), victoria, apertura de sobre (slot machine) y corazón roto.
+- **Música de fondo (`music.ts`):** Secuenciador ligero de 16 pasos (bajo + arpegio + percusión sencilla de kick y hi-hat/rim con un único buffer de ruido LCG reutilizado por `AudioContext`), manteniendo pocos osciladores activos simultáneamente para móvil.
+- **Temas musicales (`src/core/rivalThemes.ts`):** Cada arquetipo elemental define escala, tempo (BPM), timbres (`bassWave`, `arpWave`, `filterCutoffHz`) y patrones rítmico-melódicos propios, con variación determinista (hash FNV-1a del nombre) para que cada rival suene distinto; además, `MAIN_MENU_MUSIC_THEME` aporta una melodía más tranquila para el menú principal, tienda y selección inicial.
+- **Ciclo de vida y ajustes:** La música solo arranca tras la primera interacción del usuario (política de autoplay móvil), realiza transiciones con fundido (`themeFadeGain`) al cambiar de pantalla o rival, se pausa automáticamente al ocultar la pestaña (`visibilitychange`) y dispone en `SettingsModal` de interruptores y controles de volumen separados para **Música** y **Efectos** persistidos en `localStorage`.
 
 ---
 

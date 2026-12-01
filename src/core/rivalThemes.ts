@@ -10,6 +10,46 @@ export type RivalElementalArchetype =
 
 export type JerseyPattern = 'stripes' | 'sash' | 'halves' | 'hoops' | 'armored';
 
+export type MusicWaveform = 'sine' | 'triangle' | 'sawtooth' | 'square';
+
+export interface MusicThemeParams {
+  id: string;
+  rootMidi: number;
+  scaleIntervals: readonly number[];
+  tempoBpm: number;
+  bassWave: MusicWaveform;
+  arpWave: MusicWaveform;
+  leadWave?: MusicWaveform;
+  filterCutoffHz: number;
+  chordProgression: readonly [number, number, number, number]; // 4 acordes por ciclo
+  bassPattern: readonly number[]; // 16 pasos (desplazamiento diatónico desde acorde o -1)
+  arpPattern: readonly number[];  // 16 pasos sección A (desplazamiento diatónico o -1)
+  arpPatternB: readonly number[]; // 16 pasos sección B (desplazamiento diatónico o -1)
+  leadPatternB: readonly number[]; // Frase melódica espaciada en sección B (-1 silencio)
+  percPattern: readonly number[]; // 16 pasos: 0=silencio, 1=kick, 2=shaker, 3=kick+shaker, 4=rim
+  percGain: number;               // 0..1
+  swing?: number;                 // 0..0.12
+}
+
+export const MAIN_MENU_MUSIC_THEME: MusicThemeParams = {
+  id: 'menu',
+  rootMidi: 48, // C3
+  scaleIntervals: [0, 2, 4, 7, 9, 11],
+  tempoBpm: 78,
+  bassWave: 'sine',
+  arpWave: 'triangle',
+  leadWave: 'sine',
+  filterCutoffHz: 950,
+  chordProgression: [0, 4, 2, 3],
+  bassPattern: [0, -1, -1, -1, -1, -1, 2, -1, 0, -1, -1, -1, -1, -1, -1, -1],
+  arpPattern: [0, -1, 2, -1, -1, 4, -1, -1, 2, -1, -1, 3, -1, 4, -1, -1],
+  arpPatternB: [0, -1, -1, 4, -1, 2, -1, 5, -1, -1, 4, -1, 2, -1, -1, -1],
+  leadPatternB: [4, -1, -1, -1, -1, 5, -1, 4, -1, -1, 2, -1, -1, -1, -1, -1],
+  percPattern: [0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0],
+  percGain: 0.08,
+  swing: 0.08,
+};
+
 export interface RivalTheme {
   archetype: RivalElementalArchetype;
   elementLabel: string;
@@ -31,6 +71,7 @@ export interface RivalTheme {
   shortsColor: string;
   socksPrimary: string;
   socksStripe: string;
+  musicTheme: MusicThemeParams;
 }
 
 const THEMES_BY_ARCHETYPE: Record<
@@ -57,6 +98,24 @@ const THEMES_BY_ARCHETYPE: Record<
     shortsColor: '#450a0a',
     socksPrimary: '#dc2626',
     socksStripe: '#fb923c',
+    musicTheme: {
+      id: 'archetype:FIRE',
+      rootMidi: 40, // E2
+      scaleIntervals: [0, 1, 4, 5, 7, 8, 10], // Frigia dominante
+      tempoBpm: 104,
+      bassWave: 'triangle',
+      arpWave: 'triangle',
+      leadWave: 'sine',
+      filterCutoffHz: 1350,
+      chordProgression: [0, 1, 0, 4],
+      bassPattern: [0, -1, -1, -1, 0, -1, 4, -1, 0, -1, -1, -1, 3, -1, -1, -1],
+      arpPattern: [0, -1, 2, -1, 4, -1, -1, 2, 0, -1, 4, -1, -1, 5, 4, -1],
+      arpPatternB: [2, -1, 4, -1, -1, 5, 4, -1, 2, -1, 1, -1, 4, -1, -1, -1],
+      leadPatternB: [4, -1, -1, -1, 5, -1, 4, -1, -1, -1, 2, -1, 1, -1, -1, -1],
+      percPattern: [1, 0, 2, 0, 4, 0, 0, 2, 1, 0, 2, 0, 4, 0, 2, 0],
+      percGain: 0.42,
+      swing: 0.06,
+    },
   },
   LIGHTNING: {
     archetype: 'LIGHTNING',
@@ -78,6 +137,24 @@ const THEMES_BY_ARCHETYPE: Record<
     shortsColor: '#0c4a6e',
     socksPrimary: '#eab308',
     socksStripe: '#00f0ff',
+    musicTheme: {
+      id: 'archetype:LIGHTNING',
+      rootMidi: 45, // A2
+      scaleIntervals: [0, 2, 3, 5, 7, 9, 10], // Dórica
+      tempoBpm: 108,
+      bassWave: 'triangle',
+      arpWave: 'sine',
+      leadWave: 'triangle',
+      filterCutoffHz: 1600,
+      chordProgression: [0, 3, 5, 4],
+      bassPattern: [0, -1, -1, 0, -1, -1, 4, -1, 0, -1, -1, -1, 2, -1, -1, -1],
+      arpPattern: [0, -1, 2, 4, -1, 6, -1, 4, 2, -1, 4, -1, 5, -1, -1, -1],
+      arpPatternB: [4, -1, 2, -1, 6, -1, 4, 5, -1, 2, -1, 4, 3, -1, -1, -1],
+      leadPatternB: [6, -1, -1, -1, 4, -1, -1, 5, -1, -1, 4, -1, 2, -1, -1, -1],
+      percPattern: [1, 0, 2, 0, 4, 0, 2, 0, 1, 0, 2, 0, 4, 0, 2, 0],
+      percGain: 0.4,
+      swing: 0.09,
+    },
   },
   MUD: {
     archetype: 'MUD',
@@ -99,6 +176,24 @@ const THEMES_BY_ARCHETYPE: Record<
     shortsColor: '#292524',
     socksPrimary: '#78350f',
     socksStripe: '#a3e635',
+    musicTheme: {
+      id: 'archetype:MUD',
+      rootMidi: 38, // D2
+      scaleIntervals: [0, 2, 3, 5, 7, 8, 10], // Menor oscura
+      tempoBpm: 92,
+      bassWave: 'sine',
+      arpWave: 'triangle',
+      leadWave: 'sine',
+      filterCutoffHz: 850,
+      chordProgression: [0, 5, 3, 2],
+      bassPattern: [0, -1, -1, -1, -1, -1, 4, -1, 0, -1, -1, -1, 2, -1, -1, -1],
+      arpPattern: [0, -1, -1, 2, 4, -1, -1, -1, 2, -1, 4, -1, -1, 3, -1, -1],
+      arpPatternB: [0, -1, 4, -1, -1, 2, -1, 5, -1, -1, 4, -1, 2, -1, -1, -1],
+      leadPatternB: [4, -1, -1, -1, -1, 3, -1, -1, 2, -1, -1, -1, 0, -1, -1, -1],
+      percPattern: [1, 0, 0, 2, 4, 0, 0, 0, 1, 0, 2, 0, 4, 0, 0, 0],
+      percGain: 0.38,
+      swing: 0.11,
+    },
   },
   GOLD: {
     archetype: 'GOLD',
@@ -120,6 +215,24 @@ const THEMES_BY_ARCHETYPE: Record<
     shortsColor: '#3b0764',
     socksPrimary: '#eab308',
     socksStripe: '#a855f7',
+    musicTheme: {
+      id: 'archetype:GOLD',
+      rootMidi: 43, // G2
+      scaleIntervals: [0, 2, 3, 5, 7, 8, 11], // Menor armónica
+      tempoBpm: 98,
+      bassWave: 'triangle',
+      arpWave: 'triangle',
+      leadWave: 'sine',
+      filterCutoffHz: 1450,
+      chordProgression: [0, 5, 3, 4],
+      bassPattern: [0, -1, -1, -1, 4, -1, -1, -1, 0, -1, -1, 2, -1, -1, -1, -1],
+      arpPattern: [0, -1, 2, -1, 4, -1, 6, -1, -1, 4, 2, -1, 5, -1, -1, -1],
+      arpPatternB: [2, -1, 4, -1, 6, -1, -1, 4, 5, -1, 4, -1, 2, -1, -1, -1],
+      leadPatternB: [6, -1, -1, -1, -1, 4, -1, 5, -1, -1, -1, 4, 2, -1, -1, -1],
+      percPattern: [1, 0, 2, 0, 4, 0, 0, 2, 1, 0, 2, 0, 4, 0, 2, 0],
+      percGain: 0.36,
+      swing: 0.1,
+    },
   },
   OCEAN: {
     archetype: 'OCEAN',
@@ -141,6 +254,24 @@ const THEMES_BY_ARCHETYPE: Record<
     shortsColor: '#172554',
     socksPrimary: '#0284c7',
     socksStripe: '#00f0ff',
+    musicTheme: {
+      id: 'archetype:OCEAN',
+      rootMidi: 41, // F2
+      scaleIntervals: [0, 2, 3, 5, 7, 8, 10], // Menor natural
+      tempoBpm: 96,
+      bassWave: 'sine',
+      arpWave: 'sine',
+      leadWave: 'triangle',
+      filterCutoffHz: 1100,
+      chordProgression: [0, 2, 5, 4],
+      bassPattern: [0, -1, -1, -1, -1, -1, 4, -1, 0, -1, -1, -1, -1, -1, 2, -1],
+      arpPattern: [0, -1, 2, -1, 4, -1, -1, 5, -1, 4, -1, 2, -1, 4, -1, -1],
+      arpPatternB: [2, -1, 4, -1, 5, -1, -1, 4, 2, -1, -1, 4, 5, -1, -1, -1],
+      leadPatternB: [4, -1, -1, 5, -1, -1, 4, -1, -1, -1, 2, -1, 4, -1, -1, -1],
+      percPattern: [1, 0, 0, 2, 0, 0, 2, 0, 1, 0, 0, 2, 4, 0, 0, 0],
+      percGain: 0.3,
+      swing: 0.08,
+    },
   },
   WALL: {
     archetype: 'WALL',
@@ -162,8 +293,42 @@ const THEMES_BY_ARCHETYPE: Record<
     shortsColor: '#0f172a',
     socksPrimary: '#475569',
     socksStripe: '#34d399',
+    musicTheme: {
+      id: 'archetype:WALL',
+      rootMidi: 36, // C2
+      scaleIntervals: [0, 1, 3, 5, 7, 8, 10], // Frigia
+      tempoBpm: 94,
+      bassWave: 'triangle',
+      arpWave: 'sawtooth',
+      leadWave: 'triangle',
+      filterCutoffHz: 920,
+      chordProgression: [0, 0, 5, 1],
+      bassPattern: [0, -1, -1, -1, 0, -1, -1, -1, 4, -1, -1, -1, 1, -1, -1, -1],
+      arpPattern: [0, -1, -1, 4, -1, 1, -1, -1, 4, -1, -1, 3, -1, 1, -1, -1],
+      arpPatternB: [0, -1, 4, -1, -1, 5, -1, 4, -1, 1, -1, -1, 4, -1, -1, -1],
+      leadPatternB: [4, -1, -1, -1, 5, -1, -1, -1, 4, -1, -1, 1, -1, -1, -1, -1],
+      percPattern: [1, 0, 2, 0, 4, 0, 2, 0, 1, 0, 2, 0, 4, 0, 0, 2],
+      percGain: 0.42,
+      swing: 0.05,
+    },
   },
 };
+
+function hashRivalName(name: string): number {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < name.length; i++) {
+    hash ^= name.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash >>> 0;
+}
+
+function rotatePattern(pattern: readonly number[], shift: number): number[] {
+  const len = pattern.length;
+  if (len === 0) return [];
+  const offset = ((shift % len) + len) % len;
+  return pattern.map((_, idx) => pattern[(idx + offset) % len]);
+}
 
 function computeInitials(name: string): string {
   const words = name
@@ -188,7 +353,7 @@ export function resolveRivalTheme(
     | 'kitSecondary'
     | 'kitAccent'
     | 'jerseyPattern'
-  >
+  > & { matchType?: MatchOpponentMeta['matchType'] }
 ): RivalTheme {
   const lower = opponent.rivalName.toLowerCase();
   let archetype: RivalElementalArchetype | null = opponent.archetypeHint ?? null;
@@ -265,6 +430,22 @@ export function resolveRivalTheme(
   const secondaryColor = opponent.kitSecondary ?? base.secondaryColor;
   const accentColor = opponent.kitAccent ?? base.accentColor;
 
+  const normalizedName = opponent.rivalName.trim().toLowerCase();
+  const hash = hashRivalName(normalizedName);
+  const rootShift = ((hash % 3) - 1) * 2;
+  const tempoShift = (((hash >>> 3) % 3) - 1) * 2;
+  const arpShift = ((hash >>> 5) % 4) * 4;
+  const isBoss = opponent.matchType === 'jefe' || opponent.bossModifier !== 'NONE';
+  const baseMusic = base.musicTheme;
+  const resolvedTempo = Math.min(
+    116,
+    baseMusic.tempoBpm + tempoShift + (isBoss ? 5 : 0)
+  );
+  const resolvedCutoff = Math.min(
+    1750,
+    baseMusic.filterCutoffHz + (isBoss ? 100 : 0)
+  );
+
   return {
     ...base,
     primaryColor,
@@ -279,5 +460,14 @@ export function resolveRivalTheme(
     socksPrimary: primaryColor,
     socksStripe: accentColor,
     initials: computeInitials(opponent.rivalName),
+    musicTheme: {
+      ...baseMusic,
+      id: `rival:${archetype}:${normalizedName}:${isBoss ? 'boss' : 'std'}`,
+      rootMidi: baseMusic.rootMidi + rootShift,
+      tempoBpm: resolvedTempo,
+      filterCutoffHz: resolvedCutoff,
+      arpPattern: rotatePattern(baseMusic.arpPattern, arpShift),
+      arpPatternB: rotatePattern(baseMusic.arpPatternB, arpShift),
+    },
   };
 }

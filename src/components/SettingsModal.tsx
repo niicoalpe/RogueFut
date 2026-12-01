@@ -4,6 +4,7 @@ import {
   Check,
   Copy,
   Link2,
+  Music,
   RotateCcw,
   Save,
   Settings,
@@ -31,6 +32,12 @@ interface SettingsModalProps {
   onClose: () => void;
   soundEnabled: boolean;
   onToggleSound: () => void;
+  sfxVolume: number;
+  onChangeSfxVolume: (volume: number) => void;
+  musicEnabled: boolean;
+  onToggleMusic: () => void;
+  musicVolume: number;
+  onChangeMusicVolume: (volume: number) => void;
   onResetAllData: () => void;
   hasActiveRun?: boolean;
   onAbandonRun?: () => void;
@@ -44,6 +51,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onClose,
   soundEnabled,
   onToggleSound,
+  sfxVolume,
+  onChangeSfxVolume,
+  musicEnabled,
+  onToggleMusic,
+  musicVolume,
+  onChangeMusicVolume,
   onResetAllData,
   hasActiveRun = false,
   onAbandonRun,
@@ -425,34 +438,106 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           {/* Columna derecha en horizontal: Audio, Info, Abandonar y Reset */}
           <div className="space-y-3 min-w-0">
           {/* Audio / Jukebox */}
-          <div className="p-3 sm:p-3.5 rounded-2xl bg-black/40 border border-white/10 flex items-center justify-between gap-2 min-w-0">
-            <div className="flex items-center gap-3 min-w-0">
-              {soundEnabled ? (
-                <Volume2 className="w-5 h-5 text-[#00f0ff] shrink-0" aria-hidden="true" />
-              ) : (
-                <VolumeX className="w-5 h-5 text-slate-500 shrink-0" aria-hidden="true" />
-              )}
-              <div className="min-w-0">
-                <div className="font-display text-base font-bold text-white truncate">
-                  Efectos de Audio
+          <div className="p-3 sm:p-3.5 rounded-2xl bg-black/40 border border-white/10 space-y-3 min-w-0">
+            {/* Música */}
+            <div className="space-y-2 min-w-0">
+              <div className="flex items-center justify-between gap-2 min-w-0">
+                <div className="flex items-center gap-3 min-w-0">
+                  {musicEnabled ? (
+                    <Music className="w-5 h-5 text-[#ffd700] shrink-0" aria-hidden="true" />
+                  ) : (
+                    <VolumeX className="w-5 h-5 text-slate-500 shrink-0" aria-hidden="true" />
+                  )}
+                  <div className="min-w-0">
+                    <div className="font-display text-base font-bold text-white truncate">
+                      Música
+                    </div>
+                    <div className="text-xs text-slate-400 truncate">
+                      Melodía generativa por rival y menú
+                    </div>
+                  </div>
                 </div>
-                <div className="text-xs text-slate-400 truncate">
-                  Sonido de estadios, balones y silbatos
-                </div>
+
+                <button
+                  type="button"
+                  aria-pressed={musicEnabled}
+                  onClick={onToggleMusic}
+                  className={`tablet-touch-target min-h-[38px] mland:min-h-[40px] px-3 py-1.5 rounded-xl font-mono-tabular text-xs font-black cursor-pointer transition-colors shrink-0 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff] ${
+                    musicEnabled
+                      ? 'bg-[#ffd700] text-slate-950'
+                      : 'bg-white/10 text-slate-400 hover:bg-white/20'
+                  }`}
+                >
+                  {musicEnabled ? 'ACTIVADO' : 'MUTED'}
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2.5 pl-8">
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={5}
+                  value={Math.round(musicVolume * 100)}
+                  onChange={(e) => onChangeMusicVolume(Number(e.target.value) / 100)}
+                  aria-label="Volumen de música"
+                  className="flex-1 min-w-0 accent-[#ffd700] cursor-pointer"
+                />
+                <span className="w-9 text-right text-[11px] font-mono-tabular font-bold text-slate-300 shrink-0">
+                  {Math.round(musicVolume * 100)}%
+                </span>
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={onToggleSound}
-              className={`tablet-touch-target min-h-[38px] mland:min-h-[40px] px-3 py-1.5 rounded-xl font-mono-tabular text-xs font-black cursor-pointer transition-colors shrink-0 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff] ${
-                soundEnabled
-                  ? 'bg-[#00f0ff] text-slate-950'
-                  : 'bg-white/10 text-slate-400 hover:bg-white/20'
-              }`}
-            >
-              {soundEnabled ? 'ACTIVADO' : 'MUTED'}
-            </button>
+            <div className="border-t border-white/10 pt-3 space-y-2 min-w-0">
+              {/* Efectos */}
+              <div className="flex items-center justify-between gap-2 min-w-0">
+                <div className="flex items-center gap-3 min-w-0">
+                  {soundEnabled ? (
+                    <Volume2 className="w-5 h-5 text-[#00f0ff] shrink-0" aria-hidden="true" />
+                  ) : (
+                    <VolumeX className="w-5 h-5 text-slate-500 shrink-0" aria-hidden="true" />
+                  )}
+                  <div className="min-w-0">
+                    <div className="font-display text-base font-bold text-white truncate">
+                      Efectos
+                    </div>
+                    <div className="text-xs text-slate-400 truncate">
+                      Sonido de estadios, balones y silbatos
+                    </div>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  aria-pressed={soundEnabled}
+                  onClick={onToggleSound}
+                  className={`tablet-touch-target min-h-[38px] mland:min-h-[40px] px-3 py-1.5 rounded-xl font-mono-tabular text-xs font-black cursor-pointer transition-colors shrink-0 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff] ${
+                    soundEnabled
+                      ? 'bg-[#00f0ff] text-slate-950'
+                      : 'bg-white/10 text-slate-400 hover:bg-white/20'
+                  }`}
+                >
+                  {soundEnabled ? 'ACTIVADO' : 'MUTED'}
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2.5 pl-8">
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={5}
+                  value={Math.round(sfxVolume * 100)}
+                  onChange={(e) => onChangeSfxVolume(Number(e.target.value) / 100)}
+                  aria-label="Volumen de efectos"
+                  className="flex-1 min-w-0 accent-[#00f0ff] cursor-pointer"
+                />
+                <span className="w-9 text-right text-[11px] font-mono-tabular font-bold text-slate-300 shrink-0">
+                  {Math.round(sfxVolume * 100)}%
+                </span>
+              </div>
+            </div>
           </div>
 
           {/* Info del Motor */}

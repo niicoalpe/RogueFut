@@ -43,6 +43,7 @@ import {
   playShopCoinFx,
   playShotKickFx,
 } from '../utils/audio';
+import { setMusicDucking } from '../utils/music';
 import {
   isCoarsePointer,
   isMobileLandscapeViewport,
@@ -278,6 +279,16 @@ export const GameArena: React.FC<GameArenaProps> = ({
   const cardTexts = ARENA_CARD_TEXTS[lang];
   const { matchState, opponent, perks, maxPerkSlots } = run;
   const [shotPhase, setShotPhase] = useState<ShotPhase>('idle');
+
+  useEffect(() => {
+    setMusicDucking(shotPhase !== 'idle');
+  }, [shotPhase]);
+
+  useEffect(() => {
+    return () => {
+      setMusicDucking(false);
+    };
+  }, []);
   const [highlightedCardIdx, setHighlightedCardIdx] = useState<number>(-1);
   const [highlightedPerkIdx, setHighlightedPerkIdx] = useState<number>(-1);
   const [shotSnapshot, setShotSnapshot] = useState<PendingChance | null>(null);

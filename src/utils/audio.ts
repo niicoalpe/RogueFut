@@ -1,8 +1,11 @@
 import { DuelOutcome } from '../core/types';
 
 let audioCtx: AudioContext | null = null;
+let sfxVolume = 0.8;
+let sfxMasterGain: GainNode | null = null;
+let sfxMasterCtx: AudioContext | null = null;
 
-function getContext(): AudioContext | null {
+export function getSharedAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
   const Ctx =
     window.AudioContext ||
@@ -11,11 +14,35 @@ function getContext(): AudioContext | null {
   if (!Ctx) return null;
   if (!audioCtx) {
     audioCtx = new Ctx();
+    sfxMasterGain = null;
+    sfxMasterCtx = null;
   }
   if (audioCtx.state === 'suspended') {
     void audioCtx.resume();
   }
   return audioCtx;
+}
+
+function getContext(): AudioContext | null {
+  return getSharedAudioContext();
+}
+
+function getSfxOutput(ctx: AudioContext): GainNode {
+  if (!sfxMasterGain || sfxMasterCtx !== ctx) {
+    sfxMasterGain = ctx.createGain();
+    sfxMasterGain.gain.setValueAtTime(sfxVolume, ctx.currentTime);
+    sfxMasterGain.connect(ctx.destination);
+    sfxMasterCtx = ctx;
+  }
+  return sfxMasterGain;
+}
+
+export function setSfxVolume(volume: number): void {
+  const clamped = Math.max(0, Math.min(1, Number.isFinite(volume) ? volume : 0.8));
+  sfxVolume = clamped;
+  if (sfxMasterGain && audioCtx && sfxMasterCtx === audioCtx) {
+    sfxMasterGain.gain.setTargetAtTime(sfxVolume, audioCtx.currentTime, 0.02);
+  }
 }
 
 function playTone(
@@ -47,7 +74,7 @@ function playTone(
   gain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
 
   osc.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(getSfxOutput(ctx));
 
   osc.start(now);
   osc.stop(now + durationSec + 0.02);
@@ -90,7 +117,7 @@ function playCrowdRoar(durationSec = 1.15, delaySec = 0.05): void {
 
   noise.connect(filter);
   filter.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(getSfxOutput(ctx));
 
   noise.start(start);
   noise.stop(start + durationSec + 0.02);
@@ -181,7 +208,7 @@ function playGlassShatterNoise(durationSec = 0.24, delaySec = 0.015): void {
 
   src.connect(filter);
   filter.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(getSfxOutput(ctx));
 
   src.start(start);
   src.stop(start + durationSec + 0.02);

@@ -37,11 +37,13 @@ import {
   levelUpCardInShop,
   loadDailyLockoutRecord,
   loadDiscoveredPerkIds,
+  MAIN_MENU_MUSIC_THEME,
   markPerksDiscovered,
   pickCardFromBoosterPack,
   proceedAfterPostMatch,
   rerollShopInRun,
   resolveEffectiveDailyStreak,
+  resolveRivalTheme,
   restockRevulsivoInShop,
   RogueFutRng,
   round2,
@@ -114,11 +116,20 @@ import {
   loadDailyStreakState,
   recordDailyChallengeStarted,
 } from './services/dailyStreak';
-import { playPerkShiftFx, playShopCoinFx } from './utils/audio';
+import { playPerkShiftFx, playShopCoinFx, setSfxVolume } from './utils/audio';
 import { useMobileLandscape, useTabletOrientation } from './utils/device';
+import {
+  initMusicController,
+  setMusicEnabled as syncMusicEnabled,
+  setMusicTheme,
+  setMusicVolume as syncMusicVolume,
+} from './utils/music';
 
 const HALL_OF_FAME_KEY = 'roguefut_hall_of_fame_v1';
 const SOUND_ENABLED_KEY = 'roguefut_sound_enabled_v1';
+const SFX_VOLUME_KEY = 'roguefut_sfx_volume_v1';
+const MUSIC_ENABLED_KEY = 'roguefut_music_enabled_v1';
+const MUSIC_VOLUME_KEY = 'roguefut_music_volume_v1';
 const BEST_RECORD_KEY = 'roguefut_best_record_v1';
 const UI_RUN_META_KEY = 'roguefut_ui_run_meta_v1';
 
@@ -287,14 +298,26 @@ function saveUiRunMeta(meta: UiRunMeta): void {
   }
 }
 
-function loadSoundEnabled(): boolean {
+function loadBooleanFlag(key: string, fallback: boolean): boolean {
   try {
-    const raw = localStorage.getItem(SOUND_ENABLED_KEY);
+    const raw = localStorage.getItem(key);
     if (raw === 'false') return false;
     if (raw === 'true') return true;
-    return true;
+    return fallback;
   } catch {
-    return true;
+    return fallback;
+  }
+}
+
+function loadVolume(key: string, fallback: number): number {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw === null) return fallback;
+    const parsed = Number(raw);
+    if (!Number.isFinite(parsed)) return fallback;
+    return Math.max(0, Math.min(1, parsed));
+  } catch {
+    return fallback;
   }
 }
 
@@ -429,7 +452,18 @@ function formatGoalTargetText(golesUsuario: number, golesRival: number): string 
 
 export default function App() {
   const [appView, setAppView] = useState<'menu' | 'game'>('menu');
-  const [soundEnabled, setSoundEnabled] = useState<boolean>(() => loadSoundEnabled());
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(() =>
+    loadBooleanFlag(SOUND_ENABLED_KEY, true)
+  );
+  const [sfxVolume, setSfxVolumeState] = useState<number>(() =>
+    loadVolume(SFX_VOLUME_KEY, 0.8)
+  );
+  const [musicEnabled, setMusicEnabled] = useState<boolean>(() =>
+    loadBooleanFlag(MUSIC_ENABLED_KEY, true)
+  );
+  const [musicVolume, setMusicVolumeState] = useState<number>(() =>
+    loadVolume(MUSIC_VOLUME_KEY, 0.65)
+  );
   const { isTabletPortrait } = useTabletOrientation();
   const isMobileLandscape = useMobileLandscape();
 
@@ -440,6 +474,35 @@ export default function App() {
       // ignore
     }
   }, [soundEnabled]);
+
+  useEffect(() => {
+    setSfxVolume(sfxVolume);
+    try {
+      localStorage.setItem(SFX_VOLUME_KEY, String(sfxVolume));
+    } catch {
+      // ignore
+    }
+  }, [sfxVolume]);
+
+  useEffect(() => {
+    syncMusicEnabled(musicEnabled);
+    try {
+      localStorage.setItem(MUSIC_ENABLED_KEY, String(musicEnabled));
+    } catch {
+      // ignore
+    }
+  }, [musicEnabled]);
+
+  useEffect(() => {
+    syncMusicVolume(musicVolume);
+    try {
+      localStorage.setItem(MUSIC_VOLUME_KEY, String(musicVolume));
+    } catch {
+      // ignore
+    }
+  }, [musicVolume]);
+
+  useEffect(() => initMusicController(), []);
   const [albumOpen, setAlbumOpen] = useState(false);
   const [dailyModalOpen, setDailyModalOpen] = useState(false);
   const [dailyVerificationOpen, setDailyVerificationOpen] = useState(false);
@@ -565,6 +628,24 @@ export default function App() {
   soundEnabledRef.current = soundEnabled;
   const runStateRef = useRef<RunState>(initialSetup.readyRun);
   runStateRef.current = runState;
+
+  const activeMusicTheme = useMemo(() => {
+    if (appView === 'menu') {
+      return MAIN_MENU_MUSIC_THEME;
+    }
+    if (
+      runState.phase === 'STARTER_PICK' ||
+      runState.phase === 'SHOP' ||
+      runState.phase === 'GAME_OVER'
+    ) {
+      return MAIN_MENU_MUSIC_THEME;
+    }
+    return resolveRivalTheme(runState.opponent).musicTheme;
+  }, [appView, runState.phase, runState.opponent]);
+
+  useEffect(() => {
+    setMusicTheme(activeMusicTheme);
+  }, [activeMusicTheme]);
 
   const runRngRef = useRef<RogueFutRng>(initialSetup.runRng);
   const matchRngRef = useRef<RogueFutRng>(initialSetup.matchRng);
@@ -1398,13 +1479,17 @@ export default function App() {
           dailyStreakSlot={dailyStreakHeaderSlot}
           serverClockOffsetMs={serverClockOffsetMs}
           onDailyRollover={refreshDailyDateKey}
-          soundEnabled={soundEnabled}
+          soundEnabled={soundEnabled || musicEnabled}
           onNewRun={handleNewCareer}
           onContinueRun={handleContinueRun}
           onDismissObsoleteSavedRun={handleDismissObsoleteSavedRun}
           onDailyChallenge={() => setDailyModalOpen(true)}
           onOpenAlbum={() => setAlbumOpen(true)}
-          onToggleSound={() => setSoundEnabled((s) => !s)}
+          onToggleSound={() => {
+            const next = !(soundEnabled || musicEnabled);
+            setSoundEnabled(next);
+            setMusicEnabled(next);
+          }}
           onOpenSettings={() => setSettingsOpen(true)}
           onOpenRankings={() => {
             setRankingsInitialTab('DAILY');
@@ -1467,6 +1552,12 @@ export default function App() {
           onClose={() => setSettingsOpen(false)}
           soundEnabled={soundEnabled}
           onToggleSound={() => setSoundEnabled((s) => !s)}
+          sfxVolume={sfxVolume}
+          onChangeSfxVolume={setSfxVolumeState}
+          musicEnabled={musicEnabled}
+          onToggleMusic={() => setMusicEnabled((m) => !m)}
+          musicVolume={musicVolume}
+          onChangeMusicVolume={setMusicVolumeState}
           onResetAllData={handleResetAllData}
           hasActiveRun={hasSavedRun}
           onAbandonRun={handleAbandonRun}
@@ -2214,6 +2305,12 @@ export default function App() {
         onClose={() => setSettingsOpen(false)}
         soundEnabled={soundEnabled}
         onToggleSound={() => setSoundEnabled((s) => !s)}
+        sfxVolume={sfxVolume}
+        onChangeSfxVolume={setSfxVolumeState}
+        musicEnabled={musicEnabled}
+        onToggleMusic={() => setMusicEnabled((m) => !m)}
+        musicVolume={musicVolume}
+        onChangeMusicVolume={setMusicVolumeState}
         onResetAllData={handleResetAllData}
         hasActiveRun={hasSavedRun || (!runState.isDailyChallenge && runState.phase !== 'GAME_OVER')}
         onAbandonRun={handleAbandonRun}
