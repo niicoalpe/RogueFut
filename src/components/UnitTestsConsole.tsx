@@ -14,14 +14,17 @@ import {
   ArchetypeBalanceReport,
   ArchetypeBotId,
   createArchetypeBalanceRunner,
+  createFormationBalanceRunner,
+  FormationBalanceReport,
   formatArchetypeBalanceTextTable,
+  formatFormationBalanceTextTable,
   SimLang,
 } from '../core/archetypeBalanceSim';
 import {
   DAILY_MUTATORS,
   pickLocalizedText,
 } from '../core/daily';
-import { DailyModifierId } from '../core/types';
+import { DailyModifierId, FormationId } from '../core/types';
 import {
   BalanceSimulationReport,
   createBalanceSimulationRunner,
@@ -31,7 +34,7 @@ import {
 
 type CategoryFilter = 'Todos' | UnitTestResult['category'];
 type ConsoleTab = 'tests' | 'balance';
-type BalanceViewMode = 'archetypes' | 'general';
+type BalanceViewMode = 'archetypes' | 'general' | 'formations';
 
 const CATEGORIES: readonly CategoryFilter[] = [
   'Todos',
@@ -93,6 +96,7 @@ const CONSOLE_TEXTS: Record<
     btnRunArchetypes: string;
     btnSimulating: string;
     btnRunGeneral: string;
+    btnRunFormations: string;
     btnRunTests: string;
     btnCancel: string;
     btnCancelAria: string;
@@ -100,6 +104,8 @@ const CONSOLE_TEXTS: Record<
     headerSummary: (testsCount: number, runCount: number, ms: string) => string;
     simulatingArchetypesHeader: (bot: string, done: number, total: number, pct: number) => string;
     simulatingGeneralHeader: (progress: string) => string;
+    simulatingFormationsHeader: (formation: string, done: number, total: number, pct: number) => string;
+    formationSummaryLine: (runsPerFormation: number, totalRuns: number, ms: string) => string;
     promptRunTests: (count: number) => string;
     noCategoryResults: string;
     passedAria: string;
@@ -110,6 +116,7 @@ const CONSOLE_TEXTS: Record<
     archetypeSummaryLine: (runsPerBot: number, totalRuns: number, ms: string) => string;
     generalSummaryLine: (baseRuns: number, sweepRuns: number, ms: string) => string;
     viewArchetypes: string;
+    viewFormations: string;
     viewGeneral: string;
     copied: string;
     copyTable: string;
@@ -130,6 +137,7 @@ const CONSOLE_TEXTS: Record<
     btnRunArchetypes: 'Simular Arquetipos (4 + Azar)',
     btnSimulating: 'Simulando...',
     btnRunGeneral: 'Simulación General',
+    btnRunFormations: 'Simular Formaciones (4)',
     btnRunTests: 'Ejecutar tests',
     btnCancel: 'Cancelar',
     btnCancelAria: 'Cancelar simulación en curso',
@@ -139,6 +147,10 @@ const CONSOLE_TEXTS: Record<
     simulatingArchetypesHeader: (bot, done, total, pct) =>
       `Arquetipos · ${bot} · ${done}/${total} runs (${pct}%)`,
     simulatingGeneralHeader: (progress) => `Equilibrio general · ${progress}`,
+    simulatingFormationsHeader: (formation, done, total, pct) =>
+      `Formaciones · ${formation} · ${done}/${total} runs (${pct}%)`,
+    formationSummaryLine: (runsPerFormation, totalRuns, ms) =>
+      `4 formaciones × ${runsPerFormation} runs (${totalRuns} total) · D1-D4 · 1 vida · ${ms} ms`,
     promptRunTests: (count) =>
       `Pulsa «Ejecutar tests» para verificar ${count} tests del motor.`,
     noCategoryResults: 'No hay resultados en esta categoría.',
@@ -153,6 +165,7 @@ const CONSOLE_TEXTS: Record<
     generalSummaryLine: (baseRuns, sweepRuns, ms) =>
       `${baseRuns} runs base · ${sweepRuns} runs/variante · 1 vida · ${ms} ms`,
     viewArchetypes: 'Arquetipos',
+    viewFormations: 'Formaciones',
     viewGeneral: 'General',
     copied: '¡Copiada!',
     copyTable: 'Copiar tabla',
@@ -172,6 +185,7 @@ const CONSOLE_TEXTS: Record<
     btnRunArchetypes: 'Simulate Archetypes (4 + Random)',
     btnSimulating: 'Simulating...',
     btnRunGeneral: 'General Simulation',
+    btnRunFormations: 'Simulate Formations (4)',
     btnRunTests: 'Run tests',
     btnCancel: 'Cancel',
     btnCancelAria: 'Cancel running simulation',
@@ -181,6 +195,10 @@ const CONSOLE_TEXTS: Record<
     simulatingArchetypesHeader: (bot, done, total, pct) =>
       `Archetypes · ${bot} · ${done}/${total} runs (${pct}%)`,
     simulatingGeneralHeader: (progress) => `General balance · ${progress}`,
+    simulatingFormationsHeader: (formation, done, total, pct) =>
+      `Formations · ${formation} · ${done}/${total} runs (${pct}%)`,
+    formationSummaryLine: (runsPerFormation, totalRuns, ms) =>
+      `4 formations × ${runsPerFormation} runs (${totalRuns} total) · D1-D4 · 1 life · ${ms} ms`,
     promptRunTests: (count) =>
       `Press "Run tests" to verify ${count} engine unit tests.`,
     noCategoryResults: 'No results in this category.',
@@ -195,6 +213,7 @@ const CONSOLE_TEXTS: Record<
     generalSummaryLine: (baseRuns, sweepRuns, ms) =>
       `${baseRuns} base runs · ${sweepRuns} runs/variant · 1 life · ${ms} ms`,
     viewArchetypes: 'Archetypes',
+    viewFormations: 'Formations',
     viewGeneral: 'General',
     copied: 'Copied!',
     copyTable: 'Copy table',
@@ -212,6 +231,7 @@ interface SimProgressState {
   done: number;
   total: number;
   botId: ArchetypeBotId | null;
+  formation?: FormationId | null;
   label: string;
 }
 
@@ -245,6 +265,8 @@ export const UnitTestsConsole: React.FC<UnitTestsConsoleProps> = ({
     useState<ArchetypeBalanceReport | null>(null);
   const [balanceReport, setBalanceReport] =
     useState<BalanceSimulationReport | null>(null);
+  const [formationReport, setFormationReport] =
+    useState<FormationBalanceReport | null>(null);
   const [wasCancelled, setWasCancelled] = useState(false);
   const [copiedTable, setCopiedTable] = useState(false);
 
@@ -443,7 +465,65 @@ export const UnitTestsConsole: React.FC<UnitTestsConsoleProps> = ({
     timerRef.current = window.setTimeout(tick, 10);
   };
 
+  const executeFormationSimulation = () => {
+    if (anyRunning) return;
+
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+
+    const token = runTokenRef.current + 1;
+    runTokenRef.current = token;
+
+    const runner = createFormationBalanceRunner(100, 5);
+    setActiveTab('balance');
+    setBalanceView('formations');
+    setFormationReport(null);
+    setWasCancelled(false);
+    setCopiedTable(false);
+    setIsSimulatingBalance(true);
+    setSimProgress({
+      mode: 'formations',
+      pct: 0,
+      done: 0,
+      total: runner.totalRuns,
+      botId: null,
+      formation: runner.getCurrentFormation(),
+      label: '',
+    });
+
+    const tick = () => {
+      if (runTokenRef.current !== token) return;
+      runner.runNextBatch();
+      if (runTokenRef.current !== token) return;
+
+      if (!runner.isDone()) {
+        setSimProgress({
+          mode: 'formations',
+          pct: runner.getProgressPct(),
+          done: runner.getCompletedRuns(),
+          total: runner.totalRuns,
+          botId: null,
+          formation: runner.getCurrentFormation(),
+          label: '',
+        });
+        timerRef.current = window.setTimeout(tick, 0);
+      } else {
+        setFormationReport(runner.finalize(uiLang));
+        setSimProgress(null);
+        setIsSimulatingBalance(false);
+        timerRef.current = null;
+      }
+    };
+
+    timerRef.current = window.setTimeout(tick, 10);
+  };
+
   const activeTextTable = useMemo(() => {
+    if (balanceView === 'formations' && formationReport) {
+      return formatFormationBalanceTextTable(formationReport, uiLang);
+    }
     if (balanceView === 'archetypes' && archetypeReport) {
       return formatArchetypeBalanceTextTable(archetypeReport, uiLang);
     }
@@ -457,7 +537,7 @@ export const UnitTestsConsole: React.FC<UnitTestsConsoleProps> = ({
       return balanceReport.textTable;
     }
     return '';
-  }, [archetypeReport, balanceReport, balanceView, uiLang]);
+  }, [archetypeReport, balanceReport, formationReport, balanceView, uiLang]);
 
   const handleCopyBalanceTable = async () => {
     if (!activeTextTable) return;
@@ -486,9 +566,17 @@ export const UnitTestsConsole: React.FC<UnitTestsConsoleProps> = ({
 
   const currentBotDisplay =
     simProgress?.botId ? BOT_DISPLAY_NAMES[uiLang][simProgress.botId] : '—';
+  const currentFormationDisplay = simProgress?.formation ?? '—';
 
   const headerSubtitle = isSimulatingBalance
-    ? simProgress?.mode === 'archetypes'
+    ? simProgress?.mode === 'formations'
+      ? t.simulatingFormationsHeader(
+          currentFormationDisplay,
+          simProgress.done,
+          simProgress.total,
+          simProgress.pct
+        )
+      : simProgress?.mode === 'archetypes'
       ? t.simulatingArchetypesHeader(
           currentBotDisplay,
           simProgress.done,
@@ -501,7 +589,9 @@ export const UnitTestsConsole: React.FC<UnitTestsConsoleProps> = ({
       : t.headerSummary(testCases.length, runCount, totalTimeMs.toFixed(2));
 
   const effectiveView: BalanceViewMode =
-    balanceView === 'archetypes' && !archetypeReport && balanceReport
+    balanceView === 'formations'
+      ? 'formations'
+      : balanceView === 'archetypes' && !archetypeReport && balanceReport
       ? 'general'
       : balanceView === 'general' && !balanceReport && archetypeReport
         ? 'archetypes'
@@ -608,6 +698,21 @@ export const UnitTestsConsole: React.FC<UnitTestsConsoleProps> = ({
                 : t.btnRunArchetypes}
             </button>
 
+            <button
+              type="button"
+              onClick={executeFormationSimulation}
+              disabled={anyRunning}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs font-bold rounded-xl transition-transform whitespace-nowrap shrink-0 ${
+                anyRunning
+                  ? 'bg-white/10 text-slate-300 border border-white/15 cursor-not-allowed'
+                  : 'arcade-btn-gold cursor-pointer'
+              }`}
+            >
+              <BarChart3 className="w-3.5 h-3.5" aria-hidden="true" />
+              {isSimulatingBalance && simProgress?.mode === 'formations'
+                ? t.btnSimulating
+                : t.btnRunFormations}
+            </button>
             <button
               type="button"
               onClick={executeBalanceSimulation}
@@ -776,7 +881,14 @@ export const UnitTestsConsole: React.FC<UnitTestsConsoleProps> = ({
           <div className="shrink-0 flex flex-wrap items-center justify-between gap-2">
             <div className="text-xs text-slate-300 font-mono-tabular">
               {isSimulatingBalance && simProgress
-                ? simProgress.mode === 'archetypes'
+                ? simProgress.mode === 'formations'
+                  ? t.simulatingFormationsHeader(
+                      currentFormationDisplay,
+                      simProgress.done,
+                      simProgress.total,
+                      simProgress.pct
+                    )
+                  : simProgress.mode === 'archetypes'
                   ? t.simulatingArchetypesHeader(
                       currentBotDisplay,
                       simProgress.done,
@@ -784,6 +896,12 @@ export const UnitTestsConsole: React.FC<UnitTestsConsoleProps> = ({
                       simProgress.pct
                     )
                   : t.simulatingGeneralHeader(simProgress.label)
+                : effectiveView === 'formations' && formationReport
+                  ? t.formationSummaryLine(
+                      formationReport.runsPerFormation,
+                      formationReport.totalRuns,
+                      formationReport.durationMs.toFixed(0)
+                    )
                 : effectiveView === 'archetypes' && archetypeReport
                   ? t.archetypeSummaryLine(
                       archetypeReport.runsPerBot,
@@ -802,32 +920,51 @@ export const UnitTestsConsole: React.FC<UnitTestsConsoleProps> = ({
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
-              {!isSimulatingBalance && archetypeReport && balanceReport && (
-                <div className="inline-flex rounded-xl bg-slate-900/80 border border-white/15 p-0.5">
-                  <button
-                    type="button"
-                    onClick={() => setBalanceView('archetypes')}
-                    className={`px-2.5 py-1 text-[11px] font-bold rounded-lg cursor-pointer transition-colors ${
-                      effectiveView === 'archetypes'
-                        ? 'bg-amber-400 text-slate-950'
-                        : 'text-slate-300 hover:text-white'
-                    }`}
-                  >
-                    {t.viewArchetypes}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setBalanceView('general')}
-                    className={`px-2.5 py-1 text-[11px] font-bold rounded-lg cursor-pointer transition-colors ${
-                      effectiveView === 'general'
-                        ? 'bg-amber-400 text-slate-950'
-                        : 'text-slate-300 hover:text-white'
-                    }`}
-                  >
-                    {t.viewGeneral}
-                  </button>
-                </div>
-              )}
+              {!isSimulatingBalance &&
+                [formationReport, archetypeReport, balanceReport].filter(Boolean)
+                  .length >= 2 && (
+                  <div className="inline-flex rounded-xl bg-slate-900/80 border border-white/15 p-0.5">
+                    {formationReport && (
+                      <button
+                        type="button"
+                        onClick={() => setBalanceView('formations')}
+                        className={`px-2.5 py-1 text-[11px] font-bold rounded-lg cursor-pointer transition-colors ${
+                          effectiveView === 'formations'
+                            ? 'bg-amber-400 text-slate-950'
+                            : 'text-slate-300 hover:text-white'
+                        }`}
+                      >
+                        {t.viewFormations}
+                      </button>
+                    )}
+                    {archetypeReport && (
+                      <button
+                        type="button"
+                        onClick={() => setBalanceView('archetypes')}
+                        className={`px-2.5 py-1 text-[11px] font-bold rounded-lg cursor-pointer transition-colors ${
+                          effectiveView === 'archetypes'
+                            ? 'bg-amber-400 text-slate-950'
+                            : 'text-slate-300 hover:text-white'
+                        }`}
+                      >
+                        {t.viewArchetypes}
+                      </button>
+                    )}
+                    {balanceReport && (
+                      <button
+                        type="button"
+                        onClick={() => setBalanceView('general')}
+                        className={`px-2.5 py-1 text-[11px] font-bold rounded-lg cursor-pointer transition-colors ${
+                          effectiveView === 'general'
+                            ? 'bg-amber-400 text-slate-950'
+                            : 'text-slate-300 hover:text-white'
+                        }`}
+                      >
+                        {t.viewGeneral}
+                      </button>
+                    )}
+                  </div>
+                )}
 
               {isSimulatingBalance && (
                 <button
@@ -871,9 +1008,11 @@ export const UnitTestsConsole: React.FC<UnitTestsConsoleProps> = ({
               <div className="w-full max-w-md space-y-2">
                 <div className="flex items-center justify-between text-xs font-mono-tabular text-amber-200">
                   <span>
-                    {simProgress.mode === 'archetypes'
-                      ? currentBotDisplay
-                      : simProgress.label}
+                    {simProgress.mode === 'formations'
+                      ? currentFormationDisplay
+                      : simProgress.mode === 'archetypes'
+                        ? currentBotDisplay
+                        : simProgress.label}
                   </span>
                   <span>
                     {t.progressLabel(

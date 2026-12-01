@@ -13,6 +13,7 @@ import {
   applySkipShopReward,
   buyShopCardAndReplace,
   buyShopPerk,
+  chooseStarterFormation,
   chooseStarterPerk,
   createInitialRun,
   dismissBoosterPack,
@@ -643,7 +644,13 @@ function selectChainForBot(
   return available.slice(0, Math.min(2, available.length));
 }
 
-function pickFormationForBot(run: RunState, botId: ArchetypeBotId, simRng: RogueFutRng): FormationId {
+/**
+ * La formación se elige UNA vez al inicio de la run (bloqueada hasta el final).
+ */
+function pickStarterFormationForBot(
+  botId: ArchetypeBotId,
+  simRng: RogueFutRng
+): FormationId {
   if (botId === 'AZAR') {
     const stream = simRng.stream('cosmetico');
     return ALL_FORMATIONS[stream.nextInt(0, ALL_FORMATIONS.length - 1)];
@@ -651,29 +658,8 @@ function pickFormationForBot(run: RunState, botId: ArchetypeBotId, simRng: Rogue
   if (botId === 'TIKI_TAKA') return '3-5-2';
   if (botId === 'CONTRAGOLPE') return '4-3-3';
   if (botId === 'MURO') return '5-3-2';
-
-  // ESTRELLAS: elegir entre 4-4-2 y 4-3-3 la que dé mejor peligro con su mejor cadena
-  let bestFormation: FormationId = '4-4-2';
-  let bestScore = -1;
-  for (const f of ['4-4-2', '4-3-3'] as const) {
-    const tempMatch: MatchState = {
-      ...run.matchState,
-      config: { ...run.matchState.config, formation: f },
-      perks: sortPerksOptimalOrder(run.perks),
-      status: 'IN_PROGRESS',
-      history: [],
-      exhaustedCardIds: [],
-    };
-    const bestChain = selectChainForBot(tempMatch, run.squad, botId, simRng);
-    const calc = evalChainForMatch(tempMatch, bestChain, null);
-    if (calc.peligro > bestScore) {
-      bestScore = calc.peligro;
-      bestFormation = f;
-    }
-  }
-  return bestFormation;
+  return '4-3-3'; // ESTRELLAS: delanteros estrella
 }
-
 function recordShopPerkOffers(
   run: RunState,
   perkStats: Map<string, PerkStatAcc>
@@ -929,10 +915,9 @@ function runShopAndPreMatchForBot(
   }
 
   if (run.phase === 'PRE_MATCH') {
-    const formation = pickFormationForBot(run, botId, simRng);
     const perksToSet =
       botId === 'AZAR' ? run.perks : sortPerksOptimalOrder(run.perks);
-    run = syncPreMatchEdits(run, run.squad, perksToSet, formation);
+    run = syncPreMatchEdits(run, run.squad, perksToSet);
   }
 
   return run;
@@ -1273,6 +1258,10 @@ export function createArchetypeBalanceRunner(
       recordPerkPicked(chosenStarter.id, perkStatMap);
     }
 
+    if (run.phase === 'PRE_MATCH') {
+      run = chooseStarterFormation(run, pickStarterFormationForBot(botId, simRng));
+    }
+
     // Modo 1 vida
     run = {
       ...run,
@@ -1473,6 +1462,269 @@ export function createArchetypeBalanceRunner(
         ...baseReport,
         textTable: formatArchetypeBalanceTextTable(baseReport, lang),
       };
+    },
+  };
+}
+
+
+// ───────────────────────────────────────────────────────────────────────────
+// Simulación de equilibrio por FORMACIÓN (v2.8.0: formación = mazo inicial fijo)
+// ───────────────────────────────────────────────────────────────────────────
+
+export const FORMATION_SIM_ORDER: readonly FormationId[] = [
+  '4-4-2',
+  '4-3-3',
+  '3-5-2',
+  '5-3-2',
+];
+
+const FORMATION_SIM_MAX_DIVISION = 4;
+const FORMATION_SIM_BOTS: readonly ArchetypeBotId[] = [
+  'TIKI_TAKA',
+  'CONTRAGOLPE',
+  'MURO',
+  'ESTRELLAS',
+];
+
+export interface FormationBalanceRow {
+  formation: FormationId;
+  runsCount: number;
+  /** Winrate (%) por división 1..4 (null si no se jugó ningún partido). */
+  winratePctByDivision: Record<1 | 2 | 3 | 4, number | null>;
+  matchesByDivision: Record<1 | 2 | 3 | 4, number>;
+  avgMatchesWon: number;
+  avgMatchesPlayed: number;
+  overallWinratePct: number;
+  /** Peligro medio por ocasión resuelta. */
+  avgPeligro: number;
+  pctReachD2: number;
+  pctReachD3: number;
+  pctReachD4: number;
+}
+
+export interface FormationBalanceReport {
+  runsPerFormation: number;
+  totalRuns: number;
+  durationMs: number;
+  rows: FormationBalanceRow[];
+  textTable: string;
+}
+
+export interface FormationBalanceStepRunner {
+  totalBatches: number;
+  totalRuns: number;
+  getCompletedBatches: () => number;
+  getCompletedRuns: () => number;
+  getCurrentFormation: () => FormationId | null;
+  getProgressPct: () => number;
+  isDone: () => boolean;
+  runNextBatch: () => void;
+  finalize: (lang?: SimLang) => FormationBalanceReport;
+}
+
+interface FormationAcc {
+  runsCount: number;
+  winsByDiv: Record<1 | 2 | 3 | 4, number>;
+  playedByDiv: Record<1 | 2 | 3 | 4, number>;
+  reachDiv: Record<1 | 2 | 3 | 4, number>;
+  peligroSum: number;
+  peligroCount: number;
+}
+
+export function formatFormationBalanceTextTable(
+  report: Omit<FormationBalanceReport, 'textTable'>,
+  lang: SimLang = 'es'
+): string {
+  const lines: string[] = [];
+  const pct = (v: number | null) => (v === null ? '—' : `${v.toFixed(1)}%`);
+  if (lang === 'es') {
+    lines.push(
+      `=== EQUILIBRIO POR FORMACIÓN (${report.runsPerFormation} runs/formación · ${report.totalRuns} runs · 1 vida · D1-D4 · ${report.durationMs.toFixed(0)} ms) ===`
+    );
+    lines.push(
+      'Mismas semillas FORM-SIM-001.. y mismos bots (Tiki/Contra/Muro/Estrellas rotando) para todas las formaciones; solo cambia el mazo inicial y su bonus.'
+    );
+    lines.push('');
+    lines.push(
+      'Formación | Runs |  WR D1 |  WR D2 |  WR D3 |  WR D4 | WR total | Gan./run | Part./run | Peligro medio | %D2   | %D3   | %D4'
+    );
+  } else {
+    lines.push(
+      `=== FORMATION BALANCE (${report.runsPerFormation} runs/formation · ${report.totalRuns} runs · 1 life · D1-D4 · ${report.durationMs.toFixed(0)} ms) ===`
+    );
+    lines.push(
+      'Same seeds FORM-SIM-001.. and same bots (Tiki/Counter/Wall/Galácticos rotating) for every formation; only the starting deck and its bonus change.'
+    );
+    lines.push('');
+    lines.push(
+      'Formation | Runs |  WR D1 |  WR D2 |  WR D3 |  WR D4 | WR total | Wins/run | Played/run | Avg Danger   | %D2   | %D3   | %D4'
+    );
+  }
+  lines.push(
+    '----------+------+--------+--------+--------+--------+----------+----------+-----------+---------------+-------+-------+------'
+  );
+  for (const r of report.rows) {
+    lines.push(
+      `${padRight(r.formation, 9)} | ${padLeft(String(r.runsCount), 4)} | ${padLeft(pct(r.winratePctByDivision[1]), 6)} | ${padLeft(pct(r.winratePctByDivision[2]), 6)} | ${padLeft(pct(r.winratePctByDivision[3]), 6)} | ${padLeft(pct(r.winratePctByDivision[4]), 6)} | ${padLeft(pct(r.overallWinratePct), 8)} | ${padLeft(r.avgMatchesWon.toFixed(2), 8)} | ${padLeft(r.avgMatchesPlayed.toFixed(2), 9)} | ${padLeft(r.avgPeligro.toFixed(1), 13)} | ${padLeft(`${r.pctReachD2.toFixed(0)}%`, 5)} | ${padLeft(`${r.pctReachD3.toFixed(0)}%`, 5)} | ${padLeft(`${r.pctReachD4.toFixed(0)}%`, 4)}`
+    );
+  }
+  return lines.join('\n');
+}
+
+export function createFormationBalanceRunner(
+  numRunsPerFormation = 100,
+  batchSize = 5
+): FormationBalanceStepRunner {
+  const seeds = Array.from(
+    { length: numRunsPerFormation },
+    (_, idx) => `FORM-SIM-${String(idx + 1).padStart(3, '0')}`
+  );
+  const startTime = performance.now();
+  const divKeys = [1, 2, 3, 4] as const;
+
+  const accs = new Map<FormationId, FormationAcc>();
+  for (const f of FORMATION_SIM_ORDER) {
+    accs.set(f, {
+      runsCount: 0,
+      winsByDiv: { 1: 0, 2: 0, 3: 0, 4: 0 },
+      playedByDiv: { 1: 0, 2: 0, 3: 0, 4: 0 },
+      reachDiv: { 1: 0, 2: 0, 3: 0, 4: 0 },
+      peligroSum: 0,
+      peligroCount: 0,
+    });
+  }
+
+  interface Batch {
+    formation: FormationId;
+    seedIdx: number[];
+  }
+  const batches: Batch[] = [];
+  for (const formation of FORMATION_SIM_ORDER) {
+    for (let i = 0; i < seeds.length; i += batchSize) {
+      const idxs: number[] = [];
+      for (let j = i; j < Math.min(seeds.length, i + batchSize); j++) idxs.push(j);
+      batches.push({ formation, seedIdx: idxs });
+    }
+  }
+
+  const totalRuns = FORMATION_SIM_ORDER.length * seeds.length;
+  let completedBatches = 0;
+  let completedRuns = 0;
+  const emptyPerkStats = new Map<string, PerkStatAcc>();
+
+  const executeRun = (seedIdx: number, formation: FormationId) => {
+    const seed = seeds[seedIdx];
+    const acc = accs.get(formation)!;
+    // Mismo bot para la misma semilla en todas las formaciones (comparación pareada)
+    const botId = FORMATION_SIM_BOTS[seedIdx % FORMATION_SIM_BOTS.length];
+    const simRng = new RogueFutRng(`${seed}-FORMBOT-${botId}`);
+
+    let run = createInitialRun(seed);
+
+    const offers = run.starterPerkOffers ?? [];
+    if (run.phase === 'STARTER_PICK' && offers.length > 0) {
+      const chosen = [...offers].sort(
+        (a, b) => scorePerkForBot(b, botId) - scorePerkForBot(a, botId)
+      )[0];
+      run = chooseStarterPerk(run, chosen.id);
+    }
+    run = chooseStarterFormation(run, formation);
+    run = {
+      ...run,
+      lives: 1,
+      maxLives: 1,
+      matchState: { ...run.matchState, lives: 1 },
+    };
+
+    const runRng = new RogueFutRng(run.runSeed);
+    const reached = new Set<number>();
+    let guard = 0;
+
+    while (run.phase !== 'GAME_OVER' && guard < 40) {
+      guard += 1;
+      if (
+        run.phase === 'SHOP' ||
+        run.phase === 'PROMOTED' ||
+        run.phase === 'PRE_MATCH'
+      ) {
+        run = runShopAndPreMatchForBot(run, botId, runRng, simRng, emptyPerkStats);
+      }
+      if (run.division > FORMATION_SIM_MAX_DIVISION) break;
+      reached.add(run.division);
+
+      const division = run.division as 1 | 2 | 3 | 4;
+      const { runAfterMatch, matchWon } = playMatchForBot(run, botId, simRng);
+      run = runAfterMatch;
+      acc.playedByDiv[division] += 1;
+      if (matchWon) acc.winsByDiv[division] += 1;
+      for (const rec of run.matchState.history) {
+        acc.peligroSum += rec.calculation.peligro;
+        acc.peligroCount += 1;
+      }
+
+      if (run.phase === 'POST_MATCH') {
+        run = proceedAfterPostMatch(run, runRng);
+      }
+      if (run.phase === 'PROMOTED') {
+        run = enterShopAfterPromotion(run, runRng);
+        if (run.division > FORMATION_SIM_MAX_DIVISION) break;
+      }
+    }
+
+    acc.runsCount += 1;
+    for (const d of divKeys) {
+      if (reached.has(d)) acc.reachDiv[d] += 1;
+    }
+  };
+
+  return {
+    totalBatches: batches.length,
+    totalRuns,
+    getCompletedBatches: () => completedBatches,
+    getCompletedRuns: () => completedRuns,
+    getCurrentFormation: () => batches[completedBatches]?.formation ?? null,
+    getProgressPct: () =>
+      totalRuns > 0 ? Math.round((completedRuns / totalRuns) * 100) : 100,
+    isDone: () => completedBatches >= batches.length,
+    runNextBatch: () => {
+      const batch = batches[completedBatches];
+      if (!batch) return;
+      for (const idx of batch.seedIdx) {
+        executeRun(idx, batch.formation);
+        completedRuns += 1;
+      }
+      completedBatches += 1;
+    },
+    finalize: (lang: SimLang = 'es') => {
+      const durationMs = Math.round((performance.now() - startTime) * 100) / 100;
+      const rows: FormationBalanceRow[] = FORMATION_SIM_ORDER.map((formation) => {
+        const a = accs.get(formation)!;
+        const n = Math.max(1, a.runsCount);
+        const totalWins = divKeys.reduce((s, d) => s + a.winsByDiv[d], 0);
+        const totalPlayed = divKeys.reduce((s, d) => s + a.playedByDiv[d], 0);
+        const wr = (d: 1 | 2 | 3 | 4) =>
+          a.playedByDiv[d] > 0 ? (a.winsByDiv[d] / a.playedByDiv[d]) * 100 : null;
+        return {
+          formation,
+          runsCount: a.runsCount,
+          winratePctByDivision: { 1: wr(1), 2: wr(2), 3: wr(3), 4: wr(4) },
+          matchesByDivision: { ...a.playedByDiv },
+          avgMatchesWon: totalWins / n,
+          avgMatchesPlayed: totalPlayed / n,
+          overallWinratePct: totalPlayed > 0 ? (totalWins / totalPlayed) * 100 : 0,
+          avgPeligro: a.peligroCount > 0 ? a.peligroSum / a.peligroCount : 0,
+          pctReachD2: (a.reachDiv[2] / n) * 100,
+          pctReachD3: (a.reachDiv[3] / n) * 100,
+          pctReachD4: (a.reachDiv[4] / n) * 100,
+        };
+      });
+      const base = {
+        runsPerFormation: numRunsPerFormation,
+        totalRuns,
+        durationMs,
+        rows,
+      };
+      return { ...base, textTable: formatFormationBalanceTextTable(base, lang) };
     },
   };
 }

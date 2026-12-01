@@ -13,6 +13,7 @@ import {
   buyBoosterPackInRun,
   buyShopCardAndReplace,
   buyShopPerk,
+  chooseStarterFormation,
   chooseStarterPerk,
   clearDiscoveredPerks,
   CONTENT_VERSION,
@@ -1347,11 +1348,21 @@ export default function App() {
     [commitRun, recordDecision, registerDiscoveredPerks]
   );
 
-  const handleSelectPreMatchFormation = useCallback(
+  const handleSelectStarterFormation = useCallback(
     (formation: FormationId) => {
       const cur = runStateRef.current;
-      recordDecision({ tipo: 'CAMBIAR_FORMACION', formacion: formation });
-      commitRun(syncPreMatchEdits(cur, cur.squad, cur.perks, formation));
+      if (
+        cur.isDailyChallenge ||
+        cur.phase !== 'PRE_MATCH' ||
+        cur.division !== 1 ||
+        cur.matchNumber !== 1 ||
+        cur.retryCount !== 0
+      ) {
+        return;
+      }
+      if (cur.formation === formation) return;
+      recordDecision({ tipo: 'ELEGIR_FORMACION_INICIAL', formacion: formation });
+      commitRun(chooseStarterFormation(cur, formation));
     },
     [commitRun, recordDecision]
   );
@@ -1535,12 +1546,6 @@ export default function App() {
     commitRun(next);
   };
 
-  const handleShopChangeFormation = (formation: FormationId) => {
-    const cur = runStateRef.current;
-    recordDecision({ tipo: 'CAMBIAR_FORMACION', formacion: formation });
-    commitRun(syncPreMatchEdits(cur, cur.squad, cur.perks, formation));
-  };
-
   const handleShopMoveSquadCard = (fromIndex: number, toIndex: number) => {
     const cur = runStateRef.current;
     recordDecision({
@@ -1549,7 +1554,7 @@ export default function App() {
       hasta: toIndex,
     });
     const nextSquad = moveArrayItem(cur.squad, fromIndex, toIndex);
-    commitRun(syncPreMatchEdits(cur, nextSquad, cur.perks, cur.formation));
+    commitRun(syncPreMatchEdits(cur, nextSquad, cur.perks));
   };
 
   const handleShopMovePerk = (fromIndex: number, toIndex: number) => {
@@ -1561,7 +1566,7 @@ export default function App() {
       hasta: toIndex,
     });
     const nextPerks = moveArrayItem(cur.perks, fromIndex, toIndex);
-    commitRun(syncPreMatchEdits(cur, cur.squad, nextPerks, cur.formation));
+    commitRun(syncPreMatchEdits(cur, cur.squad, nextPerks));
   };
 
   const dailyStreakHeaderSlot: React.ReactNode = (
@@ -2225,7 +2230,7 @@ export default function App() {
             <PreMatchStrategy
               run={runState}
               lang={lang}
-              onSelectFormation={handleSelectPreMatchFormation}
+              onSelectFormation={handleSelectStarterFormation}
               onStartMatch={handleStartPreMatch}
               onOpenAlbum={() => setAlbumOpen(true)}
               onReorderPerks={handleShopMovePerk}
@@ -2358,7 +2363,6 @@ export default function App() {
               onRestockRevulsivo={handleRestockRevulsivo}
               onLevelUpCard={handleLevelUpCard}
               onApplySkipReward={handleApplySkipReward}
-              onChangeFormation={handleShopChangeFormation}
               onMoveSquadCard={handleShopMoveSquadCard}
               onMovePerk={handleShopMovePerk}
               onSellPerk={handleSellPerk}

@@ -22,7 +22,6 @@ interface CardQueueInspectorProps {
   onMoveCard: (fromIndex: number, toIndex: number) => void;
   onUpdateEdition: (cardId: string, edition: CardEdition) => void;
   onUpdateCalidad: (cardId: string, calidad: number) => void;
-  onChangeFormation: (formation: FormationId) => void;
   onResetSquad: () => void;
 }
 
@@ -46,7 +45,6 @@ export const CardQueueInspector: React.FC<CardQueueInspectorProps> = ({
   onMoveCard,
   onUpdateEdition,
   onUpdateCalidad,
-  onChangeFormation,
   onResetSquad,
 }) => {
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
@@ -117,7 +115,7 @@ export const CardQueueInspector: React.FC<CardQueueInspectorProps> = ({
       <div className="px-5 py-3.5 border-b border-white/12 bg-black/20">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
           <span className="text-xs font-semibold text-slate-200">
-            Formación Táctica {locked ? '(Bloqueada en partido)' : ''}
+            Formación inicial {formation} (bloqueada toda la run)
           </span>
           <span className="text-xs text-slate-300">
             {FORMATIONS[formation].summary}
@@ -133,25 +131,6 @@ export const CardQueueInspector: React.FC<CardQueueInspectorProps> = ({
               </span>
             )}
           </span>
-        </div>
-        <div className="grid grid-cols-4 gap-2">
-          {(Object.keys(FORMATIONS) as FormationId[]).map((fId) => {
-            const active = formation === fId;
-            return (
-              <button
-                key={fId}
-                type="button"
-                disabled={locked}
-                title={FORMATIONS[fId].label}
-                onClick={() => onChangeFormation(fId)}
-                className={`py-2 px-2 text-xs font-mono-tabular font-bold rounded-lg transition-transform whitespace-nowrap disabled:opacity-60 disabled:pointer-events-none cursor-pointer ${
-                  active ? 'arcade-btn-emerald' : 'arcade-btn-slate'
-                }`}
-              >
-                {fId}
-              </button>
-            );
-          })}
         </div>
       </div>
 

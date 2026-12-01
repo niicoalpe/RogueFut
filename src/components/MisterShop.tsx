@@ -18,7 +18,6 @@ import {
   Zap,
 } from 'lucide-react';
 import {
-  FORMATIONS,
   getLocalizedFormationText,
   getLocalizedPerkText,
   getPerkPurchasePrice,
@@ -34,7 +33,6 @@ import {
   REVULSIVO_RESTOCK_COST,
 } from '../core/shop';
 import {
-  FormationId,
   PerkRarity,
   PlayerCard,
   Position,
@@ -75,7 +73,6 @@ interface MisterShopProps {
   onRestockRevulsivo: (slotIndex: number) => void;
   onLevelUpCard: (squadIndex: number) => void;
   onApplySkipReward: (rewardType: SkipRewardType, foilTargetSquadIndex?: number) => void;
-  onChangeFormation?: (formation: FormationId) => void;
   onMoveSquadCard?: (fromIndex: number, toIndex: number) => void;
   onMovePerk?: (fromIndex: number, toIndex: number) => void;
   onSellPerk?: (perkIndex: number) => void;
@@ -326,7 +323,6 @@ export const MisterShop: React.FC<MisterShopProps> = ({
   onRestockRevulsivo,
   onLevelUpCard,
   onApplySkipReward,
-  onChangeFormation,
   onMoveSquadCard,
   onMovePerk,
   onSellPerk,
@@ -539,7 +535,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
-          {onChangeFormation && onMoveSquadCard && (
+          {onMoveSquadCard && (
             <button
               type="button"
               onClick={() => setShowTacticsModal(true)}
@@ -1109,7 +1105,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
 
         {/* Barra de utilidades compacta (Táctica, Refrescar, Saltar) */}
         <div className="px-2.5 pb-1.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-          {onChangeFormation && onMoveSquadCard && (
+          {onMoveSquadCard && (
             <button
               type="button"
               onClick={() => setShowTacticsModal(true)}
@@ -1615,7 +1611,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          {onChangeFormation && onMoveSquadCard && (
+          {onMoveSquadCard && (
             <button
               type="button"
               onClick={() => setShowTacticsModal(true)}
@@ -2471,7 +2467,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
-            {onChangeFormation && onMoveSquadCard && (
+            {onMoveSquadCard && (
               <button
                 type="button"
                 onClick={() => setShowTacticsModal(true)}
@@ -3161,7 +3157,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
         )}
 
       {/* Modal: Táctica, Formación y Orden del Once / Medallas */}
-      {showTacticsModal && onChangeFormation && onMoveSquadCard && (
+      {showTacticsModal && onMoveSquadCard && (
         <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-2.5 sm:p-4 overlay-safe-padding">
           <div className="dugout-shelf border-2 border-white/25 rounded-2xl max-w-3xl w-full max-h-[92dvh] flex flex-col overflow-hidden shadow-[0_12px_28px_rgba(0,0,0,0.75)]">
             <div className="px-3.5 py-3 mland:py-2 sm:px-5 sm:py-4 border-b border-white/15 flex items-center justify-between gap-3 bg-black/35 shrink-0">
@@ -3170,7 +3166,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                   Pizarra Táctica del Míster
                 </h3>
                 <p className="text-xs mland:text-[11px] text-emerald-200/85 mt-0.5">
-                  Ajusta tu dibujo táctico y el orden de salida antes del siguiente partido.
+                  Tu formación inicial queda fija toda la run. Ajusta el orden de salida antes del siguiente partido.
                 </p>
               </div>
               <button
@@ -3189,21 +3185,14 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                 <div className="text-xs font-bold uppercase tracking-wider text-emerald-200 mb-2">
                   Formación ({getLocalizedFormationText(run.formation, lang).summary})
                 </div>
-                <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
-                  {(Object.keys(FORMATIONS) as FormationId[]).map((fId) => (
-                    <button
-                      key={fId}
-                      type="button"
-                      onClick={() => onChangeFormation(fId)}
-                      className={`tablet-touch-target mland:min-h-[40px] py-2 px-1.5 sm:px-3 text-xs font-mono-tabular font-bold rounded-xl cursor-pointer ${
-                        run.formation === fId ? 'arcade-btn-emerald' : 'arcade-btn-slate'
-                      }`}
-                    >
-                      {fId}
-                    </button>
-                  ))}
-                </div>
-              </div>
+                <div className="px-3 py-2 rounded-xl bg-black/40 border border-[#ffd700]/50 flex items-center justify-between gap-2">
+                  <span className="font-display text-base font-bold text-white">
+                    {getLocalizedFormationText(run.formation, lang).label}
+                  </span>
+                  <span className="text-[11px] font-mono-tabular text-amber-200/90 shrink-0">
+                    {lang === 'en' ? 'Locked for the whole run' : 'Bloqueada toda la run'}
+                  </span>
+                </div>              </div>
 
               {/* Orden de Medallas */}
               {onMovePerk && perks.length > 1 && (

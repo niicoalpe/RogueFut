@@ -1,4 +1,4 @@
-import { Perk, PlayerCard, Revulsivo } from './types';
+import { FormationId, Perk, PlayerCard, Revulsivo } from './types';
 import { PERK_CATALOG } from './data/perksData';
 
 export {
@@ -285,20 +285,27 @@ export const TRAITS_BY_POSITION: Record<
   ],
 };
 
-const STARTER_POSITIONS: readonly PlayerCard['position'][] = [
-  'POR',
-  'DEF',
-  'DEF',
-  'DEF',
-  'DEF',
-  'MED',
-  'MED',
-  'MED',
-  'MED',
-  'DEL',
-  'DEL',
-] as const;
+/** Starting XI composition per formation (always 11 cards, 1 POR). */
+export const FORMATION_STARTER_COUNTS: Record<
+  FormationId,
+  { POR: number; DEF: number; MED: number; DEL: number }
+> = {
+  '4-4-2': { POR: 1, DEF: 4, MED: 4, DEL: 2 },
+  '4-3-3': { POR: 1, DEF: 4, MED: 3, DEL: 3 },
+  '3-5-2': { POR: 1, DEF: 3, MED: 5, DEL: 2 },
+  '5-3-2': { POR: 1, DEF: 5, MED: 3, DEL: 2 },
+};
 
+export function getFormationStarterPositions(
+  formation: FormationId
+): PlayerCard['position'][] {
+  const counts = FORMATION_STARTER_COUNTS[formation] ?? FORMATION_STARTER_COUNTS['4-4-2'];
+  const out: PlayerCard['position'][] = [];
+  (['POR', 'DEF', 'MED', 'DEL'] as const).forEach((pos) => {
+    for (let i = 0; i < counts[pos]; i++) out.push(pos);
+  });
+  return out;
+}
 const CORE_SYNERGY_TAGS: readonly PlayerCard['tags'][number][] = [
   'Canterano',
   'Veterano',
@@ -307,25 +314,36 @@ const CORE_SYNERGY_TAGS: readonly PlayerCard['tags'][number][] = [
   'Tanque',
 ] as const;
 
-const STARTER_TAG_BLUEPRINTS: readonly (readonly [
+type StarterTagBlueprint = readonly [
   PlayerCard['tags'][number],
   PlayerCard['tags'][number]?,
-])[] = [
-  ['Muro', 'Veterano'],     // POR
-  ['Muro', 'Tanque'],       // DEF 1
-  ['Canterano', 'Muro'],    // DEF 2
-  ['Tanque', 'Veterano'],   // DEF 3
-  ['Muro', 'Canterano'],    // DEF 4
-  ['Canterano', 'Crack'],   // MED 1
-  ['Veterano', 'Crack'],    // MED 2
-  ['Canterano', 'Veterano'],// MED 3
-  ['Crack', 'Tanque'],      // MED 4
-  ['Crack', 'Tanque'],      // DEL 1
-  ['Canterano', 'Crack'],   // DEL 2
-] as const;
+];
 
+const STARTER_TAG_BLUEPRINTS_BY_POSITION: Record<
+  PlayerCard['position'],
+  readonly StarterTagBlueprint[]
+> = {
+  POR: [['Muro', 'Veterano']],
+  DEF: [
+    ['Muro', 'Tanque'],
+    ['Canterano', 'Muro'],
+    ['Tanque', 'Veterano'],
+    ['Muro', 'Canterano'],
+  ],
+  MED: [
+    ['Canterano', 'Crack'],
+    ['Veterano', 'Crack'],
+    ['Canterano', 'Veterano'],
+    ['Crack', 'Tanque'],
+  ],
+  DEL: [
+    ['Crack', 'Tanque'],
+    ['Canterano', 'Crack'],
+  ],
+};
 /**
- * Generates a genuinely randomized, balanced Starting XI (1 POR, 4 DEF, 4 MED, 2 DEL)
+ * Generates a genuinely randomized Starting XI whose composition matches the formation
+ * (4-4-2: 1/4/4/2 · 4-3-3: 1/4/3/3 · 3-5-2: 1/3/5/2 · 5-3-2: 1/5/3/2)
  * with diverse international names, nationalities, traits, 1-2 native synergy tags, and occasional special editions.
  */
 export function createProceduralStartingSquad(
@@ -333,12 +351,14 @@ export function createProceduralStartingSquad(
     next: () => number;
     nextInt: (min: number, max: number) => number;
     pick: <T>(items: readonly T[]) => T;
-  } }
+  } },
+  formation: FormationId = '4-4-2'
 ): PlayerCard[] {
   const s = rng.stream('partido');
+  const positionSeen: Record<PlayerCard['position'], number> = { POR: 0, DEF: 0, MED: 0, DEL: 0 };
   const usedNames = new Set<string>();
 
-  return STARTER_POSITIONS.map((position, idx) => {
+  return getFormationStarterPositions(formation).map((position, idx) => {
     let pool = s.pick(INTERNATIONAL_PLAYER_POOLS);
     let fullName = `${s.pick(pool.firstNames)} ${s.pick(pool.lastNames)}`;
     let guard = 0;
@@ -375,7 +395,9 @@ export function createProceduralStartingSquad(
     else if (edRoll >= 0.8) edition = 'FOIL';
     else if (edRoll >= 0.65) edition = 'CANTERANO';
 
-    const blueprint = STARTER_TAG_BLUEPRINTS[idx] ?? ['Canterano'];
+    const posBlueprints = STARTER_TAG_BLUEPRINTS_BY_POSITION[position];
+    const blueprint: StarterTagBlueprint =
+      posBlueprints[positionSeen[position]++ % posBlueprints.length] ?? ['Canterano'];
     const primaryTag = blueprint[0];
     const secondaryCandidate =
       s.next() < 0.72 ? blueprint[1] ?? s.pick(CORE_SYNERGY_TAGS) : s.pick(CORE_SYNERGY_TAGS);

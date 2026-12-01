@@ -4,6 +4,7 @@ import {
   BookOpen,
   CheckCircle2,
   Layers,
+  Lock,
   Play,
   Shield,
   Sparkles,
@@ -11,8 +12,8 @@ import {
   Zap,
 } from 'lucide-react';
 import {
-  FORMATIONS,
   SQUAD_SIZE,
+  canChooseStarterFormation,
   getDivisionInfo,
   getLocalizedFormationText,
   getMatchesInDivision,
@@ -88,13 +89,6 @@ const POSITION_BADGE_MAP: Record<Position, string> = {
   DEL: LINE_BADGE_CONFIG[3].badgeClass,
 };
 
-const LINE_FALLBACK_ORDER: Record<Position, readonly Position[]> = {
-  POR: ['DEF', 'MED', 'DEL'],
-  DEF: ['MED', 'DEL', 'POR'],
-  MED: ['DEF', 'DEL', 'POR'],
-  DEL: ['MED', 'DEF', 'POR'],
-};
-
 const Y_PRESETS: Record<number, readonly number[]> = {
   1: [50],
   2: [33, 67],
@@ -134,55 +128,23 @@ function getLineXPct(slotPos: Position, idx: number, count: number): number {
  * Purely visual placement of the 11 squad cards onto the horizontal tactical pitch
  * according to the selected formation. Does not mutate RunState or match engine.
  */
-function buildPitchNodes(squad: PlayerCard[], formation: FormationId): PitchNode[] {
-  const [defCount = 0, medCount = 0, delCount = 0] = formation.split('-').map(Number);
-  const porCount = Math.max(0, SQUAD_SIZE - defCount - medCount - delCount);
-  const targets: Record<Position, number> = {
-    POR: porCount,
-    DEF: defCount,
-    MED: medCount,
-    DEL: delCount,
-  };
-
+function buildPitchNodes(squad: PlayerCard[], _formation: FormationId): PitchNode[] {
+  // v2.8.0: la formación es el mazo inicial real; se dibuja la plantilla tal cual
+  // (cada cromo en su línea natural, sin jugadores fuera de sitio).
   const activeSquad = squad.slice(0, SQUAD_SIZE);
-  const used = new Set<string>();
   const buckets: Record<Position, PlayerCard[]> = {
     POR: [],
     DEF: [],
     MED: [],
     DEL: [],
   };
-
+  for (const card of activeSquad) {
+    buckets[card.position].push(card);
+  }
   const lineOrder: readonly Position[] = ['POR', 'DEF', 'MED', 'DEL'];
-
-  // Pass 1: assign natural-position players sorted by quality descending
   for (const pos of lineOrder) {
-    const candidates = activeSquad
-      .filter((c) => !used.has(c.id) && c.position === pos)
-      .sort((a, b) => b.attributes.calidad - a.attributes.calidad);
-    for (const card of candidates) {
-      if (buckets[pos].length >= targets[pos]) break;
-      buckets[pos].push(card);
-      used.add(card.id);
-    }
+    buckets[pos].sort((a, b) => b.attributes.calidad - a.attributes.calidad);
   }
-
-  // Pass 2: fill any remaining open slots using adjacent-position preference
-  for (const pos of lineOrder) {
-    if (buckets[pos].length >= targets[pos]) continue;
-    for (const fallbackPos of LINE_FALLBACK_ORDER[pos]) {
-      if (buckets[pos].length >= targets[pos]) break;
-      const candidates = activeSquad
-        .filter((c) => !used.has(c.id) && c.position === fallbackPos)
-        .sort((a, b) => b.attributes.calidad - a.attributes.calidad);
-      for (const card of candidates) {
-        if (buckets[pos].length >= targets[pos]) break;
-        buckets[pos].push(card);
-        used.add(card.id);
-      }
-    }
-  }
-
   const nodes: PitchNode[] = [];
   for (const pos of lineOrder) {
     const cards = buckets[pos];
@@ -298,20 +260,20 @@ const TacticalPitchBoard: React.FC<TacticalPitchBoardProps> = ({ squad, formatio
 interface PreMatchStrategyProps {
   run: RunState;
   lang?: PreMatchLang;
-  onSelectFormation: (formation: FormationId) => void;
+  onSelectFormation?: (formation: FormationId) => void;
   onStartMatch: () => void;
   onOpenAlbum?: () => void;
   onReorderPerks?: (fromIndex: number, toIndex: number) => void;
   onSellPerk?: (slotIndex: number) => void;
 }
 
+const FORMATION_ORDER: FormationId[] = ['4-4-2', '5-3-2', '4-3-3', '3-5-2'];
+
 const MATCH_TYPE_SPANISH = {
   normal: 'Partido de Liga',
   'mini-jefe': 'Mini-Jefe',
   jefe: 'Jefe de División',
 } as const;
-
-const FORMATION_ORDER: FormationId[] = ['4-4-2', '5-3-2', '4-3-3', '3-5-2'];
 
 const parseGolesHint = (hint: string) => {
   const m = hint.match(/^([0-9]+\s*-\s*[0-9]+)\s*(.*)$/);
@@ -336,6 +298,18 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
   const isMobileLandscape = useMobileLandscape();
   const xiTexts = YOUR_XI_TEXTS[lang];
   const { opponent, matchState, squad, formation } = run;
+  const canSelectFormation = Boolean(
+    onSelectFormation && canChooseStarterFormation(run)
+  );
+  const displayedFormations: readonly FormationId[] = canSelectFormation
+    ? FORMATION_ORDER
+    : [formation];
+  const formationLockNotice =
+    lang === 'en'
+      ? 'Locks for the entire run when you press "Play Match".'
+      : 'Quedará bloqueada toda la carrera al pulsar «Jugar Partido».';
+  const formationLockedBadge =
+    lang === 'en' ? 'Locked for the run' : 'Bloqueada toda la run';
   const divisionInfo = getDivisionInfo(run.division);
   const aptosFisico = squad.filter((c) => c.attributes.fisico >= 60).length;
   const rivalTheme = resolveRivalTheme(opponent);
@@ -520,13 +494,22 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
                     Formación Táctica
                   </h3>
                 </div>
-                <span className="text-[11px] font-mono-tabular text-emerald-200/85">
-                  Activa: <strong className="text-[#00f0ff]">{formation}</strong>
+                <span className="text-[11px] font-mono-tabular text-emerald-200/85 inline-flex items-center gap-1">
+                  {!canSelectFormation && <Lock className="w-3 h-3 text-amber-300 shrink-0" aria-hidden="true" />}
+                  {canSelectFormation ? 'Activa:' : 'Fija:'}{' '}
+                  <strong className="text-[#00f0ff]">{formation}</strong>
                 </span>
               </div>
 
-              <div className="grid grid-cols-2 gap-1.5">
-                {FORMATION_ORDER.map((fId) => {
+              {canSelectFormation && (
+                <p className="text-[10.5px] font-semibold text-amber-200/95 bg-amber-950/50 border border-amber-400/35 rounded-lg px-2 py-1 leading-snug flex items-center gap-1.5">
+                  <Lock className="w-3 h-3 text-amber-300 shrink-0" aria-hidden="true" />
+                  <span>{formationLockNotice}</span>
+                </p>
+              )}
+
+              <div className={`grid gap-1.5 ${canSelectFormation ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                {displayedFormations.map((fId) => {
                   const spec = getLocalizedFormationText(fId, lang);
                   const isSelected = formation === fId;
                   const icon =
@@ -540,17 +523,8 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
                       <Layers className="w-3.5 h-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
                     );
 
-                  return (
-                    <button
-                      key={fId}
-                      type="button"
-                      onClick={() => onSelectFormation(fId)}
-                      className={`gpu-layer text-left px-2.5 py-2 rounded-xl border-2 transition-[transform,border-color,background-color] duration-150 cursor-pointer flex flex-col justify-start min-h-[64px] min-w-0 ${
-                        isSelected
-                          ? 'bg-emerald-950/95 border-[#ffd700] ring-1 ring-[#ffd700]/70 shadow-[0_0_12px_rgba(255,215,0,0.2)]'
-                          : 'bg-slate-950/75 border-white/15 hover:border-white/40'
-                      }`}
-                    >
+                  const cardBody = (
+                    <>
                       <div className="flex items-start justify-between gap-1 w-full">
                         <span className="inline-flex items-center gap-1 font-display text-xs font-bold text-white leading-tight">
                           {icon}
@@ -563,7 +537,33 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
                       <div className="text-[11px] font-medium text-emerald-100/90 mt-1 leading-snug break-words">
                         {spec.summary}
                       </div>
+                    </>
+                  );
+
+                  const cardClass = `gpu-layer text-left px-2.5 py-2 rounded-xl border-2 transition-[transform,border-color,background-color] duration-150 flex flex-col justify-start min-h-[64px] min-w-0 ${
+                    isSelected
+                      ? 'bg-emerald-950/95 border-[#ffd700] ring-1 ring-[#ffd700]/70 shadow-[0_0_12px_rgba(255,215,0,0.2)]'
+                      : 'bg-slate-950/75 border-white/15 hover:border-white/40'
+                  }`;
+
+                  return canSelectFormation && onSelectFormation ? (
+                    <button
+                      key={fId}
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={() => onSelectFormation(fId)}
+                      className={`${cardClass} cursor-pointer`}
+                    >
+                      {cardBody}
                     </button>
+                  ) : (
+                    <div
+                      key={fId}
+                      aria-label={`Formación inicial bloqueada ${fId}`}
+                      className={cardClass}
+                    >
+                      {cardBody}
+                    </div>
                   );
                 })}
               </div>
@@ -750,17 +750,36 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
             </div>
           </div>
 
-          {/* FORMACIÓN TÁCTICA: Cuadrícula 2×2 con nombres completos */}
+          {/* FORMACIÓN TÁCTICA: 4 seleccionables en Partido 1 de Carrera, bloqueada después */}
           <div className="shrink-0 flex flex-col gap-1.5">
-            <div className="flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-[#ffd700] shrink-0" aria-hidden="true" />
-              <h3 className="font-display text-sm sm:text-base font-bold text-white leading-none">
-                Formación Táctica
-              </h3>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-[#ffd700] shrink-0" aria-hidden="true" />
+                <h3 className="font-display text-sm sm:text-base font-bold text-white leading-none">
+                  Formación Táctica
+                </h3>
+              </div>
+              {!canSelectFormation && (
+                <span className="inline-flex items-center gap-1 text-[10.5px] font-mono-tabular text-amber-200/90">
+                  <Lock className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  <span>{formationLockedBadge}</span>
+                </span>
+              )}
             </div>
 
-            <div className="grid grid-cols-2 grid-rows-2 gap-1.5 sm:gap-2 auto-rows-fr items-stretch">
-              {FORMATION_ORDER.map((fId) => {
+            {canSelectFormation && (
+              <p className="text-[11px] font-semibold text-amber-200/95 bg-amber-950/50 border border-amber-400/35 rounded-lg px-2.5 py-1 leading-snug flex items-center gap-1.5">
+                <Lock className="w-3 h-3 text-amber-300 shrink-0" aria-hidden="true" />
+                <span>{formationLockNotice}</span>
+              </p>
+            )}
+
+            <div
+              className={`grid gap-1.5 sm:gap-2 auto-rows-fr items-stretch ${
+                canSelectFormation ? 'grid-cols-2 grid-rows-2' : 'grid-cols-1'
+              }`}
+            >
+              {displayedFormations.map((fId) => {
                 const spec = getLocalizedFormationText(fId, lang);
                 const isSelected = formation === fId;
                 const icon =
@@ -774,17 +793,8 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
                     <Layers className="w-4 h-4 text-emerald-400 shrink-0" aria-hidden="true" />
                   );
 
-                return (
-                  <button
-                    key={fId}
-                    type="button"
-                    onClick={() => onSelectFormation(fId)}
-                    className={`gpu-layer text-left px-2 py-1.5 sm:px-2.5 sm:py-2 rounded-xl border-2 transition-[transform,border-color,background-color] duration-150 cursor-pointer flex flex-col justify-start h-full min-h-[clamp(62px,8.5dvh,84px)] min-w-0 ${
-                      isSelected
-                        ? 'bg-emerald-950/95 border-[#ffd700] ring-1 ring-[#ffd700]/70 shadow-[0_0_12px_rgba(255,215,0,0.2)]'
-                        : 'bg-slate-950/75 border-white/15 hover:border-white/40'
-                    }`}
-                  >
+                const cardBody = (
+                  <>
                     <div className="flex items-start justify-between gap-1 w-full">
                       <span className="inline-flex items-center gap-1 font-display text-xs sm:text-sm font-bold text-white leading-tight">
                         {icon}
@@ -797,7 +807,33 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
                     <div className="text-[11px] sm:text-xs font-medium text-emerald-100/90 mt-1 leading-snug break-words">
                       {spec.summary}
                     </div>
+                  </>
+                );
+
+                const cardClass = `gpu-layer text-left px-2 py-1.5 sm:px-2.5 sm:py-2 rounded-xl border-2 transition-[transform,border-color,background-color] duration-150 flex flex-col justify-start h-full min-h-[clamp(62px,8.5dvh,84px)] min-w-0 ${
+                  isSelected
+                    ? 'bg-emerald-950/95 border-[#ffd700] ring-1 ring-[#ffd700]/70 shadow-[0_0_12px_rgba(255,215,0,0.2)]'
+                    : 'bg-slate-950/75 border-white/15 hover:border-white/40'
+                }`;
+
+                return canSelectFormation && onSelectFormation ? (
+                  <button
+                    key={fId}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => onSelectFormation(fId)}
+                    className={`${cardClass} cursor-pointer`}
+                  >
+                    {cardBody}
                   </button>
+                ) : (
+                  <div
+                    key={fId}
+                    aria-label={`Formación inicial bloqueada ${fId}`}
+                    className={cardClass}
+                  >
+                    {cardBody}
+                  </div>
                 );
               })}
             </div>
@@ -974,22 +1010,37 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
         {/* Pizarra Táctica (solo PC y tablet horizontal >= 1024px) */}
         <TacticalPitchBoard squad={squad} formation={formation} lang={lang} />
 
-        {/* Selector de Formación Táctica (4 columnas) */}
+        {/* Formación Táctica: 4 seleccionables en Partido 1 de Carrera, bloqueada después */}
         <div className="p-4 pc:px-5 pc:py-[clamp(6px,1dvh,12px)] bg-black/30 space-y-2 pc:space-y-1.5 pc:shrink-0">
-          <div className="flex items-center justify-between gap-2 shrink-0">
+          <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
             <div className="flex items-center gap-1.5 min-w-0">
               <Sparkles className="w-3.5 h-3.5 text-[#ffd700] shrink-0" aria-hidden="true" />
               <h3 className="font-display text-xl pc:text-[clamp(1.15rem,2.1dvh,1.45rem)] font-bold text-white leading-none">
                 Formación Táctica
               </h3>
             </div>
-            <span className="text-xs font-mono-tabular text-emerald-200/85 truncate">
-              Activa: <strong className="text-[#00f0ff]">{getLocalizedFormationText(formation, lang).label}</strong>
-            </span>
+            {canSelectFormation ? (
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-200 bg-amber-950/60 border border-amber-400/40 rounded-lg px-2.5 py-0.5">
+                <Lock className="w-3.5 h-3.5 text-amber-300 shrink-0" aria-hidden="true" />
+                <span>{formationLockNotice}</span>
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 text-xs font-mono-tabular text-emerald-200/85 truncate">
+                <Lock className="w-3.5 h-3.5 text-amber-300 shrink-0" aria-hidden="true" />
+                <span>
+                  {formationLockedBadge}:{' '}
+                  <strong className="text-[#00f0ff]">{getLocalizedFormationText(formation, lang).label}</strong>
+                </span>
+              </span>
+            )}
           </div>
 
-          <div className="grid grid-cols-4 gap-2.5 pc:gap-3">
-            {FORMATION_ORDER.map((fId) => {
+          <div
+            className={`grid gap-2.5 pc:gap-3 ${
+              canSelectFormation ? 'grid-cols-4' : 'grid-cols-1'
+            }`}
+          >
+            {displayedFormations.map((fId) => {
               const spec = getLocalizedFormationText(fId, lang);
               const isSelected = formation === fId;
               const icon =
@@ -1003,38 +1054,53 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
                   <Layers className="w-3.5 h-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
                 );
 
-              return (
+              const cardBody = (
+                <div className="min-w-0">
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="inline-flex items-center gap-1 font-display text-lg pc:text-[clamp(1.15rem,2.1dvh,1.45rem)] font-extrabold text-white leading-none whitespace-nowrap">
+                      {icon}
+                      {fId}
+                    </span>
+                    {isSelected && (
+                      <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded bg-[#ffd700] text-slate-950 text-[9px] font-mono-tabular font-black">
+                        <CheckCircle2 className="w-2.5 h-2.5" aria-hidden="true" />
+                        OK
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-xs font-bold text-[#00f0ff] mt-0.5 truncate">
+                    {spec.label.replace(`${fId} `, '').replace(/[()]/g, '')}
+                  </div>
+                  <p className="text-[11.5px] pc:text-xs text-slate-300 mt-1 leading-snug">
+                    {spec.summary}
+                  </p>
+                </div>
+              );
+
+              const cardClass = `tablet-touch-target gpu-layer text-left p-3 pc:p-[clamp(9px,1.2dvh,14px)] rounded-xl border-2 transition-[transform,border-color,background-color] duration-150 flex flex-col justify-between gap-1.5 min-w-0 ${
+                isSelected
+                  ? 'bg-emerald-950/90 border-[#ffd700] ring-2 ring-[#ffd700]/70'
+                  : 'bg-slate-950/75 border-white/15 hover:border-white/40'
+              }`;
+
+              return canSelectFormation && onSelectFormation ? (
                 <button
                   key={fId}
                   type="button"
+                  aria-pressed={isSelected}
                   onClick={() => onSelectFormation(fId)}
-                  className={`tablet-touch-target gpu-layer text-left p-3 pc:p-[clamp(9px,1.2dvh,14px)] rounded-xl border-2 transition-[transform,border-color,background-color] duration-150 cursor-pointer flex flex-col justify-between gap-1.5 min-w-0 ${
-                    isSelected
-                      ? 'bg-emerald-950/90 border-[#ffd700] ring-2 ring-[#ffd700]/70'
-                      : 'bg-slate-950/75 border-white/15 hover:border-white/40'
-                  }`}
+                  className={`${cardClass} cursor-pointer`}
                 >
-                  <div className="min-w-0">
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="inline-flex items-center gap-1 font-display text-lg pc:text-[clamp(1.15rem,2.1dvh,1.45rem)] font-extrabold text-white leading-none whitespace-nowrap">
-                        {icon}
-                        {fId}
-                      </span>
-                      {isSelected && (
-                        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded bg-[#ffd700] text-slate-950 text-[9px] font-mono-tabular font-black">
-                          <CheckCircle2 className="w-2.5 h-2.5" aria-hidden="true" />
-                          OK
-                        </span>
-                      )}
-                    </div>
-                    <div className="text-xs font-bold text-[#00f0ff] mt-0.5 truncate">
-                      {spec.label.replace(`${fId} `, '').replace(/[()]/g, '')}
-                    </div>
-                    <p className="text-[11.5px] pc:text-xs text-slate-300 mt-1 leading-snug">
-                      {spec.summary}
-                    </p>
-                  </div>
+                  {cardBody}
                 </button>
+              ) : (
+                <div
+                  key={fId}
+                  aria-label={`Formación inicial bloqueada ${fId}`}
+                  className={cardClass}
+                >
+                  {cardBody}
+                </div>
               );
             })}
           </div>

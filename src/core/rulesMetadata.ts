@@ -256,8 +256,8 @@ export const POSITION_ROLE_RULES: Record<Position, PositionRoleRuleMeta> = {
   DEF: {
     position: 'DEF',
     detailHint: {
-      es: '1º en jugada (Salida Limpia): +25 PEGADA · En 5-3-2: 6º cromo y +20 PEGADA.',
-      en: '1st in play (Clean Build): +25 POWER · In 5-3-2: 6th card & +20 POWER.',
+      es: '1º en jugada (Salida Limpia): +25 PEGADA · En 5-3-2: 6º cromo y +12 PEGADA por cada DEF.',
+      en: '1st in play (Clean Build): +25 POWER · In 5-3-2: 6th card & +12 POWER per DEF.',
     },
   },
   MED: {

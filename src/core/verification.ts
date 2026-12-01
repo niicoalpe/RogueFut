@@ -11,7 +11,9 @@ import {
   buyBoosterPackInRun,
   buyShopCardAndReplace,
   buyShopPerk,
+  chooseStarterFormation,
   chooseStarterPerk,
+  STARTER_FORMATION_OPTIONS,
   createDailyRun,
   createInitialRun,
   dismissBoosterPack,
@@ -51,7 +53,7 @@ import {
 } from './types';
 
 export const CONTENT_VERSION = '1.0.0';
-export const RULES_VERSION = '2.7.0';
+export const RULES_VERSION = '2.8.0';
 
 const SHA256_K = new Uint32Array([
   0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1,
@@ -295,18 +297,39 @@ export function verifyRun(
         break;
       }
 
-      case 'CAMBIAR_FORMACION': {
-        if (run.phase !== 'PRE_MATCH' && run.phase !== 'SHOP') {
+      case 'ELEGIR_FORMACION_INICIAL': {
+        if (esRetoDiario) {
           return buildInvalid(
-            `Decisión #${i + 1}: no se puede cambiar formación en fase ${run.phase}.`,
+            `Decisión #${i + 1}: en el Reto Diario la formación es fija por semilla (${run.formation}); no se puede elegir.`,
             i,
             run
           );
         }
-        run = syncPreMatchEdits(run, run.squad, run.perks, accion.formacion);
+        if (
+          run.phase !== 'PRE_MATCH' ||
+          run.division !== 1 ||
+          run.matchNumber !== 1 ||
+          run.retryCount !== 0
+        ) {
+          return buildInvalid(
+            `Decisión #${i + 1}: la formación inicial solo puede elegirse en la previa del Partido 1 de 3ª División (fase actual: ${run.phase}, D${run.division}-P${run.matchNumber}); queda bloqueada al empezar el partido.`,
+            i,
+            run
+          );
+        }
+        if (
+          typeof accion.formacion !== 'string' ||
+          !STARTER_FORMATION_OPTIONS.includes(accion.formacion)
+        ) {
+          return buildInvalid(
+            `Decisión #${i + 1}: formación inicial inválida "${String(accion.formacion)}".`,
+            i,
+            run
+          );
+        }
+        run = chooseStarterFormation(run, accion.formacion);
         break;
       }
-
       case 'MOVER_CROMO_PLANTILLA': {
         if (run.phase !== 'PRE_MATCH' && run.phase !== 'SHOP') {
           return buildInvalid(
@@ -328,7 +351,7 @@ export function verifyRun(
           );
         }
         const nextSquad = moveArrayItem(run.squad, accion.desde, accion.hasta);
-        run = syncPreMatchEdits(run, nextSquad, run.perks, run.formation);
+        run = syncPreMatchEdits(run, nextSquad, run.perks);
         break;
       }
 
@@ -350,7 +373,7 @@ export function verifyRun(
           run = runReorderPerks(run, accion.desde, accion.hasta);
         } else {
           const nextPerks = moveArrayItem(run.perks, accion.desde, accion.hasta);
-          run = syncPreMatchEdits(run, run.squad, nextPerks, run.formation);
+          run = syncPreMatchEdits(run, run.squad, nextPerks);
         }
         break;
       }

@@ -514,6 +514,24 @@ export function generateStarterPerkChoices(runSeed: string): Perk[] {
   });
 }
 
+export const DEFAULT_STARTER_FORMATION: FormationId = '4-4-2';
+export const STARTER_FORMATION_OPTIONS: readonly FormationId[] = [
+  '4-4-2',
+  '4-3-3',
+  '3-5-2',
+  '5-3-2',
+] as const;
+
+/**
+ * Reto Diario: formación determinista a partir de la semilla del día,
+ * para que todos los jugadores compitan con el mismo dibujo.
+ */
+export function getDailyFormationForSeed(dailySeed: string): FormationId {
+  const rng = new RogueFutRng(`${dailySeed}-FORMATION`).stream('partido');
+  return STARTER_FORMATION_OPTIONS[
+    rng.nextInt(0, STARTER_FORMATION_OPTIONS.length - 1)
+  ];
+}
 export function createInitialRun(runSeed = createRandomRunSeed()): RunState {
   const division = 1;
   const matchNumber = 1;
@@ -522,8 +540,11 @@ export function createInitialRun(runSeed = createRandomRunSeed()): RunState {
   const maxLives = 1;
   const coins = 6;
   const maxPerkSlots = 3;
-  const formation: FormationId = '4-4-2';
-  const squad = createProceduralStartingSquad(new RogueFutRng(`${runSeed}-SQUAD`));
+  const formation: FormationId = DEFAULT_STARTER_FORMATION;
+  const squad = createProceduralStartingSquad(
+    new RogueFutRng(`${runSeed}-SQUAD`),
+    formation
+  );
   const perks: Perk[] = [];
   const starterPerkOffers = generateStarterPerkChoices(runSeed);
   const revulsivos = createDefaultRevulsivos();
@@ -597,10 +618,11 @@ export function createDailyRun(
   const maxLives = 1;
   const coins = mutator?.startingCoins ?? 6;
   const maxPerkSlots = 3;
-  const formation: FormationId = '4-4-2';
+  const formation: FormationId = getDailyFormationForSeed(runSeed);
 
   const baseSquad = createProceduralStartingSquad(
-    new RogueFutRng(`${runSeed}-SQUAD`)
+    new RogueFutRng(`${runSeed}-SQUAD`),
+    formation
   );
   const squad = baseSquad.map((c) =>
     applyDailyModifierToCard(c, dailyMeta.modifierId)
@@ -661,6 +683,49 @@ export function createDailyRun(
   };
 }
 
+/**
+ * Comprueba si la run permite todavía elegir formación inicial:
+ * solo en Carrera normal, en la previa (PRE_MATCH) del Partido 1 de 3ª División
+ * (antes de iniciar el primer partido).
+ */
+export function canChooseStarterFormation(run: RunState): boolean {
+  return (
+    !run.isDailyChallenge &&
+    run.phase === 'PRE_MATCH' &&
+    run.division === 1 &&
+    run.matchNumber === 1 &&
+    run.retryCount === 0
+  );
+}
+
+/**
+ * Carrera normal: elige la formación inicial en la previa del Partido 1
+ * (PRE_MATCH, D1-P1). Regenera la plantilla acorde a la formación. Queda
+ * bloqueada para toda la run al iniciar el Partido 1.
+ */
+export function chooseStarterFormation(
+  run: RunState,
+  formation: FormationId
+): RunState {
+  if (!canChooseStarterFormation(run)) return run;
+  if (!STARTER_FORMATION_OPTIONS.includes(formation)) return run;
+  if (run.formation === formation) return run;
+
+  const squad = createProceduralStartingSquad(
+    new RogueFutRng(`${run.runSeed}-SQUAD`),
+    formation
+  );
+  const config = { ...run.matchState.config, formation };
+  const matchState = createMatchState(
+    config,
+    squad,
+    run.perks,
+    run.revulsivos,
+    new RogueFutRng(config.seed),
+    run.lives
+  );
+  return { ...run, formation, squad, matchState };
+}
 export function chooseStarterPerk(run: RunState, perkId: string): RunState {
   if (run.phase !== 'STARTER_PICK') return run;
   const offers =
@@ -1395,9 +1460,10 @@ export function applySkipShopReward(
 export function syncPreMatchEdits(
   run: RunState,
   squad: PlayerCard[],
-  perks: Perk[],
-  formation: FormationId
+  perks: Perk[]
 ): RunState {
+  // La formación está bloqueada durante toda la run (v2.8.0): se toma siempre de run.formation.
+  const formation = run.formation;
   const updatedMatch = recalculatePendingChance({
     ...run.matchState,
     squad,

@@ -656,7 +656,7 @@ export interface RunState {
 
 export type AccionJugador =
   | { tipo: 'ELEGIR_PERK_INICIAL'; perkId: string }
-  | { tipo: 'CAMBIAR_FORMACION'; formacion: FormationId }
+  | { tipo: 'ELEGIR_FORMACION_INICIAL'; formacion: FormationId }
   | { tipo: 'MOVER_CROMO_PLANTILLA'; desde: number; hasta: number }
   | { tipo: 'REORDENAR_PERKS'; desde: number; hasta: number }
   | { tipo: 'VENDER_PERK'; hueco: number }

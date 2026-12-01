@@ -303,23 +303,35 @@ const EDITION_SHOWCASE: EditionShowcaseItem[] = [
 
 const FORMATION_DIAGRAM_LINES: Record<
   FormationId,
-  { rows: number[]; tip: string }
+  { rows: number[]; tip: { es: string; en: string } }
 > = {
   '4-4-2': {
     rows: [1, 4, 4, 2],
-    tip: 'Sistema sólido que premia con +0.20 Mult cuando combinas 3 o más líneas distintas (ej. DEF + MED + DEL o POR + DEF + MED).',
+    tip: {
+      es: 'Mazo inicial 1 POR · 4 DEF · 4 MED · 2 DEL. Sistema sólido que premia con +0.20 Mult cuando combinas 3 o más líneas distintas (ej. DEF + MED + DEL o POR + DEF + MED).',
+      en: 'Starting deck 1 GK · 4 DEF · 4 MID · 2 FWD. Solid setup rewarding +0.20 Mult when combining 3+ distinct lines (e.g. DEF + MID + FWD or GK + DEF + MID).',
+    },
   },
   '5-3-2': {
     rows: [1, 5, 3, 2],
-    tip: 'Permite alinear hasta 6 cromos (si hay 1 DEF) y sumar +20 PEGADA. Activa Asedio Masivo (5+ cromos) tanto con 5 como con 6 cartas.',
+    tip: {
+      es: 'Mazo inicial 1 POR · 5 DEF · 3 MED · 2 DEL. Permite alinear hasta 6 cromos (si hay 1 DEF) y suma +12 PEGADA por cada DEF en la jugada. Activa Asedio Masivo (5+ cromos) tanto con 5 como con 6 cartas.',
+      en: 'Starting deck 1 GK · 5 DEF · 3 MID · 2 FWD. Lets you field up to 6 cards (if 1 DEF is included) and adds +12 POWER for each DEF in the play. Triggers Massive Siege (5+ cards) with both 5 and 6 cards.',
+    },
   },
   '4-3-3': {
     rows: [1, 4, 3, 3],
-    tip: 'Explota Doble Delantero y Tridente Ofensivo (requiere Falso 9 con 2 DEL base): cada DEL aporta +15 PEGADA adicional.',
+    tip: {
+      es: 'Mazo inicial 1 POR · 4 DEF · 3 MED · 3 DEL. El Tridente Ofensivo (3 DEL en la jugada) es accesible de serie, sin Falso 9: cada DEL aporta además +12 PEGADA.',
+      en: 'Starting deck 1 GK · 4 DEF · 3 MID · 3 FWD. Attacking Trident (3 FWDs in the play) is available from the start without False 9: each FWD also adds +12 POWER.',
+    },
   },
   '3-5-2': {
     rows: [1, 3, 5, 2],
-    tip: 'Escala el Multiplicador (+0.20 por cada MED) junto a Pared Corta y Control Total.',
+    tip: {
+      es: 'Mazo inicial 1 POR · 3 DEF · 5 MED · 2 DEL. Escala el Multiplicador (+0.14 por cada MED) junto a Pared Corta y Control Total.',
+      en: 'Starting deck 1 GK · 3 DEF · 5 MID · 2 FWD. Scales Multiplier (+0.14 per MID) alongside Short Wall and Total Control.',
+    },
   },
 };
 
@@ -875,10 +887,14 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
             <section className="space-y-4 min-w-0">
               <div className="pb-2 border-b border-white/15">
                 <h3 className="font-display text-xl sm:text-2xl font-bold text-white">
-                  Sistemas Tácticos y Pasivas de Campo
+                  {lang === 'en'
+                    ? 'Tactical Formations & Starting Decks'
+                    : 'Sistemas Tácticos y Pasivas de Campo'}
                 </h3>
                 <p className="text-xs text-emerald-100/80 mt-0.5">
-                  Elige tu esquema antes de cada partido o desde Tácticas en La Tienda del Míster.
+                  {lang === 'en'
+                    ? 'Your formation is your starting deck: chosen at the start of Career and locked for the entire run (in Daily Challenge it is fixed by the day seed).'
+                    : 'Tu formación es tu mazo inicial: se elige al empezar la carrera y queda bloqueada hasta el final de la run (en el Reto Diario viene fijada por la semilla del día).'}
                 </p>
               </div>
 
@@ -943,7 +959,7 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
                             </div>
                             {isActive && (
                               <span className="font-mono-tabular text-[10px] mland:text-[11px] font-black px-2 py-0.5 rounded bg-[#ffd700] text-slate-950 shrink-0">
-                                ACTIVA
+                                {lang === 'en' ? 'ACTIVE' : 'ACTIVA'}
                               </span>
                             )}
                           </div>
@@ -952,7 +968,7 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
                             {spec.summary}
                           </p>
                           <p className="text-[11px] sm:text-xs text-slate-300 leading-snug">
-                            {diagram.tip}
+                            {diagram.tip[lang]}
                           </p>
                         </div>
                       </article>

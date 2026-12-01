@@ -322,29 +322,6 @@ function selectChainMedio(
   return topThree[stream.nextInt(0, topThree.length - 1)].chain;
 }
 
-function pickBestFormationForExpert(run: RunState): FormationId {
-  let bestFormation: FormationId = '4-4-2';
-  let bestScore = -1;
-
-  for (const f of ALL_FORMATIONS) {
-    const tempMatch: MatchState = {
-      ...run.matchState,
-      config: { ...run.matchState.config, formation: f },
-      perks: sortPerksOptimalOrder(run.perks),
-      status: 'IN_PROGRESS',
-      history: [],
-      exhaustedCardIds: [],
-    };
-    const bestChain = selectChainExpert(tempMatch, run.squad);
-    const calc = evalChainForMatch(tempMatch, bestChain, null);
-    if (calc.peligro > bestScore) {
-      bestScore = calc.peligro;
-      bestFormation = f;
-    }
-  }
-  return bestFormation;
-}
-
 function runExpertShopAndPreMatch(initialRun: RunState, runRng: RogueFutRng): RunState {
   let run = initialRun;
 
@@ -448,8 +425,7 @@ function runExpertShopAndPreMatch(initialRun: RunState, runRng: RogueFutRng): Ru
 
   if (run.phase === 'PRE_MATCH') {
     const sortedPerks = sortPerksOptimalOrder(run.perks);
-    const formation = pickBestFormationForExpert(run);
-    run = syncPreMatchEdits(run, run.squad, sortedPerks, formation);
+    run = syncPreMatchEdits(run, run.squad, sortedPerks);
   }
 
   return run;
@@ -533,7 +509,7 @@ function runMedioShopAndPreMatch(
   }
 
   if (run.phase === 'PRE_MATCH') {
-    run = syncPreMatchEdits(run, run.squad, run.perks, run.matchState.config.formation);
+    run = syncPreMatchEdits(run, run.squad, run.perks);
   }
 
   return run;

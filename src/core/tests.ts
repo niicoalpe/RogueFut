@@ -87,6 +87,8 @@ import {
   buyBoosterPackInRun,
   buyShopCardAndReplace,
   buyShopPerk,
+  chooseStarterFormation,
+  getDailyFormationForSeed,
   chooseStarterPerk,
   createDailyRun,
   createInitialRun,
@@ -2136,8 +2138,157 @@ export function getUnitTestCases(): UnitTestCase[] {
 
   cases.push(
     defineTest(
+      'formation-starter-deck-locked',
+      'Formación = mazo inicial real (4-4-2/4-3-3/3-5-2/5-3-2), elegida en Previa del Partido 1, bloqueada tras empezar y fija por semilla en Diario',
+      'RNG',
+      () => {
+        const expected: Record<FormationId, [number, number, number, number]> = {
+          '4-4-2': [1, 4, 4, 2],
+          '4-3-3': [1, 4, 3, 3],
+          '3-5-2': [1, 3, 5, 2],
+          '5-3-2': [1, 5, 3, 2],
+        };
+        for (const f of Object.keys(expected) as FormationId[]) {
+          const squad = createProceduralStartingSquad(new RogueFutRng(`DECK-${f}`), f);
+          const counts = (['POR', 'DEF', 'MED', 'DEL'] as const).map(
+            (pos) => squad.filter((c) => c.position === pos).length
+          );
+          assert(squad.length === 11, `${f}: la plantilla debe tener 11 cromos`);
+          assert(
+            counts.join(',') === expected[f].join(','),
+            `${f}: composición esperada ${expected[f].join('/')} y fue ${counts.join('/')}`
+          );
+        }
+
+        // Carrera: en STARTER_PICK aún no se cambia; se elige en PRE_MATCH del Partido 1 (D1-P1)
+        let run = createInitialRun('CAREER-FORM-LOCK');
+        assert(run.formation === '4-4-2', 'La Carrera arranca por defecto en 4-4-2');
+        assert(
+          chooseStarterFormation(run, '5-3-2').formation === '4-4-2',
+          'En STARTER_PICK chooseStarterFormation no debe aplicarse todavía'
+        );
+        run = chooseStarterPerk(run, run.starterPerkOffers![0].id);
+        assert(run.phase === 'PRE_MATCH' && run.division === 1 && run.matchNumber === 1, 'Tras Talento pasa a Previa D1-P1');
+        run = chooseStarterFormation(run, '5-3-2');
+        assert(run.formation === '5-3-2', 'chooseStarterFormation debe fijar 5-3-2 en Previa D1-P1');
+        assert(
+          run.squad.filter((c) => c.position === 'DEF').length === 5 &&
+            run.matchState.config.formation === '5-3-2' &&
+            run.matchState.squad.length === 11,
+          '5-3-2 debe regenerar 5 DEF y reflejarse en el estado del partido'
+        );
+        // Al iniciar Partido 1 o en Partido 2 queda bloqueada
+        const started = startRunMatch(run);
+        assert(
+          chooseStarterFormation(started, '4-3-3').formation === '5-3-2',
+          'En IN_MATCH la formación queda bloqueada'
+        );
+        const match2Pre: RunState = { ...run, matchNumber: 2 };
+        assert(
+          chooseStarterFormation(match2Pre, '4-3-3').formation === '5-3-2',
+          'En Partido 2+ la formación queda bloqueada'
+        );
+        const synced = syncPreMatchEdits(run, run.squad, run.perks);
+        assert(synced.formation === '5-3-2', 'syncPreMatchEdits no cambia la formación');
+
+        // Diario: determinista por semilla, sin elección posible ni en Previa D1-P1
+        let dA = createDailyRun('DAILY-2026-12-01');
+        const dB = createDailyRun('DAILY-2026-12-01');
+        assert(
+          dA.formation === dB.formation &&
+            dA.formation === getDailyFormationForSeed(dA.runSeed),
+          'La formación del Diario debe ser determinista por semilla'
+        );
+        dA = chooseStarterPerk(dA, dA.starterPerkOffers![0].id);
+        assert(
+          chooseStarterFormation(dA, dA.formation === '4-3-3' ? '3-5-2' : '4-3-3').formation ===
+            dA.formation,
+          'En el Diario no se puede cambiar la formación ni en Previa D1-P1'
+        );
+        const seenFormations = new Set<FormationId>();
+        for (let d = 1; d <= 28; d++) {
+          seenFormations.add(
+            getDailyFormationForSeed(`DAILY-2026-12-${String(d).padStart(2, '0')}`)
+          );
+        }
+        assert(seenFormations.size >= 3, 'La semilla diaria debe variar entre formaciones');
+
+        // verifyRun: formación inicial válida en PRE_MATCH D1-P1 (tras Talento y antes de INICIAR_PARTIDO),
+        // rechazada en STARTER_PICK, tras INICIAR_PARTIDO, y siempre en Diario
+        const verSeed = 'CAREER-FORM-VERIFY';
+        const base = createInitialRun(verSeed);
+        const perkId = base.starterPerkOffers![0].id;
+        const okRes = verifyRun({
+          versionContenido: CONTENT_VERSION,
+          versionReglas: RULES_VERSION,
+          semilla: verSeed,
+          esRetoDiario: false,
+          decisiones: [
+            { tipo: 'ELEGIR_PERK_INICIAL', perkId },
+            { tipo: 'ELEGIR_FORMACION_INICIAL', formacion: '3-5-2' },
+            { tipo: 'INICIAR_PARTIDO' },
+          ],
+        });
+        assert(
+          okRes.valida && okRes.finalRunState?.formation === '3-5-2',
+          `verifyRun debe aceptar la formación inicial en Previa D1-P1 (${okRes.motivoInvalidez})`
+        );
+        const earlyRes = verifyRun({
+          versionContenido: CONTENT_VERSION,
+          versionReglas: RULES_VERSION,
+          semilla: verSeed,
+          esRetoDiario: false,
+          decisiones: [
+            { tipo: 'ELEGIR_FORMACION_INICIAL', formacion: '3-5-2' },
+            { tipo: 'ELEGIR_PERK_INICIAL', perkId },
+          ],
+        });
+        assert(!earlyRes.valida, 'verifyRun debe rechazar elegir formación en STARTER_PICK');
+        const lateRes = verifyRun({
+          versionContenido: CONTENT_VERSION,
+          versionReglas: RULES_VERSION,
+          semilla: verSeed,
+          esRetoDiario: false,
+          decisiones: [
+            { tipo: 'ELEGIR_PERK_INICIAL', perkId },
+            { tipo: 'INICIAR_PARTIDO' },
+            { tipo: 'ELEGIR_FORMACION_INICIAL', formacion: '3-5-2' },
+          ],
+        });
+        assert(!lateRes.valida, 'verifyRun debe rechazar cambiar formación tras INICIAR_PARTIDO');
+        const legacyRes = verifyRun({
+          versionContenido: CONTENT_VERSION,
+          versionReglas: RULES_VERSION,
+          semilla: verSeed,
+          esRetoDiario: false,
+          decisiones: [
+            { tipo: 'ELEGIR_PERK_INICIAL', perkId },
+            { tipo: 'CAMBIAR_FORMACION', formacion: '4-3-3' } as unknown as AccionJugador,
+          ],
+        });
+        assert(!legacyRes.valida, 'verifyRun debe invalidar CAMBIAR_FORMACION (ya no existe)');
+        const dailySeed = 'DAILY-2026-12-01';
+        const dailyBase = createDailyRun(dailySeed);
+        const dailyRes = verifyRun({
+          versionContenido: CONTENT_VERSION,
+          versionReglas: RULES_VERSION,
+          semilla: dailySeed,
+          esRetoDiario: true,
+          decisiones: [
+            { tipo: 'ELEGIR_PERK_INICIAL', perkId: dailyBase.starterPerkOffers![0].id },
+            { tipo: 'ELEGIR_FORMACION_INICIAL', formacion: '4-3-3' },
+          ],
+        });
+        assert(!dailyRes.valida, 'verifyRun debe rechazar elegir formación en el Diario');
+
+        return `Plantillas 442/433/352/532 OK · Previa D1-P1 y bloqueo OK · Diario ${dA.formation} determinista · verifyRun OK`;
+      }
+    )
+  );
+  cases.push(
+    defineTest(
       'formations-prematch-capacity',
-      'Formaciones Tácticas: 5-3-2 (+1 hueco hasta 6 y +20 PEGADA con DEF), 4-3-3 (+15/DEL) y 3-5-2 (+0.20 Mult/MED)',
+      'Formaciones Tácticas: 5-3-2 (+1 hueco hasta 6 y +12 PEGADA/DEF), 4-3-3 (+12/DEL) y 3-5-2 (+0.14 Mult/MED)',
       'Fórmulas',
       () => {
         const squad = createDefaultSquad();
@@ -2147,7 +2298,7 @@ export function getUnitTestCases(): UnitTestCase[] {
         const del1 = squad[9];
         const del2 = squad[10];
 
-        // 5-3-2 con DEF permite 6 cartas y otorga +20 PEGADA
+        // 5-3-2 con DEF permite 6 cartas y otorga +12 PEGADA por cada DEF (1 DEF -> +12)
         let match532 = createMatchState(
           {
             seed: 'FORM-532',
@@ -2170,8 +2321,8 @@ export function getUnitTestCases(): UnitTestCase[] {
           match532.selectedCardIds!.length === 6 &&
             getMaxCardsAllowedForAttack(match532) === 6 &&
             match532.pendingChance !== null &&
-            match532.pendingChance.calculation.formationChipsBonus === 20,
-          '5-3-2 con DEF debe permitir alinear 6 cartas y sumar +20 PEGADA'
+            match532.pendingChance.calculation.formationChipsBonus === 12,
+          '5-3-2 con 1 DEF debe permitir alinear 6 cartas y sumar +12 PEGADA'
         );
 
         // 5-3-2 sin DEF da 0 bonus y tope 5
@@ -2189,7 +2340,7 @@ export function getUnitTestCases(): UnitTestCase[] {
           '5-3-2 sin DEF no debe activar bono'
         );
 
-        // 4-3-3: +15 PEGADA por cada DEL (2 DEL -> +30)
+        // 4-3-3: +12 PEGADA por cada DEL (2 DEL -> +24)
         const calc433 = calculateChance({
           chain: [def1, del1, del2],
           formation: '4-3-3',
@@ -2200,11 +2351,11 @@ export function getUnitTestCases(): UnitTestCase[] {
           isExtraTime: false,
         });
         assert(
-          calc433.formationChipsBonus === 30,
-          `4-3-3 con 2 DEL debe otorgar +30 PEGADA (${calc433.formationChipsBonus})`
+          calc433.formationChipsBonus === 24,
+          `4-3-3 con 2 DEL debe otorgar +24 PEGADA (${calc433.formationChipsBonus})`
         );
 
-        // 3-5-2: +0.20 Mult por cada MED (2 MED -> +0.40 Mult)
+        // 3-5-2: +0.14 Mult por cada MED (2 MED -> +0.28 Mult)
         const calc352 = calculateChance({
           chain: [med1, med2],
           formation: '3-5-2',
@@ -2214,10 +2365,10 @@ export function getUnitTestCases(): UnitTestCase[] {
           barraRivalBase: 100,
           isExtraTime: false,
         });
-        assertClose(calc352.formationMultBonus, 0.4, 0.01, '3-5-2 con 2 MED debe sumar +0.40 Mult');
-        assertClose(calc352.finalMult, 2.2, 0.01, '3-5-2 con [Santi, Nico Holo+Crack] debe dar 2.2x');
+        assertClose(calc352.formationMultBonus, 0.28, 0.01, '3-5-2 con 2 MED debe sumar +0.28 Mult');
+        assertClose(calc352.finalMult, 2.08, 0.01, '3-5-2 con [Santi, Nico Holo+Crack] debe dar 2.08x');
 
-        return `5-3-2 6 cartas=${match532.selectedCardIds!.length} (+20 PG) · 4-3-3=+${calc433.formationChipsBonus} PG · 3-5-2=+${calc352.formationMultBonus} (${calc352.finalMult}x)`;
+        return `5-3-2 6 cartas=${match532.selectedCardIds!.length} (+12 PG) · 4-3-3=+${calc433.formationChipsBonus} PG · 3-5-2=+${calc352.formationMultBonus} (${calc352.finalMult}x)`;
       }
     )
   );
@@ -2498,9 +2649,11 @@ export function getUnitTestCases(): UnitTestCase[] {
         decisiones.push({ tipo: 'ELEGIR_PERK_INICIAL', perkId: starterId });
         simRun = chooseStarterPerk(simRun, starterId);
 
-        // Paso 1: cambiar formación en PRE_MATCH
-        decisiones.push({ tipo: 'CAMBIAR_FORMACION', formacion: '4-3-3' });
-        simRun = syncPreMatchEdits(simRun, simRun.squad, simRun.perks, '4-3-3');
+        // Paso 1: en el Diario la formación es fija por semilla (sin decisión de formación)
+        assert(
+          simRun.formation === getDailyFormationForSeed(simRun.runSeed),
+          'La formación del Diario debe derivarse de la semilla del día'
+        );
 
         // Paso 2: iniciar partido
         decisiones.push({ tipo: 'INICIAR_PARTIDO' });
@@ -2579,8 +2732,8 @@ export function getUnitTestCases(): UnitTestCase[] {
           resumenCliente,
         });
         assert(
-          RULES_VERSION === '2.7.0',
-          `RULES_VERSION actual debe ser 2.7.0 (fue ${RULES_VERSION})`
+          RULES_VERSION === '2.8.0',
+          `RULES_VERSION actual debe ser 2.8.0 (fue ${RULES_VERSION})`
         );
 
         const outdatedRules = verifyRun({
@@ -2655,7 +2808,6 @@ export function getUnitTestCases(): UnitTestCase[] {
           esRetoDiario: true,
           decisiones: [
             { tipo: 'ELEGIR_PERK_INICIAL', perkId: starterId },
-            { tipo: 'CAMBIAR_FORMACION', formacion: '4-3-3' },
             { tipo: 'INICIAR_PARTIDO' },
             firstAttack!,
             {
@@ -2863,7 +3015,7 @@ export function getUnitTestCases(): UnitTestCase[] {
       'verifyDailyRunServer: rechaza fecha distinta (DAILY_DATE_EXPIRED), versionCatalogo, mutador falsificado y RULES_VERSION incorrectos',
       'RNG',
       () => {
-        assert(RULES_VERSION === '2.7.0', `RULES_VERSION debe ser 2.7.0 (fue ${RULES_VERSION})`);
+        assert(RULES_VERSION === '2.8.0', `RULES_VERSION debe ser 2.8.0 (fue ${RULES_VERSION})`);
         assert(CATALOG_VERSION === 2, `CATALOG_VERSION debe ser 2 (fue ${CATALOG_VERSION})`);
 
         const dateKey = '2026-11-30';
@@ -6512,20 +6664,26 @@ function calculateChanceWithSoftPetrodolares(
 
   let formationChipsBonus = 0;
   let formationMultBonus = 0;
-  if (formation === '5-3-2') {
-    if (chain.some((c) => c.position === 'DEF')) {
-      formationChipsBonus = 20;
+  if (formation === '4-4-2') {
+    if (new Set(chain.map((c) => c.position)).size >= 3) {
+      formationMultBonus = 0.2;
+      mult = round2(mult + formationMultBonus);
+    }
+  } else if (formation === '5-3-2') {
+    const defCount = chain.filter((c) => c.position === 'DEF').length;
+    if (defCount > 0) {
+      formationChipsBonus = defCount * 12;
       fichas = round2(fichas + formationChipsBonus);
     }
   } else if (formation === '4-3-3') {
     const delCount = chain.filter(
       (c) => c.position === 'DEL' || c.id === falso9CardId
     ).length;
-    formationChipsBonus = delCount * 15;
+    formationChipsBonus = delCount * 12;
     fichas = round2(fichas + formationChipsBonus);
   } else if (formation === '3-5-2') {
     const medCount = chain.filter((c) => c.position === 'MED').length;
-    formationMultBonus = round2(medCount * 0.2);
+    formationMultBonus = round2(medCount * 0.14);
     mult = round2(mult + formationMultBonus);
   }
 
@@ -6870,32 +7028,6 @@ function selectChainMedio(
   return picked.chain;
 }
 
-function pickBestFormationForExpert(
-  run: RunState,
-  variant?: SimBossVariantConfig
-): FormationId {
-  let bestFormation: FormationId = '4-4-2';
-  let bestScore = -1;
-
-  for (const f of ALL_FORMATIONS) {
-    const tempMatch: MatchState = {
-      ...run.matchState,
-      config: { ...run.matchState.config, formation: f },
-      perks: sortPerksOptimalOrder(run.perks),
-      status: 'IN_PROGRESS',
-      history: [],
-      exhaustedCardIds: [],
-    };
-    const bestChain = selectChainExpert(tempMatch, run.squad, undefined, variant);
-    const calc = evalChainForMatch(tempMatch, bestChain, null, variant);
-    if (calc.peligro > bestScore) {
-      bestScore = calc.peligro;
-      bestFormation = f;
-    }
-  }
-  return bestFormation;
-}
-
 function runExpertShopAndPreMatch(
   initialRun: RunState,
   runRng: RogueFutRng,
@@ -7019,8 +7151,7 @@ function runExpertShopAndPreMatch(
 
   if (run.phase === 'PRE_MATCH') {
     const sortedPerks = sortPerksOptimalOrder(run.perks);
-    const formation = lockedFormation ?? pickBestFormationForExpert(run, variant);
-    run = syncPreMatchEdits(run, run.squad, sortedPerks, formation);
+    run = syncPreMatchEdits(run, run.squad, sortedPerks);
   }
 
   return { run, coinsSpentInShop };
@@ -7097,8 +7228,7 @@ function runMedioShopAndPreMatch(
   }
 
   if (run.phase === 'PRE_MATCH') {
-    const formation = lockedFormation ?? '4-4-2';
-    run = syncPreMatchEdits(run, run.squad, run.perks, formation);
+    run = syncPreMatchEdits(run, run.squad, run.perks);
   }
 
   return run;
@@ -7607,6 +7737,8 @@ function simulateStrategySweep(
     if (run.phase === 'STARTER_PICK' && run.starterPerkOffers?.[0]) {
       run = chooseStarterPerk(run, run.starterPerkOffers[0].id);
     }
+    // v2.8.0: la formación se fija en la previa del Partido 1 (AUTO -> 4-4-2)
+    run = chooseStarterFormation(run, lockedFormation ?? '4-4-2');
     // Modo Carrera con 1 sola vida
     run = {
       ...run,

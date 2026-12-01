@@ -65,69 +65,86 @@ export function getMatchFactor(division: number, matchType: MatchType): number {
   return BOSS_FACTOR_BY_DIVISION[division] ?? 2.5;
 }
 
+/** Formation bonus tuning (v2.8.0 initial values, to be measured in the simulator). */
+export const FORMATION_442_BALANCED_MULT = 0.2;
+export const FORMATION_433_CHIPS_PER_DEL = 12;
+export const FORMATION_352_MULT_PER_MED = 0.14;
+export const FORMATION_532_CHIPS_PER_DEF = 12;
+
 export const FORMATIONS: Record<FormationId, FormationDefinition> = {
   '4-4-2': {
     id: '4-4-2',
     label: '4-4-2 Clásica',
-    summary: '+0.20 Mult en jugadas equilibradas (3+ líneas distintas, ej. DEF+MED+DEL).',
+    summary:
+      '+0.20 Mult en jugadas equilibradas (3+ líneas distintas, ej. DEF+MED+DEL).',
     i18n: {
       es: {
         label: '4-4-2 Clásica',
-        summary: '+0.20 Mult en jugadas equilibradas (3+ líneas distintas, ej. DEF+MED+DEL).',
+        summary:
+          '+0.20 Mult en jugadas equilibradas (3+ líneas distintas, ej. DEF+MED+DEL).',
       },
       en: {
         label: '4-4-2 Classic',
-        summary: '+0.20 Mult on balanced plays (3+ distinct lines, e.g. DEF+MID+FWD).',
+        summary:
+          '+0.20 Mult on balanced plays (3+ distinct lines, e.g. DEF+MID+FWD).',
       },
     },
   },
   '5-3-2': {
     id: '5-3-2',
     label: '5-3-2 Muro Defensivo',
-    summary: 'Las jugadas que incluyan DEF tienen +1 carta de capacidad y +20 PEGADA.',
+    summary:
+      'Las jugadas con DEF tienen +1 carta de capacidad (hasta 6) y +12 PEGADA por cada DEF en la jugada.',
     i18n: {
       es: {
         label: '5-3-2 Muro Defensivo',
-        summary: 'Las jugadas que incluyan DEF tienen +1 carta de capacidad y +20 PEGADA.',
+        summary:
+          'Las jugadas con DEF tienen +1 carta de capacidad (hasta 6) y +12 PEGADA por cada DEF en la jugada.',
       },
       en: {
         label: '5-3-2 Defensive Wall',
-        summary: 'Plays including a DEF get +1 card capacity and +20 POWER.',
+        summary:
+          'Plays including a DEF get +1 card capacity (up to 6) and +12 POWER for each DEF in the play.',
       },
     },
   },
   '4-3-3': {
     id: '4-3-3',
     label: '4-3-3 Tridente Ofensivo',
-    summary: '+15 PEGADA por cada DEL que participe en la jugada.',
+    summary:
+      '+12 PEGADA por cada DEL que participe en la jugada.',
     i18n: {
       es: {
         label: '4-3-3 Tridente Ofensivo',
-        summary: '+15 PEGADA por cada DEL que participe en la jugada.',
+        summary:
+          '+12 PEGADA por cada DEL que participe en la jugada.',
       },
       en: {
         label: '4-3-3 Attacking Trident',
-        summary: '+15 POWER for each FWD in the play.',
+        summary:
+          '+12 POWER for each FWD in the play.',
       },
     },
   },
   '3-5-2': {
     id: '3-5-2',
     label: '3-5-2 Tiki-Taka',
-    summary: '+0.20 Mult por cada MED que participe en la jugada.',
+    summary:
+      '+0.14 Mult por cada MED que participe en la jugada.',
     i18n: {
       es: {
         label: '3-5-2 Tiki-Taka',
-        summary: '+0.20 Mult por cada MED que participe en la jugada.',
+        summary:
+          '+0.14 Mult por cada MED que participe en la jugada.',
       },
       en: {
         label: '3-5-2 Tiki-Taka',
-        summary: '+0.20 Mult for each MID in the play.',
+        summary:
+          '+0.14 Mult for each MID in the play.',
       },
     },
   },
 };
-
 export function getLocalizedFormationText(
   formationId: FormationId,
   lang: 'es' | 'en' = 'es'
@@ -1366,24 +1383,24 @@ export function calculateChance(input: CalculateChanceInput): ChanceCalculation 
   let formationMultBonus = 0;
   if (formation === '4-4-2') {
     if (hasFourFourTwoBalancedBonus(chain)) {
-      formationMultBonus = 0.2;
+      formationMultBonus = FORMATION_442_BALANCED_MULT;
       mult = round2(mult + formationMultBonus);
     }
   } else if (formation === '5-3-2') {
-    const hasDef = chain.some((c) => c.position === 'DEF');
-    if (hasDef) {
-      formationChipsBonus = 20;
+    const defCount = chain.filter((c) => c.position === 'DEF').length;
+    if (defCount > 0) {
+      formationChipsBonus = defCount * FORMATION_532_CHIPS_PER_DEF;
       fichas = round2(fichas + formationChipsBonus);
     }
   } else if (formation === '4-3-3') {
     const delCount = chain.filter(
       (c) => c.position === 'DEL' || c.id === falso9CardId
     ).length;
-    formationChipsBonus = delCount * 15;
+    formationChipsBonus = delCount * FORMATION_433_CHIPS_PER_DEL;
     fichas = round2(fichas + formationChipsBonus);
   } else if (formation === '3-5-2') {
     const medCount = chain.filter((c) => c.position === 'MED').length;
-    formationMultBonus = round2(medCount * 0.2);
+    formationMultBonus = round2(medCount * FORMATION_352_MULT_PER_MED);
     mult = round2(mult + formationMultBonus);
   }
 
