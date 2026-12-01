@@ -232,6 +232,9 @@ export function generateProceduralCard(
   const tag2Candidate = s.pick(SYNERGY_TAGS);
   const tags: SynergyTag[] =
     tag2Candidate !== tag1 && s.next() < 0.65 ? [tag1, tag2Candidate] : [tag1];
+  if (edition === 'CANTERANO' && !tags.includes('Canterano')) {
+    tags.push('Canterano');
+  }
 
   return {
     id: `proc-${idSuffix}-${Math.floor(s.next() * 100000)}`,

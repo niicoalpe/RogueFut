@@ -8,8 +8,10 @@ import {
   Trophy,
 } from 'lucide-react';
 import {
+  createMutatorRngStream,
   getDivisionInfo,
   getMatchesInDivision,
+  getMutatorById,
   resolveRivalTheme,
 } from '../core';
 import { RunState } from '../core/types';
@@ -26,6 +28,7 @@ import { RivalCrest } from './RivalCrest';
 
 interface PostMatchPanelProps {
   run: RunState;
+  lang?: 'es' | 'en';
   soundEnabled?: boolean;
   bestPlayPeligro?: number;
   previousBestMatchesWon?: number;
@@ -60,6 +63,7 @@ const VICTORY_CONFETTI = [
 
 export const PostMatchPanel: React.FC<PostMatchPanelProps> = ({
   run,
+  lang = 'es',
   soundEnabled = true,
   bestPlayPeligro = 0,
   previousBestMatchesWon = 0,
@@ -84,6 +88,25 @@ export const PostMatchPanel: React.FC<PostMatchPanelProps> = ({
   const totalMatchesInDiv = getMatchesInDivision(run.division);
   const rivalTheme = resolveRivalTheme(opponent);
   const isVictory = matchState.status === 'VICTORIA';
+  const activeMutator = getMutatorById(
+    run.dailyChallenge?.modifierId ?? null,
+    run.mutatorOverride ?? null
+  );
+  const isShopClosedByMutator = Boolean(
+    activeMutator?.reglasTienda?.({
+      division: run.division,
+      matchNumber: run.matchNumber,
+      coins: run.coins,
+      rerollCount: 0,
+      rng: createMutatorRngStream(
+        run.runSeed,
+        run.division,
+        run.matchNumber,
+        0,
+        'shop-rules'
+      ),
+    })?.closed
+  );
 
   useEffect(() => {
     if (phase === 'POST_MATCH' && isVictory) {
@@ -97,6 +120,7 @@ export const PostMatchPanel: React.FC<PostMatchPanelProps> = ({
     panelContent = (
       <GameOverSummary
         run={run}
+        lang={lang}
         soundEnabled={soundEnabled}
         previousBestMatchesWon={previousBestMatchesWon}
         previousBestStats={previousBestStats}
@@ -241,7 +265,13 @@ export const PostMatchPanel: React.FC<PostMatchPanelProps> = ({
             className="tablet-touch-target arcade-btn-gold animate-cta-pulse min-h-[42px] inline-flex items-center justify-center gap-1.5 pc:gap-2 px-3.5 pc:px-6 py-2 [@media(max-height:700px)]:py-2 pc:py-2.5 text-xs pc:text-sm font-bold rounded-xl cursor-pointer flex-1 pc:flex-initial"
           >
             <span className="truncate">
-              {isContinentalTrophy
+              {isShopClosedByMutator
+                ? isContinentalTrophy
+                  ? '¡Entrar al Modo Infinito! (Tienda Cerrada)'
+                  : isInfiniteClear
+                  ? `Siguiente Partido · Temporada ${run.infiniteSeason + 1}`
+                  : `Subir a ${nextDivisionInfo.tierLabel} (Tienda Cerrada)`
+                : isContinentalTrophy
                 ? '¡Entrar al Modo Infinito! (La Tienda)'
                 : isInfiniteClear
                 ? `Ir a La Tienda · Temporada ${run.infiniteSeason + 1}`
@@ -412,6 +442,8 @@ export const PostMatchPanel: React.FC<PostMatchPanelProps> = ({
                     ? run.isInfiniteMode
                       ? `¡CELEBRAR TEMPORADA INFINITA ${run.infiniteSeason}!`
                       : `¡CELEBRAR ASCENSO A ${nextDivisionInfo.tierLabel.toUpperCase()}!`
+                    : isShopClosedByMutator
+                    ? 'SIGUIENTE PARTIDO (TIENDA CERRADA)'
                     : 'ENTRAR A LA TIENDA DEL MÍSTER'}
                 </span>
                 <ChevronRight className="w-4 h-4 pc:w-6 pc:h-6 shrink-0" aria-hidden="true" />
@@ -426,6 +458,7 @@ export const PostMatchPanel: React.FC<PostMatchPanelProps> = ({
     panelContent = (
       <DefeatScreen
         run={run}
+        lang={lang}
         soundEnabled={soundEnabled}
         bestPlayPeligro={bestPlayPeligro}
         previousBestMatchesWon={previousBestMatchesWon}

@@ -615,10 +615,10 @@ export const DefeatScreen: React.FC<DefeatScreenProps> = ({
               {t.stats.divisionReached}
             </div>
             <div className="mt-0.5 flex items-baseline gap-1.5 min-w-0">
-              <span className="font-display text-xl [@media(min-height:740px)]:text-2xl pc:text-3xl font-black text-[#ffd700] tabular-nums leading-none shrink-0">
+              <span className="font-display text-lg [@media(min-height:740px)]:text-xl pc:text-2xl font-black text-[#ffd700] tabular-nums leading-none shrink-0">
                 {run.isInfiniteMode
                   ? `${t.stats.elitePrefix}${animDivisionNum}`
-                  : `${t.stats.divPrefix} ${animDivisionNum}`}
+                  : divisionInfo.tierLabel}
               </span>
               <span className="text-[10px] mland:text-[11px] text-amber-200/80 truncate">
                 {divisionInfo.name}

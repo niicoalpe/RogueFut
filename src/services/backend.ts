@@ -146,6 +146,10 @@ export interface SubmitRunResult {
   entry: LeaderboardEntry;
   profile: PlayerProfile;
   ranks: Record<RankingScope, number | null>;
+  /** True cuando Supabase falló/estaba sin conexión y se usó respaldo local */
+  isOfflineFallback?: boolean;
+  /** Mensaje técnico/informativo si ocurrió un fallo de red o servidor */
+  errorMessage?: string | null;
 }
 
 export const DAILY_COMMUNITY_MIN_SAMPLE = 30;
@@ -247,6 +251,15 @@ export interface CountryPreset {
 
 export const BACKEND_PROFILE_STORAGE_KEY = 'roguefut_backend_profile_v1';
 export const BACKEND_RUNS_STORAGE_KEY = 'roguefut_backend_runs_v1';
+
+export function clearLocalBackendRuns(): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.removeItem(BACKEND_RUNS_STORAGE_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 const MAX_STORED_USER_RUNS = 100;
 const DEFAULT_RANKINGS_LIMIT = 50;
@@ -871,7 +884,10 @@ function generateDeterministicDailyRivals(
     const divisionReached =
       tierRoll >= 90 ? 5 : tierRoll >= 68 ? 4 : tierRoll >= 38 ? 3 : tierRoll >= 15 ? 2 : 1;
     const divisionsCleared = divisionReached - 1;
-    const matchesWon = Math.max(1, divisionsCleared * 4 + rng.nextInt(0, 3));
+    const prevMatchesWon =
+      divisionsCleared === 0 ? 0 : 3 + (divisionsCleared - 1) * 4;
+    const maxExtraMatches = divisionsCleared === 0 ? 2 : 3;
+    const matchesWon = Math.max(1, prevMatchesWon + rng.nextInt(0, maxExtraMatches));
     const totalScore = Math.round(
       divisionsCleared * 5200 + matchesWon * 420 + rng.nextInt(300, 2900)
     );
@@ -944,17 +960,6 @@ export function compareCareerEntries(a: LeaderboardEntry, b: LeaderboardEntry): 
 }
 
 export function compareDailyEntries(a: LeaderboardEntry, b: LeaderboardEntry): number {
-  const scoreA = computeDailyCompositeScore({
-    divisionsCleared: a.divisionsCleared,
-    matchesWon: a.matchesWon,
-    totalPeligro: a.totalScore,
-  });
-  const scoreB = computeDailyCompositeScore({
-    divisionsCleared: b.divisionsCleared,
-    matchesWon: b.matchesWon,
-    totalPeligro: b.totalScore,
-  });
-  if (scoreB !== scoreA) return scoreB - scoreA;
   if (b.divisionReached !== a.divisionReached) return b.divisionReached - a.divisionReached;
   if (b.matchesWon !== a.matchesWon) return b.matchesWon - a.matchesWon;
   if (b.totalScore !== a.totalScore) return b.totalScore - a.totalScore;
@@ -2268,6 +2273,7 @@ export class SupabaseBackend implements RogueFutBackend {
       countQuery = countQuery
         .eq('mode', 'DAILY')
         .eq('daily_date', targetDate)
+        .not('verified_hash', 'is', null)
         .or(
           [
             `division_reached.gt.${div}`,
@@ -2351,7 +2357,7 @@ export class SupabaseBackend implements RogueFutBackend {
       let targetEntry: LeaderboardEntry;
 
       if (mode === 'CAREER') {
-        const { data: rpcData, error: rpcError } = await this.client.rpc(
+        let { data: rpcData, error: rpcError } = await this.client.rpc(
           'submit_career_run',
           {
             p_manager_name: normalizedRun.managerName,
@@ -2360,8 +2366,28 @@ export class SupabaseBackend implements RogueFutBackend {
             p_matches_won: normalizedRun.matchesWon,
             p_total_score: normalizedRun.totalScore,
             p_verified_hash: normalizedRun.verifiedHash,
+            p_rules_version: RULES_VERSION,
           }
         );
+
+        // Compatibilidad temporal si la migración SQL de p_rules_version aún no se ejecutó en Supabase
+        if (
+          rpcError &&
+          (rpcError.code === 'PGRST202' ||
+            rpcError.code === '42883' ||
+            String(rpcError.message ?? '').includes('p_rules_version'))
+        ) {
+          const legacyRes = await this.client.rpc('submit_career_run', {
+            p_manager_name: normalizedRun.managerName,
+            p_country: normalizedRun.country,
+            p_division_reached: normalizedRun.divisionReached,
+            p_matches_won: normalizedRun.matchesWon,
+            p_total_score: normalizedRun.totalScore,
+            p_verified_hash: normalizedRun.verifiedHash,
+          });
+          rpcData = legacyRes.data;
+          rpcError = legacyRes.error;
+        }
 
         if (rpcError) {
           throw rpcError;
@@ -2401,6 +2427,27 @@ export class SupabaseBackend implements RogueFutBackend {
           { body: { dailyReplay: replay } }
         );
         if (fnError) {
+          // Intentar extraer respuesta JSON estructurada de errores HTTP (p. ej. 400/401/413/500)
+          const errCtx = (fnError as { context?: { json?: () => Promise<unknown> } })?.context;
+          if (errCtx && typeof errCtx.json === 'function') {
+            try {
+              const parsed = (await errCtx.json()) as {
+                ok?: boolean;
+                errorCode?: DailySubmitErrorCode;
+                message?: string;
+              } | null;
+              if (parsed && parsed.ok === false && parsed.errorCode) {
+                return buildRejectedDailyResult({
+                  run: normalizedRun,
+                  profile,
+                  errorCode: parsed.errorCode,
+                  message: parsed.message ?? 'Run diaria rechazada por el servidor.',
+                });
+              }
+            } catch {
+              // Ignorar error al parsear cuerpo HTTP y propagar al catch de red
+            }
+          }
           throw fnError;
         }
         const fnResult = fnData as {
@@ -2478,8 +2525,20 @@ export class SupabaseBackend implements RogueFutBackend {
           NACIONAL: nacionalRank,
         },
       };
-    } catch {
-      return this.fallback.submitRun(run);
+    } catch (err) {
+      const errorMessage =
+        err instanceof Error
+          ? err.message
+          : typeof err === 'string'
+            ? err
+            : 'No se pudo conectar con el servidor.';
+      const fallbackResult = await this.fallback.submitRun(run);
+      return {
+        ...fallbackResult,
+        accepted: run.mode === 'DAILY' ? false : fallbackResult.accepted,
+        isOfflineFallback: true,
+        errorMessage,
+      };
     }
   }
 
@@ -2528,6 +2587,7 @@ export class SupabaseBackend implements RogueFutBackend {
         dbQuery = dbQuery
           .eq('mode', 'DAILY')
           .eq('daily_date', dailyDateKey)
+          .not('verified_hash', 'is', null)
           .order('division_reached', { ascending: false })
           .order('matches_won', { ascending: false })
           .order('total_score', { ascending: false })
@@ -2586,6 +2646,7 @@ export class SupabaseBackend implements RogueFutBackend {
           userQuery = userQuery
             .eq('mode', 'DAILY')
             .eq('daily_date', dailyDateKey)
+            .not('verified_hash', 'is', null)
             .limit(1);
         } else {
           userQuery = userQuery

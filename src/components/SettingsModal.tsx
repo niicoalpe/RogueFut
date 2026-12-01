@@ -25,6 +25,7 @@ import {
   linkAccountWithGoogle,
   PlayerProfile,
 } from '../services/backend';
+import { RULES_VERSION } from '../core';
 import { DailyModifierId } from '../core/types';
 import { TranslationKey, useI18n } from '../i18n';
 import { UnitTestsConsole } from './UnitTestsConsole';
@@ -736,7 +737,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             onClick={handleSecretTap}
             className="text-[11px] font-mono-tabular text-slate-500/80 select-none"
           >
-            v0.1
+            v{RULES_VERSION}
           </span>
           <button
             type="button"

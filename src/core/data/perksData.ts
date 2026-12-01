@@ -184,6 +184,16 @@ export const PERK_CATALOG: readonly Perk[] = [
     value: 25,
     rarity: 'COMUN',
     archetype: 'MURO',
+    i18n: {
+      es: {
+        name: 'Botas de Hierro',
+        description: '+25 PEGADA base a cada cadena ofensiva.',
+      },
+      en: {
+        name: 'Iron Boots',
+        description: '+25 base POWER to every attacking chain.',
+      },
+    },
   },
   // [1] C2
   {
@@ -194,6 +204,16 @@ export const PERK_CATALOG: readonly Perk[] = [
     value: 0.4,
     rarity: 'COMUN',
     archetype: 'TIKI_TAKA',
+    i18n: {
+      es: {
+        name: 'Pizarra Táctica',
+        description: '+0.40 Mult sumado secuencialmente.',
+      },
+      en: {
+        name: 'Tactical Whiteboard',
+        description: '+0.40 Mult added sequentially.',
+      },
+    },
   },
   // [2] R1
   {
@@ -204,6 +224,16 @@ export const PERK_CATALOG: readonly Perk[] = [
     value: 1.5,
     rarity: 'RARA',
     archetype: 'CONTRAGOLPE',
+    i18n: {
+      es: {
+        name: 'Doble Punta',
+        description: 'x1.50 Mult aplicado en su hueco.',
+      },
+      en: {
+        name: 'Twin Strikers',
+        description: 'x1.50 Mult applied in its slot.',
+      },
+    },
   },
   // [3] R2
   {
@@ -214,6 +244,16 @@ export const PERK_CATALOG: readonly Perk[] = [
     value: -0.14,
     rarity: 'RARA',
     archetype: 'CONTRAGOLPE',
+    i18n: {
+      es: {
+        name: 'Presión Alta',
+        description: 'Reduce la Barra Rival un 14% (-0.14).',
+      },
+      en: {
+        name: 'High Press',
+        description: 'Reduces the Rival Bar by 14% (-0.14).',
+      },
+    },
   },
   // [4] C3
   {
@@ -225,6 +265,16 @@ export const PERK_CATALOG: readonly Perk[] = [
     rarity: 'COMUN',
     archetype: 'FLEX',
     specialEffect: 'FACTOR_ESTADIO_HOME_20',
+    i18n: {
+      es: {
+        name: 'Factor Estadio',
+        description: '+20 PEGADA en partidos jugados en casa.',
+      },
+      en: {
+        name: 'Home Fortress',
+        description: '+20 POWER in home matches.',
+      },
+    },
   },
   // [5] L1
   {
@@ -235,16 +285,36 @@ export const PERK_CATALOG: readonly Perk[] = [
     value: 2.0,
     rarity: 'LEGENDARIA',
     archetype: 'CONTRAGOLPE',
+    i18n: {
+      es: {
+        name: 'Contra Letal',
+        description: 'x2.00 Mult (amplifica los +Mult previos).',
+      },
+      en: {
+        name: 'Lethal Counter',
+        description: 'x2.00 Mult (amplifies prior +Mult bonuses).',
+      },
+    },
   },
   // [6] R3
   {
     id: 'perk-charla-vestuario',
     name: 'Charla de Vestuario',
-    description: '+0.65 Mult antes de los multiplicadores.',
+    description: '+0.65 Mult sumado en su hueco de talentos.',
     operation: '+mult',
     value: 0.65,
     rarity: 'RARA',
     archetype: 'FLEX',
+    i18n: {
+      es: {
+        name: 'Charla de Vestuario',
+        description: '+0.65 Mult sumado en su hueco de talentos.',
+      },
+      en: {
+        name: 'Locker Room Talk',
+        description: '+0.65 Mult added in its talent slot.',
+      },
+    },
   },
   // [7] L2
   {
@@ -255,6 +325,16 @@ export const PERK_CATALOG: readonly Perk[] = [
     value: 2.25,
     rarity: 'LEGENDARIA',
     archetype: 'ESTRELLAS',
+    i18n: {
+      es: {
+        name: 'Balón de Oro',
+        description: 'x2.25 Mult legendario en el remate.',
+      },
+      en: {
+        name: 'Golden Ball',
+        description: 'Legendary x2.25 Mult in its slot.',
+      },
+    },
   },
   // [8] C4
   {
@@ -266,6 +346,16 @@ export const PERK_CATALOG: readonly Perk[] = [
     rarity: 'COMUN',
     archetype: 'FLEX',
     specialEffect: 'MALETIN_KICKOFF_15',
+    i18n: {
+      es: {
+        name: 'El Maletín',
+        description: 'Reduce un 15% la Barra de Defensa rival desde el pitido inicial.',
+      },
+      en: {
+        name: 'The Briefcase',
+        description: 'Reduces the Rival Defense Bar by 15% from kickoff.',
+      },
+    },
   },
   // [9] L3
   {
@@ -277,28 +367,58 @@ export const PERK_CATALOG: readonly Perk[] = [
     rarity: 'LEGENDARIA',
     archetype: 'FLEX',
     specialEffect: 'RULETA_X3_OR_PALO',
+    i18n: {
+      es: {
+        name: 'Ruleta Rusa del Míster',
+        description: '50% de probabilidad de multiplicar el Peligro x3.0; 50% de disparo al palo.',
+      },
+      en: {
+        name: "Gaffer's Russian Roulette",
+        description: '50% chance to multiply Danger by x3.0; 50% forced hit off the post.',
+      },
+    },
   },
   // [10] R4
   {
     id: 'perk-falso-9',
     name: 'Falso 9',
-    description: 'Tu MED con mayor Calidad cuenta como DEL y suma +25% remate.',
+    description: 'Tu MED con mayor Calidad en la jugada cuenta también como DEL (+50% Calidad si remata al final, +25% en otra posición).',
     operation: '+fichas',
     value: 0,
     rarity: 'RARA',
     archetype: 'TIKI_TAKA',
     specialEffect: 'FALSO_9',
+    i18n: {
+      es: {
+        name: 'Falso 9',
+        description: 'Tu MED con mayor Calidad en la jugada cuenta también como DEL (+50% Calidad si remata al final, +25% en otra posición).',
+      },
+      en: {
+        name: 'False 9',
+        description: 'Your highest-Quality MID in play also counts as FWD (+50% QUA if finishing last, +25% otherwise).',
+      },
+    },
   },
   // [11] R5
   {
     id: 'perk-inyeccion-milagrosa',
     name: 'Inyección Milagrosa',
-    description: 'Revive hasta 2 jugadores agotados para volver a alinearlos este partido.',
+    description: 'Revive hasta 2 jugadores agotados una vez por partido para volver a alinearlos.',
     operation: '+fichas',
     value: 0,
     rarity: 'RARA',
     archetype: 'FLEX',
     specialEffect: 'INYECCION_REVIVE_2',
+    i18n: {
+      es: {
+        name: 'Inyección Milagrosa',
+        description: 'Revive hasta 2 jugadores agotados una vez por partido para volver a alinearlos.',
+      },
+      en: {
+        name: 'Miracle Injection',
+        description: 'Revives up to 2 exhausted players once per match so they can play again.',
+      },
+    },
   },
   // [12] R6
   {
@@ -310,6 +430,16 @@ export const PERK_CATALOG: readonly Perk[] = [
     rarity: 'RARA',
     archetype: 'ESTRELLAS',
     specialEffect: 'PRIMA_POR_GOL_2',
+    i18n: {
+      es: {
+        name: 'Prima por Gol',
+        description: 'Otorga +2 MON instantáneas a tu hucha cada vez que marcas un gol.',
+      },
+      en: {
+        name: 'Goal Bonus',
+        description: 'Grants +2 instant COINS every time you score a goal.',
+      },
+    },
   },
   // [13] R7
   {
@@ -321,6 +451,16 @@ export const PERK_CATALOG: readonly Perk[] = [
     rarity: 'RARA',
     archetype: 'FLEX',
     specialEffect: 'HOOLIGANS_HOME_25',
+    i18n: {
+      es: {
+        name: 'Hooligans en la Valla',
+        description: 'En partidos de local, la Barra Rival pierde un 25% de defensa.',
+      },
+      en: {
+        name: 'Fence Hooligans',
+        description: 'In home matches, the Rival Bar loses 25% defense.',
+      },
+    },
   },
   // [14] C5
   {
@@ -331,6 +471,16 @@ export const PERK_CATALOG: readonly Perk[] = [
     value: 0.4,
     rarity: 'COMUN',
     archetype: 'FLEX',
+    i18n: {
+      es: {
+        name: 'Charla Motivacional',
+        description: '+0.40 Mult constante en cada ocasión de ataque.',
+      },
+      en: {
+        name: 'Pep Talk',
+        description: 'Steady +0.40 Mult on every attacking chance.',
+      },
+    },
   },
 
   // --- COMUNES ADICIONALES (C6..C20) ---
@@ -344,6 +494,16 @@ export const PERK_CATALOG: readonly Perk[] = [
     rarity: 'COMUN',
     archetype: 'TIKI_TAKA',
     specialEffect: 'PASE_HUECO_2_MED_25',
+    i18n: {
+      es: {
+        name: 'Pase al Hueco',
+        description: '+25 PEGADA si participan al menos 2 MED en la jugada.',
+      },
+      en: {
+        name: 'Through Ball',
+        description: '+25 POWER if at least 2 MIDs participate in the play.',
+      },
+    },
   },
   // [16] C7
   {
@@ -355,6 +515,16 @@ export const PERK_CATALOG: readonly Perk[] = [
     rarity: 'COMUN',
     archetype: 'MURO',
     specialEffect: 'AUTOBUS_DEF_35',
+    i18n: {
+      es: {
+        name: 'Autobús de Barrio',
+        description: '+35 PEGADA si juegas con al menos 1 DEF en la cadena.',
+      },
+      en: {
+        name: 'Neighborhood Bus',
+        description: '+35 POWER if at least 1 DEF is in the chain.',
+      },
+    },
   },
   // [17] C8
   {
@@ -366,6 +536,16 @@ export const PERK_CATALOG: readonly Perk[] = [
     rarity: 'COMUN',
     archetype: 'FLEX',
     specialEffect: 'SUERO_REVIVE_1',
+    i18n: {
+      es: {
+        name: 'Suero Fisiológico',
+        description: 'Recupera a 1 jugador agotado una vez por partido.',
+      },
+      en: {
+        name: 'Saline Drip',
+        description: 'Recovers 1 exhausted player once per match.',
+      },
+    },
   },
   // [18] C9
   {
@@ -376,6 +556,16 @@ export const PERK_CATALOG: readonly Perk[] = [
     value: 20,
     rarity: 'COMUN',
     archetype: 'MURO',
+    i18n: {
+      es: {
+        name: 'Canillera de Carbono',
+        description: '+20 PEGADA directa en cada disparo a puerta.',
+      },
+      en: {
+        name: 'Carbon Shin Guards',
+        description: '+20 direct POWER on every shot on goal.',
+      },
+    },
   },
   // [19] C10
   {
@@ -386,6 +576,16 @@ export const PERK_CATALOG: readonly Perk[] = [
     value: 0.35,
     rarity: 'COMUN',
     archetype: 'FLEX',
+    i18n: {
+      es: {
+        name: 'Café de Vestuario',
+        description: '+0.35 Mult rápido en su hueco de medalla.',
+      },
+      en: {
+        name: 'Halftime Espresso',
+        description: 'Quick +0.35 Mult in its medal slot.',
+      },
+    },
   },
   // [20] C11
   {
@@ -397,6 +597,16 @@ export const PERK_CATALOG: readonly Perk[] = [
     rarity: 'COMUN',
     archetype: 'TIKI_TAKA',
     specialEffect: 'CORNER_3PLUS_30',
+    i18n: {
+      es: {
+        name: 'Pizarra de Córner',
+        description: '+30 PEGADA en jugadas de 3 o más cromos.',
+      },
+      en: {
+        name: 'Corner Playbook',
+        description: '+30 POWER on plays of 3 or more cards.',
+      },
+    },
   },
   // [21] C12
   {
@@ -407,6 +617,16 @@ export const PERK_CATALOG: readonly Perk[] = [
     value: -0.08,
     rarity: 'COMUN',
     archetype: 'FLEX',
+    i18n: {
+      es: {
+        name: 'Silbato Casero',
+        description: 'Reduce la Barra Rival un 8% (-0.08).',
+      },
+      en: {
+        name: 'Hometown Whistle',
+        description: 'Reduces the Rival Bar by 8% (-0.08).',
+      },
+    },
   },
   // [22] C13
   {
@@ -418,6 +638,16 @@ export const PERK_CATALOG: readonly Perk[] = [
     rarity: 'COMUN',
     archetype: 'ESTRELLAS',
     specialEffect: 'CANTERA_CHIPS_18',
+    i18n: {
+      es: {
+        name: 'Espíritu de Cantera',
+        description: '+18 PEGADA por cada cromo Canterano en la jugada.',
+      },
+      en: {
+        name: 'Academy Spirit',
+        description: '+18 POWER for each Academy card in the play.',
+      },
+    },
   },
   // [23] C14
   {
@@ -429,6 +659,16 @@ export const PERK_CATALOG: readonly Perk[] = [
     rarity: 'COMUN',
     archetype: 'MURO',
     specialEffect: 'POR_MULT_60',
+    i18n: {
+      es: {
+        name: 'Portero Líbero',
+        description: '+0.60 Mult si un POR inicia o participa en la jugada.',
+      },
+      en: {
+        name: 'Sweeper Keeper',
+        description: '+0.60 Mult if a GK starts or joins the play.',
+      },
+    },
   },
   // [24] C15
   {
@@ -440,6 +680,16 @@ export const PERK_CATALOG: readonly Perk[] = [
     rarity: 'COMUN',
     archetype: 'MURO',
     specialEffect: 'FISICO70_CHIPS_28',
+    i18n: {
+      es: {
+        name: 'Vendaje de Guerra',
+        description: '+28 PEGADA si algún cromo de la jugada tiene Físico >= 70.',
+      },
+      en: {
+        name: 'Battle Tape',
+        description: '+28 POWER if any card in play has Physical >= 70.',
+      },
+    },
   },
   // [25] C16
   {
@@ -451,6 +701,16 @@ export const PERK_CATALOG: readonly Perk[] = [
     rarity: 'COMUN',
     archetype: 'CONTRAGOLPE',
     specialEffect: 'FIRST_ATTACK_CHIPS_35',
+    i18n: {
+      es: {
+        name: 'Calentamiento Exprés',
+        description: '+35 PEGADA en el primer ataque de cada partido.',
+      },
+      en: {
+        name: 'Express Warmup',
+        description: '+35 POWER on the first attack of each match.',
+      },
+    },
   },
   // [26] C17
   {
@@ -462,6 +722,16 @@ export const PERK_CATALOG: readonly Perk[] = [
     rarity: 'COMUN',
     archetype: 'FLEX',
     specialEffect: 'GRADA_HOME_MULT_45',
+    i18n: {
+      es: {
+        name: 'Grada Joven',
+        description: '+0.45 Mult adicional cuando juegas en casa.',
+      },
+      en: {
+        name: 'Youth Stand',
+        description: '+0.45 extra Mult when playing at home.',
+      },
+    },
   },
   // [27] C18
   {
@@ -473,6 +743,16 @@ export const PERK_CATALOG: readonly Perk[] = [
     rarity: 'COMUN',
     archetype: 'CONTRAGOLPE',
     specialEffect: 'DEL_CHIPS_15',
+    i18n: {
+      es: {
+        name: 'Banderín Afilado',
+        description: '+15 PEGADA por cada DEL presente en la jugada.',
+      },
+      en: {
+        name: 'Sharp Corner Flag',
+        description: '+15 POWER for each FWD in the play.',
+      },
+    },
   },
   // [28] C19
   {
@@ -484,6 +764,16 @@ export const PERK_CATALOG: readonly Perk[] = [
     rarity: 'COMUN',
     archetype: 'MURO',
     specialEffect: 'ALL_FIS60_MULT_50',
+    i18n: {
+      es: {
+        name: 'Chubasquero del Míster',
+        description: '+0.50 Mult si todos los cromos de la jugada tienen Físico >= 60.',
+      },
+      en: {
+        name: "Gaffer's Raincoat",
+        description: '+0.50 Mult if every card in play has Physical >= 60.',
+      },
+    },
   },
   // [29] C20
   {
@@ -495,6 +785,16 @@ export const PERK_CATALOG: readonly Perk[] = [
     rarity: 'COMUN',
     archetype: 'MURO',
     specialEffect: 'MARCAJE_DEF_10',
+    i18n: {
+      es: {
+        name: 'Marcaje al Hombre',
+        description: 'Reduce la Barra Rival un 10% si participa al menos 1 DEF.',
+      },
+      en: {
+        name: 'Man-Marking',
+        description: 'Reduces the Rival Bar by 10% if at least 1 DEF is in play.',
+      },
+    },
   },
 
   // --- RAROS ADICIONALES (R8..R14) ---
@@ -508,6 +808,16 @@ export const PERK_CATALOG: readonly Perk[] = [
     rarity: 'RARA',
     archetype: 'MURO',
     specialEffect: 'CATENACCIO_ROTO_2DEF_X2',
+    i18n: {
+      es: {
+        name: 'Catenaçço Roto',
+        description: 'Cadenas con >= 2 DEF otorgan x2.00 Mult en este hueco.',
+      },
+      en: {
+        name: 'Broken Catenaccio',
+        description: 'Chains with >= 2 DEF grant x2.00 Mult in this slot.',
+      },
+    },
   },
   // [31] R9
   {
@@ -519,17 +829,37 @@ export const PERK_CATALOG: readonly Perk[] = [
     rarity: 'RARA',
     archetype: 'CONTRAGOLPE',
     specialEffect: 'ASPERSOR_2CARDS_X2_PEGADA',
+    i18n: {
+      es: {
+        name: 'Aspersor Traicionero',
+        description: 'Las jugadas de exactamente 2 cartas multiplican su PEGADA x2.',
+      },
+      en: {
+        name: 'Rogue Sprinkler',
+        description: 'Exact 2-card plays multiply their POWER by x2.',
+      },
+    },
   },
   // [32] R10
   {
     id: 'perk-el-9-tanque',
     name: "El '9' Tanque",
-    description: 'Un DEL colocado tras un MED o extremo suma +50% de su Calidad en PEGADA.',
+    description: 'Cada DEL colocado tras un MED o DEL suma +50% de su Calidad en PEGADA.',
     operation: '+fichas',
     value: 0,
     rarity: 'RARA',
     archetype: 'CONTRAGOLPE',
     specialEffect: 'NUEVE_TANQUE_50',
+    i18n: {
+      es: {
+        name: "El '9' Tanque",
+        description: 'Cada DEL colocado tras un MED o DEL suma +50% de su Calidad en PEGADA.',
+      },
+      en: {
+        name: "Target Man '9'",
+        description: 'Each FWD placed after a MID or FWD adds +50% of their Quality as POWER.',
+      },
+    },
   },
   // [33] R11
   {
@@ -541,17 +871,37 @@ export const PERK_CATALOG: readonly Perk[] = [
     rarity: 'RARA',
     archetype: 'TIKI_TAKA',
     specialEffect: 'PARED_INFINITA_MULT_50',
+    i18n: {
+      es: {
+        name: 'Pared Infinita',
+        description: 'Dos MED consecutivos en la jugada otorgan +0.50 Mult adicional.',
+      },
+      en: {
+        name: 'Endless One-Two',
+        description: 'Two consecutive MIDs in play grant an extra +0.50 Mult.',
+      },
+    },
   },
   // [34] R12
   {
     id: 'perk-estadio-caldera',
     name: 'Caldera de Nervión',
-    description: 'Reduce un 18% la Barra Rival en la 4ª ocasión y en la Prórroga.',
+    description: 'Reduce un 18% la Barra Rival en la última ocasión y en la Prórroga.',
     operation: 'rival_barra_pct',
     value: -0.18,
     rarity: 'RARA',
     archetype: 'FLEX',
     specialEffect: 'CLIMAX_BARRA_MINUS_18',
+    i18n: {
+      es: {
+        name: 'Caldera de Nervión',
+        description: 'Reduce un 18% la Barra Rival en la última ocasión y en la Prórroga.',
+      },
+      en: {
+        name: 'Boiling Cauldron',
+        description: 'Reduces the Rival Bar by 18% on the final chance and Extra Time.',
+      },
+    },
   },
   // [35] R13
   {
@@ -563,6 +913,16 @@ export const PERK_CATALOG: readonly Perk[] = [
     rarity: 'RARA',
     archetype: 'ESTRELLAS',
     specialEffect: 'CRACK_DUO_X2',
+    i18n: {
+      es: {
+        name: 'Dupla Dorada',
+        description: 'Otorga x2.00 Mult si participan 2 o más cromos Crack en la jugada.',
+      },
+      en: {
+        name: 'Golden Duo',
+        description: 'Grants x2.00 Mult if 2 or more Star cards are in play.',
+      },
+    },
   },
   // [36] R14
   {
@@ -574,6 +934,16 @@ export const PERK_CATALOG: readonly Perk[] = [
     rarity: 'RARA',
     archetype: 'CONTRAGOLPE',
     specialEffect: 'REMATE_DEL_CHIPS_55',
+    i18n: {
+      es: {
+        name: 'Bota de Fuego',
+        description: '+55 PEGADA si el último cromo rematador es un DEL.',
+      },
+      en: {
+        name: 'Blazing Boot',
+        description: '+55 POWER if the finishing last card is a FWD.',
+      },
+    },
   },
 
   // --- LEGENDARIOS ADICIONALES (L4..L6) ---
@@ -581,12 +951,22 @@ export const PERK_CATALOG: readonly Perk[] = [
   {
     id: 'perk-barrilete-cosmico',
     name: 'Barrilete Cósmico',
-    description: 'En la 4ª ocasión, tu mejor cromo en cancha aporta x3.0 PEGADA.',
+    description: 'En la última ocasión regular, tu mejor cromo en cancha aporta x3.0 PEGADA.',
     operation: '+fichas',
     value: 0,
     rarity: 'LEGENDARIA',
     archetype: 'ESTRELLAS',
     specialEffect: 'BARRILETE_CHANCE4_X3_PEGADA',
+    i18n: {
+      es: {
+        name: 'Barrilete Cósmico',
+        description: 'En la última ocasión regular, tu mejor cromo en cancha aporta x3.0 PEGADA.',
+      },
+      en: {
+        name: 'Cosmic Kite',
+        description: 'On the final regular chance, your best card on the pitch adds x3.0 POWER.',
+      },
+    },
   },
   // [38] L5
   {
@@ -598,6 +978,16 @@ export const PERK_CATALOG: readonly Perk[] = [
     rarity: 'LEGENDARIA',
     archetype: 'TIKI_TAKA',
     specialEffect: 'LASER_VERDE_MULT3',
+    i18n: {
+      es: {
+        name: 'Láser Verde en el Ojo',
+        description: 'Anula el margen aleatorio del portero en el duelo si tu Mult supera x3.0.',
+      },
+      en: {
+        name: 'Green Laser Pointer',
+        description: 'Cancels the goalkeeper random variance in the duel if your Mult exceeds x3.0.',
+      },
+    },
   },
   // [39] L6
   {
@@ -609,6 +999,16 @@ export const PERK_CATALOG: readonly Perk[] = [
     rarity: 'LEGENDARIA',
     archetype: 'FLEX',
     specialEffect: 'MANO_DE_DIOS_PALO_GOL',
+    i18n: {
+      es: {
+        name: 'Mano de Dios',
+        description: 'Convierte 1 tiro al PALO por partido en ¡GOL! directo.',
+      },
+      en: {
+        name: 'Hand of God',
+        description: 'Turns 1 shot off the POST per match into a direct GOAL.',
+      },
+    },
   },
 
   // --- ESCALABLES DE ARQUETIPO (TANDA 1) ---
@@ -622,6 +1022,16 @@ export const PERK_CATALOG: readonly Perk[] = [
     rarity: PERK_BALANCE.RONDO_ETERNO.rarity,
     archetype: PERK_BALANCE.RONDO_ETERNO.archetype,
     specialEffect: 'RONDO_ETERNO_PARED_CONTROL',
+    i18n: {
+      es: {
+        name: 'Rondo Eterno',
+        description: `Empieza en +${PERK_BALANCE.RONDO_ETERNO.initialChips} PEGADA y gana +${PERK_BALANCE.RONDO_ETERNO.stepChips} PEGADA permanente cada vez que se activa Pared Rápida o el combo Control Total.`,
+      },
+      en: {
+        name: 'Eternal Rondo',
+        description: `Starts at +${PERK_BALANCE.RONDO_ETERNO.initialChips} POWER and gains +${PERK_BALANCE.RONDO_ETERNO.stepChips} permanent POWER whenever Quick One-Two or Total Control triggers.`,
+      },
+    },
   },
   // [41] R15 (CONTRAGOLPE)
   {
@@ -633,6 +1043,16 @@ export const PERK_CATALOG: readonly Perk[] = [
     rarity: PERK_BALANCE.CAZAGOLES_CONTRA.rarity,
     archetype: PERK_BALANCE.CAZAGOLES_CONTRA.archetype,
     specialEffect: 'CAZAGOLES_CONTRA_GOALS_MULT',
+    i18n: {
+      es: {
+        name: 'Cazagoles de Contra',
+        description: `+${PERK_BALANCE.CAZAGOLES_CONTRA.multPerGoal.toFixed(2)} Mult por cada gol marcado en esta run.`,
+      },
+      en: {
+        name: 'Counter Poacher',
+        description: `+${PERK_BALANCE.CAZAGOLES_CONTRA.multPerGoal.toFixed(2)} Mult for every goal scored in this run.`,
+      },
+    },
   },
   // [42] R16 (MURO)
   {
@@ -644,6 +1064,16 @@ export const PERK_CATALOG: readonly Perk[] = [
     rarity: PERK_BALANCE.FORTIN_INEXPUGNABLE.rarity,
     archetype: PERK_BALANCE.FORTIN_INEXPUGNABLE.archetype,
     specialEffect: 'FORTIN_INEXPUGNABLE_2DEF_WIN',
+    i18n: {
+      es: {
+        name: 'Fortín Inexpugnable',
+        description: `Empieza en +${PERK_BALANCE.FORTIN_INEXPUGNABLE.initialChips} PEGADA y gana +${PERK_BALANCE.FORTIN_INEXPUGNABLE.stepChips} PEGADA permanente cada vez que ganas un partido habiendo usado al menos ${PERK_BALANCE.FORTIN_INEXPUGNABLE.minDefInPlay} DEF en alguna jugada.`,
+      },
+      en: {
+        name: 'Impregnable Fortress',
+        description: `Starts at +${PERK_BALANCE.FORTIN_INEXPUGNABLE.initialChips} POWER and gains +${PERK_BALANCE.FORTIN_INEXPUGNABLE.stepChips} permanent POWER whenever you win a match after playing ${PERK_BALANCE.FORTIN_INEXPUGNABLE.minDefInPlay}+ DEF in a chain.`,
+      },
+    },
   },
   // [43] R17 (ESTRELLAS)
   {
@@ -655,6 +1085,16 @@ export const PERK_CATALOG: readonly Perk[] = [
     rarity: PERK_BALANCE.CLAUSULA_RESCISION.rarity,
     archetype: PERK_BALANCE.CLAUSULA_RESCISION.archetype,
     specialEffect: 'CLAUSULA_RESCISION_SHOP_MULT',
+    i18n: {
+      es: {
+        name: 'Cláusula de Rescisión',
+        description: `Gana +${PERK_BALANCE.CLAUSULA_RESCISION.stepMult.toFixed(2)} Mult permanente cada vez que fichas, entrenas o mejoras a Foil un cromo en la tienda.`,
+      },
+      en: {
+        name: 'Release Clause',
+        description: `Gains +${PERK_BALANCE.CLAUSULA_RESCISION.stepMult.toFixed(2)} permanent Mult every time you sign, train, or upgrade a card to Foil in the shop.`,
+      },
+    },
   },
 
   // --- TALENTOS DE ARQUETIPO RESTANTES (TANDA 3: 12 Talentos) ---
@@ -671,11 +1111,11 @@ export const PERK_CATALOG: readonly Perk[] = [
     i18n: {
       es: {
         name: 'Metrónomo del Centro',
-        description: `Talento: suma +${PERK_BALANCE.METRONOMO_CENTRO.multBonus.toFixed(2)} Mult si la cadena tiene ${PERK_BALANCE.METRONOMO_CENTRO.minCards} o más cartas y al menos ${PERK_BALANCE.METRONOMO_CENTRO.minMed} MED.`,
+        description: `+${PERK_BALANCE.METRONOMO_CENTRO.multBonus.toFixed(2)} Mult si la cadena tiene ${PERK_BALANCE.METRONOMO_CENTRO.minCards} o más cromos y al menos ${PERK_BALANCE.METRONOMO_CENTRO.minMed} MED.`,
       },
       en: {
         name: 'Midfield Metronome',
-        description: `Talent: adds +${PERK_BALANCE.METRONOMO_CENTRO.multBonus.toFixed(2)} Mult if the chain has ${PERK_BALANCE.METRONOMO_CENTRO.minCards}+ cards and at least ${PERK_BALANCE.METRONOMO_CENTRO.minMed} MID.`,
+        description: `+${PERK_BALANCE.METRONOMO_CENTRO.multBonus.toFixed(2)} Mult if the chain has ${PERK_BALANCE.METRONOMO_CENTRO.minCards}+ cards and at least ${PERK_BALANCE.METRONOMO_CENTRO.minMed} MID.`,
       },
     },
   },
@@ -692,11 +1132,11 @@ export const PERK_CATALOG: readonly Perk[] = [
     i18n: {
       es: {
         name: 'Caja B de la Masía',
-        description: `Talento: al ganar un partido habiendo activado Pared Rápida o Control Total, ganas +${PERK_BALANCE.CAJA_B_MASIA.bonusCoins} MON extra.`,
+        description: `Al ganar un partido habiendo activado Pared Rápida o Control Total, ganas +${PERK_BALANCE.CAJA_B_MASIA.bonusCoins} MON extra.`,
       },
       en: {
         name: 'Academy Slush Fund',
-        description: `Talent: winning a match after triggering Quick Wall or Total Control grants +${PERK_BALANCE.CAJA_B_MASIA.bonusCoins} bonus MON.`,
+        description: `Winning a match after triggering Quick One-Two or Total Control grants +${PERK_BALANCE.CAJA_B_MASIA.bonusCoins} bonus COINS.`,
       },
     },
   },
@@ -704,7 +1144,7 @@ export const PERK_CATALOG: readonly Perk[] = [
   {
     id: 'perk-cerebro-total',
     name: 'Cerebro Total',
-    description: `Multiplica el Peligro total x${PERK_BALANCE.CEREBRO_TOTAL.multFactor.toFixed(2)} si la cadena tiene ${PERK_BALANCE.CEREBRO_TOTAL.exactCards} cartas y al menos ${PERK_BALANCE.CEREBRO_TOTAL.minMed} MED.`,
+    description: `x${PERK_BALANCE.CEREBRO_TOTAL.multFactor.toFixed(2)} Mult si juegas exactamente ${PERK_BALANCE.CEREBRO_TOTAL.exactCards} cromos y al menos ${PERK_BALANCE.CEREBRO_TOTAL.minMed} MED.`,
     operation: 'x_mult',
     value: PERK_BALANCE.CEREBRO_TOTAL.multFactor,
     rarity: PERK_BALANCE.CEREBRO_TOTAL.rarity,
@@ -713,11 +1153,11 @@ export const PERK_CATALOG: readonly Perk[] = [
     i18n: {
       es: {
         name: 'Cerebro Total',
-        description: `Talento: multiplica el Peligro total x${PERK_BALANCE.CEREBRO_TOTAL.multFactor.toFixed(2)} si la cadena tiene ${PERK_BALANCE.CEREBRO_TOTAL.exactCards} cartas y al menos ${PERK_BALANCE.CEREBRO_TOTAL.minMed} MED.`,
+        description: `x${PERK_BALANCE.CEREBRO_TOTAL.multFactor.toFixed(2)} Mult si juegas exactamente ${PERK_BALANCE.CEREBRO_TOTAL.exactCards} cromos y al menos ${PERK_BALANCE.CEREBRO_TOTAL.minMed} MED.`,
       },
       en: {
         name: 'Total Mastermind',
-        description: `Talent: multiplies total Danger by x${PERK_BALANCE.CEREBRO_TOTAL.multFactor.toFixed(2)} if the chain has ${PERK_BALANCE.CEREBRO_TOTAL.exactCards} cards and at least ${PERK_BALANCE.CEREBRO_TOTAL.minMed} MID.`,
+        description: `x${PERK_BALANCE.CEREBRO_TOTAL.multFactor.toFixed(2)} Mult if you play exactly ${PERK_BALANCE.CEREBRO_TOTAL.exactCards} cards and at least ${PERK_BALANCE.CEREBRO_TOTAL.minMed} MID.`,
       },
     },
   },
@@ -725,7 +1165,7 @@ export const PERK_CATALOG: readonly Perk[] = [
   {
     id: 'perk-balon-en-largo',
     name: 'Balón en Largo',
-    description: `+${PERK_BALANCE.BALON_EN_LARGO.chipsBonus} PEGADA si la cadena tiene exactamente ${PERK_BALANCE.BALON_EN_LARGO.minCards} o ${PERK_BALANCE.BALON_EN_LARGO.maxCards} cartas sin MED o con salto directo DEF → DEL.`,
+    description: `+${PERK_BALANCE.BALON_EN_LARGO.chipsBonus} PEGADA si la cadena tiene ${PERK_BALANCE.BALON_EN_LARGO.minCards}-${PERK_BALANCE.BALON_EN_LARGO.maxCards} cromos sin MED o con salto directo DEF → DEL.`,
     operation: '+fichas',
     value: PERK_BALANCE.BALON_EN_LARGO.chipsBonus,
     rarity: PERK_BALANCE.BALON_EN_LARGO.rarity,
@@ -734,11 +1174,11 @@ export const PERK_CATALOG: readonly Perk[] = [
     i18n: {
       es: {
         name: 'Balón en Largo',
-        description: `Talento: suma +${PERK_BALANCE.BALON_EN_LARGO.chipsBonus} PEGADA si la cadena tiene ${PERK_BALANCE.BALON_EN_LARGO.minCards}-${PERK_BALANCE.BALON_EN_LARGO.maxCards} cartas sin MED o con salto directo DEF → DEL.`,
+        description: `+${PERK_BALANCE.BALON_EN_LARGO.chipsBonus} PEGADA si la cadena tiene ${PERK_BALANCE.BALON_EN_LARGO.minCards}-${PERK_BALANCE.BALON_EN_LARGO.maxCards} cromos sin MED o con salto directo DEF → DEL.`,
       },
       en: {
         name: 'Long Ball',
-        description: `Talent: adds +${PERK_BALANCE.BALON_EN_LARGO.chipsBonus} PEGADA if the chain has ${PERK_BALANCE.BALON_EN_LARGO.minCards}-${PERK_BALANCE.BALON_EN_LARGO.maxCards} cards with no MID or a direct DEF → FWD link.`,
+        description: `+${PERK_BALANCE.BALON_EN_LARGO.chipsBonus} POWER if the chain has ${PERK_BALANCE.BALON_EN_LARGO.minCards}-${PERK_BALANCE.BALON_EN_LARGO.maxCards} cards with no MID or a direct DEF → FWD link.`,
       },
     },
   },
@@ -746,7 +1186,7 @@ export const PERK_CATALOG: readonly Perk[] = [
   {
     id: 'perk-zancada-supersonica',
     name: 'Zancada Supersónica',
-    description: `+${PERK_BALANCE.ZANCADA_SUPERSONICA.multBonus.toFixed(2)} Mult si la cadena tiene ${PERK_BALANCE.ZANCADA_SUPERSONICA.maxCards} cartas o menos y la última es DEL con Físico >= ${PERK_BALANCE.ZANCADA_SUPERSONICA.minFisico}.`,
+    description: `+${PERK_BALANCE.ZANCADA_SUPERSONICA.multBonus.toFixed(2)} Mult si la cadena tiene ${PERK_BALANCE.ZANCADA_SUPERSONICA.maxCards} cromos o menos y el último es DEL con Físico >= ${PERK_BALANCE.ZANCADA_SUPERSONICA.minFisico}.`,
     operation: '+mult',
     value: PERK_BALANCE.ZANCADA_SUPERSONICA.multBonus,
     rarity: PERK_BALANCE.ZANCADA_SUPERSONICA.rarity,
@@ -755,11 +1195,11 @@ export const PERK_CATALOG: readonly Perk[] = [
     i18n: {
       es: {
         name: 'Zancada Supersónica',
-        description: `Talento: suma +${PERK_BALANCE.ZANCADA_SUPERSONICA.multBonus.toFixed(2)} Mult si la cadena tiene ${PERK_BALANCE.ZANCADA_SUPERSONICA.maxCards} cartas o menos y la última es DEL con Físico >= ${PERK_BALANCE.ZANCADA_SUPERSONICA.minFisico}.`,
+        description: `+${PERK_BALANCE.ZANCADA_SUPERSONICA.multBonus.toFixed(2)} Mult si la cadena tiene ${PERK_BALANCE.ZANCADA_SUPERSONICA.maxCards} cromos o menos y el último es DEL con Físico >= ${PERK_BALANCE.ZANCADA_SUPERSONICA.minFisico}.`,
       },
       en: {
         name: 'Supersonic Stride',
-        description: `Talent: adds +${PERK_BALANCE.ZANCADA_SUPERSONICA.multBonus.toFixed(2)} Mult if the chain has ${PERK_BALANCE.ZANCADA_SUPERSONICA.maxCards} or fewer cards and ends with a FWD having Physical >= ${PERK_BALANCE.ZANCADA_SUPERSONICA.minFisico}.`,
+        description: `+${PERK_BALANCE.ZANCADA_SUPERSONICA.multBonus.toFixed(2)} Mult if the chain has ${PERK_BALANCE.ZANCADA_SUPERSONICA.maxCards} or fewer cards and ends with a FWD having Physical >= ${PERK_BALANCE.ZANCADA_SUPERSONICA.minFisico}.`,
       },
     },
   },
@@ -767,7 +1207,7 @@ export const PERK_CATALOG: readonly Perk[] = [
   {
     id: 'perk-contragolpe-quirurgico',
     name: 'Contragolpe Quirúrgico',
-    description: `Multiplica el Peligro total x${PERK_BALANCE.CONTRAGOLPE_QUIRURGICO.multFactor.toFixed(2)} en cadenas rápidas de ${PERK_BALANCE.CONTRAGOLPE_QUIRURGICO.minCards}-${PERK_BALANCE.CONTRAGOLPE_QUIRURGICO.maxCards} cartas.`,
+    description: `x${PERK_BALANCE.CONTRAGOLPE_QUIRURGICO.multFactor.toFixed(2)} Mult en cadenas rápidas de ${PERK_BALANCE.CONTRAGOLPE_QUIRURGICO.minCards}-${PERK_BALANCE.CONTRAGOLPE_QUIRURGICO.maxCards} cromos.`,
     operation: 'x_mult',
     value: PERK_BALANCE.CONTRAGOLPE_QUIRURGICO.multFactor,
     rarity: PERK_BALANCE.CONTRAGOLPE_QUIRURGICO.rarity,
@@ -776,11 +1216,11 @@ export const PERK_CATALOG: readonly Perk[] = [
     i18n: {
       es: {
         name: 'Contragolpe Quirúrgico',
-        description: `Talento: multiplica el Peligro total x${PERK_BALANCE.CONTRAGOLPE_QUIRURGICO.multFactor.toFixed(2)} en cadenas rápidas de ${PERK_BALANCE.CONTRAGOLPE_QUIRURGICO.minCards}-${PERK_BALANCE.CONTRAGOLPE_QUIRURGICO.maxCards} cartas.`,
+        description: `x${PERK_BALANCE.CONTRAGOLPE_QUIRURGICO.multFactor.toFixed(2)} Mult en cadenas rápidas de ${PERK_BALANCE.CONTRAGOLPE_QUIRURGICO.minCards}-${PERK_BALANCE.CONTRAGOLPE_QUIRURGICO.maxCards} cromos.`,
       },
       en: {
         name: 'Surgical Counter',
-        description: `Talent: multiplies total Danger by x${PERK_BALANCE.CONTRAGOLPE_QUIRURGICO.multFactor.toFixed(2)} on fast ${PERK_BALANCE.CONTRAGOLPE_QUIRURGICO.minCards}-${PERK_BALANCE.CONTRAGOLPE_QUIRURGICO.maxCards} card chains.`,
+        description: `x${PERK_BALANCE.CONTRAGOLPE_QUIRURGICO.multFactor.toFixed(2)} Mult on fast ${PERK_BALANCE.CONTRAGOLPE_QUIRURGICO.minCards}-${PERK_BALANCE.CONTRAGOLPE_QUIRURGICO.maxCards} card chains.`,
       },
     },
   },
@@ -788,7 +1228,7 @@ export const PERK_CATALOG: readonly Perk[] = [
   {
     id: 'perk-doble-cerrojo',
     name: 'Doble Cerrojo',
-    description: `+${PERK_BALANCE.DOBLE_CERROJO.chipsPerDefPor} PEGADA por cada carta DEF o POR en la cadena.`,
+    description: `+${PERK_BALANCE.DOBLE_CERROJO.chipsPerDefPor} PEGADA por cada cromo DEF o POR en la cadena.`,
     operation: '+fichas',
     value: PERK_BALANCE.DOBLE_CERROJO.chipsPerDefPor,
     rarity: PERK_BALANCE.DOBLE_CERROJO.rarity,
@@ -797,11 +1237,11 @@ export const PERK_CATALOG: readonly Perk[] = [
     i18n: {
       es: {
         name: 'Doble Cerrojo',
-        description: `Talento: suma +${PERK_BALANCE.DOBLE_CERROJO.chipsPerDefPor} PEGADA por cada carta DEF o POR en la cadena.`,
+        description: `+${PERK_BALANCE.DOBLE_CERROJO.chipsPerDefPor} PEGADA por cada cromo DEF o POR en la cadena.`,
       },
       en: {
         name: 'Double Deadbolt',
-        description: `Talent: adds +${PERK_BALANCE.DOBLE_CERROJO.chipsPerDefPor} PEGADA for each DEF or GK card in the chain.`,
+        description: `+${PERK_BALANCE.DOBLE_CERROJO.chipsPerDefPor} POWER for each DEF or GK card in the chain.`,
       },
     },
   },
@@ -818,11 +1258,11 @@ export const PERK_CATALOG: readonly Perk[] = [
     i18n: {
       es: {
         name: 'Hormigón Armado',
-        description: `Talento: reduce la Barra Rival un ${Math.round(Math.abs(PERK_BALANCE.HORMIGON_ARMADO.rivalBarraPct) * 100)}% en todas las ocasiones.`,
+        description: `Reduce la Barra Rival un ${Math.round(Math.abs(PERK_BALANCE.HORMIGON_ARMADO.rivalBarraPct) * 100)}% en todas las ocasiones.`,
       },
       en: {
         name: 'Reinforced Concrete',
-        description: `Talent: reduces the Rival Bar by ${Math.round(Math.abs(PERK_BALANCE.HORMIGON_ARMADO.rivalBarraPct) * 100)}% on every chance.`,
+        description: `Reduces the Rival Bar by ${Math.round(Math.abs(PERK_BALANCE.HORMIGON_ARMADO.rivalBarraPct) * 100)}% on every chance.`,
       },
     },
   },
@@ -830,7 +1270,7 @@ export const PERK_CATALOG: readonly Perk[] = [
   {
     id: 'perk-bus-dos-pisos',
     name: 'Bus de Dos Pisos',
-    description: `Multiplica el Peligro total x${PERK_BALANCE.BUS_DOS_PISOS.multFactor.toFixed(2)} si juegas ${PERK_BALANCE.BUS_DOS_PISOS.minDefPor} o más DEF/POR en la cadena.`,
+    description: `x${PERK_BALANCE.BUS_DOS_PISOS.multFactor.toFixed(2)} Mult si juegas ${PERK_BALANCE.BUS_DOS_PISOS.minDefPor} o más DEF/POR en la cadena.`,
     operation: 'x_mult',
     value: PERK_BALANCE.BUS_DOS_PISOS.multFactor,
     rarity: PERK_BALANCE.BUS_DOS_PISOS.rarity,
@@ -839,11 +1279,11 @@ export const PERK_CATALOG: readonly Perk[] = [
     i18n: {
       es: {
         name: 'Bus de Dos Pisos',
-        description: `Talento: multiplica el Peligro total x${PERK_BALANCE.BUS_DOS_PISOS.multFactor.toFixed(2)} si juegas ${PERK_BALANCE.BUS_DOS_PISOS.minDefPor} o más DEF/POR en la cadena.`,
+        description: `x${PERK_BALANCE.BUS_DOS_PISOS.multFactor.toFixed(2)} Mult si juegas ${PERK_BALANCE.BUS_DOS_PISOS.minDefPor} o más DEF/POR en la cadena.`,
       },
       en: {
         name: 'Double-Decker Bus',
-        description: `Talent: multiplies total Danger by x${PERK_BALANCE.BUS_DOS_PISOS.multFactor.toFixed(2)} if you play ${PERK_BALANCE.BUS_DOS_PISOS.minDefPor}+ DEF/GK in the chain.`,
+        description: `x${PERK_BALANCE.BUS_DOS_PISOS.multFactor.toFixed(2)} Mult if you play ${PERK_BALANCE.BUS_DOS_PISOS.minDefPor}+ DEF/GK in the chain.`,
       },
     },
   },
@@ -851,7 +1291,7 @@ export const PERK_CATALOG: readonly Perk[] = [
   {
     id: 'perk-ojeador-elite',
     name: 'Ojeador de Élite',
-    description: `Rebaja ${PERK_BALANCE.OJEADOR_ELITE.discountCoins} MON el coste de fichar cromos Raros o Legendarios en la tienda.`,
+    description: `Rebaja ${PERK_BALANCE.OJEADOR_ELITE.discountCoins} MON el coste de fichar cromos Raros en la tienda.`,
     operation: '+fichas',
     value: 0,
     rarity: PERK_BALANCE.OJEADOR_ELITE.rarity,
@@ -860,11 +1300,11 @@ export const PERK_CATALOG: readonly Perk[] = [
     i18n: {
       es: {
         name: 'Ojeador de Élite',
-        description: `Talento: rebaja ${PERK_BALANCE.OJEADOR_ELITE.discountCoins} MON el coste de fichar cromos Raros o Legendarios en la tienda.`,
+        description: `Rebaja ${PERK_BALANCE.OJEADOR_ELITE.discountCoins} MON el coste de fichar cromos Raros en la tienda.`,
       },
       en: {
         name: 'Elite Scout',
-        description: `Talent: discounts signing Rare or Legendary cards in the shop by ${PERK_BALANCE.OJEADOR_ELITE.discountCoins} MON.`,
+        description: `Discounts signing Rare cards in the shop by ${PERK_BALANCE.OJEADOR_ELITE.discountCoins} COINS.`,
       },
     },
   },
@@ -872,7 +1312,7 @@ export const PERK_CATALOG: readonly Perk[] = [
   {
     id: 'perk-ego-galactico',
     name: 'Ego Galáctico',
-    description: `+${PERK_BALANCE.EGO_GALACTICO.multBonus.toFixed(2)} Mult si la cadena tiene ${PERK_BALANCE.EGO_GALACTICO.maxCards} cartas o menos y al menos una es Rara, Legendaria o Foil.`,
+    description: `+${PERK_BALANCE.EGO_GALACTICO.multBonus.toFixed(2)} Mult si la cadena tiene ${PERK_BALANCE.EGO_GALACTICO.maxCards} cromos o menos y al menos uno es Raro o Foil.`,
     operation: '+mult',
     value: PERK_BALANCE.EGO_GALACTICO.multBonus,
     rarity: PERK_BALANCE.EGO_GALACTICO.rarity,
@@ -881,11 +1321,11 @@ export const PERK_CATALOG: readonly Perk[] = [
     i18n: {
       es: {
         name: 'Ego Galáctico',
-        description: `Talento: suma +${PERK_BALANCE.EGO_GALACTICO.multBonus.toFixed(2)} Mult si la cadena tiene ${PERK_BALANCE.EGO_GALACTICO.maxCards} cartas o menos y al menos una es Rara, Legendaria o Foil.`,
+        description: `+${PERK_BALANCE.EGO_GALACTICO.multBonus.toFixed(2)} Mult si la cadena tiene ${PERK_BALANCE.EGO_GALACTICO.maxCards} cromos o menos y al menos uno es Raro o Foil.`,
       },
       en: {
         name: 'Galáctico Ego',
-        description: `Talent: adds +${PERK_BALANCE.EGO_GALACTICO.multBonus.toFixed(2)} Mult if the chain has ${PERK_BALANCE.EGO_GALACTICO.maxCards} or fewer cards and at least one is Rare, Legendary, or Foil.`,
+        description: `+${PERK_BALANCE.EGO_GALACTICO.multBonus.toFixed(2)} Mult if the chain has ${PERK_BALANCE.EGO_GALACTICO.maxCards} or fewer cards and at least one is Rare or Foil.`,
       },
     },
   },
@@ -893,7 +1333,7 @@ export const PERK_CATALOG: readonly Perk[] = [
   {
     id: 'perk-tridente-galactico',
     name: 'Tridente Galáctico',
-    description: `Multiplica el Peligro total x${PERK_BALANCE.TRIDENTE_GALACTICO.multFactor.toFixed(2)} si juegas exactamente ${PERK_BALANCE.TRIDENTE_GALACTICO.exactCards} cartas y todas son Raras o superiores (o Foil).`,
+    description: `x${PERK_BALANCE.TRIDENTE_GALACTICO.multFactor.toFixed(2)} Mult si juegas exactamente ${PERK_BALANCE.TRIDENTE_GALACTICO.exactCards} cromos y todos son Raros o Foil.`,
     operation: 'x_mult',
     value: PERK_BALANCE.TRIDENTE_GALACTICO.multFactor,
     rarity: PERK_BALANCE.TRIDENTE_GALACTICO.rarity,
@@ -902,11 +1342,11 @@ export const PERK_CATALOG: readonly Perk[] = [
     i18n: {
       es: {
         name: 'Tridente Galáctico',
-        description: `Talento: multiplica el Peligro total x${PERK_BALANCE.TRIDENTE_GALACTICO.multFactor.toFixed(2)} si juegas exactamente ${PERK_BALANCE.TRIDENTE_GALACTICO.exactCards} cartas y todas son Raras o superiores (o Foil).`,
+        description: `x${PERK_BALANCE.TRIDENTE_GALACTICO.multFactor.toFixed(2)} Mult si juegas exactamente ${PERK_BALANCE.TRIDENTE_GALACTICO.exactCards} cromos y todos son Raros o Foil.`,
       },
       en: {
         name: 'Galáctico Trident',
-        description: `Talent: multiplies total Danger by x${PERK_BALANCE.TRIDENTE_GALACTICO.multFactor.toFixed(2)} if you play exactly ${PERK_BALANCE.TRIDENTE_GALACTICO.exactCards} cards and all are Rare+ (or Foil).`,
+        description: `x${PERK_BALANCE.TRIDENTE_GALACTICO.multFactor.toFixed(2)} Mult if you play exactly ${PERK_BALANCE.TRIDENTE_GALACTICO.exactCards} cards and all are Rare or Foil.`,
       },
     },
   },

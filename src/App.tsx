@@ -84,7 +84,10 @@ import { CompactPerksBar } from './components/CompactPerksBar';
 import { DailyChallengeModal } from './components/DailyChallengeModal';
 import { DailyMutatorBadge } from './components/DailyMutatorBanner';
 import { DailyStreakBadge } from './components/DailyStreakBadge';
-import { DailyVerificationModal } from './components/DailyVerificationModal';
+import {
+  DailyServerSyncState,
+  DailyVerificationModal,
+} from './components/DailyVerificationModal';
 import { GameArena } from './components/GameArena';
 import { GoldenGoalOverlay } from './components/GoldenGoalOverlay';
 import { LeaderboardsModal } from './components/LeaderboardsModal';
@@ -106,6 +109,7 @@ import { TabletPortraitOverlay } from './components/TabletPortraitOverlay';
 import {
   backend,
   buildSubmittedRunFromState,
+  clearLocalBackendRuns,
   DailyCommunityStats,
   RankingScope,
   SubmitRunStatus,
@@ -116,6 +120,7 @@ import {
   loadDailyStreakState,
   recordDailyChallengeStarted,
 } from './services/dailyStreak';
+import { useI18n } from './i18n';
 import { playPerkShiftFx, playShopCoinFx, setSfxVolume } from './utils/audio';
 import { useMobileLandscape, useTabletOrientation } from './utils/device';
 import {
@@ -161,9 +166,9 @@ const HEADER_I18N: Record<
     scoreRivalLabel: 'RIVAL',
     scoreAria: (u, r) => `Resultado: ${u} a ${r}`,
     coinsAria: (c) => `${c} monedas`,
-    divisionShort: (d, m, t) => `Div. ${d} · P${m}/${t}`,
+    divisionShort: (d, m, t) => `${getDivisionInfo(d).tierLabel} · P${m}/${t}`,
     infiniteShort: (s, m, t) => `ÉT${s} · P${m}/${t}`,
-    divisionMatchAria: (d, m, t) => `División ${d}, Partido ${m} de ${t}`,
+    divisionMatchAria: (d, m, t) => `${getDivisionInfo(d).tierLabel}, Partido ${m} de ${t}`,
     infiniteMatchAria: (s, m, t) => `Élite Infinita Temporada ${s}, Partido ${m} de ${t}`,
   },
   en: {
@@ -176,9 +181,9 @@ const HEADER_I18N: Record<
     scoreRivalLabel: 'RIVAL',
     scoreAria: (u, r) => `Score: ${u} to ${r}`,
     coinsAria: (c) => `${c} coins`,
-    divisionShort: (d, m, t) => `Div. ${d} · M${m}/${t}`,
+    divisionShort: (d, m, t) => `${getDivisionInfo(d).tierLabel} · M${m}/${t}`,
     infiniteShort: (s, m, t) => `IS${s} · M${m}/${t}`,
-    divisionMatchAria: (d, m, t) => `Division ${d}, Match ${m} of ${t}`,
+    divisionMatchAria: (d, m, t) => `${getDivisionInfo(d).tierLabel}, Match ${m} of ${t}`,
     infiniteMatchAria: (s, m, t) => `Infinite Elite Season ${s}, Match ${m} of ${t}`,
   },
 };
@@ -451,6 +456,7 @@ function formatGoalTargetText(golesUsuario: number, golesRival: number): string 
 }
 
 export default function App() {
+  const { lang } = useI18n();
   const [appView, setAppView] = useState<'menu' | 'game'>('menu');
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() =>
     loadBooleanFlag(SOUND_ENABLED_KEY, true)
@@ -606,7 +612,12 @@ export default function App() {
     submitStatus: SubmitRunStatus;
     submitErrorCode?: DailySubmitErrorCode;
     isPersonalBest: boolean;
+    isOfflineFallback?: boolean;
+    errorMessage?: string | null;
   } | null>(null);
+  const [dailyServerSync, setDailyServerSync] =
+    useState<DailyServerSyncState | null>(null);
+  const isMutatorTestRef = useRef<boolean>(false);
   const [dailyCommunityStats, setDailyCommunityStats] =
     useState<DailyCommunityStats | null>(null);
   const [dailyCommunityStatsLoading, setDailyCommunityStatsLoading] =
@@ -923,6 +934,7 @@ export default function App() {
   ]);
 
   const handleRestartRun = useCallback(() => {
+    isMutatorTestRef.current = false;
     const nextSeed = createRandomRunSeed();
     const baseRun = createInitialRun(nextSeed);
     const nextMeta: UiRunMeta = {
@@ -973,6 +985,7 @@ export default function App() {
   }, [commitRun, handleNewCareer]);
 
   const handleStartDailyChallenge = useCallback(() => {
+    isMutatorTestRef.current = false;
     const existingLock = loadDailyLockoutRecord(dailyMeta.dateKey);
     if (existingLock) {
       setDailyLockoutRecord(existingLock);
@@ -1005,6 +1018,7 @@ export default function App() {
 
   const handleLaunchMutatorTest = useCallback(
     (modifierId: DailyModifierId) => {
+      isMutatorTestRef.current = true;
       const testRun = createDailyRun(dailyMeta.dateKey, modifierId);
       const nextMeta: UiRunMeta = {
         runSeed: testRun.runSeed,
@@ -1041,6 +1055,7 @@ export default function App() {
     clearSavedRun();
     clearDiscoveredPerks();
     clearDailyStreakState();
+    clearLocalBackendRuns();
     try {
       localStorage.removeItem(HALL_OF_FAME_KEY);
       localStorage.removeItem(BEST_RECORD_KEY);
@@ -1070,84 +1085,184 @@ export default function App() {
     });
   }, [dailyMeta.dateKey]);
 
-  const verifyAndSubmitRun = useCallback((finalRun: RunState): VerificationResult => {
-    const verification = verifyRun({
-      versionContenido: CONTENT_VERSION,
-      versionReglas: RULES_VERSION,
-      semilla: finalRun.runSeed,
-      esRetoDiario: Boolean(finalRun.isDailyChallenge),
-      decisiones: [...decisionLogRef.current],
-      resumenCliente: {
-        partidosGanados: finalRun.matchesWon,
-        divisionesSuperadas: finalRun.divisionsCleared ?? 0,
-        peligroAcumulado: round2(finalRun.totalPeligro ?? 0),
-        golesTotales: finalRun.totalGoalsScored,
-        faseFinal: finalRun.phase,
-      },
-    });
+  const verifyAndSubmitRun = useCallback(
+    (
+      finalRun: RunState,
+      onServerResolved?: (result: {
+        status: SubmitRunStatus;
+        errorCode?: DailySubmitErrorCode;
+        message: string;
+        isOfflineFallback?: boolean;
+        errorMessage?: string | null;
+      }) => void
+    ): VerificationResult => {
+      const verification = verifyRun({
+        versionContenido: CONTENT_VERSION,
+        versionReglas: RULES_VERSION,
+        semilla: finalRun.runSeed,
+        esRetoDiario: Boolean(finalRun.isDailyChallenge),
+        decisiones: [...decisionLogRef.current],
+        resumenCliente: {
+          partidosGanados: finalRun.matchesWon,
+          divisionesSuperadas: finalRun.divisionsCleared ?? 0,
+          peligroAcumulado: round2(finalRun.totalPeligro ?? 0),
+          golesTotales: finalRun.totalGoalsScored,
+          faseFinal: finalRun.phase,
+        },
+      });
 
-    if (verification.valida) {
-      const submissionKey = `${finalRun.runSeed}:${finalRun.phase}:${finalRun.division}:${verification.hashCriptografico}`;
-      if (!submittedRunKeysRef.current.has(submissionKey)) {
-        submittedRunKeysRef.current.add(submissionKey);
-        void (async () => {
-          try {
-            const profile = await backend.getProfile();
-            const submittedRun = buildSubmittedRunFromState(
-              finalRun,
-              verification,
-              profile,
-              decisionLogRef.current
-            );
-            const submitResult = await backend.submitRun(submittedRun);
-            const targetScope: RankingScope = finalRun.isDailyChallenge
-              ? 'DAILY'
-              : 'MUNDIAL';
-            const rankValue = submitResult.ranks[targetScope];
-            setLastSubmittedRank({
-              runSeed: finalRun.runSeed,
-              scope: targetScope,
-              rank:
-                typeof rankValue === 'number' && rankValue >= 1
-                  ? rankValue
-                  : null,
-              submitStatus: submitResult.status,
-              submitErrorCode: submitResult.errorCode,
-              isPersonalBest: submitResult.isPersonalBest,
-            });
-          } catch {
-            // Ignorar fallos de almacenamiento local
-          }
-        })();
+      if (verification.valida) {
+        const submissionKey = `${finalRun.runSeed}:${finalRun.phase}:${finalRun.division}:${verification.hashCriptografico}`;
+        if (!submittedRunKeysRef.current.has(submissionKey)) {
+          submittedRunKeysRef.current.add(submissionKey);
+          void (async () => {
+            try {
+              const profile = await backend.getProfile();
+              const submittedRun = buildSubmittedRunFromState(
+                finalRun,
+                verification,
+                profile,
+                decisionLogRef.current
+              );
+              const submitResult = await backend.submitRun(submittedRun);
+              const targetScope: RankingScope = finalRun.isDailyChallenge
+                ? 'DAILY'
+                : 'MUNDIAL';
+              const rankValue = submitResult.ranks[targetScope];
+              setLastSubmittedRank({
+                runSeed: finalRun.runSeed,
+                scope: targetScope,
+                rank:
+                  typeof rankValue === 'number' && rankValue >= 1
+                    ? rankValue
+                    : null,
+                submitStatus: submitResult.status,
+                submitErrorCode: submitResult.errorCode,
+                isPersonalBest: submitResult.isPersonalBest,
+                isOfflineFallback: submitResult.isOfflineFallback,
+                errorMessage: submitResult.errorMessage,
+              });
+              onServerResolved?.({
+                status: submitResult.status,
+                errorCode: submitResult.errorCode,
+                message: submitResult.message,
+                isOfflineFallback: submitResult.isOfflineFallback,
+                errorMessage: submitResult.errorMessage,
+              });
+            } catch (err) {
+              const errorMessage =
+                err instanceof Error ? err.message : 'Error al enviar la run.';
+              onServerResolved?.({
+                status: finalRun.isDailyChallenge ? 'DAILY_REJECTED' : 'NOT_PERSONAL_BEST',
+                message: errorMessage,
+                isOfflineFallback: true,
+                errorMessage,
+              });
+            }
+          })();
+        }
       }
-    }
 
-    return verification;
-  }, []);
+      return verification;
+    },
+    []
+  );
 
   const finalizeAndVerifyDailyRun = useCallback(
     (finalRun: RunState) => {
       if (!finalRun.isDailyChallenge || !finalRun.dailyChallenge) return;
-      const verification = verifyAndSubmitRun(finalRun);
+      // Si es una run de prueba lanzada desde Consola de Tests, no enviar ni bloquear el intento oficial diario
+      if (isMutatorTestRef.current) {
+        setDailyServerSync(null);
+        return;
+      }
 
-      const attemptRecord: DailyAttemptRecord = {
-        dateKey: finalRun.dailyChallenge.dateKey,
-        dailySeed: finalRun.dailyChallenge.dailySeed,
-        modifierTitle: finalRun.dailyChallenge.modifierTitle,
-        modifierDescription: finalRun.dailyChallenge.modifierDescription,
+      const buildAttemptRecord = (
+        verification: VerificationResult,
+        verified: boolean,
+        invalidReason: string | null
+      ): DailyAttemptRecord => ({
+        dateKey: finalRun.dailyChallenge!.dateKey,
+        dailySeed: finalRun.dailyChallenge!.dailySeed,
+        modifierTitle: finalRun.dailyChallenge!.modifierTitle,
+        modifierDescription: finalRun.dailyChallenge!.modifierDescription,
         completedAtIso: new Date().toISOString(),
-        verified: verification.valida,
+        verified,
         hashCriptografico: verification.hashCriptografico,
         partidosGanados: verification.resumenVerificado.partidosGanados,
         divisionesSuperadas: verification.resumenVerificado.divisionesSuperadas,
         peligroAcumulado: verification.resumenVerificado.peligroAcumulado,
         golesTotales: verification.resumenVerificado.golesTotales,
         decisionesCount: verification.decisionesValidadas,
-        invalidReason: verification.motivoInvalidez,
-      };
-      saveDailyLockoutRecord(attemptRecord);
-      setDailyLockoutRecord(attemptRecord);
-      setDailyVerificationResult(verification);
+        invalidReason,
+      });
+
+      let localVerification: VerificationResult | null = null;
+      localVerification = verifyAndSubmitRun(finalRun, (serverRes) => {
+        if (!localVerification) return;
+        if (serverRes.isOfflineFallback) {
+          setDailyServerSync({
+            state: 'offline',
+            message: serverRes.errorMessage ?? serverRes.message,
+          });
+          const rec = buildAttemptRecord(
+            localVerification,
+            false,
+            serverRes.errorMessage ?? 'Sin conexión con el servidor.'
+          );
+          saveDailyLockoutRecord(rec);
+          setDailyLockoutRecord(rec);
+        } else if (serverRes.status === 'DAILY_REJECTED') {
+          setDailyServerSync({
+            state: 'rejected',
+            errorCode: serverRes.errorCode,
+            message: serverRes.message,
+          });
+          const rec = buildAttemptRecord(
+            localVerification,
+            false,
+            serverRes.message
+          );
+          saveDailyLockoutRecord(rec);
+          setDailyLockoutRecord(rec);
+        } else if (serverRes.status === 'DAILY_ALREADY_PLAYED') {
+          setDailyServerSync({
+            state: 'already_played',
+            message: serverRes.message,
+          });
+          const rec = buildAttemptRecord(localVerification, true, null);
+          saveDailyLockoutRecord(rec);
+          setDailyLockoutRecord(rec);
+        } else {
+          setDailyServerSync({
+            state: 'verified',
+            message: serverRes.message,
+          });
+          const rec = buildAttemptRecord(localVerification, true, null);
+          saveDailyLockoutRecord(rec);
+          setDailyLockoutRecord(rec);
+        }
+      });
+
+      if (localVerification.valida) {
+        setDailyServerSync({ state: 'pending' });
+      } else {
+        setDailyServerSync({
+          state: 'rejected',
+          message: localVerification.motivoInvalidez,
+        });
+      }
+
+      const initialRecord = buildAttemptRecord(
+        localVerification,
+        false,
+        localVerification.valida
+          ? 'Verificación en servidor pendiente...'
+          : localVerification.motivoInvalidez
+      );
+      saveDailyLockoutRecord(initialRecord);
+      setDailyLockoutRecord(initialRecord);
+      setDailyVerificationResult(localVerification);
       setDailyVerificationOpen(true);
     },
     [verifyAndSubmitRun]
@@ -1310,7 +1425,7 @@ export default function App() {
       } else {
         verifyAndSubmitRun(next);
       }
-    } else if (next.phase === 'PROMOTED' && next.division >= 4) {
+    } else if (!next.isDailyChallenge && next.phase === 'PROMOTED' && next.division >= 4) {
       verifyAndSubmitRun(next);
     }
   };
@@ -1454,7 +1569,7 @@ export default function App() {
       variant="menu"
       currentStreak={effectiveDailyStreak.currentStreak}
       bestStreak={effectiveDailyStreak.bestStreak}
-      lang="es"
+      lang={lang}
     />
   );
 
@@ -1504,6 +1619,7 @@ export default function App() {
           equippedPerks={runState.perks}
           discoveredPerkIds={discoveredPerkIds}
           activeFormation={runState.formation}
+          lang={lang}
           onClose={() => setAlbumOpen(false)}
         />
 
@@ -1514,6 +1630,7 @@ export default function App() {
           isCurrentlyInDaily={false}
           personalStats={dailyPersonalStats}
           serverClockOffsetMs={serverClockOffsetMs}
+          lang={lang}
           onStartDaily={handleStartDailyChallenge}
           onClose={() => setDailyModalOpen(false)}
         />
@@ -1522,7 +1639,7 @@ export default function App() {
           isOpen={rankingsOpen}
           onClose={() => setRankingsOpen(false)}
           initialTab={rankingsInitialTab}
-          lang="es"
+          lang={lang}
           hasSavedCareerRun={hasSavedRun || hasObsoleteSavedRun}
           onPlayCareer={() => {
             setRankingsOpen(false);
@@ -1543,7 +1660,7 @@ export default function App() {
         <ManagerProfileModal
           isOpen={Boolean(managerProfileTarget)}
           target={managerProfileTarget}
-          lang="es"
+          lang={lang}
           onClose={() => setManagerProfileTarget(null)}
         />
 
@@ -1564,7 +1681,7 @@ export default function App() {
           onLaunchMutatorTest={handleLaunchMutatorTest}
         />
 
-        <TabletPortraitOverlay visible={isTabletPortrait} lang="es" />
+        <TabletPortraitOverlay visible={isTabletPortrait} lang={lang} />
       </>
     );
   }
@@ -1587,7 +1704,7 @@ export default function App() {
     acknowledgedExtraTimeSeed !== runState.matchState.config.seed &&
     (runState.matchState.selectedCardIds?.length ?? 0) === 0;
 
-  const headerTexts = HEADER_I18N.es;
+  const headerTexts = HEADER_I18N[lang];
   const totalMatchesInDiv = getMatchesInDivision(runState.division);
   const perksBarLocked =
     runState.phase === 'STARTER_PICK' ||
@@ -1596,7 +1713,7 @@ export default function App() {
     showingGoldenGoalIntro;
   const activeDailyMod =
     runState.isDailyChallenge && runState.dailyChallenge
-      ? getDailyModifierTexts(runState.dailyChallenge.modifierId, 'es')
+      ? getDailyModifierTexts(runState.dailyChallenge.modifierId, lang)
       : null;
 
   const landscapeTopBar =
@@ -1654,7 +1771,7 @@ export default function App() {
           <CompactPerksBar
             perks={runState.perks}
             maxSlots={runState.maxPerkSlots}
-            lang="es"
+            lang={lang}
             locked={perksBarLocked}
             isHomeGame={runState.opponent?.isHomeGame}
             inyeccionUsed={Boolean(matchState.inyeccionUsedThisMatch)}
@@ -1751,7 +1868,7 @@ export default function App() {
                 <CompactPerksBar
                   perks={runState.perks}
                   maxSlots={runState.maxPerkSlots}
-                  lang="es"
+                  lang={lang}
                   locked={perksBarLocked}
                   isHomeGame={runState.opponent?.isHomeGame}
                   inyeccionUsed={Boolean(matchState.inyeccionUsedThisMatch)}
@@ -1898,7 +2015,7 @@ export default function App() {
                   variant="chip"
                   perks={runState.perks}
                   maxSlots={runState.maxPerkSlots}
-                  lang="es"
+                  lang={lang}
                   locked={perksBarLocked}
                   isHomeGame={runState.opponent?.isHomeGame}
                   inyeccionUsed={Boolean(matchState.inyeccionUsedThisMatch)}
@@ -1984,7 +2101,7 @@ export default function App() {
                 <CompactPerksBar
                   perks={runState.perks}
                   maxSlots={runState.maxPerkSlots}
-                  lang="es"
+                  lang={lang}
                   locked={perksBarLocked}
                   isHomeGame={runState.opponent?.isHomeGame}
                   inyeccionUsed={Boolean(matchState.inyeccionUsedThisMatch)}
@@ -2058,7 +2175,7 @@ export default function App() {
                 </span>
                 <DailyMutatorBadge
                   modifierId={runState.dailyChallenge.modifierId}
-                  lang="es"
+                  lang={lang}
                   size="sm"
                 />
                 <span className="hidden xl:inline text-[11px] text-cyan-100/80 truncate min-w-0">
@@ -2083,7 +2200,7 @@ export default function App() {
                 : generateStarterPerkChoices(runState.runSeed)
             }
             isDailyChallenge={Boolean(runState.isDailyChallenge)}
-            lang="es"
+            lang={lang}
             onChoosePerk={handleChooseStarterPerk}
           />
         )}
@@ -2099,6 +2216,7 @@ export default function App() {
                   isHomeGame={runState.opponent.isHomeGame}
                   bossModifier={runState.opponent.bossModifier}
                   totalRunGoals={runState.totalGoalsScored}
+                  lang={lang}
                   onReorderPerks={handleShopMovePerk}
                   onSellPerk={handleSellPerk}
                 />
@@ -2106,6 +2224,7 @@ export default function App() {
             )}
             <PreMatchStrategy
               run={runState}
+              lang={lang}
               onSelectFormation={handleSelectPreMatchFormation}
               onStartMatch={handleStartPreMatch}
               onOpenAlbum={() => setAlbumOpen(true)}
@@ -2119,6 +2238,7 @@ export default function App() {
         {inGameArena && (
           <GameArena
             run={runState}
+            lang={lang}
             soundEnabled={soundEnabled}
             landscapeTopBar={landscapeTopBar}
             onToggleCard={handleToggleCard}
@@ -2142,6 +2262,7 @@ export default function App() {
         {inPostSummary && (
           <PostMatchPanel
             run={runState}
+            lang={lang}
             soundEnabled={soundEnabled}
             bestPlayPeligro={uiRunMeta.bestPlayPeligro}
             previousBestMatchesWon={defeatPreviousBest}
@@ -2167,7 +2288,7 @@ export default function App() {
                   newlyReachedMilestone={
                     activeDailyStreakResult?.newlyReachedMilestone ?? null
                   }
-                  lang="es"
+                  lang={lang}
                 />
               ) : undefined
             }
@@ -2188,6 +2309,8 @@ export default function App() {
                     submitStatus: lastSubmittedRank.submitStatus,
                     submitErrorCode: lastSubmittedRank.submitErrorCode,
                     isPersonalBest: lastSubmittedRank.isPersonalBest,
+                    isOfflineFallback: lastSubmittedRank.isOfflineFallback,
+                    errorMessage: lastSubmittedRank.errorMessage,
                   }
                 : null
             }
@@ -2216,6 +2339,7 @@ export default function App() {
                   perks={runState.perks}
                   maxSlots={runState.maxPerkSlots}
                   totalRunGoals={runState.totalGoalsScored}
+                  lang={lang}
                   onReorderPerks={handleShopMovePerk}
                   onSellPerk={handleSellPerk}
                 />
@@ -2223,6 +2347,7 @@ export default function App() {
             )}
             <MisterShop
               run={runState}
+              lang={lang}
               soundEnabled={soundEnabled}
               onRerollShop={handleRerollShop}
               onBuyCardAndReplace={handleBuyShopCard}
@@ -2249,6 +2374,7 @@ export default function App() {
         equippedPerks={runState.perks}
         discoveredPerkIds={discoveredPerkIds}
         activeFormation={runState.formation}
+        lang={lang}
         onClose={() => setAlbumOpen(false)}
       />
 
@@ -2259,6 +2385,7 @@ export default function App() {
         isCurrentlyInDaily={Boolean(runState.isDailyChallenge)}
         personalStats={dailyPersonalStats}
         serverClockOffsetMs={serverClockOffsetMs}
+        lang={lang}
         onStartDaily={handleStartDailyChallenge}
         onClose={() => setDailyModalOpen(false)}
       />
@@ -2267,6 +2394,8 @@ export default function App() {
         isOpen={dailyVerificationOpen}
         verification={dailyVerificationResult}
         dailyMeta={runState.dailyChallenge ?? dailyMeta}
+        serverSync={dailyServerSync}
+        lang={lang}
         onStartNormalMode={handleNewCareer}
         onClose={() => setDailyVerificationOpen(false)}
       />
@@ -2275,7 +2404,7 @@ export default function App() {
         isOpen={rankingsOpen}
         onClose={() => setRankingsOpen(false)}
         initialTab={rankingsInitialTab}
-        lang="es"
+        lang={lang}
         hasSavedCareerRun={hasSavedRun || hasObsoleteSavedRun}
         onPlayCareer={() => {
           setRankingsOpen(false);
@@ -2296,7 +2425,7 @@ export default function App() {
       <ManagerProfileModal
         isOpen={Boolean(managerProfileTarget)}
         target={managerProfileTarget}
-        lang="es"
+        lang={lang}
         onClose={() => setManagerProfileTarget(null)}
       />
 
@@ -2321,11 +2450,12 @@ export default function App() {
         <GoldenGoalOverlay
           run={runState}
           soundEnabled={soundEnabled}
+          lang={lang}
           onContinue={() => setAcknowledgedExtraTimeSeed(runState.matchState.config.seed)}
         />
       )}
 
-      <TabletPortraitOverlay visible={isTabletPortrait} lang="es" />
+      <TabletPortraitOverlay visible={isTabletPortrait} lang={lang} />
     </div>
   );
 }

@@ -152,7 +152,7 @@ export const ShotImpactOverlay: React.FC<ShotImpactOverlayProps> = React.memo(
                   )}
                   {impactRecord.duel.ruletaResult === 'JACKPOT_X3' && (
                     <div className="mb-1 text-[10px] sm:text-xs mland:text-[11px] font-mono-tabular font-black uppercase tracking-wider bg-slate-950 text-[#ffd700] px-2.5 sm:px-3 py-0.5 rounded-full inline-block max-w-full">
-                      Ruleta del Míster: ¡Peligro x3.0!
+                      Ruleta Rusa del Míster: ¡Peligro x3.0!
                     </div>
                   )}
 
@@ -371,6 +371,10 @@ export const ShotImpactOverlay: React.FC<ShotImpactOverlayProps> = React.memo(
             const peligroNum = Math.round(impactRecord.duel.peligro);
             const defensaNum = Math.round(impactRecord.duel.barraEfectiva);
             const diff = Math.max(0, defensaNum - peligroNum);
+            const blockedByBalonDePlomo =
+              impactRecord.calculation.dailyModifierId === 'BALON_DE_PLOMO' &&
+              impactRecord.calculation.finalMult < 2.0 &&
+              impactRecord.duel.peligro >= impactRecord.duel.barraEfectiva;
             return (
               <div
                 onClick={(e) => e.stopPropagation()}
@@ -391,7 +395,11 @@ export const ShotImpactOverlay: React.FC<ShotImpactOverlayProps> = React.memo(
                 <div className="relative z-10 flex flex-col items-center">
                   {impactRecord.duel.ruletaResult === 'PALO_FORZADO' ? (
                     <div className="mb-1 text-[10px] sm:text-[11px] mland:text-[11px] font-mono-tabular font-black uppercase tracking-wider bg-slate-950/90 text-[#fde047] border border-[#fde047]/60 px-2.5 sm:px-3 py-0.5 rounded-full inline-block">
-                      Ruleta del Míster · ¡Cruz al Palo!
+                      Ruleta Rusa del Míster · ¡Cruz al Palo!
+                    </div>
+                  ) : blockedByBalonDePlomo ? (
+                    <div className="mb-1 text-[10px] sm:text-[11px] mland:text-[11px] font-mono-tabular font-black uppercase tracking-wider bg-slate-950/90 text-[#fde047] border border-[#fde047]/60 px-2.5 sm:px-3 py-0.5 rounded-full inline-block">
+                      Balón de Plomo · Necesitas Mult ≥ ×2.0 para marcar GOL
                     </div>
                   ) : (
                     <div className="mb-1 text-[10px] sm:text-[11px] mland:text-[11px] font-mono-tabular font-black uppercase tracking-[0.12em] sm:tracking-[0.2em] text-[#fed7aa]">
@@ -530,7 +538,9 @@ export const ShotImpactOverlay: React.FC<ShotImpactOverlayProps> = React.memo(
                     <span className="text-orange-300">vs</span>
                     <span className="text-white">Defensa {defensaNum}</span>
                     <span className="text-[#fde047]">
-                      ({diff > 0 ? `¡A solo ${diff} de diferencia!` : '¡A milímetros de entrar!'})
+                      {blockedByBalonDePlomo
+                        ? `(Mult ×${impactRecord.calculation.finalMult.toFixed(2)} < ×2.0)`
+                        : `(${diff > 0 ? `¡A solo ${diff} de diferencia!` : '¡A milímetros de entrar!'})`}
                     </span>
                   </div>
 

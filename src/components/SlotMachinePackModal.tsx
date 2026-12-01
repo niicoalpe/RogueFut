@@ -197,11 +197,12 @@ export const SlotMachinePackModal: React.FC<SlotMachinePackModalProps> =
                 const isLocked = lockedReels[idx];
                 const isFlashing = flashReels[idx];
                 const stripCards = [...SILHOUETTE_SLOTS, ...SILHOUETTE_SLOTS];
-                const draftedPosition = applyDailyModifierToCard(
+                const effectiveCard = applyDailyModifierToCard(
                   card,
                   dailyModifierId ?? null,
                   mutatorOverride ?? null
-                ).position;
+                );
+                const draftedPosition = effectiveCard.position;
                 const hasMatchingPosition =
                   !squad || squad.some((c) => c.position === draftedPosition);
 
@@ -266,7 +267,7 @@ export const SlotMachinePackModal: React.FC<SlotMachinePackModalProps> =
                       <div className="relative">
                         <div className="gpu-layer animate-goal-banner">
                           <PitchCollectibleCard
-                            card={card}
+                            card={effectiveCard}
                             orderNumber={idx + 1}
                             isFinisher={false}
                           />
@@ -285,7 +286,7 @@ export const SlotMachinePackModal: React.FC<SlotMachinePackModalProps> =
                         role="status"
                         className="text-[11px] text-amber-200 bg-amber-500/15 border border-amber-400/40 rounded-lg px-2.5 py-1.5 leading-snug"
                       >
-                        No tienes ningún <strong>{card.position}</strong> en tu plantilla para intercambiar.
+                        No tienes ningún <strong>{draftedPosition}</strong> en tu plantilla para intercambiar.
                       </p>
                     )}
 
@@ -298,7 +299,7 @@ export const SlotMachinePackModal: React.FC<SlotMachinePackModalProps> =
                       {!isLocked
                         ? `Rodillo ${idx + 1}...`
                         : !hasMatchingPosition
-                        ? `Sin ${card.position} en tu plantilla`
+                        ? `Sin ${draftedPosition} en tu plantilla`
                         : 'Fichar este Cromo'}
                     </button>
                   </div>

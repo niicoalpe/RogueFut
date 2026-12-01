@@ -35,6 +35,7 @@ import {
   syncPreMatchEdits,
 } from './run';
 import {
+  applyMutatorShopPrice,
   canReplaceSquadCardWithPosition,
   canSkipShop,
   getCardLevelUpCost,
@@ -50,7 +51,7 @@ import {
 } from './types';
 
 export const CONTENT_VERSION = '1.0.0';
-export const RULES_VERSION = '2.6.0';
+export const RULES_VERSION = '2.7.0';
 
 const SHA256_K = new Uint32Array([
   0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1,
@@ -355,6 +356,17 @@ export function verifyRun(
       }
 
       case 'VENDER_PERK': {
+        if (
+          run.phase !== 'PRE_MATCH' &&
+          run.phase !== 'IN_MATCH' &&
+          run.phase !== 'SHOP'
+        ) {
+          return buildInvalid(
+            `Decisión #${i + 1}: VENDER_PERK no permitido en fase ${run.phase}.`,
+            i,
+            run
+          );
+        }
         if (accion.hueco < 0 || accion.hueco >= run.perks.length) {
           return buildInvalid(
             `Decisión #${i + 1}: hueco de perk inválido (${accion.hueco}).`,
@@ -536,7 +548,13 @@ export function verifyRun(
       }
 
       case 'REFRESCAR_TIENDA': {
-        if (run.phase !== 'SHOP' || !run.shop || run.coins < run.shop.rerollCost) {
+        if (
+          run.phase !== 'SHOP' ||
+          !run.shop ||
+          run.shop.mutatorRules?.closed ||
+          run.shop.mutatorRules?.disableReroll ||
+          run.coins < run.shop.rerollCost
+        ) {
           return buildInvalid(
             `Decisión #${i + 1}: refresco de tienda inválido o sin MON suficientes.`,
             i,
@@ -641,6 +659,8 @@ export function verifyRun(
         if (
           run.phase !== 'SHOP' ||
           !run.shop ||
+          run.shop.mutatorRules?.closed ||
+          run.shop.mutatorRules?.disablePack ||
           run.shop.packBought ||
           run.coins < run.shop.packPrice
         ) {
@@ -718,11 +738,18 @@ export function verifyRun(
 
       case 'REPONER_REVULSIVO': {
         const rev = run.revulsivos[accion.slotIndex];
+        const restockCost = applyMutatorShopPrice(
+          REVULSIVO_RESTOCK_COST,
+          run.shop?.mutatorRules
+        );
         if (
           run.phase !== 'SHOP' ||
+          !run.shop ||
+          run.shop.mutatorRules?.closed ||
+          run.shop.mutatorRules?.disableRevulsivos ||
           !rev ||
           !rev.used ||
-          run.coins < REVULSIVO_RESTOCK_COST
+          run.coins < restockCost
         ) {
           return buildInvalid(
             `Decisión #${i + 1}: reposición de revulsivo inválida.`,
@@ -738,9 +765,12 @@ export function verifyRun(
         const card = run.squad[accion.squadIndex];
         if (
           run.phase !== 'SHOP' ||
+          !run.shop ||
+          run.shop.mutatorRules?.closed ||
+          run.shop.mutatorRules?.disableTraining ||
           !card ||
           card.attributes.calidad >= 99 ||
-          run.coins < getCardLevelUpCost(card)
+          run.coins < getCardLevelUpCost(card, run.shop.mutatorRules)
         ) {
           return buildInvalid(
             `Decisión #${i + 1}: entrenamiento de cromo inválido.`,
@@ -982,6 +1012,13 @@ export function verifyDailyRunServer(
     return fail(
       'REPLAY_INVALID',
       verification.motivoInvalidez ?? 'La re-simulación determinista falló.',
+      verification
+    );
+  }
+  if (verification.resumenVerificado.faseFinal !== 'GAME_OVER') {
+    return fail(
+      'REPLAY_INVALID',
+      `La run del Reto Diario debe finalizar en GAME_OVER (fase final: ${verification.resumenVerificado.faseFinal}).`,
       verification
     );
   }

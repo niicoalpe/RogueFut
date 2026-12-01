@@ -341,16 +341,13 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
   const rivalTheme = resolveRivalTheme(opponent);
   const golesData = parseGolesHint(opponent.golesRivalHint);
 
-  const [defCount = 0, medCount = 0, delCount = 0] = FORMATIONS[formation].id
-    .split('-')
-    .map(Number);
-
   const countByPos: Record<'POR' | 'DEF' | 'MED' | 'DEL', number> = {
-    POR: Math.max(0, SQUAD_SIZE - defCount - medCount - delCount),
-    DEF: defCount,
-    MED: medCount,
-    DEL: delCount,
+    POR: squad.filter((c) => c.position === 'POR').length,
+    DEF: squad.filter((c) => c.position === 'DEF').length,
+    MED: squad.filter((c) => c.position === 'MED').length,
+    DEL: squad.filter((c) => c.position === 'DEL').length,
   };
+  const regularChances = matchState.chancesRegularTotal;
 
   const divisionTag = run.isInfiniteMode
     ? `ÉLITE T${run.infiniteSeason}`
@@ -442,7 +439,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
                   {golesData.score}
                 </div>
                 <div className="text-[11px] text-emerald-100/75 font-mono-tabular leading-tight truncate">
-                  {golesData.label || '4 ocasiones'}
+                  {golesData.label || `${regularChances} ocasiones`}
                 </div>
               </div>
 
@@ -723,7 +720,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
                 )}
               </div>
               <div className="text-[10px] sm:text-xs text-emerald-100/75 font-mono-tabular leading-tight">
-                4 ocasiones
+                {regularChances} ocasiones
               </div>
             </div>
 
@@ -930,7 +927,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
               {opponent.golesRivalHint}
             </div>
             <div className="text-[11px] text-emerald-100/80 mt-0.5 font-mono-tabular">
-              4 ocasiones + prórroga
+              {regularChances} ocasiones + prórroga
             </div>
           </div>
 

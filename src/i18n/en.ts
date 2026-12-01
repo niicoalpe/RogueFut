@@ -121,7 +121,7 @@ export const en: Record<TranslationKey, string> = {
   'menu.footer.settings': 'Settings',
   'menu.dailyTop.title': 'Daily Challenge Top',
   'menu.dailyTop.youBadge': '(You)',
-  'menu.dailyTop.stats': '{wins}W · Div. {div}',
+  'menu.dailyTop.stats': '{wins}W · {div}',
   'menu.dailyTop.viewProfileAria': "View {name}'s profile",
   'menu.dailyTop.empty': "No scores recorded for today's challenge yet.",
   'menu.dailyTop.viewAll': 'View leaderboard',

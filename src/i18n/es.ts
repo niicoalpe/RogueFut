@@ -53,7 +53,7 @@ export const es = {
   'settings.audio.sfxSubtitle': 'Sonido de estadios, balones y silbatos',
   'settings.audio.sfxVolumeAria': 'Volumen de efectos',
   'settings.audio.on': 'ACTIVADO',
-  'settings.audio.off': 'MUTED',
+  'settings.audio.off': 'SILENCIO',
   'settings.engine.title': 'RogueFut Motor Procedural v1.0',
   'settings.engine.description':
     'Universo con más de {count} combinaciones procedurales de futbolistas, {prefixes} prefijos de club y generación determinista Mulberry32.',
@@ -119,7 +119,7 @@ export const es = {
   'menu.footer.settings': 'Ajustes',
   'menu.dailyTop.title': 'Top del Reto Diario',
   'menu.dailyTop.youBadge': '(Tú)',
-  'menu.dailyTop.stats': '{wins}V · Div. {div}',
+  'menu.dailyTop.stats': '{wins}V · {div}',
   'menu.dailyTop.viewProfileAria': 'Ver perfil de {name}',
   'menu.dailyTop.empty': 'Aún no hay marcas registradas para el reto de hoy.',
   'menu.dailyTop.viewAll': 'Ver clasificación',

@@ -9,7 +9,7 @@ export const GOLDEN_GOAL_TEXTS = {
   es: {
     title: 'EMPATE',
     seal: 'GOL DE ORO',
-    subtitle: 'Una sola ocasión. Quien marque, gana.',
+    subtitle: 'Un disparo decisivo: marca o cae.',
     careerRisk: 'Si fallas, tu carrera termina.',
     continueBtn: 'CONTINUAR',
     celebrationTitle: '¡GOL DE ORO!',
@@ -18,7 +18,7 @@ export const GOLDEN_GOAL_TEXTS = {
   en: {
     title: 'DRAW',
     seal: 'GOLDEN GOAL',
-    subtitle: 'One final chance. Next goal wins.',
+    subtitle: 'One decisive shot: score or fall.',
     careerRisk: 'If you miss, your run ends.',
     continueBtn: 'CONTINUE',
     celebrationTitle: 'GOLDEN GOAL!',
@@ -29,13 +29,14 @@ export const GOLDEN_GOAL_TEXTS = {
 interface GoldenGoalOverlayProps {
   run: RunState;
   soundEnabled: boolean;
+  lang?: 'es' | 'en';
   onContinue: () => void;
 }
 
 export const GoldenGoalOverlay: React.FC<GoldenGoalOverlayProps> = React.memo(
-  ({ run, soundEnabled, onContinue }) => {
+  ({ run, soundEnabled, lang = 'es', onContinue }) => {
     const { matchState, opponent } = run;
-    const t = GOLDEN_GOAL_TEXTS.es;
+    const t = GOLDEN_GOAL_TEXTS[lang];
     const showCareerRisk = Boolean(run.isDailyChallenge) || run.lives <= 1;
 
     const soundEnabledRef = useRef(soundEnabled);
@@ -125,7 +126,9 @@ export const GoldenGoalOverlay: React.FC<GoldenGoalOverlayProps> = React.memo(
               shotPeligro={0}
               shotStage="idle"
               outcome={null}
-              currentChanceNumber={5}
+              currentChanceNumber={matchState.chancesRegularTotal + 1}
+              chancesRegularTotal={matchState.chancesRegularTotal}
+              dailyModifierId={matchState.config.dailyModifierId ?? null}
               isExtraTime
               compact
               hideGoalScene

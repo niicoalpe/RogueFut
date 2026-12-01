@@ -1528,6 +1528,7 @@ function evaluatePerksLeftToRight(perks, initialFichas, initialMult, initialRiva
   const bossModifier = context.bossModifier ?? "NONE";
   const chain = context.chain ?? [];
   const chanceNumber = context.chanceNumber ?? 1;
+  const chancesRegularTotal = Math.max(1, context.chancesRegularTotal ?? 4);
   const isExtraTime = context.isExtraTime ?? false;
   const falso9CardId = context.falso9CardId ?? null;
   const totalRunGoals = Math.max(0, context.totalRunGoals ?? 0);
@@ -1680,7 +1681,7 @@ function evaluatePerksLeftToRight(perks, initialFichas, initialMult, initialRiva
         }
         break;
       case "CLIMAX_BARRA_MINUS_18":
-        if (chanceNumber >= 4 || isExtraTime) {
+        if (chanceNumber >= chancesRegularTotal || isExtraTime) {
           rivalBarraPct = round2(rivalBarraPct + (perk.value || -0.18));
         }
         break;
@@ -1702,7 +1703,7 @@ function evaluatePerksLeftToRight(perks, initialFichas, initialMult, initialRiva
         break;
       }
       case "BARRILETE_CHANCE4_X3_PEGADA":
-        if (chanceNumber === 4 && chain.length > 0) {
+        if (chanceNumber >= chancesRegularTotal && chain.length > 0) {
           let bestCalidad = 0;
           for (const card of chain) {
             const blockedBarro = bossModifier === "BARRO_FISICO_60" && card.attributes.fisico < 60;
@@ -1870,7 +1871,8 @@ function evaluatePerksLeftToRight(perks, initialFichas, initialMult, initialRiva
 function evaluateSynergies(chain) {
   const grouped = /* @__PURE__ */ new Map();
   for (const card of chain) {
-    for (const tag of card.tags) {
+    const effectiveTags = card.edition === "CANTERANO" && !card.tags.includes("Canterano") ? [...card.tags, "Canterano"] : card.tags;
+    for (const tag of effectiveTags) {
       const list = grouped.get(tag) ?? [];
       list.push(card);
       grouped.set(tag, list);
@@ -2175,11 +2177,11 @@ function evaluatePokerCombos(chain, options = {}) {
       multFactor: 1.5
     });
   }
-  if (chain.length === 5) {
+  if (chain.length >= 5) {
     combos.push({
       id: "ASEDIO_DESESPERADA",
       name: "Asedio Masivo",
-      requirementLabel: "5 cromos (agota al grupo)",
+      requirementLabel: "5+ cromos (agota al grupo)",
       effectLabel: "x2.5 Mult",
       chipsBonus: 0,
       multFactor: 2.5
@@ -2286,6 +2288,7 @@ function calculateChance(input) {
     enableTacticalOrder = false,
     isHomeGame = true,
     chanceNumber = 1,
+    chancesRegularTotal = 4,
     infiniteSeason = 0,
     totalRunGoals = 0
   } = input;
@@ -2459,6 +2462,7 @@ function calculateChance(input) {
       bossModifier,
       chain,
       chanceNumber,
+      chancesRegularTotal,
       isExtraTime,
       falso9CardId,
       totalRunGoals
@@ -2487,7 +2491,7 @@ function calculateChance(input) {
         break;
     }
   }
-  if (bossModifier === "GALACTICOS_LAST_CHANCE_25" && (chanceNumber >= 4 || isExtraTime)) {
+  if (bossModifier === "GALACTICOS_LAST_CHANCE_25" && (chanceNumber >= Math.max(1, chancesRegularTotal) || isExtraTime)) {
     totalRivalBarraPctModifier = round2(totalRivalBarraPctModifier + 0.25);
   }
   let adjustedBarraRival = round2(
@@ -2863,7 +2867,7 @@ function createMatchState(config, squad, perks, revulsivos, rng, lives = 1) {
   }
   const maxSlots = Math.max(1, Math.min(5, config.maxPerkSlots));
   const activePerks = perks.slice(0, maxSlots).map((p) => ({ ...p }));
-  const bench = revulsivos.slice(0, 3).map((r) => ({ ...r, used: false }));
+  const bench = revulsivos.slice(0, 3).map((r) => ({ ...r }));
   const bossModifier = config.bossModifier ?? "NONE";
   const infiniteSeason = config.infiniteSeason ?? getInfiniteSeason(config.division);
   const dailyModifierId = config.dailyModifierId ?? null;
@@ -3090,6 +3094,7 @@ function buildActivePlayPendingChance(state, selectedCardIds, revulsivoSlotIndex
     enableTacticalOrder: true,
     isHomeGame: state.config.isHomeGame ?? state.config.matchNumber % 2 === 1,
     chanceNumber: nextChanceNum,
+    chancesRegularTotal: state.chancesRegularTotal,
     infiniteSeason: state.config.infiniteSeason ?? getInfiniteSeason(state.config.division),
     totalRunGoals: getTotalRunGoalsForMatch(state)
   });
@@ -3273,6 +3278,7 @@ function selectRevulsivoForPendingChance(state, slotIndex) {
     enableTacticalOrder: enablePokerCombos,
     isHomeGame: state.config.isHomeGame ?? state.config.matchNumber % 2 === 1,
     chanceNumber: state.pendingChance.chanceNumber,
+    chancesRegularTotal: state.chancesRegularTotal,
     infiniteSeason: state.config.infiniteSeason ?? getInfiniteSeason(state.config.division),
     totalRunGoals: getTotalRunGoalsForMatch(state)
   });
@@ -3308,6 +3314,7 @@ function recalculatePendingChance(state) {
     enableTacticalOrder: enablePokerCombos,
     isHomeGame: state.config.isHomeGame ?? state.config.matchNumber % 2 === 1,
     chanceNumber: state.pendingChance.chanceNumber,
+    chancesRegularTotal: state.chancesRegularTotal,
     infiniteSeason: state.config.infiniteSeason ?? getInfiniteSeason(state.config.division),
     totalRunGoals: getTotalRunGoalsForMatch(state)
   });
@@ -3450,6 +3457,15 @@ function resolvePendingDuel(state, rng) {
               0,
               (record.instantCoinsEarned ?? 0) - 2
             );
+          }
+          if (manoDeDiosTriggered) {
+            nextManoDeDiosUsed = Boolean(state.manoDeDiosUsedThisMatch);
+            manoDeDiosTriggered = false;
+            duel = {
+              ...duel,
+              manoDeDiosTriggered: false
+            };
+            record.duel = duel;
           }
         } else if (!wasGol && isNowGol) {
           nextGolesUsuario += 1;
@@ -3762,6 +3778,9 @@ function generateProceduralCard(rng, streamName, rarity, idSuffix) {
   const tag1 = s.pick(SYNERGY_TAGS);
   const tag2Candidate = s.pick(SYNERGY_TAGS);
   const tags = tag2Candidate !== tag1 && s.next() < 0.65 ? [tag1, tag2Candidate] : [tag1];
+  if (edition === "CANTERANO" && !tags.includes("Canterano")) {
+    tags.push("Canterano");
+  }
   return {
     id: `proc-${idSuffix}-${Math.floor(s.next() * 1e5)}`,
     name: `${first} ${last}`,
@@ -4532,7 +4551,8 @@ function startRunMatch(run) {
     run.formation,
     run.maxPerkSlots,
     run.dailyChallenge?.modifierId ?? null,
-    run.totalGoalsScored
+    run.totalGoalsScored,
+    run.mutatorOverride ?? null
   );
   const matchRng = new RogueFutRng(config.seed);
   const matchState = createMatchState(
@@ -4825,7 +4845,8 @@ function rerollShopInRun(run, runRng) {
         coins: remainingCoins
       }
     ),
-    hasPurchased: Boolean(run.shop.hasPurchased)
+    hasPurchased: Boolean(run.shop.hasPurchased),
+    packBought: Boolean(run.shop.packBought)
   };
   return {
     ...run,
@@ -5056,7 +5077,7 @@ function syncPreMatchEdits(run, squad, perks, formation) {
 
 // src/core/verification.ts
 var CONTENT_VERSION = "1.0.0";
-var RULES_VERSION = "2.6.0";
+var RULES_VERSION = "2.7.0";
 var SHA256_K = new Uint32Array([
   1116352408,
   1899447441,
@@ -5343,6 +5364,13 @@ function verifyRun(payload) {
         break;
       }
       case "VENDER_PERK": {
+        if (run.phase !== "PRE_MATCH" && run.phase !== "IN_MATCH" && run.phase !== "SHOP") {
+          return buildInvalid(
+            `Decisi\xF3n #${i + 1}: VENDER_PERK no permitido en fase ${run.phase}.`,
+            i,
+            run
+          );
+        }
         if (accion.hueco < 0 || accion.hueco >= run.perks.length) {
           return buildInvalid(
             `Decisi\xF3n #${i + 1}: hueco de perk inv\xE1lido (${accion.hueco}).`,
@@ -5510,7 +5538,7 @@ function verifyRun(payload) {
         break;
       }
       case "REFRESCAR_TIENDA": {
-        if (run.phase !== "SHOP" || !run.shop || run.coins < run.shop.rerollCost) {
+        if (run.phase !== "SHOP" || !run.shop || run.shop.mutatorRules?.closed || run.shop.mutatorRules?.disableReroll || run.coins < run.shop.rerollCost) {
           return buildInvalid(
             `Decisi\xF3n #${i + 1}: refresco de tienda inv\xE1lido o sin MON suficientes.`,
             i,
@@ -5593,7 +5621,7 @@ function verifyRun(payload) {
         break;
       }
       case "COMPRAR_SOBRE": {
-        if (run.phase !== "SHOP" || !run.shop || run.shop.packBought || run.coins < run.shop.packPrice) {
+        if (run.phase !== "SHOP" || !run.shop || run.shop.mutatorRules?.closed || run.shop.mutatorRules?.disablePack || run.shop.packBought || run.coins < run.shop.packPrice) {
           return buildInvalid(
             `Decisi\xF3n #${i + 1}: compra de sobre inv\xE1lida o sin saldo.`,
             i,
@@ -5658,7 +5686,11 @@ function verifyRun(payload) {
       }
       case "REPONER_REVULSIVO": {
         const rev = run.revulsivos[accion.slotIndex];
-        if (run.phase !== "SHOP" || !rev || !rev.used || run.coins < REVULSIVO_RESTOCK_COST) {
+        const restockCost = applyMutatorShopPrice(
+          REVULSIVO_RESTOCK_COST,
+          run.shop?.mutatorRules
+        );
+        if (run.phase !== "SHOP" || !run.shop || run.shop.mutatorRules?.closed || run.shop.mutatorRules?.disableRevulsivos || !rev || !rev.used || run.coins < restockCost) {
           return buildInvalid(
             `Decisi\xF3n #${i + 1}: reposici\xF3n de revulsivo inv\xE1lida.`,
             i,
@@ -5670,7 +5702,7 @@ function verifyRun(payload) {
       }
       case "ENTRENAR_CROMO": {
         const card = run.squad[accion.squadIndex];
-        if (run.phase !== "SHOP" || !card || card.attributes.calidad >= 99 || run.coins < getCardLevelUpCost(card)) {
+        if (run.phase !== "SHOP" || !run.shop || run.shop.mutatorRules?.closed || run.shop.mutatorRules?.disableTraining || !card || card.attributes.calidad >= 99 || run.coins < getCardLevelUpCost(card, run.shop.mutatorRules)) {
           return buildInvalid(
             `Decisi\xF3n #${i + 1}: entrenamiento de cromo inv\xE1lido.`,
             i,
@@ -5831,6 +5863,13 @@ function verifyDailyRunServer(payload, serverNow) {
     return fail(
       "REPLAY_INVALID",
       verification.motivoInvalidez ?? "La re-simulaci\xF3n determinista fall\xF3.",
+      verification
+    );
+  }
+  if (verification.resumenVerificado.faseFinal !== "GAME_OVER") {
+    return fail(
+      "REPLAY_INVALID",
+      `La run del Reto Diario debe finalizar en GAME_OVER (fase final: ${verification.resumenVerificado.faseFinal}).`,
       verification
     );
   }

@@ -212,90 +212,215 @@ function formatMedalEffect(
   totalRunGoals = 0,
   lang: TalentsLang = 'es'
 ): { label: string; colorClass: string } {
+  const powerLabel = lang === 'en' ? 'POWER' : 'PEGADA';
   switch (perk.specialEffect) {
     case 'MALETIN_KICKOFF_15':
-      return { label: '-15% Defensa Inicial', colorClass: 'text-[#34d399]' };
+      return {
+        label: lang === 'en' ? '-15% Initial Bar' : '-15% Defensa Inicial',
+        colorClass: 'text-[#34d399]',
+      };
     case 'MALETIN_KICKOFF_25':
-      return { label: '-25% Defensa Inicial', colorClass: 'text-[#34d399]' };
+      return {
+        label: lang === 'en' ? '-25% Initial Bar' : '-25% Defensa Inicial',
+        colorClass: 'text-[#34d399]',
+      };
     case 'RULETA_X3_OR_PALO':
-      return { label: '50% x3.0 / 50% Palo', colorClass: 'text-[#ff8585]' };
+      return {
+        label: lang === 'en' ? '50% x3.0 / 50% Post' : '50% x3.0 / 50% Palo',
+        colorClass: 'text-[#ff8585]',
+      };
     case 'INYECCION_REVIVE_2':
       return {
-        label: inyeccionUsed ? 'Inyección Usada' : 'Revive hasta 2',
+        label:
+          lang === 'en'
+            ? inyeccionUsed
+              ? 'Injection Used'
+              : 'Revive up to 2'
+            : inyeccionUsed
+            ? 'Inyección Usada'
+            : 'Revive hasta 2',
         colorClass: inyeccionUsed ? 'text-slate-400' : 'text-[#34d399]',
       };
     case 'SUERO_REVIVE_1':
       return {
-        label: sueroUsed ? 'Suero Usado' : 'Recupera 1 Jugador',
+        label:
+          lang === 'en'
+            ? sueroUsed
+              ? 'Saline Used'
+              : 'Recover 1 Player'
+            : sueroUsed
+            ? 'Suero Usado'
+            : 'Recupera 1 Jugador',
         colorClass: sueroUsed ? 'text-slate-400' : 'text-[#38bdf8]',
       };
     case 'PRIMA_POR_GOL_2':
-      return { label: '+2 MON / Gol', colorClass: 'text-[#ffd700]' };
+      return {
+        label: lang === 'en' ? '+2 COINS / Goal' : '+2 MON / Gol',
+        colorClass: 'text-[#ffd700]',
+      };
     case 'FALSO_9':
-      return { label: 'MED → DEL (+25%)', colorClass: 'text-amber-300' };
+      return {
+        label:
+          lang === 'en' ? 'MID → FWD (+50%/+25%)' : 'MED → DEL (+50%/+25%)',
+        colorClass: 'text-amber-300',
+      };
     case 'FACTOR_ESTADIO_HOME_20':
       return {
-        label: isHomeGame ? '+20 PEGADA (Casa)' : 'Solo en Casa',
+        label:
+          lang === 'en'
+            ? isHomeGame
+              ? '+20 POWER (Home)'
+              : 'Home Only'
+            : isHomeGame
+            ? '+20 PEGADA (Casa)'
+            : 'Solo en Casa',
         colorClass: isHomeGame ? 'text-[#00f0ff]' : 'text-slate-400',
       };
     case 'GRADA_HOME_MULT_45':
       return {
-        label: isHomeGame ? '+0.45 Mult (Casa)' : 'Solo en Casa',
+        label:
+          lang === 'en'
+            ? isHomeGame
+              ? '+0.45 Mult (Home)'
+              : 'Home Only'
+            : isHomeGame
+            ? '+0.45 Mult (Casa)'
+            : 'Solo en Casa',
         colorClass: isHomeGame ? 'text-amber-300' : 'text-slate-400',
       };
     case 'HOOLIGANS_HOME_25':
       return {
-        label: isHomeGame ? '-25% Casa (Activo)' : 'Solo en Casa',
+        label:
+          lang === 'en'
+            ? isHomeGame
+              ? '-25% Home (Active)'
+              : 'Home Only'
+            : isHomeGame
+            ? '-25% Casa (Activo)'
+            : 'Solo en Casa',
         colorClass: isHomeGame ? 'text-[#ffd700]' : 'text-slate-400',
       };
     case 'HOOLIGANS_HOME_15':
       return {
-        label: isHomeGame ? '-15% Casa (Activo)' : 'Solo en Casa',
+        label:
+          lang === 'en'
+            ? isHomeGame
+              ? '-15% Home (Active)'
+              : 'Home Only'
+            : isHomeGame
+            ? '-15% Casa (Activo)'
+            : 'Solo en Casa',
         colorClass: isHomeGame ? 'text-[#ffd700]' : 'text-slate-400',
       };
     case 'PASE_HUECO_2_MED_25':
-      return { label: '+25 PEGADA (2+ MED)', colorClass: 'text-[#00f0ff]' };
+      return {
+        label: lang === 'en' ? '+25 POWER (2+ MID)' : '+25 PEGADA (2+ MED)',
+        colorClass: 'text-[#00f0ff]',
+      };
     case 'AUTOBUS_DEF_35':
-      return { label: '+35 PEGADA (con DEF)', colorClass: 'text-[#00f0ff]' };
+      return {
+        label: lang === 'en' ? '+35 POWER (w/ DEF)' : '+35 PEGADA (con DEF)',
+        colorClass: 'text-[#00f0ff]',
+      };
     case 'CORNER_3PLUS_30':
-      return { label: '+30 PEGADA (3+ cromos)', colorClass: 'text-[#00f0ff]' };
+      return {
+        label: lang === 'en' ? '+30 POWER (3+ cards)' : '+30 PEGADA (3+ cromos)',
+        colorClass: 'text-[#00f0ff]',
+      };
     case 'CANTERA_CHIPS_18':
-      return { label: '+18 PEGADA / Canterano', colorClass: 'text-[#34d399]' };
+      return {
+        label: lang === 'en' ? '+18 POWER / Academy' : '+18 PEGADA / Canterano',
+        colorClass: 'text-[#34d399]',
+      };
     case 'POR_MULT_60':
-      return { label: '+0.60 Mult (con POR)', colorClass: 'text-amber-300' };
+      return {
+        label: lang === 'en' ? '+0.60 Mult (w/ GK)' : '+0.60 Mult (con POR)',
+        colorClass: 'text-amber-300',
+      };
     case 'FISICO70_CHIPS_28':
-      return { label: '+28 PEGADA (FIS >= 70)', colorClass: 'text-[#00f0ff]' };
+      return {
+        label: lang === 'en' ? '+28 POWER (PHY >= 70)' : '+28 PEGADA (FIS >= 70)',
+        colorClass: 'text-[#00f0ff]',
+      };
     case 'FIRST_ATTACK_CHIPS_35':
-      return { label: '+35 PEGADA (1ª Ocasión)', colorClass: 'text-[#00f0ff]' };
+      return {
+        label: lang === 'en' ? '+35 POWER (1st Chance)' : '+35 PEGADA (1ª Ocasión)',
+        colorClass: 'text-[#00f0ff]',
+      };
     case 'DEL_CHIPS_15':
-      return { label: '+15 PEGADA / DEL', colorClass: 'text-[#00f0ff]' };
+      return {
+        label: lang === 'en' ? '+15 POWER / FWD' : '+15 PEGADA / DEL',
+        colorClass: 'text-[#00f0ff]',
+      };
     case 'ALL_FIS60_MULT_50':
-      return { label: '+0.50 Mult (FIS >= 60)', colorClass: 'text-amber-300' };
+      return {
+        label: lang === 'en' ? '+0.50 Mult (All PHY >= 60)' : '+0.50 Mult (Todos FIS >= 60)',
+        colorClass: 'text-amber-300',
+      };
     case 'MARCAJE_DEF_10':
-      return { label: '-10% Barra (con DEF)', colorClass: 'text-[#ffd700]' };
+      return {
+        label: lang === 'en' ? '-10% Bar (w/ DEF)' : '-10% Barra (con DEF)',
+        colorClass: 'text-[#ffd700]',
+      };
     case 'CATENACCIO_ROTO_2DEF_X2':
-      return { label: 'x2.00 Mult (2+ DEF)', colorClass: 'text-[#ff8585]' };
+      return {
+        label: 'x2.00 Mult (2+ DEF)',
+        colorClass: 'text-[#ff8585]',
+      };
     case 'ASPERSOR_2CARDS_X2_PEGADA':
-      return { label: 'x2 PEGADA (2 Cartas)', colorClass: 'text-[#00f0ff]' };
+      return {
+        label: lang === 'en' ? 'x2 POWER (2 Cards)' : 'x2 PEGADA (2 Cartas)',
+        colorClass: 'text-[#00f0ff]',
+      };
     case 'NUEVE_TANQUE_50':
-      return { label: 'DEL tras MED +50% CAL', colorClass: 'text-[#00f0ff]' };
+      return {
+        label:
+          lang === 'en'
+            ? 'FWD after MID/FWD +50% QUA'
+            : 'DEL tras MED/DEL +50% CAL',
+        colorClass: 'text-[#00f0ff]',
+      };
     case 'PARED_INFINITA_MULT_50':
-      return { label: '+0.50 Mult (2 MED seg.)', colorClass: 'text-amber-300' };
+      return {
+        label:
+          lang === 'en' ? '+0.50 Mult (2 consec. MID)' : '+0.50 Mult (2 MED seg.)',
+        colorClass: 'text-amber-300',
+      };
     case 'CLIMAX_BARRA_MINUS_18':
-      return { label: '-18% Barra (4ª/Prórroga)', colorClass: 'text-[#ffd700]' };
+      return {
+        label:
+          lang === 'en' ? '-18% Bar (Last/ET)' : '-18% Barra (Últ./Prórroga)',
+        colorClass: 'text-[#ffd700]',
+      };
     case 'CRACK_DUO_X2':
-      return { label: 'x2.00 Mult (2+ Crack)', colorClass: 'text-[#ff8585]' };
+      return {
+        label: lang === 'en' ? 'x2.00 Mult (2+ Star)' : 'x2.00 Mult (2+ Crack)',
+        colorClass: 'text-[#ff8585]',
+      };
     case 'REMATE_DEL_CHIPS_55':
-      return { label: '+55 PEGADA (Remate DEL)', colorClass: 'text-[#00f0ff]' };
+      return {
+        label: lang === 'en' ? '+55 POWER (FWD Finish)' : '+55 PEGADA (Remate DEL)',
+        colorClass: 'text-[#00f0ff]',
+      };
     case 'BARRILETE_CHANCE4_X3_PEGADA':
-      return { label: '4ª Ocasión: Mejor x3 PG', colorClass: 'text-[#ffd700]' };
+      return {
+        label:
+          lang === 'en' ? 'Last Chance: Best x3 PWR' : 'Últ. Ocasión: Mejor x3 PG',
+        colorClass: 'text-[#ffd700]',
+      };
     case 'LASER_VERDE_MULT3':
-      return { label: '0% Azar si Mult > x3', colorClass: 'text-[#34d399]' };
+      return {
+        label: lang === 'en' ? '0% RNG if Mult > x3' : '0% Azar si Mult > x3',
+        colorClass: 'text-[#34d399]',
+      };
     case 'MANO_DE_DIOS_PALO_GOL':
-      return { label: '1 Palo -> ¡GOL! / part.', colorClass: 'text-[#ffd700]' };
+      return {
+        label: lang === 'en' ? '1 Post -> GOAL / match' : '1 Palo -> ¡GOL! / part.',
+        colorClass: 'text-[#ffd700]',
+      };
     case 'RONDO_ETERNO_PARED_CONTROL': {
       const val = getScaledPerkValue(perk, totalRunGoals);
-      return { label: `+${val} PEGADA`, colorClass: 'text-[#00f0ff]' };
+      return { label: `+${val} ${powerLabel}`, colorClass: 'text-[#00f0ff]' };
     }
     case 'CAZAGOLES_CONTRA_GOALS_MULT': {
       const val = getScaledPerkValue(perk, totalRunGoals);
@@ -303,7 +428,7 @@ function formatMedalEffect(
     }
     case 'FORTIN_INEXPUGNABLE_2DEF_WIN': {
       const val = getScaledPerkValue(perk, totalRunGoals);
-      return { label: `+${val} PEGADA`, colorClass: 'text-[#00f0ff]' };
+      return { label: `+${val} ${powerLabel}`, colorClass: 'text-[#00f0ff]' };
     }
     case 'CLAUSULA_RESCISION_SHOP_MULT': {
       const val = getScaledPerkValue(perk, totalRunGoals);
@@ -318,7 +443,7 @@ function formatMedalEffect(
     }
     case 'CAJA_B_MASIA_WIN_COINS':
       return {
-        label: lang === 'en' ? '+4 MON / Win' : '+4 MON / Vic.',
+        label: lang === 'en' ? '+4 COINS / Win' : '+4 MON / Vic.',
         colorClass: 'text-[#ffd700]',
       };
     case 'CEREBRO_TOTAL_5CARDS_3MED_XMULT': {
@@ -330,12 +455,12 @@ function formatMedalEffect(
     }
     case 'BALON_LARGO_FAST_CHIPS':
       return {
-        label: lang === 'en' ? '+35 PEGADA (Direct)' : '+35 PEGADA (Directo)',
+        label: lang === 'en' ? '+35 POWER (Direct)' : '+35 PEGADA (Directo)',
         colorClass: 'text-[#00f0ff]',
       };
     case 'ZANCADA_SUPERSONICA_DEL_FIS75_MULT':
       return {
-        label: lang === 'en' ? '+0.80 Mult (FWD FIS>=75)' : '+0.80 Mult (DEL FIS>=75)',
+        label: lang === 'en' ? '+0.80 Mult (FWD PHY>=75)' : '+0.80 Mult (DEL FIS>=75)',
         colorClass: 'text-amber-300',
       };
     case 'CONTRAGOLPE_QUIRURGICO_FAST_XMULT':
@@ -345,7 +470,7 @@ function formatMedalEffect(
       };
     case 'DOBLE_CERROJO_DEFPOR_CHIPS':
       return {
-        label: lang === 'en' ? '+16 PEGADA / DEF·GK' : '+16 PEGADA / DEF·POR',
+        label: lang === 'en' ? '+16 POWER / DEF·GK' : '+16 PEGADA / DEF·POR',
         colorClass: 'text-[#00f0ff]',
       };
     case 'HORMIGON_ARMADO_RIVAL_PCT': {
@@ -362,7 +487,7 @@ function formatMedalEffect(
       };
     case 'OJEADOR_ELITE_RARE_DISCOUNT':
       return {
-        label: lang === 'en' ? '-2 MON Rare+' : '-2 MON Raros+',
+        label: lang === 'en' ? '-2 COINS Rare' : '-2 MON Raros',
         colorClass: 'text-[#ffd700]',
       };
     case 'EGO_GALACTICO_SHORT_STAR_MULT': {
@@ -374,7 +499,7 @@ function formatMedalEffect(
     }
     case 'TRIDENTE_GALACTICO_3STARS_XMULT':
       return {
-        label: lang === 'en' ? 'x1.80 Mult (3 Rare+)' : 'x1.80 Mult (3 Raros+)',
+        label: lang === 'en' ? 'x1.80 Mult (3 Rare/Foil)' : 'x1.80 Mult (3 Raros/Foil)',
         colorClass: 'text-[#ff8585]',
       };
     default:
@@ -383,7 +508,7 @@ function formatMedalEffect(
 
   switch (perk.operation) {
     case '+fichas':
-      return { label: `+${perk.value} PEGADA`, colorClass: 'text-[#00f0ff]' };
+      return { label: `+${perk.value} ${powerLabel}`, colorClass: 'text-[#00f0ff]' };
     case '+mult':
       return {
         label: `+${perk.value.toFixed(2)} Mult`,
@@ -397,7 +522,7 @@ function formatMedalEffect(
     case 'rival_barra_pct': {
       const pct = Math.round(perk.value * 100);
       return {
-        label: `${pct > 0 ? `+${pct}` : pct}% Barra`,
+        label: `${pct > 0 ? `+${pct}` : pct}% ${lang === 'en' ? 'Bar' : 'Barra'}`,
         colorClass: 'text-[#ffd700]',
       };
     }
@@ -802,8 +927,7 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
               const isBlockedByPetrodolares =
                 bossModifier === 'PETRODOLARES_MIN_X2' &&
                 perk.operation === 'x_mult' &&
-                perk.value < 2.0 &&
-                (perk.specialEffect ?? 'NONE') === 'NONE';
+                perk.value < 2.0;
 
               return (
                 <div

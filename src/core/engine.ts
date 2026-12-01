@@ -148,7 +148,7 @@ export function createMatchState(
 
   const maxSlots = Math.max(1, Math.min(5, config.maxPerkSlots));
   const activePerks = perks.slice(0, maxSlots).map((p) => ({ ...p }));
-  const bench = revulsivos.slice(0, 3).map((r) => ({ ...r, used: false }));
+  const bench = revulsivos.slice(0, 3).map((r) => ({ ...r }));
   const bossModifier = config.bossModifier ?? 'NONE';
   const infiniteSeason = config.infiniteSeason ?? getInfiniteSeason(config.division);
 
@@ -312,6 +312,7 @@ export function generateNextChance(
     matchSeed: state.config.seed,
     isHomeGame: state.config.isHomeGame ?? state.config.matchNumber % 2 === 1,
     chanceNumber: nextChanceNum,
+    chancesRegularTotal: state.chancesRegularTotal,
     infiniteSeason:
       state.config.infiniteSeason ?? getInfiniteSeason(state.config.division),
     totalRunGoals: getTotalRunGoalsForMatch(state),
@@ -494,6 +495,7 @@ function buildActivePlayPendingChance(
     enableTacticalOrder: true,
     isHomeGame: state.config.isHomeGame ?? state.config.matchNumber % 2 === 1,
     chanceNumber: nextChanceNum,
+    chancesRegularTotal: state.chancesRegularTotal,
     infiniteSeason:
       state.config.infiniteSeason ?? getInfiniteSeason(state.config.division),
     totalRunGoals: getTotalRunGoalsForMatch(state),
@@ -878,6 +880,7 @@ export function selectRevulsivoForPendingChance(
     enableTacticalOrder: enablePokerCombos,
     isHomeGame: state.config.isHomeGame ?? state.config.matchNumber % 2 === 1,
     chanceNumber: state.pendingChance.chanceNumber,
+    chancesRegularTotal: state.chancesRegularTotal,
     infiniteSeason:
       state.config.infiniteSeason ?? getInfiniteSeason(state.config.division),
     totalRunGoals: getTotalRunGoalsForMatch(state),
@@ -925,6 +928,7 @@ export function recalculatePendingChance(state: MatchState): MatchState {
     enableTacticalOrder: enablePokerCombos,
     isHomeGame: state.config.isHomeGame ?? state.config.matchNumber % 2 === 1,
     chanceNumber: state.pendingChance.chanceNumber,
+    chancesRegularTotal: state.chancesRegularTotal,
     infiniteSeason:
       state.config.infiniteSeason ?? getInfiniteSeason(state.config.division),
     totalRunGoals: getTotalRunGoalsForMatch(state),
@@ -1111,6 +1115,15 @@ export function resolvePendingDuel(
               0,
               (record.instantCoinsEarned ?? 0) - 2
             );
+          }
+          if (manoDeDiosTriggered) {
+            nextManoDeDiosUsed = Boolean(state.manoDeDiosUsedThisMatch);
+            manoDeDiosTriggered = false;
+            duel = {
+              ...duel,
+              manoDeDiosTriggered: false,
+            };
+            record.duel = duel;
           }
         } else if (!wasGol && isNowGol) {
           nextGolesUsuario += 1;

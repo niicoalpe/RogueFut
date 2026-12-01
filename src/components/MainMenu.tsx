@@ -1103,7 +1103,18 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                           <div className="font-mono-tabular tabular-nums text-[12px] font-medium text-slate-200 truncate">
                             {t('menu.dailyTop.stats', {
                               wins: formatNumber(entry.matchesWon),
-                              div: formatNumber(entry.divisionReached),
+                              div:
+                                entry.divisionReached >= 5
+                                  ? t('divisions.infiniteTier', {
+                                      season: entry.divisionReached - 4,
+                                    })
+                                  : t(
+                                      `divisions.tier${Math.max(1, Math.min(4, entry.divisionReached))}` as
+                                        | 'divisions.tier1'
+                                        | 'divisions.tier2'
+                                        | 'divisions.tier3'
+                                        | 'divisions.tier4'
+                                    ),
                             })}
                           </div>
                         </div>

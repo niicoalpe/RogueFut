@@ -109,8 +109,8 @@ export const DAILY_MUTATORS: readonly Mutator[] = [
       en: 'GOAL FEST AT BOTH ENDS',
     },
     descripcion: {
-      es: 'El rival marca 1 gol más en cada partido, pero todas tus jugadas tienen ×1,3 de Mult.',
-      en: 'The rival scores 1 more goal each match, but all your plays get ×1.3 Mult.',
+      es: 'El rival marca 1 gol más en cada partido, pero todas tus jugadas tienen ×1,3 de Mult base.',
+      en: 'The rival scores 1 more goal each match, but all your plays get ×1.3 base Mult.',
     },
     onMatchOutcome: (ctx) => {
       if (ctx.phase !== 'KICKOFF') return;
@@ -159,7 +159,7 @@ export const DAILY_MUTATORS: readonly Mutator[] = [
     },
     descripcion: {
       es: 'Todas tus jugadas ganan +25 de Pegada base, pero la Barra Rival sube un 15 %.',
-      en: 'All your plays gain +25 base PEGADA, but the Rival Bar rises 15%.',
+      en: 'All your plays gain +25 base Power, but the Rival Bar rises 15%.',
     },
     modificarPeligro: (ctx) => {
       if (ctx.phase !== 'PRE_PERKS') return;
@@ -185,8 +185,8 @@ export const DAILY_MUTATORS: readonly Mutator[] = [
       en: 'BOILING CROWD ATMOSPHERE',
     },
     descripcion: {
-      es: 'Todas tus jugadas suman +0,35 de Mult y +10 de Mentalidad, pero tus cromos pierden 10 Físico.',
-      en: 'All your plays add +0.35 Mult and +10 Mentality, but your cards lose 10 Physical.',
+      es: 'Todas tus jugadas suman +0,35 de Mult y tus cromos ganan +10 Mentalidad, pero pierden 10 Físico.',
+      en: 'All your plays add +0.35 Mult and your cards gain +10 Mentality, but lose 10 Physical.',
     },
     transformCard: (card) => ({
       ...card,
@@ -214,8 +214,8 @@ export const DAILY_MUTATORS: readonly Mutator[] = [
       en: 'The gaffer parks the bus! Everyone drops back to defend today',
     },
     descripcion: {
-      es: 'Toda la plantilla (MED y DEL incluidos) baja a jugar como DEF/POR; cada DEF en la cadena suma +0,20 Mult.',
-      en: 'The entire squad (MID and FWD included) drops to play as DEF/GK; each DEF in the chain adds +0.20 Mult.',
+      es: 'Todos tus MED y DEL pasan a jugar como DEF (solo juegan DEF y POR); cada DEF en la cadena suma +0,20 Mult.',
+      en: 'All your MIDs and FWDs switch to play as DEF (only DEF and GK can play); each DEF in the chain adds +0.20 Mult.',
     },
     transformCard: (card) =>
       card.position === 'MED' || card.position === 'DEL'
@@ -280,7 +280,7 @@ export const DAILY_MUTATORS: readonly Mutator[] = [
       en: 'The league cuts match time! Only 2 chances per match',
     },
     descripcion: {
-      es: 'Solo 2 ocasiones por partido en vez de 4 y el rival nunca supera los 2 goles iniciales. Si hay empate tras las 2, se juega la prórroga normal (ocasión extra).',
+      es: 'Solo 2 ocasiones por partido en vez de 4 y el rival nunca supera los 2 goles iniciales. Si hay empate tras las 2, se juega la prórroga normal (gol de oro).',
       en: 'Only 2 chances per match instead of 4 and the opponent never starts with more than 2 goals. If tied after 2, normal extra time (golden goal) is played.',
     },
     modificarOcasiones: () => 2,
@@ -302,8 +302,8 @@ export const DAILY_MUTATORS: readonly Mutator[] = [
       en: 'Lead-soaked match balls! Shooting takes twice the punch',
     },
     descripcion: {
-      es: 'La Pegada de todas las cartas se reduce a la mitad y solo es GOL si el multiplicador total es ≥ ×2,0 (si no, como máximo PALO).',
-      en: 'Every card has its Power halved, and a shot can only score a GOAL if total multiplier is ≥ ×2.0 (otherwise post at best).',
+      es: 'La Calidad base de cada cromo se reduce a la mitad y solo es GOL si el multiplicador total es ≥ ×2,0 (si no, como máximo PALO).',
+      en: "Every card's base Quality is halved, and a shot can only score a GOAL if total multiplier is ≥ ×2.0 (otherwise post at best).",
     },
     transformCard: (card) => ({
       ...card,

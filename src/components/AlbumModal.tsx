@@ -13,6 +13,7 @@ import {
   Zap,
 } from 'lucide-react';
 import {
+  CARD_EDITION_RULES,
   getLocalizedFormationText,
   getLocalizedPerkText,
   getPerkDiscoveryStats,
@@ -28,7 +29,7 @@ import {
   PerkRarity,
   PlayerCard,
 } from '../core/types';
-import { EDITION_META, PitchCollectibleCard } from './CollectibleCard';
+import { PitchCollectibleCard } from './CollectibleCard';
 import { PerkArchetypeBadge, PerkUiLang } from './PerkBadges';
 import { PerkIllustration } from './PerkIllustration';
 
@@ -153,14 +154,14 @@ function getPerkSynergyTip(perk: Perk): string {
     case 'INYECCION_REVIVE_2':
       return 'Sinergia: Permite lanzar asedios de 4-5 cromos pronto y recuperar titulares para el final.';
     case 'CORNER_3PLUS_30':
-      return 'Sinergia: Colócalo antes de multiplicadores xMult; activa fácil en Jugada de Pizarra.';
+      return 'Sinergia: Suma +30 PEGADA fácil en Jugada de Pizarra o cadenas largas de 3+ cromos.';
     case 'CANTERA_CHIPS_18':
       return 'Sinergia: Multiplica su valor con cromos edición Canterano y Química de Cantera.';
     case 'POR_MULT_60':
       return 'Sinergia: Inicia jugadas con POR → MED → DEL para sumar Salida Limpia + Jugada de Pizarra.';
     case 'FISICO70_CHIPS_28':
     case 'ALL_FIS60_MULT_50':
-      return 'Sinergia: Combina de maravilla con jugadores Tanque y neutraliza el Barrizal de Barro F.C.';
+      return 'Sinergia: Combina de maravilla con jugadores Tanque y plantillas con Físico ≥ 60 frente a Barro F.C.';
     case 'FIRST_ATTACK_CHIPS_35':
       return 'Sinergia: Golpea fuerte en la Ocasión 1 para jugar el resto del partido con ventaja.';
     case 'DEL_CHIPS_15':
@@ -170,7 +171,7 @@ function getPerkSynergyTip(perk: Perk): string {
     case 'ASPERSOR_2CARDS_X2_PEGADA':
       return 'Sinergia: Duplica el impacto de jugadas rápidas de 2 cartas (Contragolpe Directo o Doble DEL).';
     case 'PRIMA_POR_GOL_2':
-      return 'Sinergia: Genera economía explosiva para cobrar hasta +5 MON de interés en La Tienda.';
+      return 'Sinergia: Genera economía explosiva para cobrar hasta +5 MON de interés en las recompensas al ganar el partido.';
     case 'FALSO_9':
       return 'Sinergia: Convierte a tu mejor MED en rematador estrella aunque no tengas DEL disponible.';
     case 'CLIMAX_BARRA_MINUS_18':
@@ -182,7 +183,7 @@ function getPerkSynergyTip(perk: Perk): string {
     case 'LASER_VERDE_MULT3':
       return 'Sinergia: Elimina la mala suerte del portero rival cuando superas x3.00 Mult.';
     case 'MANO_DE_DIOS_PALO_GOL':
-      return 'Sinergia: Seguro de vida ante el 10% del larguero; combina bien con Ruleta del Míster.';
+      return 'Sinergia: Seguro de vida ante el 10% del larguero; combina bien con Ruleta Rusa del Míster.';
     case 'RULETA_X3_OR_PALO':
       return 'Sinergia: Alto riesgo. Acompáñalo con Mano de Dios para transformar el palo en gol.';
     case 'RONDO_ETERNO_PARED_CONTROL':
@@ -212,11 +213,11 @@ function getPerkSynergyTip(perk: Perk): string {
     case 'BUS_DOS_PISOS_3DEFPOR_XMULT':
       return 'Sinergia: Juega 3 o más DEF/POR en la cadena (Muro Infranqueable / 5-3-2) y coloca este Talento a la derecha de tus +Mult.';
     case 'OJEADOR_ELITE_RARE_DISCOUNT':
-      return 'Sinergia: Ahorra 2 MON al fichar cromos Raros o Legendarios en la tienda para escalar Cláusula de Rescisión y Tridente Galáctico.';
+      return 'Sinergia: Ahorra 2 MON al fichar cromos Raros en la tienda para escalar Cláusula de Rescisión y Tridente Galáctico.';
     case 'EGO_GALACTICO_SHORT_STAR_MULT':
-      return 'Sinergia: Brilla en jugadas de 1-2 cartas cuando incluyes cromos Raros, Legendarios o Foil (Foil también suma +20 PEGADA).';
+      return 'Sinergia: Brilla en jugadas de 1-2 cartas cuando incluyes cromos Raros o Foil (Foil también suma +20 PEGADA).';
     case 'TRIDENTE_GALACTICO_3STARS_XMULT':
-      return 'Sinergia: Juega exactamente 3 cromos Raros/Legendarios o Foil; mejora cromos a Foil al saltar tienda o ficha en mercado.';
+      return 'Sinergia: Juega exactamente 3 cromos Raros o Foil; mejora cromos a Foil al saltar tienda o ficha Raros en mercado.';
     default:
       if (perk.operation === '+mult') {
         return 'Sinergia: Colócalo a la IZQUIERDA de tus talentos xMult para multiplicar esta suma.';
@@ -227,16 +228,12 @@ function getPerkSynergyTip(perk: Perk): string {
       if (perk.operation === 'rival_barra_pct') {
         return 'Sinergia: Reduce el umbral del gol y facilita superar la zona de palo.';
       }
-      return 'Sinergia: Suma PEGADA pura antes de aplicar multiplicadores de combo y formación.';
+      return 'Sinergia: Suma PEGADA pura que se multiplica por tu Mult total de la jugada.';
   }
 }
 
 interface EditionShowcaseItem {
   edition: Exclude<CardEdition, 'NORMAL'>;
-  title: string;
-  rate: string;
-  effectBadge: string;
-  tip: string;
   accentClass: string;
   sampleCard: PlayerCard;
 }
@@ -244,10 +241,6 @@ interface EditionShowcaseItem {
 const EDITION_SHOWCASE: EditionShowcaseItem[] = [
   {
     edition: 'FOIL',
-    title: 'CROMO FOIL',
-    rate: '15%',
-    effectBadge: '+20 PEGADA',
-    tip: 'Brillo metálico cian que suma +20 PEGADA directa en cada disparo. Explosivo con Aspersor Traicionero.',
     accentClass: 'border-[#00f0ff]/75 bg-gradient-to-b from-cyan-950/60 to-slate-950/90',
     sampleCard: {
       id: 'showcase-foil',
@@ -263,10 +256,6 @@ const EDITION_SHOWCASE: EditionShowcaseItem[] = [
   },
   {
     edition: 'HOLOGRAFICO',
-    title: 'CROMO HOLOGRÁFICO',
-    rate: '6%',
-    effectBadge: 'x1.5 Mult',
-    tip: 'Marco arcoíris prismático que multiplica x1.5 tu Mult. Vigila a Petrodólares (< x2.0 no cuenta).',
     accentClass: 'border-fuchsia-400/75 bg-gradient-to-b from-fuchsia-950/55 to-slate-950/90',
     sampleCard: {
       id: 'showcase-holo',
@@ -282,10 +271,6 @@ const EDITION_SHOWCASE: EditionShowcaseItem[] = [
   },
   {
     edition: 'CANTERANO',
-    title: 'CROMO CANTERANO',
-    rate: '3%',
-    effectBadge: '+5 Calidad/victoria',
-    tip: 'Sello de lacre verde formativo: gana +5 CALIDAD permanente tras cada victoria en tu plantilla.',
     accentClass: 'border-emerald-400/75 bg-gradient-to-b from-emerald-950/60 to-slate-950/90',
     sampleCard: {
       id: 'showcase-canterano',
@@ -301,10 +286,6 @@ const EDITION_SHOWCASE: EditionShowcaseItem[] = [
   },
   {
     edition: 'MALDITO',
-    title: 'CROMO MALDITO',
-    rate: '1%',
-    effectBadge: 'x2.0 Mult · rival +15% def.',
-    tip: 'Aura púrpura oscura: duplica x2.0 tu Mult al instante, a cambio de reforzar +15% la barra rival.',
     accentClass: 'border-purple-400/80 bg-gradient-to-b from-purple-950/75 to-slate-950/95',
     sampleCard: {
       id: 'showcase-maldito',
@@ -330,11 +311,11 @@ const FORMATION_DIAGRAM_LINES: Record<
   },
   '5-3-2': {
     rows: [1, 5, 3, 2],
-    tip: 'Permite alinear hasta 6 cromos (si hay 1 DEF) y sumar +20 PEGADA. Imbatible para Asedio Masivo.',
+    tip: 'Permite alinear hasta 6 cromos (si hay 1 DEF) y sumar +20 PEGADA. Activa Asedio Masivo (5+ cromos) tanto con 5 como con 6 cartas.',
   },
   '4-3-3': {
     rows: [1, 4, 3, 3],
-    tip: 'Explota Tridente Ofensivo y Doble Delantero: cada DEL aporta +15 PEGADA adicional.',
+    tip: 'Explota Doble Delantero y Tridente Ofensivo (requiere Falso 9 con 2 DEL base): cada DEL aporta +15 PEGADA adicional.',
   },
   '3-5-2': {
     rows: [1, 3, 5, 2],
@@ -816,7 +797,11 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
                 {EDITION_SHOWCASE.map((item, idx) => {
-                  const meta = EDITION_META[item.edition];
+                  const rule = CARD_EDITION_RULES[item.edition];
+                  const editionTitle =
+                    lang === 'en'
+                      ? `${rule.label.en.toUpperCase()} CARD`
+                      : `CROMO ${rule.label.es.toUpperCase()}`;
                   return (
                     <article
                       key={item.edition}
@@ -836,10 +821,10 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
                           {item.edition === 'MALDITO' && (
                             <Flame className="w-3.5 h-3.5 text-purple-300 shrink-0" aria-hidden="true" />
                           )}
-                          <span className="truncate">{item.title}</span>
+                          <span className="truncate">{editionTitle}</span>
                         </span>
                         <span className="px-1.5 py-0.5 rounded bg-black/55 border border-white/15 text-[#ffd700] shrink-0">
-                          {item.rate}
+                          {rule.shopRatePct}%
                         </span>
                       </div>
 
@@ -849,15 +834,16 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
                           card={item.sampleCard}
                           orderNumber={idx + 1}
                           isFinisher={false}
+                          lang={lang}
                         />
                       </div>
 
                       <div className="space-y-1.5">
                         <div className="px-2.5 py-1 rounded-lg bg-black/55 border border-white/15 font-mono-tabular text-xs font-black text-[#00f0ff] text-center">
-                          {item.effectBadge} · {meta.effect}
+                          {rule.shortEffect[lang]}
                         </div>
                         <p className="text-[11px] text-slate-200 leading-snug">
-                          {item.tip}
+                          {rule.fullDescription[lang]}
                         </p>
                       </div>
                     </article>
@@ -869,13 +855,17 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
               <div className="rounded-2xl border border-white/20 bg-black/40 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 text-xs font-mono-tabular font-bold text-slate-200">
                   <Shield className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
-                  <span>CROMO NORMAL (Estándar)</span>
+                  <span>
+                    {lang === 'en'
+                      ? 'NORMAL CARD (Standard)'
+                      : 'CROMO NORMAL (Estándar)'}
+                  </span>
                   <span className="px-1.5 py-0.5 rounded bg-slate-800 border border-white/15 text-[#ffd700]">
-                    75%
+                    {CARD_EDITION_RULES.NORMAL.shopRatePct}%
                   </span>
                 </div>
                 <p className="text-xs text-slate-300">
-                  Base equilibrada sin coste añadido. Sube +5 CAL en La Tienda o mejóralo a FOIL saltando tienda.
+                  {CARD_EDITION_RULES.NORMAL.synergyTip[lang]}
                 </p>
               </div>
             </section>

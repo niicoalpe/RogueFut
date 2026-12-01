@@ -284,6 +284,7 @@ export interface PerkEvaluationContext {
   bossModifier?: BossModifierId;
   chain?: readonly PlayerCard[];
   chanceNumber?: number;
+  chancesRegularTotal?: number;
   isExtraTime?: boolean;
   falso9CardId?: string | null;
   totalRunGoals?: number;
@@ -319,6 +320,7 @@ export function evaluatePerksLeftToRight(
   const bossModifier = context.bossModifier ?? 'NONE';
   const chain = context.chain ?? [];
   const chanceNumber = context.chanceNumber ?? 1;
+  const chancesRegularTotal = Math.max(1, context.chancesRegularTotal ?? 4);
   const isExtraTime = context.isExtraTime ?? false;
   const falso9CardId = context.falso9CardId ?? null;
   const totalRunGoals = Math.max(0, context.totalRunGoals ?? 0);
@@ -502,7 +504,7 @@ export function evaluatePerksLeftToRight(
         break;
 
       case 'CLIMAX_BARRA_MINUS_18':
-        if (chanceNumber >= 4 || isExtraTime) {
+        if (chanceNumber >= chancesRegularTotal || isExtraTime) {
           rivalBarraPct = round2(rivalBarraPct + (perk.value || -0.18));
         }
         break;
@@ -531,7 +533,7 @@ export function evaluatePerksLeftToRight(
       }
 
       case 'BARRILETE_CHANCE4_X3_PEGADA':
-        if (chanceNumber === 4 && chain.length > 0) {
+        if (chanceNumber >= chancesRegularTotal && chain.length > 0) {
           let bestCalidad = 0;
           for (const card of chain) {
             const blockedBarro =
@@ -735,7 +737,11 @@ export function evaluatePerksLeftToRight(
 export function evaluateSynergies(chain: readonly PlayerCard[]): SynergyBonus[] {
   const grouped = new Map<SynergyTag, PlayerCard[]>();
   for (const card of chain) {
-    for (const tag of card.tags) {
+    const effectiveTags: SynergyTag[] =
+      card.edition === 'CANTERANO' && !card.tags.includes('Canterano')
+        ? [...card.tags, 'Canterano']
+        : card.tags;
+    for (const tag of effectiveTags) {
       const list = grouped.get(tag) ?? [];
       list.push(card);
       grouped.set(tag, list);
@@ -1102,11 +1108,11 @@ export function evaluatePokerCombos(
     });
   }
 
-  if (chain.length === 5) {
+  if (chain.length >= 5) {
     combos.push({
       id: 'ASEDIO_DESESPERADA',
       name: 'Asedio Masivo',
-      requirementLabel: '5 cromos (agota al grupo)',
+      requirementLabel: '5+ cromos (agota al grupo)',
       effectLabel: 'x2.5 Mult',
       chipsBonus: 0,
       multFactor: 2.5,
@@ -1223,6 +1229,7 @@ export interface CalculateChanceInput {
   enableTacticalOrder?: boolean;
   isHomeGame?: boolean;
   chanceNumber?: number;
+  chancesRegularTotal?: number;
   infiniteSeason?: number;
   totalRunGoals?: number;
 }
@@ -1251,6 +1258,7 @@ export function calculateChance(input: CalculateChanceInput): ChanceCalculation 
     enableTacticalOrder = false,
     isHomeGame = true,
     chanceNumber = 1,
+    chancesRegularTotal = 4,
     infiniteSeason = 0,
     totalRunGoals = 0,
   } = input;
@@ -1473,6 +1481,7 @@ export function calculateChance(input: CalculateChanceInput): ChanceCalculation 
       bossModifier,
       chain,
       chanceNumber,
+      chancesRegularTotal,
       isExtraTime,
       falso9CardId,
       totalRunGoals,
@@ -1505,10 +1514,10 @@ export function calculateChance(input: CalculateChanceInput): ChanceCalculation 
     }
   }
 
-  // Galácticos Continentales: +25% rival defense in final occasion (chance 4+ or extra time)
+  // Galácticos Continentales: +25% rival defense in final occasion (last regular chance or extra time)
   if (
     bossModifier === 'GALACTICOS_LAST_CHANCE_25' &&
-    (chanceNumber >= 4 || isExtraTime)
+    (chanceNumber >= Math.max(1, chancesRegularTotal) || isExtraTime)
   ) {
     totalRivalBarraPctModifier = round2(totalRivalBarraPctModifier + 0.25);
   }

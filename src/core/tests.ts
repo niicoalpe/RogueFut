@@ -2579,8 +2579,8 @@ export function getUnitTestCases(): UnitTestCase[] {
           resumenCliente,
         });
         assert(
-          RULES_VERSION === '2.6.0',
-          `RULES_VERSION actual debe ser 2.6.0 (fue ${RULES_VERSION})`
+          RULES_VERSION === '2.7.0',
+          `RULES_VERSION actual debe ser 2.7.0 (fue ${RULES_VERSION})`
         );
 
         const outdatedRules = verifyRun({
@@ -2684,46 +2684,74 @@ export function getUnitTestCases(): UnitTestCase[] {
     dateKey: string
   ): { decisiones: AccionJugador[]; resumenCliente: RunClientSummary } => {
     let simRun = createDailyRun(`DAILY-${dateKey}`);
+    const runRng = new RogueFutRng(simRun.runSeed);
     const decisiones: AccionJugador[] = [];
 
     const starterId = simRun.starterPerkOffers![0].id;
     decisiones.push({ tipo: 'ELEGIR_PERK_INICIAL', perkId: starterId });
     simRun = chooseStarterPerk(simRun, starterId);
 
-    decisiones.push({ tipo: 'INICIAR_PARTIDO' });
-    simRun = startRunMatch(simRun);
-    const matchRng = new RogueFutRng(simRun.matchState.config.seed);
-
-    let attackIdx = 1;
-    let guard = 0;
-    while (simRun.phase === 'IN_MATCH') {
-      guard += 1;
-      if (guard > 20) {
-        throw new Error(`bucle interrumpido en ${dateKey}: fase ${simRun.phase}`);
+    let outerGuard = 0;
+    while (simRun.phase !== 'GAME_OVER') {
+      outerGuard += 1;
+      if (outerGuard > 40) {
+        throw new Error(`bucle externo interrumpido en ${dateKey}: fase ${simRun.phase}`);
       }
-      let exhausted = new Set(simRun.matchState.exhaustedCardIds);
-      let available = simRun.squad.filter((c) => !exhausted.has(c.id));
-      if (available.length === 0) {
-        decisiones.push({ tipo: 'ULTIMO_ALIENTO' });
-        simRun = runEmergencyLastBreath(simRun);
-        exhausted = new Set(simRun.matchState.exhaustedCardIds);
-        available = simRun.squad.filter((c) => !exhausted.has(c.id));
+      if (simRun.phase === 'PRE_MATCH') {
+        decisiones.push({ tipo: 'INICIAR_PARTIDO' });
+        simRun = startRunMatch(simRun);
       }
-      const maxAllowed = getMaxCardsAllowedForAttack(simRun.matchState);
-      const cardIds = available
-        .slice(0, Math.min(maxAllowed, available.length))
-        .map((c) => c.id);
-      for (const cid of cardIds) {
-        simRun = runInsertCardAt(simRun, cid);
+      if (simRun.phase === 'IN_MATCH') {
+        const matchRng = new RogueFutRng(simRun.matchState.config.seed);
+        let attackIdx = 1;
+        let guard = 0;
+        while (simRun.phase === 'IN_MATCH') {
+          guard += 1;
+          if (guard > 20) {
+            throw new Error(`bucle interrumpido en ${dateKey}: fase ${simRun.phase}`);
+          }
+          let exhausted = new Set(simRun.matchState.exhaustedCardIds);
+          let available = simRun.squad.filter((c) => !exhausted.has(c.id));
+          if (available.length === 0) {
+            decisiones.push({ tipo: 'ULTIMO_ALIENTO' });
+            simRun = runEmergencyLastBreath(simRun);
+            exhausted = new Set(simRun.matchState.exhaustedCardIds);
+            available = simRun.squad.filter((c) => !exhausted.has(c.id));
+          }
+          const maxAllowed = getMaxCardsAllowedForAttack(simRun.matchState);
+          const pickCount = Math.min(2, maxAllowed, available.length);
+          const cardIds = [...available]
+            .sort((a, b) => a.attributes.calidad - b.attributes.calidad)
+            .slice(0, pickCount)
+            .map((c) => c.id);
+          for (const cid of cardIds) {
+            simRun = runInsertCardAt(simRun, cid);
+          }
+          decisiones.push({
+            tipo: 'EJECUTAR_ATAQUE',
+            indiceAtaque: attackIdx,
+            cardIds,
+            revulsivoSlot: null,
+          });
+          simRun = runResolveDuel(simRun, matchRng);
+          attackIdx += 1;
+        }
+      } else if (simRun.phase === 'POST_MATCH') {
+        decisiones.push({ tipo: 'AVANZAR_POST_PARTIDO' });
+        simRun = proceedAfterPostMatch(simRun, runRng);
+        if (simRun.phase === 'PRE_MATCH') {
+          simRun = startRunMatch(simRun);
+        }
+      } else if (simRun.phase === 'PROMOTED') {
+        decisiones.push({ tipo: 'ENTRAR_TIENDA_ASCENSO' });
+        simRun = enterShopAfterPromotion(simRun, runRng);
+      } else if (simRun.phase === 'SHOP') {
+        decisiones.push({ tipo: 'SIGUIENTE_PARTIDO' });
+        simRun = advanceFromShopToNextMatch(simRun);
+        if (simRun.phase === 'PRE_MATCH') {
+          simRun = startRunMatch(simRun);
+        }
       }
-      decisiones.push({
-        tipo: 'EJECUTAR_ATAQUE',
-        indiceAtaque: attackIdx,
-        cardIds,
-        revulsivoSlot: null,
-      });
-      simRun = runResolveDuel(simRun, matchRng);
-      attackIdx += 1;
     }
 
     return {
@@ -2835,7 +2863,7 @@ export function getUnitTestCases(): UnitTestCase[] {
       'verifyDailyRunServer: rechaza fecha distinta (DAILY_DATE_EXPIRED), versionCatalogo, mutador falsificado y RULES_VERSION incorrectos',
       'RNG',
       () => {
-        assert(RULES_VERSION === '2.6.0', `RULES_VERSION debe ser 2.6.0 (fue ${RULES_VERSION})`);
+        assert(RULES_VERSION === '2.7.0', `RULES_VERSION debe ser 2.7.0 (fue ${RULES_VERSION})`);
         assert(CATALOG_VERSION === 2, `CATALOG_VERSION debe ser 2 (fue ${CATALOG_VERSION})`);
 
         const dateKey = '2026-11-30';

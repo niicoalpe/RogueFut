@@ -26,6 +26,7 @@ import {
 } from '../core';
 import { applyDailyModifierToCard } from '../core/daily';
 import {
+  applyMutatorShopPrice,
   canSkipShop,
   getCardLevelUpCost,
   getEligibleSquadIndicesForPosition,
@@ -364,8 +365,33 @@ export const MisterShop: React.FC<MisterShopProps> = ({
   const skipAllowed = canSkipShop(shop);
   const activePerks = perks.slice(0, maxPerkSlots);
   const perkOffers = shop.perks ?? [];
+  const shopMutatorRules = shop.mutatorRules;
+  const revulsivoCost = applyMutatorShopPrice(
+    REVULSIVO_RESTOCK_COST,
+    shopMutatorRules
+  );
+  const isRerollDisabled = Boolean(
+    shopMutatorRules?.closed || shopMutatorRules?.disableReroll
+  );
+  const isPackDisabled = Boolean(
+    shopMutatorRules?.closed || shopMutatorRules?.disablePack
+  );
+  const isTrainingDisabled = Boolean(
+    shopMutatorRules?.closed || shopMutatorRules?.disableTraining
+  );
+  const isRevulsivosDisabled = Boolean(
+    shopMutatorRules?.closed || shopMutatorRules?.disableRevulsivos
+  );
+  const effectiveShopCards = shop.cards.map((offer) => ({
+    ...offer,
+    card: applyDailyModifierToCard(
+      offer.card,
+      run.dailyChallenge?.modifierId ?? null,
+      run.mutatorOverride ?? null
+    ),
+  }));
   const pendingCardOffer = pendingCardOfferId
-    ? shop.cards.find((c) => c.offerId === pendingCardOfferId) ?? null
+    ? effectiveShopCards.find((c) => c.offerId === pendingCardOfferId) ?? null
     : null;
   const pendingPerkOffer = pendingPerkOfferId
     ? perkOffers.find((p) => p.offerId === pendingPerkOfferId) ?? null
@@ -484,7 +510,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
 
   const inspectedCardOffer =
     inspectedItem?.kind === 'card'
-      ? shop.cards.find((c) => c.offerId === inspectedItem.offerId) ?? null
+      ? effectiveShopCards.find((c) => c.offerId === inspectedItem.offerId) ?? null
       : null;
   const inspectedPerkOffer =
     inspectedItem?.kind === 'perk'
@@ -528,7 +554,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
 
           <button
             type="button"
-            disabled={coins < shop.rerollCost}
+            disabled={isRerollDisabled || coins < shop.rerollCost}
             onClick={() => {
               playShopCoinFx(soundEnabled);
               onRerollShop();
@@ -602,7 +628,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                 {t.tabs.cards}
               </h3>
               <div className="grid grid-cols-2 gap-1.5">
-            {shop.cards.map((offer, idx) => {
+            {effectiveShopCards.map((offer, idx) => {
               const hasMatchingPosition =
                 getEligibleSquadIndicesForPosition(squad, offer.card.position).length > 0;
               const pos = POSITION_BANNER[offer.card.position];
@@ -864,7 +890,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                   </span>
                   <button
                     type="button"
-                    disabled={coins < shop.packPrice}
+                    disabled={isPackDisabled || coins < shop.packPrice}
                     onClick={(e) => {
                       e.stopPropagation();
                       playShopCoinFx(soundEnabled);
@@ -927,11 +953,11 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                     <>
                       <span className="inline-flex items-center gap-0.5 font-mono-tabular text-xs font-black text-[#ffd700]">
                         <Coins className="w-3 h-3" aria-hidden="true" />
-                        {REVULSIVO_RESTOCK_COST}
+                        {revulsivoCost}
                       </span>
                       <button
                         type="button"
-                        disabled={coins < REVULSIVO_RESTOCK_COST}
+                        disabled={isRevulsivosDisabled || coins < revulsivoCost}
                         onClick={(e) => {
                           e.stopPropagation();
                           playShopCoinFx(soundEnabled);
@@ -974,7 +1000,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
 
             <div className="space-y-1.5">
               {squad.map((card, idx) => {
-                const cost = getCardLevelUpCost(card);
+                const cost = getCardLevelUpCost(card, shopMutatorRules);
                 const maxed = card.attributes.calidad >= 99;
                 const pos = POSITION_BANNER[card.position];
                 return (
@@ -1018,7 +1044,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
 
                     <button
                       type="button"
-                      disabled={maxed || coins < cost}
+                      disabled={isTrainingDisabled || maxed || coins < cost}
                       onClick={(e) => {
                         e.stopPropagation();
                         playShopCoinFx(soundEnabled);
@@ -1096,7 +1122,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
 
           <button
             type="button"
-            disabled={coins < shop.rerollCost}
+            disabled={isRerollDisabled || coins < shop.rerollCost}
             onClick={() => {
               playShopCoinFx(soundEnabled);
               onRerollShop();
@@ -1161,7 +1187,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
       <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-2 sm:p-2.5">
         {activeTab === 'cards' && (
           <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
-            {shop.cards.map((offer, idx) => {
+            {effectiveShopCards.map((offer, idx) => {
               const hasMatchingPosition =
                 getEligibleSquadIndicesForPosition(squad, offer.card.position).length > 0;
               const pos = POSITION_BANNER[offer.card.position];
@@ -1404,7 +1430,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                 </span>
                 <button
                   type="button"
-                  disabled={shop.packBought || coins < shop.packPrice}
+                  disabled={isPackDisabled || shop.packBought || coins < shop.packPrice}
                   onClick={(e) => {
                     e.stopPropagation();
                     playShopCoinFx(soundEnabled);
@@ -1465,11 +1491,11 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                 <div className="pt-1 border-t border-white/10 flex items-center justify-between gap-1.5">
                   <span className="inline-flex items-center gap-0.5 font-mono-tabular text-xs font-black text-[#ffd700] shrink-0">
                     <Coins className="w-3 h-3" aria-hidden="true" />
-                    {REVULSIVO_RESTOCK_COST}
+                    {revulsivoCost}
                   </span>
                   <button
                     type="button"
-                    disabled={!rev.used || coins < REVULSIVO_RESTOCK_COST}
+                    disabled={isRevulsivosDisabled || !rev.used || coins < revulsivoCost}
                     onClick={(e) => {
                       e.stopPropagation();
                       playShopCoinFx(soundEnabled);
@@ -1493,7 +1519,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
             </div>
             <div className="grid grid-cols-2 md:grid-cols-3 gap-1.5">
               {squad.map((card, idx) => {
-                const cost = getCardLevelUpCost(card);
+                const cost = getCardLevelUpCost(card, shopMutatorRules);
                 const maxed = card.attributes.calidad >= 99;
                 const pos = POSITION_BANNER[card.position];
                 return (
@@ -1534,7 +1560,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                       </span>
                       <button
                         type="button"
-                        disabled={maxed || coins < cost}
+                        disabled={isTrainingDisabled || maxed || coins < cost}
                         onClick={(e) => {
                           e.stopPropagation();
                           playShopCoinFx(soundEnabled);
@@ -1603,7 +1629,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
 
           <button
             type="button"
-            disabled={coins < shop.rerollCost}
+            disabled={isRerollDisabled || coins < shop.rerollCost}
             onClick={() => {
               playShopCoinFx(soundEnabled);
               onRerollShop();
@@ -1649,7 +1675,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
               {t.tabs.cards}
             </h3>
             <div className="grid grid-cols-2 gap-1.5">
-              {shop.cards.map((offer, idx) => {
+              {effectiveShopCards.map((offer, idx) => {
                 const hasMatchingPosition =
                   getEligibleSquadIndicesForPosition(squad, offer.card.position).length > 0;
                 const pos = POSITION_BANNER[offer.card.position];
@@ -1884,7 +1910,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                 ) : (
                   <button
                     type="button"
-                    disabled={coins < shop.packPrice}
+                    disabled={isPackDisabled || coins < shop.packPrice}
                     onClick={(e) => {
                       e.stopPropagation();
                       playShopCoinFx(soundEnabled);
@@ -1946,7 +1972,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                     {rev.used ? (
                       <button
                         type="button"
-                        disabled={coins < REVULSIVO_RESTOCK_COST}
+                        disabled={isRevulsivosDisabled || coins < revulsivoCost}
                         onClick={(e) => {
                           e.stopPropagation();
                           playShopCoinFx(soundEnabled);
@@ -1954,7 +1980,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                         }}
                         className="arcade-btn-slate px-2.5 min-h-[40px] text-[11px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none cursor-pointer whitespace-nowrap"
                       >
-                        {t.restockShort} ({REVULSIVO_RESTOCK_COST})
+                        {t.restockShort} ({revulsivoCost})
                       </button>
                     ) : (
                       <span className="px-2.5 min-h-[40px] inline-flex items-center rounded-lg bg-emerald-950/60 border border-emerald-500/35 text-[11px] font-mono-tabular font-black text-emerald-300">
@@ -1980,7 +2006,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
             </div>
             <div className="space-y-1.5">
               {squad.map((card, idx) => {
-                const cost = getCardLevelUpCost(card);
+                const cost = getCardLevelUpCost(card, shopMutatorRules);
                 const maxed = card.attributes.calidad >= 99;
                 const pos = POSITION_BANNER[card.position];
                 return (
@@ -2016,7 +2042,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
 
                     <button
                       type="button"
-                      disabled={maxed || coins < cost}
+                      disabled={isTrainingDisabled || maxed || coins < cost}
                       onClick={(e) => {
                         e.stopPropagation();
                         playShopCoinFx(soundEnabled);
@@ -2330,7 +2356,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                 <p className="text-sm text-slate-200 leading-relaxed">{t.packDesc}</p>
                 <button
                   type="button"
-                  disabled={shop.packBought || coins < shop.packPrice}
+                  disabled={isPackDisabled || shop.packBought || coins < shop.packPrice}
                   onClick={() => {
                     setInspectedItem(null);
                     playShopCoinFx(soundEnabled);
@@ -2354,7 +2380,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                     </span>
                     <span className="inline-flex items-center gap-1 font-mono-tabular text-xs font-bold text-[#ffd700]">
                       <Coins className="w-3.5 h-3.5" aria-hidden="true" />
-                      {REVULSIVO_RESTOCK_COST} MON
+                      {revulsivoCost} MON
                     </span>
                   </div>
                   <div className="font-display text-2xl font-bold text-white leading-tight">
@@ -2365,7 +2391,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                   </p>
                   <button
                     type="button"
-                    disabled={!currentRev.used || coins < REVULSIVO_RESTOCK_COST}
+                    disabled={isRevulsivosDisabled || !currentRev.used || coins < revulsivoCost}
                     onClick={() => {
                       playShopCoinFx(soundEnabled);
                       onRestockRevulsivo(inspectedItem.idx);
@@ -2374,7 +2400,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                     className="arcade-btn-slate w-full min-h-[44px] py-2.5 px-4 text-xs font-bold rounded-xl disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
                   >
                     {currentRev.used
-                      ? t.restockFor(REVULSIVO_RESTOCK_COST)
+                      ? t.restockFor(revulsivoCost)
                       : t.readyBadge}
                   </button>
                 </>
@@ -2383,7 +2409,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
 
             {inspectedItem.kind === 'training' && (() => {
               const currentCard = squad[inspectedItem.idx] ?? inspectedItem.card;
-              const cost = getCardLevelUpCost(currentCard);
+              const cost = getCardLevelUpCost(currentCard, shopMutatorRules);
               const maxed = currentCard.attributes.calidad >= 99;
               return (
                 <>
@@ -2395,7 +2421,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                   />
                   <button
                     type="button"
-                    disabled={maxed || coins < cost}
+                    disabled={isTrainingDisabled || maxed || coins < cost}
                     onClick={() => {
                       playShopCoinFx(soundEnabled);
                       onLevelUpCard(inspectedItem.idx);
@@ -2458,7 +2484,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
 
             <button
               type="button"
-              disabled={coins < shop.rerollCost}
+              disabled={isRerollDisabled || coins < shop.rerollCost}
               onClick={() => {
                 playShopCoinFx(soundEnabled);
                 onRerollShop();
@@ -2506,7 +2532,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                 </span>
               </h3>
               <div className="grid grid-cols-2 gap-2.5">
-                {shop.cards.map((offer, idx) => {
+                {effectiveShopCards.map((offer, idx) => {
                   const hasMatchingPosition =
                     getEligibleSquadIndicesForPosition(squad, offer.card.position).length > 0;
                   const effectivePrice = getShopCardEffectivePrice(offer, activePerks);
@@ -2573,7 +2599,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
             <div className="space-y-1.5 shrink-0">
               <h3 className="text-[11px] font-bold uppercase tracking-wider text-emerald-200 flex items-center gap-1.5">
                 <Zap className="w-3.5 h-3.5 text-[#ffd700]" aria-hidden="true" />
-                Reponer Revulsivos ({REVULSIVO_RESTOCK_COST} MON c/u)
+                Reponer Revulsivos ({revulsivoCost} MON c/u)
               </h3>
               <div className="space-y-1.5">
                 {revulsivos.map((rev, idx) => (
@@ -2600,7 +2626,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                     </div>
                     <button
                       type="button"
-                      disabled={!rev.used || coins < REVULSIVO_RESTOCK_COST}
+                      disabled={isRevulsivosDisabled || !rev.used || coins < revulsivoCost}
                       onClick={(e) => {
                         e.stopPropagation();
                         playShopCoinFx(soundEnabled);
@@ -2608,7 +2634,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                       }}
                       className="tablet-touch-target arcade-btn-slate px-2.5 py-1.5 text-[11px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none shrink-0 cursor-pointer"
                     >
-                      {rev.used ? `Reponer (${REVULSIVO_RESTOCK_COST} MON)` : 'LISTO'}
+                      {rev.used ? `Reponer (${revulsivoCost} MON)` : 'LISTO'}
                     </button>
                   </div>
                 ))}
@@ -2847,7 +2873,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
 
               <button
                 type="button"
-                disabled={shop.packBought || coins < shop.packPrice}
+                disabled={isPackDisabled || shop.packBought || coins < shop.packPrice}
                 onClick={() => {
                   playShopCoinFx(soundEnabled);
                   onBuyBoosterPack();
@@ -2875,7 +2901,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
 
             <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1 space-y-1.5">
               {squad.map((card, idx) => {
-                const cost = getCardLevelUpCost(card);
+                const cost = getCardLevelUpCost(card, shopMutatorRules);
                 const maxed = card.attributes.calidad >= 99;
                 const pos = POSITION_BANNER[card.position];
                 return (
@@ -2913,7 +2939,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
 
                     <button
                       type="button"
-                      disabled={maxed || coins < cost}
+                      disabled={isTrainingDisabled || maxed || coins < cost}
                       onClick={(e) => {
                         e.stopPropagation();
                         playShopCoinFx(soundEnabled);

@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { BarChart3, Flame, Medal, ShieldCheck, Trophy } from 'lucide-react';
+import { getDivisionInfo } from '../core';
 import type { DailyUiLang } from '../core/daily';
 import type { DailyCommunityStats } from '../services/backend';
 
@@ -46,7 +47,7 @@ const COMMUNITY_STATS_TEXTS = {
     subtitleNoData: 'Mostrando solo tus marcas personales.',
     bestResultLabel: 'Mejor resultado',
     bestResultValue: (wins: number, div: number, peligro: number) =>
-      `${wins} ${wins === 1 ? 'victoria' : 'victorias'} · Div. ${div} · ${peligro} Peligro`,
+      `${wins} ${wins === 1 ? 'victoria' : 'victorias'} · ${getDivisionInfo(div).tierLabel} · ${peligro} Peligro`,
     currentStreakLabel: 'Racha actual',
     bestStreakLabel: 'Mejor racha',
     daysCount: (n: number) => `${n} ${n === 1 ? 'día' : 'días'}`,
@@ -74,7 +75,7 @@ const COMMUNITY_STATS_TEXTS = {
     subtitleNoData: 'Showing your personal stats only.',
     bestResultLabel: 'Best result',
     bestResultValue: (wins: number, div: number, peligro: number) =>
-      `${wins} ${wins === 1 ? 'win' : 'wins'} · Div. ${div} · ${peligro} Danger`,
+      `${wins} ${wins === 1 ? 'win' : 'wins'} · ${getDivisionInfo(div).tierLabel} · ${peligro} Danger`,
     currentStreakLabel: 'Current streak',
     bestStreakLabel: 'Best streak',
     daysCount: (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`,

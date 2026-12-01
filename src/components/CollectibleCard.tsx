@@ -1,5 +1,10 @@
 import React from 'react';
 import { Crown, Flame, Shield, Sparkles, Sprout } from 'lucide-react';
+import {
+  ATTRIBUTE_RULES,
+  CARD_EDITION_RULES,
+  SYNERGY_TAG_RULES,
+} from '../core/rulesMetadata';
 import { CardEdition, PlayerCard, Position, SynergyTag } from '../core/types';
 
 export type CardLang = 'es' | 'en';
@@ -61,28 +66,28 @@ export const EDITION_META: Record<
   { label: string; effect: string; sealColor: string }
 > = {
   NORMAL: {
-    label: 'Normal',
-    effect: 'Cromo estándar',
+    label: CARD_EDITION_RULES.NORMAL.label.es,
+    effect: CARD_EDITION_RULES.NORMAL.shortEffect.es,
     sealColor: 'text-slate-600',
   },
   FOIL: {
-    label: 'Foil / Brillante',
-    effect: '+20 PEGADA',
+    label: CARD_EDITION_RULES.FOIL.label.es,
+    effect: CARD_EDITION_RULES.FOIL.shortEffect.es,
     sealColor: 'text-cyan-800',
   },
   HOLOGRAFICO: {
-    label: 'Holográfico',
-    effect: 'x1.5 mult',
+    label: CARD_EDITION_RULES.HOLOGRAFICO.label.es,
+    effect: CARD_EDITION_RULES.HOLOGRAFICO.shortEffect.es,
     sealColor: 'text-fuchsia-700',
   },
   CANTERANO: {
-    label: 'Canterano',
-    effect: '+5 CAL (victoria)',
+    label: CARD_EDITION_RULES.CANTERANO.label.es,
+    effect: CARD_EDITION_RULES.CANTERANO.shortEffect.es,
     sealColor: 'text-emerald-800',
   },
   MALDITO: {
-    label: 'Maldito',
-    effect: 'x2 mult · +15% rival',
+    label: CARD_EDITION_RULES.MALDITO.label.es,
+    effect: CARD_EDITION_RULES.MALDITO.shortEffect.es,
     sealColor: 'text-purple-200',
   },
 };
@@ -92,18 +97,48 @@ export const EDITION_META_I18N: Record<
   Record<CardEdition, { label: string; effect: string }>
 > = {
   es: {
-    NORMAL: { label: 'Normal', effect: 'Cromo estándar' },
-    FOIL: { label: 'Foil / Brillante', effect: '+20 PEGADA' },
-    HOLOGRAFICO: { label: 'Holográfico', effect: 'x1.5 mult' },
-    CANTERANO: { label: 'Canterano', effect: '+5 CAL (victoria)' },
-    MALDITO: { label: 'Maldito', effect: 'x2 mult · +15% rival' },
+    NORMAL: {
+      label: CARD_EDITION_RULES.NORMAL.label.es,
+      effect: CARD_EDITION_RULES.NORMAL.shortEffect.es,
+    },
+    FOIL: {
+      label: CARD_EDITION_RULES.FOIL.label.es,
+      effect: CARD_EDITION_RULES.FOIL.shortEffect.es,
+    },
+    HOLOGRAFICO: {
+      label: CARD_EDITION_RULES.HOLOGRAFICO.label.es,
+      effect: CARD_EDITION_RULES.HOLOGRAFICO.shortEffect.es,
+    },
+    CANTERANO: {
+      label: CARD_EDITION_RULES.CANTERANO.label.es,
+      effect: CARD_EDITION_RULES.CANTERANO.shortEffect.es,
+    },
+    MALDITO: {
+      label: CARD_EDITION_RULES.MALDITO.label.es,
+      effect: CARD_EDITION_RULES.MALDITO.shortEffect.es,
+    },
   },
   en: {
-    NORMAL: { label: 'Normal', effect: 'Standard card' },
-    FOIL: { label: 'Foil / Shiny', effect: '+20 PEGADA' },
-    HOLOGRAFICO: { label: 'Holographic', effect: 'x1.5 mult' },
-    CANTERANO: { label: 'Academy', effect: '+5 CAL (win)' },
-    MALDITO: { label: 'Cursed', effect: 'x2 mult · +15% rival' },
+    NORMAL: {
+      label: CARD_EDITION_RULES.NORMAL.label.en,
+      effect: CARD_EDITION_RULES.NORMAL.shortEffect.en,
+    },
+    FOIL: {
+      label: CARD_EDITION_RULES.FOIL.label.en,
+      effect: CARD_EDITION_RULES.FOIL.shortEffect.en,
+    },
+    HOLOGRAFICO: {
+      label: CARD_EDITION_RULES.HOLOGRAFICO.label.en,
+      effect: CARD_EDITION_RULES.HOLOGRAFICO.shortEffect.en,
+    },
+    CANTERANO: {
+      label: CARD_EDITION_RULES.CANTERANO.label.en,
+      effect: CARD_EDITION_RULES.CANTERANO.shortEffect.en,
+    },
+    MALDITO: {
+      label: CARD_EDITION_RULES.MALDITO.label.en,
+      effect: CARD_EDITION_RULES.MALDITO.shortEffect.en,
+    },
   },
 };
 
@@ -137,14 +172,14 @@ const CARD_UI_TEXTS: Record<
     finisher50Title: 'Bonus de Definición: rematador DEL (+50% Calidad)',
     finisher25Title: 'Rematador (+25% PEGADA base)',
     canteranoTitle: 'Sello de Lacre de la Cantera (+5 CAL al ganar)',
-    blockedBadge: 'SIN PEGADA (FIS < 60)',
+    blockedBadge: 'SIN PEGADA (FÍS < 60)',
     blockedZero: '0 PEGADA',
     finisherBonusTitle: 'Bonus de Definición / Rematador',
-    calLabel: 'CAL',
+    calLabel: ATTRIBUTE_RULES.calidad.short.es,
     calTitle: 'Calidad (PEGADA base)',
     fisLabel: 'FIS',
     fisTitle: 'Físico',
-    menLabel: 'MEN',
+    menLabel: ATTRIBUTE_RULES.mentalidad.short.es,
     menTitle: 'Mentalidad',
     pegadaUnit: 'PEGADA',
   },
@@ -152,20 +187,20 @@ const CARD_UI_TEXTS: Record<
     finisherShort: 'FIN',
     false9Short: 'F9',
     false9Full: 'FALSE 9',
-    false9Title: 'False 9: counts as FWD (+25% base PEGADA)',
+    false9Title: 'False 9: counts as FWD (+25% base POWER)',
     finisher50Title: 'Finishing Bonus: FWD finisher (+50% Quality)',
-    finisher25Title: 'Finisher (+25% base PEGADA)',
-    canteranoTitle: 'Academy Wax Seal (+5 CAL on win)',
-    blockedBadge: 'NO PEGADA (FIS < 60)',
-    blockedZero: '0 PEGADA',
+    finisher25Title: 'Finisher (+25% base POWER)',
+    canteranoTitle: 'Academy Wax Seal (+5 QUA on win)',
+    blockedBadge: 'NO POWER (PHY < 60)',
+    blockedZero: '0 POWER',
     finisherBonusTitle: 'Finishing / Striker Bonus',
-    calLabel: 'CAL',
-    calTitle: 'Quality (base PEGADA)',
-    fisLabel: 'FIS',
+    calLabel: ATTRIBUTE_RULES.calidad.short.en,
+    calTitle: 'Quality (base POWER)',
+    fisLabel: ATTRIBUTE_RULES.fisico.short.en,
     fisTitle: 'Physical',
-    menLabel: 'MEN',
+    menLabel: ATTRIBUTE_RULES.mentalidad.short.en,
     menTitle: 'Mentality',
-    pegadaUnit: 'PEGADA',
+    pegadaUnit: 'POWER',
   },
 };
 
@@ -243,6 +278,7 @@ interface CardMetaLineProps {
   nationalityCode?: string;
   tags: readonly string[];
   trait?: string;
+  lang?: CardLang;
   className?: string;
   isMaldito?: boolean;
   isDarkSurface?: boolean;
@@ -252,6 +288,7 @@ interface CardMetaLineProps {
 export const CardMetaLine: React.FC<CardMetaLineProps> = ({
   tags,
   trait,
+  lang = 'es',
   className = '',
   isMaldito = false,
   isDarkSurface = false,
@@ -286,14 +323,20 @@ export const CardMetaLine: React.FC<CardMetaLineProps> = ({
 
   return (
     <div className={`flex flex-wrap items-center gap-1 min-w-0 max-w-full ${className}`}>
-      {tags.map((tag) => (
-        <span
-          key={tag}
-          className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] mland:text-[11px] font-semibold leading-tight whitespace-normal break-words max-w-full min-w-0 ${tagChipClass}`}
-        >
-          {tag}
-        </span>
-      ))}
+      {tags.map((tag) => {
+        const localizedTag =
+          tag in SYNERGY_TAG_RULES
+            ? SYNERGY_TAG_RULES[tag as SynergyTag].label[lang]
+            : tag;
+        return (
+          <span
+            key={tag}
+            className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] mland:text-[11px] font-semibold leading-tight whitespace-normal break-words max-w-full min-w-0 ${tagChipClass}`}
+          >
+            {localizedTag}
+          </span>
+        );
+      })}
       {hasTrait && (
         <span
           title={trait}
@@ -460,6 +503,7 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
             <CardMetaLine
               tags={filteredTags}
               trait={card.trait}
+              lang={lang}
               isMaldito={isMaldito}
               blockedByBossModifier={blockedByBossModifier}
             />
@@ -788,6 +832,7 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
                 <CardMetaLine
                   tags={filteredTags}
                   trait={card.trait}
+                  lang={lang}
                   isMaldito={isMaldito}
                   blockedByBossModifier={blockedByBossModifier}
                 />

@@ -14,10 +14,18 @@ import {
   X,
   Zap,
 } from 'lucide-react';
+import {
+  ATTRIBUTE_RULES,
+  PLAYBOOK_COMBO_RULES,
+  RulesLang,
+  SYNERGY_TAG_ORDER,
+  SYNERGY_TAG_RULES,
+} from '../core/rulesMetadata';
 import { PegadaIcon } from './PegadaIcon';
 
 interface ComboPlaybookModalProps {
   open: boolean;
+  lang?: RulesLang;
   onClose: () => void;
 }
 
@@ -39,10 +47,6 @@ interface MiniCardSpec {
 
 interface PlaybookEntry {
   id: string;
-  title: string;
-  requirement: string;
-  pegadaText?: string;
-  multText?: string;
   icon: React.ReactNode;
   accentBorder: string;
   cards: MiniCardSpec[];
@@ -65,13 +69,10 @@ const MINI_CARD_STYLES: Record<MiniCardTone, string> = {
 const PLAYBOOK_ENTRIES: PlaybookEntry[] = [
   {
     id: 'jugada-pizarra',
-    title: '¡Jugada de Pizarra!',
-    requirement: 'Orden estricto DEF → MED → DEL',
-    multText: 'x2.0 Mult',
     icon: <Compass className="w-4 h-4 text-[#ffd700]" aria-hidden="true" />,
     accentBorder: 'border-[#ffd700]/45 bg-amber-950/20',
     cards: [
-      { label: 'DEF', tone: 'DEF' },
+      { label: 'POR/DEF', tone: 'DEF' },
       { label: 'MED', tone: 'MED' },
       { label: 'DEL', tone: 'DEL' },
     ],
@@ -79,9 +80,6 @@ const PLAYBOOK_ENTRIES: PlaybookEntry[] = [
   },
   {
     id: 'contragolpe-directo',
-    title: 'Contragolpe Directo',
-    requirement: '2 cartas: DEF + DEL',
-    multText: 'x1.3 Mult',
     icon: <Zap className="w-4 h-4 text-[#00f0ff]" aria-hidden="true" />,
     accentBorder: 'border-sky-400/35 bg-sky-950/20',
     cards: [
@@ -91,9 +89,6 @@ const PLAYBOOK_ENTRIES: PlaybookEntry[] = [
   },
   {
     id: 'pared-rapida',
-    title: 'Pared Rápida',
-    requirement: '2 MED consecutivos en la jugada',
-    pegadaText: '+30 Pegada',
     icon: <Handshake className="w-4 h-4 text-[#00f0ff]" aria-hidden="true" />,
     accentBorder: 'border-[#00f0ff]/40 bg-cyan-950/20',
     cards: [
@@ -105,9 +100,6 @@ const PLAYBOOK_ENTRIES: PlaybookEntry[] = [
   },
   {
     id: 'tridente-ofensivo',
-    title: 'Tridente Ofensivo',
-    requirement: '3 DEL en el ataque',
-    pegadaText: '+50 Pegada',
     icon: <Swords className="w-4 h-4 text-rose-400" aria-hidden="true" />,
     accentBorder: 'border-rose-400/35 bg-rose-950/20',
     cards: [
@@ -118,10 +110,6 @@ const PLAYBOOK_ENTRIES: PlaybookEntry[] = [
   },
   {
     id: 'tiki-taka-total',
-    title: 'Tiki-Taka Total',
-    requirement: '4+ cartas con Calidad ≥ 60',
-    pegadaText: '+60 Pegada',
-    multText: 'x1.5 Mult',
     icon: <RefreshCw className="w-4 h-4 text-[#34d399]" aria-hidden="true" />,
     accentBorder: 'border-[#34d399]/40 bg-emerald-950/25',
     cards: [
@@ -133,9 +121,6 @@ const PLAYBOOK_ENTRIES: PlaybookEntry[] = [
   },
   {
     id: 'asedio-masivo',
-    title: 'Asedio Masivo',
-    requirement: '5 cartas cualesquiera (agota al grupo)',
-    multText: 'x2.5 Mult',
     icon: <Shield className="w-4 h-4 text-amber-300" aria-hidden="true" />,
     accentBorder: 'border-amber-400/40 bg-amber-950/20',
     cards: [
@@ -143,14 +128,11 @@ const PLAYBOOK_ENTRIES: PlaybookEntry[] = [
       { label: '2', tone: 'ANY' },
       { label: '3', tone: 'ANY' },
       { label: '4', tone: 'ANY' },
-      { label: '5', tone: 'ANY' },
+      { label: '5+', tone: 'ANY' },
     ],
   },
   {
     id: 'quimica-cantera',
-    title: 'Química de Cantera',
-    requirement: '2+ cromos Canteranos',
-    pegadaText: '+25 Pegada',
     icon: <Sprout className="w-4 h-4 text-[#34d399]" aria-hidden="true" />,
     accentBorder: 'border-emerald-400/35 bg-emerald-950/20',
     cards: [
@@ -160,9 +142,6 @@ const PLAYBOOK_ENTRIES: PlaybookEntry[] = [
   },
   {
     id: 'sociedad-galactica',
-    title: 'Sociedad Galáctica',
-    requirement: '2+ cromos Crack',
-    multText: 'x1.4 Mult',
     icon: <Star className="w-4 h-4 text-[#ffd700]" aria-hidden="true" />,
     accentBorder: 'border-[#ffd700]/40 bg-yellow-950/20',
     cards: [
@@ -172,9 +151,6 @@ const PLAYBOOK_ENTRIES: PlaybookEntry[] = [
   },
   {
     id: 'muro-infranqueable',
-    title: 'Muro Infranqueable',
-    requirement: '2+ cromos Muro',
-    pegadaText: '+30 Pegada',
     icon: <Shield className="w-4 h-4 text-sky-300" aria-hidden="true" />,
     accentBorder: 'border-sky-400/40 bg-sky-950/25',
     cards: [
@@ -184,9 +160,6 @@ const PLAYBOOK_ENTRIES: PlaybookEntry[] = [
   },
   {
     id: 'tanque-rompedor',
-    title: 'Tanque Rompedor',
-    requirement: 'Cromo Tanque rematando último',
-    pegadaText: '+40 Pegada',
     icon: <Flame className="w-4 h-4 text-orange-400" aria-hidden="true" />,
     accentBorder: 'border-orange-400/45 bg-orange-950/25',
     cards: [
@@ -197,8 +170,54 @@ const PLAYBOOK_ENTRIES: PlaybookEntry[] = [
   },
 ];
 
+const SECONDARY_COMBO_IDS = [
+  'pared-corta',
+  'doble-delantero',
+  'transicion-perfecta',
+  'contragolpe-letal',
+  'control-total',
+] as const;
+
+const PLAYBOOK_TEXTS = {
+  es: {
+    title: 'PIZARRA TÁCTICA DEL MÍSTER — GUÍA DE COMBOS',
+    subtitle:
+      'Combina entre 2 y 5 cromos en cualquier ataque (hasta 6 en 5-3-2 con DEF). Los combos compatibles se acumulan con las sinergias de etiqueta y aplican compresión suave (soft-cap) al apilar multiplicadores.',
+    closeAria: 'Cerrar pizarra',
+    closeBtn: 'Cerrar Pizarra',
+    otherCombosLabel: 'Otros combos activos:',
+    synergiesTitle: 'Sinergias de Etiqueta (2+ en jugada · acumulables con su Combo de Pizarra):',
+    stackNote: '+ combo:',
+    touchOrderLabel: 'Bonos por orden de toque:',
+    touchOrderItems: [
+      '1º DEF o POR (+25 Pegada)',
+      'Cada MED intermedio (+0.35 Mult)',
+      'Último cromo DEL (+50% Calidad)',
+    ],
+    attrBonusLabel: 'Bonos de atributos:',
+  },
+  en: {
+    title: "GAFFER'S PLAYBOOK — COMBO GUIDE",
+    subtitle:
+      'Combine 2 to 5 cards in any attack (up to 6 in 5-3-2 with a DEF). Compatible combos stack with tag synergies and apply a gentle soft-cap when stacking multipliers.',
+    closeAria: 'Close playbook',
+    closeBtn: 'Close Playbook',
+    otherCombosLabel: 'Other active combos:',
+    synergiesTitle: 'Tag Synergies (2+ in play · stackable with their Playbook Combo):',
+    stackNote: '+ combo:',
+    touchOrderLabel: 'Touch-order bonuses:',
+    touchOrderItems: [
+      '1st DEF or GK (+25 Power)',
+      'Each middle MID (+0.35 Mult)',
+      'Last card FWD (+50% Quality)',
+    ],
+    attrBonusLabel: 'Attribute bonuses:',
+  },
+} as const;
+
 export const ComboPlaybookModal: React.FC<ComboPlaybookModalProps> =
-  React.memo(({ open, onClose }) => {
+  React.memo(({ open, lang = 'es', onClose }) => {
+    const t = PLAYBOOK_TEXTS[lang];
     useEffect(() => {
       if (!open) return;
       const handleKeyDown = (e: KeyboardEvent) => {
@@ -240,18 +259,18 @@ export const ComboPlaybookModal: React.FC<ComboPlaybookModalProps> =
                 id="combo-playbook-title"
                 className="font-display text-xl sm:text-3xl mland:text-xl font-extrabold tracking-wide text-white leading-tight"
               >
-                PIZARRA TÁCTICA DEL MÍSTER — GUÍA DE COMBOS
+                {t.title}
               </h2>
             </div>
             <p className="text-xs sm:text-sm mland:text-xs text-emerald-100/80">
-              Combina entre 2 y 5 cromos en cualquier ataque. Los combos compatibles se acumulan y multiplican con tus Talentos.
+              {t.subtitle}
             </p>
           </div>
 
           <button
             type="button"
             onClick={onClose}
-            aria-label="Cerrar pizarra"
+            aria-label={t.closeAria}
             className="tablet-touch-target w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 flex items-center justify-center text-slate-200 hover:text-white transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-[#ffd700]"
           >
             <X className="w-5 h-5" aria-hidden="true" />
@@ -261,89 +280,134 @@ export const ComboPlaybookModal: React.FC<ComboPlaybookModalProps> =
         <div className="relative flex-1 min-h-0 overflow-y-auto px-3.5 py-3 sm:px-7 sm:py-5 mland:px-4 mland:py-2.5">
         {/* Rejilla de Jugadas Ilustradas */}
         <div className="grid grid-cols-1 mland:grid-cols-2 md:grid-cols-2 gap-3.5 mland:gap-2.5">
-          {PLAYBOOK_ENTRIES.map((entry) => (
-            <div
-              key={entry.id}
-              className={`rounded-2xl border p-3.5 sm:p-4 mland:p-2.5 flex flex-col justify-between gap-3 mland:gap-2 ${entry.accentBorder}`}
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    {entry.icon}
-                    <h3 className="font-display text-lg sm:text-xl mland:text-base font-bold text-white leading-tight truncate">
-                      {entry.title}
-                    </h3>
-                  </div>
-                  <p className="text-xs text-emerald-100/80 mt-0.5">
-                    {entry.requirement}
-                  </p>
-                </div>
-
-                {/* Etiquetas de Recompensa */}
-                <div className="flex flex-col items-end gap-1 shrink-0 font-mono-tabular">
-                  {entry.pegadaText && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#042f38] border border-[#00f0ff]/65 text-xs font-extrabold text-[#00f0ff]">
-                      <PegadaIcon className="w-3.5 h-3.5 shrink-0" />
-                      {entry.pegadaText}
-                    </span>
-                  )}
-                  {entry.multText && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#3b0a0a] border border-[#ff3838]/70 text-xs font-extrabold text-[#ff6b6b]">
-                      <Flame className="w-3 h-3 shrink-0" aria-hidden="true" />
-                      {entry.multText}
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              {/* Diagrama de Mini Cromos */}
-              <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-white/10">
-                {entry.cards.map((c, idx) => (
-                  <React.Fragment key={`${entry.id}-card-${idx}`}>
-                    {idx > 0 && entry.ordered && (
-                      <ArrowRight
-                        className={`w-3.5 h-3.5 shrink-0 ${
-                          entry.linkedPairs ? 'text-[#00f0ff]' : 'text-[#ffd700]'
-                        }`}
-                        aria-hidden="true"
-                      />
-                    )}
-                    <div
-                      className={`h-10 sm:h-11 mland:h-9 min-w-[36px] px-2 rounded-lg border-2 flex flex-col items-center justify-center shadow-md font-display text-xs font-extrabold tracking-wide ${MINI_CARD_STYLES[c.tone]}`}
-                    >
-                      <span>{c.label}</span>
+          {PLAYBOOK_ENTRIES.map((entry) => {
+            const rule = PLAYBOOK_COMBO_RULES[entry.id];
+            const title = rule ? rule.title[lang] : entry.id;
+            const requirement = rule ? rule.requirement[lang] : '';
+            const pegadaText = rule?.pegadaText?.[lang];
+            const multText = rule?.multText?.[lang];
+            return (
+              <div
+                key={entry.id}
+                className={`rounded-2xl border p-3.5 sm:p-4 mland:p-2.5 flex flex-col justify-between gap-3 mland:gap-2 ${entry.accentBorder}`}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      {entry.icon}
+                      <h3 className="font-display text-lg sm:text-xl mland:text-base font-bold text-white leading-tight truncate">
+                        {title}
+                      </h3>
                     </div>
-                  </React.Fragment>
-                ))}
+                    <p className="text-xs text-emerald-100/80 mt-0.5">
+                      {requirement}
+                    </p>
+                  </div>
+
+                  {/* Etiquetas de Recompensa */}
+                  <div className="flex flex-col items-end gap-1 shrink-0 font-mono-tabular">
+                    {pegadaText && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#042f38] border border-[#00f0ff]/65 text-xs font-extrabold text-[#00f0ff]">
+                        <PegadaIcon className="w-3.5 h-3.5 shrink-0" />
+                        {pegadaText}
+                      </span>
+                    )}
+                    {multText && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#3b0a0a] border border-[#ff3838]/70 text-xs font-extrabold text-[#ff6b6b]">
+                        <Flame className="w-3 h-3 shrink-0" aria-hidden="true" />
+                        {multText}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Diagrama de Mini Cromos */}
+                <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-white/10">
+                  {entry.cards.map((c, idx) => (
+                    <React.Fragment key={`${entry.id}-card-${idx}`}>
+                      {idx > 0 && entry.ordered && (
+                        <ArrowRight
+                          className={`w-3.5 h-3.5 shrink-0 ${
+                            entry.linkedPairs ? 'text-[#00f0ff]' : 'text-[#ffd700]'
+                          }`}
+                          aria-hidden="true"
+                        />
+                      )}
+                      <div
+                        className={`h-10 sm:h-11 mland:h-9 min-w-[36px] px-2 rounded-lg border-2 flex flex-col items-center justify-center shadow-md font-display text-xs font-extrabold tracking-wide ${MINI_CARD_STYLES[c.tone]}`}
+                      >
+                        <span>{c.label}</span>
+                      </div>
+                    </React.Fragment>
+                  ))}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
 
-        {/* Referencia rápida adicional: otros combos y bonos de orden */}
-        <div className="mt-4 pt-3.5 border-t border-white/15 space-y-2 text-xs text-emerald-100/85">
+        {/* Referencia rápida adicional: otros combos, sinergias de etiqueta y bonos de orden */}
+        <div className="mt-4 pt-3.5 border-t border-white/15 space-y-2.5 text-xs text-emerald-100/85">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="inline-flex items-center gap-1 font-bold text-[#ffd700]">
               <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-              Otros combos activos:
+              {t.otherCombosLabel}
             </span>
-            <span>Pared Corta (2 MED: +25 Pegada)</span>
-            <span aria-hidden="true">·</span>
-            <span>Doble Delantero (2 DEL: +35 Pegada)</span>
-            <span aria-hidden="true">·</span>
-            <span>Transición Perfecta (DEF+MED+DEL: x1.5 Mult)</span>
-            <span aria-hidden="true">·</span>
-            <span>Contragolpe Letal (2 DEF+1 DEL: x1.8 Mult)</span>
-            <span aria-hidden="true">·</span>
-            <span>Control Total (3 MED: +40 Pegada)</span>
+            {SECONDARY_COMBO_IDS.map((comboId, idx) => {
+              const c = PLAYBOOK_COMBO_RULES[comboId];
+              const reward = c.pegadaText?.[lang] ?? c.multText?.[lang] ?? '';
+              return (
+                <React.Fragment key={comboId}>
+                  {idx > 0 && <span aria-hidden="true">·</span>}
+                  <span>
+                    {c.title[lang]} ({c.requirement[lang]}: {reward})
+                  </span>
+                </React.Fragment>
+              );
+            })}
           </div>
+
+          <div className="rounded-xl bg-black/35 border border-white/10 p-2.5 space-y-1.5">
+            <div className="font-bold text-[#34d399]">{t.synergiesTitle}</div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
+              {SYNERGY_TAG_ORDER.map((tagKey) => {
+                const rule = SYNERGY_TAG_RULES[tagKey];
+                return (
+                  <div key={tagKey} className="leading-snug text-emerald-100/85">
+                    <strong className="text-white">{rule.label[lang]}:</strong>{' '}
+                    {rule.synergyEffect[lang]}
+                    {rule.associatedCombo && (
+                      <span className="text-[#ffd700] font-semibold">
+                        {' '}
+                        ({t.stackNote} {rule.associatedCombo.name[lang]}{' '}
+                        {rule.associatedCombo.effect[lang]})
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-emerald-200/75">
-            <span className="font-bold text-[#00f0ff]">Bonos por orden de toque:</span>
-            <span>1º DEF o POR (+25 Pegada)</span>
+            <span className="font-bold text-[#00f0ff]">{t.touchOrderLabel}</span>
+            {t.touchOrderItems.map((item, idx) => (
+              <React.Fragment key={item}>
+                {idx > 0 && <span aria-hidden="true">·</span>}
+                <span>{item}</span>
+              </React.Fragment>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-emerald-200/75">
+            <span className="font-bold text-amber-300">{t.attrBonusLabel}</span>
+            <span>
+              {ATTRIBUTE_RULES.fisico.label[lang]}: {ATTRIBUTE_RULES.fisico.hint[lang]}
+            </span>
             <span aria-hidden="true">·</span>
-            <span>Cada MED intermedio (+0.35 Mult)</span>
-            <span aria-hidden="true">·</span>
-            <span>Último cromo DEL (+50% Calidad)</span>
+            <span>
+              {ATTRIBUTE_RULES.mentalidad.label[lang]}: {ATTRIBUTE_RULES.mentalidad.hint[lang]}
+            </span>
           </div>
         </div>
         </div>
@@ -355,7 +419,7 @@ export const ComboPlaybookModal: React.FC<ComboPlaybookModalProps> =
             onClick={onClose}
             className="tablet-touch-target min-h-[42px] arcade-btn-emerald px-8 py-2.5 rounded-2xl font-display text-lg sm:text-xl font-bold tracking-wide cursor-pointer focus-visible:outline-2 focus-visible:outline-[#ffd700]"
           >
-            Cerrar Pizarra
+            {t.closeBtn}
           </button>
         </div>
       </div>

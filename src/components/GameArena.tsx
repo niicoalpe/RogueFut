@@ -17,12 +17,13 @@ import {
   Zap,
 } from 'lucide-react';
 import {
+  applyComboSoftCap,
   calculateChance,
   evaluateMutatorCardFilter,
   evaluatePokerCombos,
   evaluateTacticalSequence,
   findFalso9CardId,
-  FORMATIONS,
+  getLocalizedFormationText,
   getMaxCardsAllowedForAttack,
   getMinCardsRequiredForAttack,
 } from '../core';
@@ -689,6 +690,21 @@ export const GameArena: React.FC<GameArenaProps> = ({
   const availableCount = matchState.squad.length - displayedExhaustedSet.size;
   const minRequired = getMinCardsRequiredForAttack(matchState);
   const maxSelectable = getMaxCardsAllowedForAttack(matchState);
+  const hasAvailableDef = matchState.squad.some(
+    (c) => !displayedExhaustedSet.has(c.id) && c.position === 'DEF'
+  );
+  const potentialMaxForFormation =
+    matchState.config.formation === '5-3-2' && hasAvailableDef
+      ? Math.max(maxSelectable, 6)
+      : maxSelectable;
+  const maxPossible = Math.max(
+    minRequired,
+    Math.min(availableCount, potentialMaxForFormation)
+  );
+  const formationText = getLocalizedFormationText(
+    matchState.config.formation,
+    lang
+  );
 
   const cardMap = new Map(matchState.squad.map((c) => [c.id, c]));
   const liveSelectedCards: PlayerCard[] = selectedIds
@@ -722,10 +738,15 @@ export const GameArena: React.FC<GameArenaProps> = ({
           isExtraTime: matchState.status === 'EXTRA_TIME',
           bossModifier: opponent.bossModifier ?? 'NONE',
           dailyModifierId: matchState.config.dailyModifierId ?? null,
+          mutatorOverride: matchState.config.mutatorOverride ?? null,
+          division: matchState.config.division,
+          matchNumber: matchState.config.matchNumber,
+          matchSeed: matchState.config.seed,
           enablePokerCombos: true,
           enableTacticalOrder: true,
           isHomeGame,
           chanceNumber: liveChanceNumber,
+          chancesRegularTotal: matchState.chancesRegularTotal,
           infiniteSeason: matchState.config.infiniteSeason ?? run.infiniteSeason,
           totalRunGoals,
         })
@@ -739,6 +760,9 @@ export const GameArena: React.FC<GameArenaProps> = ({
       falso9CardId: liveFalso9Id,
       bossModifier: opponent.bossModifier ?? 'NONE',
     });
+  const firstParedIdx = tacticalSeq.cardRoles.findIndex(
+    (r) => r.paredWithPrevious
+  );
   const liveCombos =
     livePreviewCalc?.pokerCombos ??
     evaluatePokerCombos(displayCards, { falso9CardId: liveFalso9Id });
@@ -2143,6 +2167,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
             revivingKind={revivingKind}
             bossModifier={opponent.bossModifier}
             totalRunGoals={totalRunGoals}
+            lang={lang}
             onTriggerInyeccion={handleToggleInyeccionMode}
             onTriggerSuero={handleToggleSueroMode}
             onReorderPerks={handleReorderPerks}
@@ -2187,6 +2212,9 @@ export const GameArena: React.FC<GameArenaProps> = ({
           shotStage={goalStage}
           outcome={impactRecord?.duel.outcome ?? null}
           currentChanceNumber={currentChanceDisplay}
+          chancesRegularTotal={matchState.chancesRegularTotal}
+          dailyModifierId={matchState.config.dailyModifierId ?? null}
+          activeMult={impactRecord ? impactRecord.calculation.finalMult : activeMult}
           isExtraTime={matchState.status === 'EXTRA_TIME'}
           rivalGoals={matchState.golesRival}
           compact
@@ -2318,7 +2346,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                 : liveSelectedCards.length < minRequired
                 ? minRequired < 2
                   ? 'ELIGE 1 CROMO'
-                  : 'ELIGE 2 A 5 CROMOS'
+                  : `ELIGE ${minRequired} A ${maxPossible} CROMOS`
                 : '¡DISPARAR A PUERTA!'}
             </span>
           </button>
@@ -2370,8 +2398,8 @@ export const GameArena: React.FC<GameArenaProps> = ({
             <span className="font-display text-[13px] min-[380px]:text-sm pc:text-xl font-bold text-white tracking-wide leading-none truncate min-w-0">
               <span className={isMobileLandscape ? 'inline' : 'mobile-play-title-mobile md:hidden'}>
                 {matchState.status === 'EXTRA_TIME'
-                  ? `¡GOL DE ORO! · ${FORMATIONS[matchState.config.formation].label}`
-                  : `Ocasión ${currentChanceDisplay}/${matchState.chancesRegularTotal} · ${FORMATIONS[matchState.config.formation].label}`}
+                  ? `¡GOL DE ORO! · ${formationText.label}`
+                  : `Ocasión ${currentChanceDisplay}/${matchState.chancesRegularTotal} · ${formationText.label}`}
               </span>
               <span className={isMobileLandscape ? 'hidden' : 'mobile-play-title-tablet hidden md:inline pc:hidden'}>
                 {matchState.status === 'EXTRA_TIME'
@@ -2381,8 +2409,8 @@ export const GameArena: React.FC<GameArenaProps> = ({
               <span className={isMobileLandscape ? 'hidden' : 'hidden pc:inline'}>
                 {matchState.status === 'EXTRA_TIME'
                   ? '¡PRÓRROGA · GOL DE ORO!'
-                  : isClimaxAttack && currentChanceDisplay === 4
-                  ? 'Ataque Final · Ocasión 4/4'
+                  : isClimaxAttack && currentChanceDisplay === matchState.chancesRegularTotal
+                  ? `Ataque Final · Ocasión ${currentChanceDisplay}/${matchState.chancesRegularTotal}`
                   : `Zona de Jugada · Ocasión ${currentChanceDisplay}/${matchState.chancesRegularTotal}`}
               </span>
             </span>
@@ -2447,11 +2475,11 @@ export const GameArena: React.FC<GameArenaProps> = ({
                   {matchState.config.formation}
                 </span>
                 <span className="font-semibold text-white truncate">
-                  {FORMATIONS[matchState.config.formation].label.replace(`${matchState.config.formation} `, '')}
+                  {formationText.label.replace(`${matchState.config.formation} `, '')}
                 </span>
                 <span className="hidden xl:inline text-slate-400">·</span>
                 <span className="hidden xl:inline text-emerald-200/85 truncate">
-                  {FORMATIONS[matchState.config.formation].summary}
+                  {formationText.summary}
                 </span>
               </div>
               {activeFormationBonusLabel && (
@@ -2482,10 +2510,18 @@ export const GameArena: React.FC<GameArenaProps> = ({
                 (acc, c) => acc + c.chipsBonus,
                 0
               );
-              const totalComboMult = liveCombos.reduce(
-                (acc, c) => acc * c.multFactor,
-                1
-              );
+              const rawComboMult = liveCombos.reduce((acc, c) => {
+                if (
+                  opponent.bossModifier === 'PETRODOLARES_MIN_X2' &&
+                  c.multFactor > 1 &&
+                  c.multFactor < 2.0
+                ) {
+                  return acc;
+                }
+                return acc * c.multFactor;
+              }, 1);
+              const totalComboMult =
+                rawComboMult > 1 ? applyComboSoftCap(rawComboMult) : 1;
               const comboNames = liveCombos.map((c) => c.name).join(' + ');
               const bonusParts: string[] = [];
               if (totalComboPegada > 0) bonusParts.push(`+${totalComboPegada} PG`);
@@ -2646,10 +2682,18 @@ export const GameArena: React.FC<GameArenaProps> = ({
                   (acc, c) => acc + c.chipsBonus,
                   0
                 );
-                const totalComboMult = liveCombos.reduce(
-                  (acc, c) => acc * c.multFactor,
-                  1
-                );
+                const rawComboMult = liveCombos.reduce((acc, c) => {
+                  if (
+                    opponent.bossModifier === 'PETRODOLARES_MIN_X2' &&
+                    c.multFactor > 1 &&
+                    c.multFactor < 2.0
+                  ) {
+                    return acc;
+                  }
+                  return acc * c.multFactor;
+                }, 1);
+                const totalComboMult =
+                  rawComboMult > 1 ? applyComboSoftCap(rawComboMult) : 1;
                 const comboNames = liveCombos.map((c) => c.name).join(' + ');
                 const bonusParts: string[] = [];
                 if (totalComboPegada > 0) bonusParts.push(`+${totalComboPegada} PEGADA`);
@@ -2721,7 +2765,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                   <React.Fragment key={`${node.cardId}-seq-${idx}`}>
                     {idx > 0 && (
                       <div className="flex items-center gap-0.5 shrink-0">
-                        {node.paredWithPrevious && (
+                        {idx === firstParedIdx && (
                           <span className="text-[9px] font-mono-tabular font-extrabold text-[#00f0ff] bg-[#042f38] border border-[#00f0ff]/60 px-1 py-0.5 rounded whitespace-nowrap">
                             Pared +30
                           </span>
@@ -2729,7 +2773,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                         <ArrowRight
                           aria-hidden="true"
                           className={`w-3.5 h-3.5 transition-transform duration-150 ${
-                            node.paredWithPrevious
+                            idx === firstParedIdx
                               ? 'text-[#00f0ff]'
                               : arrowLit
                               ? 'text-[#ffd700] scale-110'
@@ -3281,7 +3325,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                                     : 'pc:hover:-translate-y-1'
                                 }`}
                               >
-                                {seqRole?.paredWithPrevious && (
+                                {idx === firstParedIdx && (
                                   <div className="pointer-events-none absolute -top-2 left-1.5 z-30 px-1.5 py-0.5 rounded bg-[#042f38] border border-[#00f0ff] text-[8.5px] font-mono-tabular font-extrabold text-[#00f0ff] whitespace-nowrap">
                                     PARED +30
                                   </div>
@@ -3739,6 +3783,11 @@ export const GameArena: React.FC<GameArenaProps> = ({
                 const selectionOrder = selectedIds.indexOf(card.id) + 1;
                 const isBeingDraggedFromSquad =
                   dragSession?.source === 'squad' && dragSession.card.id === card.id;
+                const isMobileChainFinisher =
+                  isSelected &&
+                  selectedIds.length >= 2 &&
+                  selectionOrder === selectedIds.length &&
+                  (card.position === 'DEL' || liveFalso9Id === card.id);
                 const mobileStatusBadge = isReviveCandidate
                   ? {
                       text: isRevivePicked
@@ -3750,11 +3799,9 @@ export const GameArena: React.FC<GameArenaProps> = ({
                   ? { text: cardTexts.exhaustedShort, tone: 'sky' as const }
                   : isSelected
                   ? {
-                      text:
-                        selectedIds.length >= 2 &&
-                        selectionOrder === selectedIds.length
-                          ? `✓ ${selectionOrder}º ${cardTexts.finisherShort}`
-                          : `✓ ${selectionOrder}º`,
+                      text: isMobileChainFinisher
+                        ? `✓ ${selectionOrder}º ${cardTexts.finisherShort}`
+                        : `✓ ${selectionOrder}º`,
                       tone: 'gold' as const,
                     }
                   : undefined;
@@ -3822,11 +3869,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                         <PitchCollectibleCard
                           card={card}
                           orderNumber={isSelected ? selectionOrder : 0}
-                          isFinisher={
-                            isSelected &&
-                            selectedIds.length >= 2 &&
-                            selectionOrder === selectedIds.length
-                          }
+                          isFinisher={isMobileChainFinisher}
                           isFalso9={liveFalso9Id === card.id}
                           blockedByBossModifier={blockedByBarro}
                           compact={!isMobileLandscape}
@@ -4041,7 +4084,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
               : liveSelectedCards.length < minRequired
               ? minRequired < 2
                 ? 'ELIGE 1 CROMO'
-                : `ELIGE ${minRequired}-5 CROMOS`
+                : `ELIGE ${minRequired}-${maxPossible} CROMOS`
               : '¡DISPARAR A PUERTA!'}
           </span>
         </button>
@@ -4096,6 +4139,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
 
       <ComboPlaybookModal
         open={playbookOpen}
+        lang={lang}
         onClose={handleClosePlaybook}
       />
 

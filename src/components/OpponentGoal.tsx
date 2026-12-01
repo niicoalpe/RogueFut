@@ -2,7 +2,7 @@ import React from 'react';
 import { AlertTriangle, CheckCircle2, Flame, Scale, XCircle, Zap } from 'lucide-react';
 import { resolveDuel } from '../core';
 import { resolveRivalTheme } from '../core/rivalThemes';
-import { DuelOutcome, MatchOpponentMeta } from '../core/types';
+import { DailyModifierId, DuelOutcome, MatchOpponentMeta } from '../core/types';
 import { RivalCrest, RivalCrestVector } from './RivalCrest';
 import { useMobileLandscape } from '../utils/device';
 
@@ -17,6 +17,9 @@ interface OpponentGoalProps {
   shotStage: 'idle' | 'buildup' | 'impact';
   outcome: DuelOutcome | null;
   currentChanceNumber?: number;
+  chancesRegularTotal?: number;
+  dailyModifierId?: DailyModifierId | null;
+  activeMult?: number | null;
   isExtraTime?: boolean;
   compact?: boolean;
   hideGoalScene?: boolean;
@@ -91,6 +94,9 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
   shotStage,
   outcome,
   currentChanceNumber = 1,
+  chancesRegularTotal = 4,
+  dailyModifierId = null,
+  activeMult = null,
   isExtraTime = false,
   compact = false,
   hideGoalScene = false,
@@ -122,13 +128,22 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
   const neutralEffectiveBar = neutralDuelBound.barraEfectiva;
   const maxEffectiveBar = maxDuelBound.barraEfectiva;
 
-  const preDuelZone: 'GOL_SEGURO' | 'EN_EL_ALAMBRE' | 'FALLO' | null =
+  const isBalonDePlomoBlocked =
+    dailyModifierId === 'BALON_DE_PLOMO' &&
+    typeof activeMult === 'number' &&
+    activeMult < 2.0;
+
+  const preDuelZone: 'GOL_SEGURO' | 'EN_EL_ALAMBRE' | 'PALO_PLOMO' | 'FALLO' | null =
     shotPeligro <= 0
       ? null
       : maxDuelBound.outcome === 'GOL'
-      ? 'GOL_SEGURO'
+      ? isBalonDePlomoBlocked
+        ? 'PALO_PLOMO'
+        : 'GOL_SEGURO'
       : minDuelBound.outcome === 'GOL'
-      ? 'EN_EL_ALAMBRE'
+      ? isBalonDePlomoBlocked
+        ? 'PALO_PLOMO'
+        : 'EN_EL_ALAMBRE'
       : 'FALLO';
 
   const defenseValue = isImpactResolved ? effectiveBarPreview : baseDefense;
@@ -394,7 +409,9 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
               {outcome === 'GOL'
                 ? `¡GOL! +${impactSurplus}`
                 : outcome === 'PALO'
-                ? `¡PALO! (-${impactMissing})`
+                ? isBalonDePlomoBlocked && shotPeligro >= defenseValue
+                  ? '¡PALO! (Mult < ×2.0)'
+                  : `¡PALO! (-${impactMissing})`
                 : `PARADA (-${impactMissing})`}
             </span>
           ) : preDuelZone !== null && (
@@ -408,20 +425,22 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
               } ${
                 preDuelZone === 'GOL_SEGURO'
                   ? 'bg-emerald-950/90 border-[#34d399] text-[#34d399]'
-                  : preDuelZone === 'EN_EL_ALAMBRE'
+                  : preDuelZone === 'EN_EL_ALAMBRE' || preDuelZone === 'PALO_PLOMO'
                   ? 'bg-amber-950/90 border-[#ffd700] text-[#ffd700]'
                   : 'bg-rose-950/90 border-rose-400/80 text-rose-300'
               }`}
             >
               {preDuelZone === 'GOL_SEGURO' ? (
                 <CheckCircle2 className={compact ? 'w-3 h-3 pc:w-3.5 pc:h-3.5 shrink-0' : 'w-3.5 h-3.5 shrink-0'} aria-hidden="true" />
-              ) : preDuelZone === 'EN_EL_ALAMBRE' ? (
+              ) : preDuelZone === 'EN_EL_ALAMBRE' || preDuelZone === 'PALO_PLOMO' ? (
                 <Scale className={compact ? 'w-3 h-3 pc:w-3.5 pc:h-3.5 shrink-0' : 'w-3.5 h-3.5 shrink-0'} aria-hidden="true" />
               ) : (
                 <XCircle className={compact ? 'w-3 h-3 pc:w-3.5 pc:h-3.5 shrink-0' : 'w-3.5 h-3.5 shrink-0'} aria-hidden="true" />
               )}
               {preDuelZone === 'GOL_SEGURO'
                 ? `Gol seguro${surplusSafe > 0 ? ` +${formatBarThreshold(surplusSafe)}` : ''}`
+                : preDuelZone === 'PALO_PLOMO'
+                ? 'Máx. PALO (Mult < ×2.0)'
                 : preDuelZone === 'EN_EL_ALAMBRE'
                 ? 'En el alambre'
                 : `Fallo (-${formatBarThreshold(missingToMin)})`}
@@ -461,18 +480,18 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
                   : opponent.bossModifier === 'PETRODOLARES_MIN_X2'
                   ? '⚠️ CHEQUERA GALÁCTICA: Multiplicadores menores a x2.0 no cuentan'
                   : opponent.bossModifier === 'REGIMEN_PENALTIES_2'
-                  ? '⚠️ ARBITRAJE COMPRADO: Rival suma +2 goles de penalti'
+                  ? '⚠️ ARBITRAJE COMPRADO: Rival arranca con ventaja arbitral (1–2 goles)'
                   : '⚠️ PRESIÓN GALÁCTICA: Defensa +25% en la última ocasión'}
               </span>
             </div>
             <span className="hidden xl:inline font-mono-tabular text-[11px] font-bold text-amber-300/90 whitespace-nowrap shrink-0">
               {opponent.bossModifier === 'GALACTICOS_LAST_CHANCE_25' &&
-              (currentChanceNumber >= 4 || isExtraTime)
+              (currentChanceNumber >= Math.max(1, chancesRegularTotal) || isExtraTime)
                 ? '¡+25% DEF ACTIVO!'
                 : opponent.bossModifier === 'PETRODOLARES_MIN_X2'
                 ? 'SOLO >= x2.0'
                 : opponent.bossModifier === 'REGIMEN_PENALTIES_2'
-                ? '+2 PENALTIS'
+                ? 'ARBITRAJE'
                 : 'TERRENO PESADO'}
             </span>
           </div>

@@ -51,6 +51,8 @@ export interface AvailableRankInfo {
   /** Código de rechazo del servidor (p. ej. DAILY_DATE_EXPIRED) cuando submitStatus === 'DAILY_REJECTED' */
   submitErrorCode?: DailySubmitErrorCode;
   isPersonalBest?: boolean;
+  isOfflineFallback?: boolean;
+  errorMessage?: string | null;
 }
 
 export interface GameOverSummaryProps {
@@ -119,6 +121,12 @@ const GAME_OVER_TEXTS = {
     careerNotPersonalBest: 'No supera tu mejor run',
     dailyDateExpired:
       'El reto diario ha caducado (pasó la medianoche UTC): la marca no se ha registrado.',
+    dailyVersionMismatch:
+      'Tu versión de la app está desactualizada respecto al servidor. Recarga la página para actualizar.',
+    dailyAlreadyPlayed:
+      'Ya tenías una marca oficial registrada hoy en el Reto Diario (se conserva tu primer intento).',
+    offlineFallback:
+      'Sin conexión con el servidor: la marca se guardó solo en local y no se envió al ranking online.',
     dailyRejected: 'El servidor ha rechazado la marca del reto diario.',
     buttons: {
       newRun: 'NUEVA PARTIDA',
@@ -169,6 +177,12 @@ const GAME_OVER_TEXTS = {
     careerNotPersonalBest: 'Does not beat your best run',
     dailyDateExpired:
       'The daily challenge expired (UTC midnight passed): your score was not recorded.',
+    dailyVersionMismatch:
+      'Your app version is outdated compared to the server. Reload the page to update.',
+    dailyAlreadyPlayed:
+      'You already have an official Daily Challenge entry today (your first attempt is kept).',
+    offlineFallback:
+      'Could not reach the server: your score was saved locally only and not uploaded to online leaderboards.',
     dailyRejected: 'The server rejected your daily challenge score.',
     buttons: {
       newRun: 'NEW RUN',
@@ -579,18 +593,45 @@ export const GameOverSummary: React.FC<GameOverSummaryProps> = ({
             <span>
               {availableRank.submitErrorCode === 'DAILY_DATE_EXPIRED'
                 ? t.dailyDateExpired
-                : t.dailyRejected}
+                : availableRank.submitErrorCode === 'RULES_VERSION_MISMATCH' ||
+                    availableRank.submitErrorCode === 'CATALOG_VERSION_MISMATCH' ||
+                    availableRank.submitErrorCode === 'CONTENT_VERSION_MISMATCH'
+                  ? t.dailyVersionMismatch
+                  : t.dailyRejected}
             </span>
           </div>
         )}
 
-        {/* Posición en el ranking: solo si ya está disponible sin nuevas llamadas de red */}
-        {hasValidRank && availableRank && availableRank.rank !== null && (
-          <div className="flex items-center gap-2 text-xs sm:text-[13px] font-mono-tabular text-cyan-200">
-            <Medal className="w-3.5 h-3.5 text-[#00f0ff] shrink-0" aria-hidden="true" />
-            <span>{t.rankLine(availableRank.scope, availableRank.rank)}</span>
+        {run.isDailyChallenge &&
+          availableRank?.submitStatus === 'DAILY_ALREADY_PLAYED' &&
+          !availableRank.isOfflineFallback && (
+            <div
+              role="status"
+              className="flex items-center gap-2 text-xs sm:text-[13px] font-mono-tabular text-amber-200 font-bold"
+            >
+              <span>{t.dailyAlreadyPlayed}</span>
+            </div>
+          )}
+
+        {availableRank?.isOfflineFallback && (
+          <div
+            role="alert"
+            className="flex items-center gap-2 text-xs sm:text-[13px] font-mono-tabular text-amber-300 font-bold"
+          >
+            <span>{t.offlineFallback}</span>
           </div>
         )}
+
+        {/* Posición en el ranking: solo si ya está disponible y no es fallback offline */}
+        {hasValidRank &&
+          availableRank &&
+          !availableRank.isOfflineFallback &&
+          availableRank.rank !== null && (
+            <div className="flex items-center gap-2 text-xs sm:text-[13px] font-mono-tabular text-cyan-200">
+              <Medal className="w-3.5 h-3.5 text-[#00f0ff] shrink-0" aria-hidden="true" />
+              <span>{t.rankLine(availableRank.scope, availableRank.rank)}</span>
+            </div>
+          )}
       </div>
 
       {run.isDailyChallenge && run.dailyChallenge && dailyPersonalStats && (

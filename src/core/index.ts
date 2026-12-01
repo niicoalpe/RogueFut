@@ -1,6 +1,7 @@
 export * from './types';
 export * from './rng';
 export * from './formulas';
+export * from './rulesMetadata';
 export * from './engine';
 export * from './data';
 export * from './perkDiscovery';

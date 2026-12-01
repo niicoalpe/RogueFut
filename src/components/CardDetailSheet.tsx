@@ -1,6 +1,11 @@
 import React, { useCallback, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Crown, Flame, Shield, Sparkles, Sprout, Trash2, X } from 'lucide-react';
+import {
+  ATTRIBUTE_RULES,
+  POSITION_ROLE_RULES,
+  SYNERGY_TAG_RULES,
+} from '../core/rulesMetadata';
 import { PlayerCard, Position, SynergyTag } from '../core/types';
 import {
   CardLang,
@@ -68,32 +73,32 @@ const SHEET_TEXTS: Record<
     blockedWarning: 'SIN PEGADA: Barro extremo bloquea cromos con Físico < 60',
     matchesPlayed: (n) => `${n} ${n === 1 ? 'partido' : 'partidos'}`,
     statsHeading: 'Estadísticas',
-    calName: 'CALIDAD',
-    calHint: 'Base PEGADA',
-    fisName: 'FÍSICO',
-    fisHint: (fis) => (fis >= 70 ? '+6 PEGADA (≥ 70)' : '≥ 70 da +6 PEGADA'),
-    menName: 'MENTALIDAD',
-    menHint: 'Compostura / Veteranos',
+    calName: ATTRIBUTE_RULES.calidad.label.es,
+    calHint: ATTRIBUTE_RULES.calidad.hint.es,
+    fisName: ATTRIBUTE_RULES.fisico.label.es,
+    fisHint: () => ATTRIBUTE_RULES.fisico.hint.es,
+    menName: ATTRIBUTE_RULES.mentalidad.label.es,
+    menHint: ATTRIBUTE_RULES.mentalidad.hint.es,
     editionHeading: 'Edición y habilidad',
     traitHeading: 'Rasgo del jugador',
     noTrait: 'Sin rasgo especial',
     roleHeading: 'Rol táctico por posición',
-    tagsHeading: 'Etiquetas de sinergia',
+    tagsHeading: 'Etiquetas de sinergia y combos',
     noTags: 'Sin etiquetas de sinergia',
-    canteranoNativeNote: 'Edición Canterano: también cuenta para sinergia Canterano.',
+    canteranoNativeNote: 'Incluida por edición Canterano (sinergia + combo acumulables).',
     roleHints: {
-      POR: '1º en jugada (Salida Limpia): +25 PEGADA.',
-      DEF: '1º en jugada (Salida Limpia): +25 PEGADA · En 5-3-2 habilita 6º cromo.',
-      MED: 'Intermedio en jugada (Pase): +0.35 Mult · 2 MED seguidos: +30 PEGADA.',
-      DEL: 'Último en jugada (Remate): +50% Calidad en PEGADA.',
+      POR: POSITION_ROLE_RULES.POR.detailHint.es,
+      DEF: POSITION_ROLE_RULES.DEF.detailHint.es,
+      MED: POSITION_ROLE_RULES.MED.detailHint.es,
+      DEL: POSITION_ROLE_RULES.DEL.detailHint.es,
     },
     tagEffects: {
-      Canterano: '+8 PEGADA por cada cromo Canterano (2+ en jugada).',
-      Veterano: '+0.15 Mult si Mentalidad media ≥ 60, o +0.08 Mult (2+ en jugada).',
-      Crack: '+0.25 Mult al juntar 2+ en jugada.',
-      Bocazas: '+0.30 Mult y +5% Barra Rival al juntar 2+ en jugada.',
-      Muro: '−8% Barra Rival al juntar 2+ en jugada.',
-      Tanque: '+15 PEGADA si Físico medio ≥ 65, o +8 PEGADA (2+ en jugada).',
+      Canterano: SYNERGY_TAG_RULES.Canterano.synergyEffect.es,
+      Veterano: SYNERGY_TAG_RULES.Veterano.synergyEffect.es,
+      Crack: SYNERGY_TAG_RULES.Crack.synergyEffect.es,
+      Bocazas: SYNERGY_TAG_RULES.Bocazas.synergyEffect.es,
+      Muro: SYNERGY_TAG_RULES.Muro.synergyEffect.es,
+      Tanque: SYNERGY_TAG_RULES.Tanque.synergyEffect.es,
     },
   },
   en: {
@@ -105,35 +110,35 @@ const SHEET_TEXTS: Record<
     exhaustedBadge: 'Exhausted this match',
     finisherBadge: 'Finish +50%',
     false9Badge: 'False 9',
-    blockedWarning: 'NO PEGADA: Extreme mud blocks cards with Physical < 60',
+    blockedWarning: 'NO POWER: Extreme mud blocks cards with Physical < 60',
     matchesPlayed: (n) => `${n} ${n === 1 ? 'match' : 'matches'}`,
     statsHeading: 'Stats',
-    calName: 'QUALITY',
-    calHint: 'Base PEGADA',
-    fisName: 'PHYSICAL',
-    fisHint: (fis) => (fis >= 70 ? '+6 PEGADA (≥ 70)' : '≥ 70 grants +6 PEGADA'),
-    menName: 'MENTALITY',
-    menHint: 'Composure / Veterans',
+    calName: ATTRIBUTE_RULES.calidad.label.en,
+    calHint: ATTRIBUTE_RULES.calidad.hint.en,
+    fisName: ATTRIBUTE_RULES.fisico.label.en,
+    fisHint: () => ATTRIBUTE_RULES.fisico.hint.en,
+    menName: ATTRIBUTE_RULES.mentalidad.label.en,
+    menHint: ATTRIBUTE_RULES.mentalidad.hint.en,
     editionHeading: 'Edition & ability',
     traitHeading: 'Player trait',
     noTrait: 'No special trait',
     roleHeading: 'Positional tactical role',
-    tagsHeading: 'Synergy tags',
+    tagsHeading: 'Synergy tags & combos',
     noTags: 'No synergy tags',
-    canteranoNativeNote: 'Academy edition: also counts toward Academy synergy.',
+    canteranoNativeNote: 'Included by Academy edition (synergy + combo stack).',
     roleHints: {
-      POR: '1st in chain (Clean Build): +25 PEGADA.',
-      DEF: '1st in chain (Clean Build): +25 PEGADA · In 5-3-2 unlocks 6th card.',
-      MED: 'Middle of chain (Pass): +0.35 Mult · 2 consecutive MIDs: +30 PEGADA.',
-      DEL: 'Last in chain (Finish): +50% Quality as PEGADA.',
+      POR: POSITION_ROLE_RULES.POR.detailHint.en,
+      DEF: POSITION_ROLE_RULES.DEF.detailHint.en,
+      MED: POSITION_ROLE_RULES.MED.detailHint.en,
+      DEL: POSITION_ROLE_RULES.DEL.detailHint.en,
     },
     tagEffects: {
-      Canterano: '+8 PEGADA per Academy card (2+ in chain).',
-      Veterano: '+0.15 Mult if avg Mentality ≥ 60, or +0.08 Mult (2+ in chain).',
-      Crack: '+0.25 Mult with 2+ in chain.',
-      Bocazas: '+0.30 Mult & +5% Rival Bar with 2+ in chain.',
-      Muro: '−8% Rival Bar with 2+ in chain.',
-      Tanque: '+15 PEGADA if avg Physical ≥ 65, or +8 PEGADA (2+ in chain).',
+      Canterano: SYNERGY_TAG_RULES.Canterano.synergyEffect.en,
+      Veterano: SYNERGY_TAG_RULES.Veterano.synergyEffect.en,
+      Crack: SYNERGY_TAG_RULES.Crack.synergyEffect.en,
+      Bocazas: SYNERGY_TAG_RULES.Bocazas.synergyEffect.en,
+      Muro: SYNERGY_TAG_RULES.Muro.synergyEffect.en,
+      Tanque: SYNERGY_TAG_RULES.Tanque.synergyEffect.en,
     },
   },
 };
@@ -251,7 +256,11 @@ export const CardDetailSheet: React.FC<CardDetailSheetProps> = ({
   const pos = POSITION_BANNER[card.position];
   const posLabels = POSITION_LABELS_I18N[lang][card.position];
   const editionInfo = EDITION_META_I18N[lang][card.edition];
-  const { editionLabel, filteredTags } = getCardDisplayMeta(card, lang);
+  const { editionLabel } = getCardDisplayMeta(card, lang);
+  const effectiveTags: SynergyTag[] =
+    card.edition === 'CANTERANO' && !card.tags.includes('Canterano')
+      ? [...card.tags, 'Canterano']
+      : [...card.tags];
   const isMaldito = card.edition === 'MALDITO';
   const isHolo = card.edition === 'HOLOGRAFICO';
 
@@ -489,7 +498,7 @@ export const CardDetailSheet: React.FC<CardDetailSheetProps> = ({
               }`}
             >
               {card.edition === 'NORMAL'
-                ? `+${card.attributes.calidad} PEGADA`
+                ? `+${card.attributes.calidad} ${lang === 'en' ? 'POWER' : 'PEGADA'}`
                 : editionInfo.effect}
             </span>
           </div>
@@ -554,24 +563,40 @@ export const CardDetailSheet: React.FC<CardDetailSheetProps> = ({
             {t.tagsHeading}
           </div>
 
-          {filteredTags.length > 0 ? (
-            <div className="space-y-1.5">
-              {filteredTags.map((tag) => (
-                <div key={tag} className="flex items-start gap-2 text-xs leading-snug">
-                  <span
-                    className={`inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-bold shrink-0 ${
-                      isMaldito
-                        ? 'bg-purple-900/90 text-[#00f0ff] border border-purple-400/50'
-                        : 'bg-emerald-950/10 text-emerald-900 border border-emerald-800/25'
-                    }`}
-                  >
-                    {tag}
-                  </span>
-                  <span className={isMaldito ? 'text-purple-100/90' : 'text-slate-700'}>
-                    {t.tagEffects[tag]}
-                  </span>
-                </div>
-              ))}
+          {effectiveTags.length > 0 ? (
+            <div className="space-y-2">
+              {effectiveTags.map((tag) => {
+                const rule = SYNERGY_TAG_RULES[tag];
+                const combo = rule?.associatedCombo;
+                return (
+                  <div key={tag} className="flex items-start gap-2 text-xs leading-snug">
+                    <span
+                      className={`inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-bold shrink-0 ${
+                        isMaldito
+                          ? 'bg-purple-900/90 text-[#00f0ff] border border-purple-400/50'
+                          : 'bg-emerald-950/10 text-emerald-900 border border-emerald-800/25'
+                      }`}
+                    >
+                      {rule ? rule.label[lang] : tag}
+                    </span>
+                    <div className="min-w-0 space-y-0.5">
+                      <div className={isMaldito ? 'text-purple-100/90' : 'text-slate-700'}>
+                        {t.tagEffects[tag]}
+                      </div>
+                      {combo && (
+                        <div
+                          className={`text-[11px] font-semibold ${
+                            isMaldito ? 'text-[#fde047]' : 'text-emerald-900'
+                          }`}
+                        >
+                          {lang === 'en' ? 'Stackable combo' : 'Combo acumulable'}:{' '}
+                          {combo.name[lang]} ({combo.requirement[lang]} → {combo.effect[lang]})
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           ) : (
             <p className={`text-xs ${isMaldito ? 'text-purple-200/75' : 'text-slate-500'}`}>
@@ -579,8 +604,12 @@ export const CardDetailSheet: React.FC<CardDetailSheetProps> = ({
             </p>
           )}
 
-          {card.edition === 'CANTERANO' && !filteredTags.includes('Canterano') && (
-            <p className="mt-1.5 text-[11px] font-semibold text-emerald-800">
+          {card.edition === 'CANTERANO' && (
+            <p
+              className={`mt-1.5 text-[11px] font-semibold ${
+                isMaldito ? 'text-emerald-300' : 'text-emerald-800'
+              }`}
+            >
               {t.canteranoNativeNote}
             </p>
           )}

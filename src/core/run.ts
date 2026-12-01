@@ -228,7 +228,7 @@ const INFINITE_BOSS_ROTATION: readonly {
   {
     modifier: 'REGIMEN_PENALTIES_2',
     title: 'Modificador Élite: Arbitraje Comprado',
-    description: 'GolesRival +2 penalties desde el pitido inicial.',
+    description: 'El rival arranca con ventaja arbitral (1 - 2 goles).',
   },
   {
     modifier: 'BARRO_FISICO_60',
@@ -331,7 +331,7 @@ export function getOpponentMeta(
         2,
         defaults[matchNumber] ?? 'Unión Comarcal',
         matchType,
-        '1 - 3 goles'
+        '0 - 3 goles'
       );
     }
     return {
@@ -343,7 +343,7 @@ export function getOpponentMeta(
       bossModifier: 'PETRODOLARES_MIN_X2',
       bossModifierTitle: 'Modificador de Jefe: Chequera Galáctica',
       bossModifierDescription: 'Multiplicadores menores a x2.0 no cuentan.',
-      golesRivalHint: '2 - 3 goles (+1)',
+      golesRivalHint: '1 - 2 goles',
     };
   }
 
@@ -359,7 +359,7 @@ export function getOpponentMeta(
         3,
         defaults[matchNumber] ?? 'Atlético Puerto',
         matchType,
-        '1 - 3 goles'
+        '0 - 3 goles'
       );
     }
     return {
@@ -371,8 +371,8 @@ export function getOpponentMeta(
       bossModifier: 'REGIMEN_PENALTIES_2',
       bossModifierTitle: 'Modificador de Jefe: Arbitraje Comprado',
       bossModifierDescription:
-        'GolesRival +2 penalties desde el pitido inicial.',
-      golesRivalHint: '2 - 3 goles (+2 pen.)',
+        'El rival arranca con ventaja arbitral (1 - 2 goles).',
+      golesRivalHint: '1 - 2 goles (penalti)',
     };
   }
 
@@ -388,7 +388,7 @@ export function getOpponentMeta(
         4,
         defaults[matchNumber] ?? 'Furia Roja C.F.',
         matchType,
-        '1 - 3 goles'
+        '0 - 3 goles'
       );
     }
     return {
@@ -401,7 +401,7 @@ export function getOpponentMeta(
       bossModifierTitle: 'GRAN FINAL: Galácticos Continentales',
       bossModifierDescription:
         'La barra rival gana +25% de defensa en la última ocasión.',
-      golesRivalHint: '2 - 3 goles (+1)',
+      golesRivalHint: '1 - 2 goles',
     };
   }
 
@@ -422,10 +422,10 @@ export function getOpponentMeta(
     infiniteNames[matchNumber] ?? `Club Infinito T${season}-${matchNumber}`,
     matchType,
     isBoss && bossConfig.modifier === 'REGIMEN_PENALTIES_2'
-      ? '2 - 3 goles (+2 pen.)'
+      ? '1 - 2 goles (penalti)'
       : isBoss
-      ? '2 - 3 goles (+1)'
-      : '1 - 3 goles'
+      ? '1 - 2 goles'
+      : '0 - 3 goles'
   );
 
   return {
@@ -700,7 +700,8 @@ export function startRunMatch(run: RunState): RunState {
     run.formation,
     run.maxPerkSlots,
     run.dailyChallenge?.modifierId ?? null,
-    run.totalGoalsScored
+    run.totalGoalsScored,
+    run.mutatorOverride ?? null
   );
   const matchRng = new RogueFutRng(config.seed);
   const matchState = createMatchState(
@@ -1105,6 +1106,7 @@ export function rerollShopInRun(run: RunState, runRng: RogueFutRng): RunState {
       }
     ),
     hasPurchased: Boolean(run.shop.hasPurchased),
+    packBought: Boolean(run.shop.packBought),
   };
   return {
     ...run,
