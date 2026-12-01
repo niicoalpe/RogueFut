@@ -828,3 +828,14 @@ Los tests del motor se ejecutan **dentro del propio navegador** desde la UI. Abr
 ---
 
 > _Arquitectura actualizada el 2026-11-28 (adaptación completa para teléfonos en orientación horizontal —lado corto `< 600 px`, `667×375` a `932×430`— mediante `@custom-variant mland` y `useMobileLandscape` en `src/utils/device.ts` sin interferir con móvil vertical, regla 3.4f de tablet ni PC: partido en 2 columnas `58fr / 42fr` con disparo + portería 3D + foco suave 3.4i sin scroll de página, menú principal en 2 columnas dentro de `100dvh`, previa/tienda/resumen/modales compactos con scroll interno, conservación de selección y scroll al rotar, `env(safe-area-inset-left/right)`, fuentes `>= 11 px` y objetivos táctiles `>= 40 px`; motor `src/core/*` y `src/services/*` intactos)._
+
+
+## 17. Sistema de Idiomas (i18n)
+
+Sistema de internacionalización **sin dependencias externas** ubicado en `src/i18n/`:
+
+- **Diccionarios tipados (`src/i18n/es.ts`, `src/i18n/en.ts`):** `es` define las claves canónicas (`TranslationKey = keyof typeof es`) y `en` implementa `Record<TranslationKey, string>`, garantizando paridad estricta en tiempo de compilación (`tsc --noEmit`) e interpolación con `{variable}`.
+- **Contexto y hooks (`src/i18n/I18nContext.tsx`):** `I18nProvider` (montado en `src/main.tsx`) gestiona el idioma activo (`'es' | 'en'`), sincroniza `document.documentElement.lang` y expone `useI18n()` y `useT()`.
+- **Detección y persistencia (`src/i18n/format.ts`):** al arrancar, `detectInitialLanguage()` comprueba `localStorage` (`roguefut_lang_v1`); si no existe, inspecciona `navigator.languages[0]` / `navigator.language` (español si empieza por `"es"`, inglés en otro caso). El cambio manual desde `SettingsModal` (`Español` / `English`) persiste en `localStorage`.
+- **Formateo con `Intl`:** `formatNumber`, `formatDate`, `formatUtcDateKey`, `formatTime` y `formatRegionName` usan `Intl.NumberFormat`, `Intl.DateTimeFormat` e `Intl.DisplayNames` con el locale activo (`es-ES` / `en-US`).
+- **Estado de adopción (piloto):** migrados `SettingsModal` y `MainMenu`; el resto de pantallas y catálogos permanecen pendientes de migración por tandas sin alterar el motor de partidos ni las fórmulas.

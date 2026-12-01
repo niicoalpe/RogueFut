@@ -22,23 +22,22 @@ import {
   formatNextUtcMidnightInLocalTime,
   getDailyDateKeyUtc,
   getDailyModifierTexts,
-  getDivisionInfo,
+  getLocalizedPerkText,
   getMatchesInDivision,
   getMsUntilNextUtcMidnight,
   getPerkDiscoveryStats,
   inspectSavedRunPayload,
   loadDiscoveredPerkIds,
   OBSOLETE_SAVED_RUN_MESSAGES,
-  pickLocalizedText,
   resolveRivalTheme,
   SAVED_RUN_KEY,
 } from '../core';
 import {
   DailyAttemptRecord,
   DailyChallengeMeta,
-  LocalizedText,
   RunState,
 } from '../core/types';
+import { useI18n } from '../i18n';
 import { backend, LeaderboardEntry } from '../services/backend';
 import { DailyMutatorBadge } from './DailyMutatorBanner';
 import type { ManagerProfilePreview } from './ManagerProfileModal';
@@ -48,46 +47,6 @@ import { RivalCrest } from './RivalCrest';
 import { useMobileLandscape } from '../utils/device';
 
 type MenuLang = DailyUiLang;
-
-const DAILY_MENU_CARD_TEXTS: Record<
-  MenuLang,
-  {
-    title: string;
-    attemptBadge: string;
-    playCta: string;
-    doneCta: string;
-    modifierAriaPrefix: string;
-  }
-> = {
-  es: {
-    title: 'RETO DIARIO',
-    attemptBadge: '1 intento/día',
-    playCta: 'JUGAR',
-    doneCta: 'LISTO',
-    modifierAriaPrefix: 'Modificador del día',
-  },
-  en: {
-    title: 'DAILY CHALLENGE',
-    attemptBadge: '1 attempt/day',
-    playCta: 'PLAY',
-    doneCta: 'DONE',
-    modifierAriaPrefix: 'Daily modifier',
-  },
-};
-
-const DAILY_COUNTDOWN_TEXTS: {
-  nextIn: LocalizedText;
-  localSuffix: LocalizedText;
-} = {
-  nextIn: {
-    es: 'Siguiente:',
-    en: 'Next:',
-  },
-  localSuffix: {
-    es: 'local',
-    en: 'local',
-  },
-};
 
 interface MainMenuProps {
   hasSavedRun: boolean;
@@ -281,7 +240,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
   dailyStreakSlot,
   serverClockOffsetMs = 0,
   onDailyRollover,
-  lang = 'es',
+  lang,
   soundEnabled,
   onNewRun,
   onContinueRun,
@@ -295,8 +254,9 @@ export const MainMenu: React.FC<MainMenuProps> = ({
   onSelectManagerProfile,
 }) => {
   const isMobileLandscape = useMobileLandscape();
-  const dailyCardTexts = DAILY_MENU_CARD_TEXTS[lang];
-  const dailyModifierText = getDailyModifierTexts(dailyMeta.modifierId, lang);
+  const { lang: contextLang, t, formatNumber, formatUtcDateKey } = useI18n();
+  const activeLang = lang ?? contextLang;
+  const dailyModifierText = getDailyModifierTexts(dailyMeta.modifierId, activeLang);
   const [isTabHidden, setIsTabHidden] = useState<boolean>(() =>
     typeof document !== 'undefined' ? document.visibilityState === 'hidden' : false
   );
@@ -381,17 +341,22 @@ export const MainMenu: React.FC<MainMenuProps> = ({
 
   const activeDivision = savedRun?.division ?? savedRunSummary?.division ?? 1;
   const activeMatchNumber = savedRun?.matchNumber ?? savedRunSummary?.matchNumber ?? 1;
-  const activeDivisionInfo = getDivisionInfo(activeDivision);
   const activeMatchesTotal = getMatchesInDivision(activeDivision);
   const isInfiniteSavedRun = Boolean(savedRun?.isInfiniteMode);
   const infiniteSavedSeason = savedRun?.infiniteSeason ?? 1;
+  const clampedDiv = Math.max(1, Math.min(4, activeDivision)) as 1 | 2 | 3 | 4;
+  const localizedDivisionTier = t(`divisions.tier${clampedDiv}`);
+  const localizedDivisionName = t(`divisions.name${clampedDiv}`);
   const activeDivisionLabel = isInfiniteSavedRun
-    ? `Élite Infinita T${infiniteSavedSeason}`
-    : `${activeDivisionInfo.tierLabel}: ${activeDivisionInfo.name}`;
-  const activeMatchLabel = `Partido ${activeMatchNumber}/${activeMatchesTotal}`;
+    ? t('divisions.infiniteTier', { season: infiniteSavedSeason })
+    : `${localizedDivisionTier}: ${localizedDivisionName}`;
+  const activeMatchLabel = t('menu.career.matchLabel', {
+    current: activeMatchNumber,
+    total: activeMatchesTotal,
+  });
   const continueButtonDivisionLabel = isInfiniteSavedRun
-    ? `Élite Infinita T${infiniteSavedSeason}`
-    : activeDivisionInfo.tierLabel;
+    ? t('divisions.infiniteTier', { season: infiniteSavedSeason })
+    : localizedDivisionTier;
   const continueButtonSubtitle = `${continueButtonDivisionLabel} · ${activeMatchLabel}`;
   const isCurrentMatchWon =
     savedRun?.phase === 'SHOP' ||
@@ -405,7 +370,8 @@ export const MainMenu: React.FC<MainMenuProps> = ({
 
   const adjustedNowMs = nowMs + serverClockOffsetMs;
   const countdownHms = formatCountdownHms(getMsUntilNextUtcMidnight(adjustedNowMs));
-  const nextLocalTimeStr = formatNextUtcMidnightInLocalTime(adjustedNowMs, lang);
+  const nextLocalTimeStr = formatNextUtcMidnightInLocalTime(adjustedNowMs, activeLang);
+  const formattedDailyDate = formatUtcDateKey(dailyMeta.dateKey);
 
   return (
     <div
@@ -476,17 +442,17 @@ export const MainMenu: React.FC<MainMenuProps> = ({
       >
         {/* COLUMNA IZQUIERDA (PC >= 1024px): TU CARRERA + COLECCIÓN DEL MÍSTER */}
         <aside
-          aria-label="Resumen de carrera y colección"
+          aria-label={t('menu.asideLeftAria')}
           className="hidden lg:flex flex-col justify-center gap-[clamp(10px,1.5dvh,20px)] min-w-0 max-h-full overflow-y-auto no-scrollbar pc-scroll-pane-fallback"
         >
           {/* Panel: Tu carrera */}
           <section className="menu-side-panel shrink-0 rounded-2xl border border-[#ffd700]/18 hover:border-[#ffd700]/34 bg-[#041b0f]/55 backdrop-blur-sm shadow-[0_6px_18px_rgba(0,0,0,0.22)] p-[clamp(12px,1.3vw,20px)] flex flex-col gap-[clamp(8px,1.1dvh,14px)]">
             <div className="flex items-baseline justify-between gap-x-2 gap-y-0.5 flex-wrap">
               <h2 className="font-display text-[clamp(1.05rem,1.3vw,1.25rem)] font-extrabold tracking-wide text-[#ffd700] uppercase shrink-0">
-                Tu carrera
+                {t('menu.career.title')}
               </h2>
               <span className="font-mono-tabular text-[12px] lg:text-[13px] font-semibold text-emerald-200 leading-snug">
-                {hasSavedRun ? activeDivisionLabel : 'Nueva temporada'}
+                {hasSavedRun ? activeDivisionLabel : t('menu.career.newSeason')}
               </span>
             </div>
 
@@ -509,7 +475,9 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                         />
                       )}
                       <span className="font-mono-tabular text-[12px] lg:text-[13px] font-medium text-slate-200 truncate">
-                        vs {savedRun.opponent.rivalName}
+                        {t('menu.career.vsRival', {
+                          rival: savedRun.opponent.rivalName,
+                        })}
                       </span>
                     </div>
                   )}
@@ -517,7 +485,10 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                   {/* Fila de progreso de la división */}
                   <div
                     className="flex items-center gap-1.5 pt-0.5"
-                    aria-label={`Progreso de la división: partido ${activeMatchNumber} de ${activeMatchesTotal}`}
+                    aria-label={t('menu.career.progressAria', {
+                      current: activeMatchNumber,
+                      total: activeMatchesTotal,
+                    })}
                   >
                     {Array.from({ length: activeMatchesTotal }).map((_, idx) => {
                       const matchIdx = idx + 1;
@@ -530,10 +501,10 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                           key={`career-match-${matchIdx}`}
                           title={
                             isWon
-                              ? `Partido ${matchIdx}: Ganado`
+                              ? t('menu.career.matchWon', { match: matchIdx })
                               : isCurrent
-                              ? `Partido ${matchIdx}: Actual`
-                              : `Partido ${matchIdx}: Pendiente`
+                              ? t('menu.career.matchCurrent', { match: matchIdx })
+                              : t('menu.career.matchPending', { match: matchIdx })
                           }
                           className={`inline-flex items-center justify-center flex-1 h-6 rounded-md font-mono-tabular tabular-nums text-[12px] font-black border ${
                             isWon
@@ -554,44 +525,51 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                   <div className="space-y-3">
                     <div className="flex items-center justify-between gap-3 pt-2.5 border-t border-white/15">
                       <span className="font-mono-tabular text-[13px] lg:text-[clamp(13px,1.1vw,15px)] font-extrabold text-rose-200 leading-none">
-                        Muerte súbita
+                        {t('menu.career.suddenDeath')}
                       </span>
 
                       <div className="flex items-center gap-1.5 font-mono-tabular tabular-nums text-[15px] lg:text-[clamp(15px,1.25vw,18px)] font-black text-[#fde047] leading-none">
                         <Coins className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
-                        <span>{savedRun.coins} MON</span>
+                        <span>
+                          {t('menu.career.coinsAmount', {
+                            amount: formatNumber(savedRun.coins),
+                          })}
+                        </span>
                       </div>
                     </div>
 
                     <div className="pt-2.5 border-t border-white/15">
                       <div className="flex items-center justify-between text-[12px] lg:text-[13px] font-mono-tabular tabular-nums font-semibold text-slate-200 mb-2">
-                        <span>Talentos equipados</span>
+                        <span>{t('menu.career.equippedPerks')}</span>
                         <span>
-                          {savedRun.perks.length}/{savedRun.maxPerkSlots}
+                          {formatNumber(savedRun.perks.length)}/{formatNumber(savedRun.maxPerkSlots)}
                         </span>
                       </div>
 
                       {savedRun.perks.length > 0 ? (
                         <div className="flex flex-wrap gap-1.5">
-                          {savedRun.perks.map((perk, idx) => (
-                            <div
-                              key={`${perk.id}-${idx}`}
-                              title={`${perk.name}: ${perk.description}`}
-                              className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-black/45 border border-white/15 max-w-full"
-                            >
-                              <PerkIllustration
-                                perk={perk}
-                                className="w-5 h-5 shrink-0"
-                              />
-                              <span className="text-[12px] font-semibold text-white truncate max-w-[140px]">
-                                {perk.name}
-                              </span>
-                            </div>
-                          ))}
+                          {savedRun.perks.map((perk, idx) => {
+                            const localizedPerk = getLocalizedPerkText(perk, activeLang);
+                            return (
+                              <div
+                                key={`${perk.id}-${idx}`}
+                                title={`${localizedPerk.name}: ${localizedPerk.description}`}
+                                className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-black/45 border border-white/15 max-w-full"
+                              >
+                                <PerkIllustration
+                                  perk={perk}
+                                  className="w-5 h-5 shrink-0"
+                                />
+                                <span className="text-[12px] font-semibold text-white truncate max-w-[140px]">
+                                  {localizedPerk.name}
+                                </span>
+                              </div>
+                            );
+                          })}
                         </div>
                       ) : (
                         <p className="text-[13px] text-slate-200">
-                          Sin talentos equipados todavía.
+                          {t('menu.career.noPerks')}
                         </p>
                       )}
                     </div>
@@ -601,10 +579,13 @@ export const MainMenu: React.FC<MainMenuProps> = ({
             ) : (
               <div className="flex flex-col gap-3 py-0.5">
                 <p className="text-[clamp(13px,1vw,15px)] text-slate-100 leading-relaxed">
-                  ¡Bienvenido, Míster! Forma tu XI de cromos, encadena tácticas y talentos, y conquista las 4 divisiones hasta el Olimpo Continental.
+                  {t('menu.career.welcome', { divisions: formatNumber(4) })}
                 </p>
                 <div className="pt-2.5 border-t border-white/15 font-mono-tabular text-[12px] lg:text-[13px] font-semibold text-emerald-200">
-                  4 divisiones · 11 cromos · Modo Infinito
+                  {t('menu.career.summaryStrip', {
+                    divisions: formatNumber(4),
+                    cards: formatNumber(11),
+                  })}
                 </div>
               </div>
             )}
@@ -614,10 +595,10 @@ export const MainMenu: React.FC<MainMenuProps> = ({
           <section className="menu-side-panel shrink-0 rounded-2xl border border-white/12 hover:border-white/25 bg-[#041b0f]/55 backdrop-blur-sm shadow-[0_6px_18px_rgba(0,0,0,0.22)] p-[clamp(12px,1.3vw,20px)] flex flex-col gap-2.5">
             <div className="flex items-baseline justify-between gap-2">
               <h2 className="font-display text-[clamp(1rem,1.3vw,1.2rem)] font-extrabold tracking-wide text-white uppercase">
-                Colección del Míster
+                {t('menu.collection.title')}
               </h2>
               <span className="font-mono-tabular tabular-nums text-[12px] lg:text-[13px] font-bold text-[#00f0ff] shrink-0">
-                {discoveryStats.discoveredCount}/{discoveryStats.totalCount} · {discoveryStats.percentage}%
+                {formatNumber(discoveryStats.discoveredCount)}/{formatNumber(discoveryStats.totalCount)} · {formatNumber(discoveryStats.percentage)}%
               </span>
             </div>
 
@@ -627,7 +608,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
               aria-valuenow={discoveryStats.discoveredCount}
               aria-valuemin={0}
               aria-valuemax={discoveryStats.totalCount}
-              aria-label="Progreso de talentos descubiertos"
+              aria-label={t('menu.collection.progressAria')}
             >
               <div
                 className="h-full w-full rounded-full bg-gradient-to-r from-[#10b981] via-[#34d399] to-[#ffd700] origin-left"
@@ -639,14 +620,14 @@ export const MainMenu: React.FC<MainMenuProps> = ({
 
             <div className="flex items-center justify-between gap-2 pt-0.5">
               <span className="text-[12px] lg:text-[13px] font-medium text-slate-100 truncate">
-                Talentos en el Álbum
+                {t('menu.collection.talentsInAlbum')}
               </span>
               <button
                 type="button"
                 onClick={onOpenAlbum}
                 className="tablet-touch-target inline-flex items-center gap-1 text-[13px] font-display font-bold text-[#ffd700] hover:text-[#fef08a] transition-colors shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff] rounded px-1.5 py-0.5"
               >
-                <span>Ver Álbum</span>
+                <span>{t('menu.collection.viewAlbum')}</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
@@ -688,7 +669,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                 } font-mono-tabular font-bold tracking-wide sm:tracking-widest text-[#00f0ff] uppercase max-w-full`}
               >
                 <Sparkles className="w-3 h-3 text-[#ffd700] shrink-0" />
-                <span className="truncate">Roguelike Deckbuilder Futbolístico</span>
+                <span className="truncate">{t('menu.header.badge')}</span>
               </div>
               <h1
                 className={`relative inline-block font-display font-black tracking-wider leading-none mt-1 drop-shadow-[0_8px_16px_rgba(0,0,0,0.58)] drop-shadow-[0_0_14px_rgba(250,204,21,0.32)] ${
@@ -715,7 +696,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                     : 'text-[10px] sm:text-xs lg:text-[clamp(10.5px,1.25dvh,12.5px)]'
                 } font-bold text-slate-100 tracking-wide mt-0.5`}
               >
-                11 VS 11 · UNIVERSO PROCEDURAL · ARCADE
+                {t('menu.header.subtitle')}
               </p>
             </div>
           </header>
@@ -741,7 +722,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                     aria-hidden="true"
                   />
                   <p className="text-[11px] sm:text-xs text-amber-100 leading-snug">
-                    {OBSOLETE_SAVED_RUN_MESSAGES.es}
+                    {OBSOLETE_SAVED_RUN_MESSAGES[activeLang]}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -750,14 +731,14 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                     onClick={onNewRun}
                     className="arcade-btn-emerald flex-1 min-h-[40px] px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-extrabold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff]"
                   >
-                    Empezar nueva carrera
+                    {t('menu.obsoleteRun.newCareer')}
                   </button>
                   <button
                     type="button"
                     onClick={onDismissObsoleteSavedRun}
                     className="arcade-btn-slate min-h-[40px] px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff]"
                   >
-                    Descartar
+                    {t('menu.obsoleteRun.dismiss')}
                   </button>
                 </div>
               </div>
@@ -787,7 +768,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                             : 'text-lg sm:text-2xl lg:text-[clamp(1.2rem,2.1vh,1.5rem)]'
                         } font-black tracking-wide leading-tight text-[#052e16] truncate`}
                       >
-                        CONTINUAR RUN
+                        {t('menu.continue.title')}
                       </div>
                       <div
                         className={`${
@@ -796,7 +777,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                       >
                         {savedRun || savedRunSummary
                           ? continueButtonSubtitle
-                          : 'Partida en curso guardada'}
+                          : t('menu.continue.fallbackSubtitle')}
                       </div>
                     </div>
                   </div>
@@ -806,7 +787,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                       isMobileLandscape ? 'text-[11px]' : 'text-[9px] sm:text-[10px]'
                     } font-black uppercase shrink-0`}
                   >
-                    EN CURSO
+                    {t('menu.continue.badge')}
                   </span>
                 </button>
 
@@ -819,7 +800,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                   } px-3 rounded-xl border border-white/15 bg-black/35 hover:bg-rose-950/45 hover:border-rose-400/45 text-center text-[11px] sm:text-xs font-mono-tabular font-bold text-slate-200 hover:text-rose-200 transition-colors cursor-pointer flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff]`}
                 >
                   <RotateCcw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>Empezar de Cero / Nueva Partida</span>
+                  <span>{t('menu.continue.restart')}</span>
                 </button>
               </div>
             ) : (
@@ -844,14 +825,14 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                           : 'text-lg sm:text-2xl lg:text-[clamp(1.2rem,2.1vh,1.5rem)]'
                       } font-black tracking-wide leading-tight text-[#052e16] truncate`}
                     >
-                      NUEVA CARRERA
+                      {t('menu.newRun.title')}
                     </div>
                     <div
                       className={`${
                         isMobileLandscape ? 'text-[11px]' : 'text-[10px] sm:text-[11px]'
                       } font-mono-tabular font-bold text-[#064e3b] truncate`}
                     >
-                      Comienza desde 3ª División (Liga del Barro)
+                      {t('menu.newRun.subtitle')}
                     </div>
                   </div>
                 </div>
@@ -883,7 +864,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                           : 'text-[15px] min-[380px]:text-[17px] sm:text-xl'
                       } font-black tracking-wide leading-none text-white whitespace-nowrap`}
                     >
-                      {dailyCardTexts.title}
+                      {t('menu.daily.title')}
                     </span>
                   </span>
                   <span className="inline-flex items-center gap-1 shrink-0">
@@ -892,7 +873,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                         isMobileLandscape ? 'text-[11px]' : 'text-[10px]'
                       } font-mono-tabular font-black leading-none shrink-0 whitespace-nowrap`}
                     >
-                      {dailyCardTexts.attemptBadge}
+                      {t('menu.daily.attemptBadge')}
                     </span>
                     {dailyStreakSlot ? (
                       <span
@@ -913,7 +894,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                       } font-black leading-tight whitespace-nowrap`}
                     >
                       <CheckCircle2 className="w-3 h-3 shrink-0" aria-hidden="true" />
-                      <span>{dailyCardTexts.doneCta}</span>
+                      <span>{t('menu.daily.doneCta')}</span>
                     </span>
                   ) : (
                     <span
@@ -921,7 +902,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                         isMobileLandscape ? 'text-[11px]' : 'text-[10px] sm:text-[11px]'
                       } font-extrabold leading-tight whitespace-nowrap`}
                     >
-                      {dailyCardTexts.playCta}
+                      {t('menu.daily.playCta')}
                     </span>
                   )}
                 </div>
@@ -932,18 +913,18 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                 <div className="flex items-center gap-1.5 min-w-0">
                   <DailyMutatorBadge
                     modifierId={dailyMeta.modifierId}
-                    lang={lang}
+                    lang={activeLang}
                     size="sm"
                   />
                   <span className="font-mono-tabular text-[11px] font-semibold text-indigo-200/80 shrink-0 whitespace-nowrap">
-                    {dailyMeta.dateKey}
+                    {formattedDailyDate}
                   </span>
                 </div>
                 <span className="inline-flex items-center gap-1 font-mono-tabular tabular-nums text-[11px] font-bold text-[#00f0ff] shrink-0 whitespace-nowrap">
                   <Clock className="w-3 h-3 shrink-0" aria-hidden="true" />
                   <span>
-                    {pickLocalizedText(DAILY_COUNTDOWN_TEXTS.nextIn, lang)} {countdownHms} (
-                    {nextLocalTimeStr} {pickLocalizedText(DAILY_COUNTDOWN_TEXTS.localSuffix, lang)})
+                    {t('menu.daily.nextIn')} {countdownHms} (
+                    {nextLocalTimeStr} {t('menu.daily.localSuffix')})
                   </span>
                 </span>
               </div>
@@ -982,14 +963,14 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                         : 'text-lg sm:text-2xl lg:text-[clamp(1.2rem,2.1vh,1.5rem)]'
                     } font-black tracking-wide leading-tight text-[#422006] truncate`}
                   >
-                    🏆 RANKINGS
+                    {t('menu.rankings.title')}
                   </div>
                   <div
                     className={`${
                       isMobileLandscape ? 'text-[11px]' : 'text-[10px] sm:text-[11px]'
                     } font-mono-tabular font-bold text-[#713f12] truncate`}
                   >
-                    Reto Diario · Mundial · Nacional
+                    {t('menu.rankings.subtitle')}
                   </div>
                 </div>
               </div>
@@ -1021,7 +1002,9 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                 } px-1.5 sm:px-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 flex items-center justify-center transition-colors cursor-pointer`}
               >
                 <BookOpen className="w-4 h-4 text-[#ffd700] shrink-0" />
-                <span className={`${isMobileLandscape ? 'text-xs' : 'text-[11px]'} font-display font-bold truncate`}>Álbum</span>
+                <span className={`${isMobileLandscape ? 'text-xs' : 'text-[11px]'} font-display font-bold truncate`}>
+                  {t('menu.footer.album')}
+                </span>
               </button>
 
               {/* Perfil del Míster */}
@@ -1035,7 +1018,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                 >
                   <User className="w-4 h-4 text-[#34d399] shrink-0" aria-hidden="true" />
                   <span className={`${isMobileLandscape ? 'text-xs' : 'text-[11px]'} font-display font-bold truncate`}>
-                    {lang === 'en' ? 'Profile' : 'Perfil'}
+                    {t('menu.footer.profile')}
                   </span>
                 </button>
               )}
@@ -1054,7 +1037,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                   <VolumeX className="w-4 h-4 text-slate-500 shrink-0" />
                 )}
                 <span className={`${isMobileLandscape ? 'text-xs' : 'text-[11px]'} font-display font-bold truncate`}>
-                  {soundEnabled ? 'Audio ON' : 'Audio OFF'}
+                  {soundEnabled ? t('menu.footer.audioOn') : t('menu.footer.audioOff')}
                 </span>
               </button>
 
@@ -1067,7 +1050,9 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                 } px-1.5 sm:px-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 flex items-center justify-center transition-colors cursor-pointer`}
               >
                 <Settings className="w-4 h-4 text-slate-300 shrink-0" />
-                <span className={`${isMobileLandscape ? 'text-xs' : 'text-[11px]'} font-display font-bold truncate`}>Ajustes</span>
+                <span className={`${isMobileLandscape ? 'text-xs' : 'text-[11px]'} font-display font-bold truncate`}>
+                  {t('menu.footer.settings')}
+                </span>
               </button>
             </div>
           </footer>
@@ -1075,16 +1060,16 @@ export const MainMenu: React.FC<MainMenuProps> = ({
 
         {/* COLUMNA DERECHA (PC >= 1024px): TOP DEL RETO DIARIO + ABANICO 3D CENTRADO */}
         <aside
-          aria-label="Clasificación diaria y abanico de cromos"
+          aria-label={t('menu.asideRightAria')}
           className="hidden lg:flex flex-col justify-center gap-[clamp(14px,2.8dvh,52px)] min-w-0 max-h-full overflow-y-auto no-scrollbar pc-scroll-pane-fallback"
         >
           <section className="menu-side-panel shrink-0 rounded-2xl border border-[#818cf8]/20 hover:border-[#818cf8]/38 bg-[#041b0f]/55 backdrop-blur-sm shadow-[0_6px_18px_rgba(0,0,0,0.22)] p-[clamp(12px,1.3vw,20px)] flex flex-col gap-2">
             <div className="flex items-baseline justify-between gap-2">
               <h2 className="font-display text-[clamp(1.1rem,1.4vw,1.3rem)] font-extrabold tracking-wide text-[#c7d2fe] uppercase">
-                Top del Reto Diario
+                {t('menu.dailyTop.title')}
               </h2>
               <span className="font-mono-tabular text-[12px] lg:text-[13px] font-semibold text-slate-200 shrink-0">
-                {dailyMeta.dateKey}
+                {formattedDailyDate}
               </span>
             </div>
 
@@ -1111,19 +1096,22 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                             </span>
                             {entry.isCurrentUser && (
                               <span className="text-[12px] font-mono-tabular font-bold text-[#00f0ff] shrink-0">
-                                (Tú)
+                                {t('menu.dailyTop.youBadge')}
                               </span>
                             )}
                           </div>
                           <div className="font-mono-tabular tabular-nums text-[12px] font-medium text-slate-200 truncate">
-                            {entry.matchesWon}V · Div. {entry.divisionReached}
+                            {t('menu.dailyTop.stats', {
+                              wins: formatNumber(entry.matchesWon),
+                              div: formatNumber(entry.divisionReached),
+                            })}
                           </div>
                         </div>
                       </div>
 
                       <div className="text-right shrink-0 font-mono-tabular tabular-nums">
                         <span className="text-[13px] lg:text-[clamp(13px,1vw,15px)] font-black text-[#ffd700]">
-                          {Math.round(entry.totalScore).toLocaleString('es-ES')}
+                          {formatNumber(Math.round(entry.totalScore))}
                         </span>
                       </div>
                     </>
@@ -1143,7 +1131,9 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                             isCurrentUser: entry.isCurrentUser,
                           })
                         }
-                        aria-label={`Ver perfil de ${entry.managerName}`}
+                        aria-label={t('menu.dailyTop.viewProfileAria', {
+                          name: entry.managerName,
+                        })}
                         className="w-full text-left py-1.5 first:pt-1 last:pb-1 px-1.5 -mx-1.5 rounded-lg hover:bg-white/[0.06] transition-colors flex items-center justify-between gap-2 min-w-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff]"
                       >
                         {rowContent}
@@ -1163,7 +1153,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
               </div>
             ) : (
               <p className="py-2 text-[13px] text-slate-200">
-                Aún no hay marcas registradas para el reto de hoy.
+                {t('menu.dailyTop.empty')}
               </p>
             )}
 
@@ -1173,7 +1163,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                 onClick={onOpenRankings}
                 className="tablet-touch-target inline-flex items-center gap-1 text-[13px] font-display font-bold text-[#c7d2fe] hover:text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff] rounded px-1.5 py-0.5"
               >
-                <span>Ver clasificación</span>
+                <span>{t('menu.dailyTop.viewAll')}</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
@@ -1309,10 +1299,10 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                   id="confirm-restart-title"
                   className="font-display text-lg font-extrabold text-white leading-snug"
                 >
-                  ¿Seguro que quieres reiniciar tu carrera actual?
+                  {t('menu.restartModal.title')}
                 </h2>
                 <p className="text-xs text-slate-300 mt-1 leading-relaxed">
-                  Se borrará la run guardada en curso y empezarás una nueva partida desde 3ª División.
+                  {t('menu.restartModal.description')}
                 </p>
               </div>
             </div>
@@ -1323,7 +1313,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                 onClick={() => setConfirmRestartOpen(false)}
                 className="arcade-btn-slate flex-1 min-h-[42px] px-4 py-2 rounded-xl text-xs font-bold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff]"
               >
-                Cancelar
+                {t('common.cancel')}
               </button>
               <button
                 type="button"
@@ -1333,7 +1323,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                 }}
                 className="arcade-btn-crimson flex-1 min-h-[42px] px-4 py-2 rounded-xl text-xs font-bold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff]"
               >
-                Confirmar
+                {t('common.confirm')}
               </button>
             </div>
           </div>

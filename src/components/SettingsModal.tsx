@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Check,
   Copy,
+  Globe,
   Link2,
   Music,
   RotateCcw,
@@ -25,6 +26,7 @@ import {
   PlayerProfile,
 } from '../services/backend';
 import { DailyModifierId } from '../core/types';
+import { TranslationKey, useI18n } from '../i18n';
 import { UnitTestsConsole } from './UnitTestsConsole';
 
 interface SettingsModalProps {
@@ -62,6 +64,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onAbandonRun,
   onLaunchMutatorTest,
 }) => {
+  const { lang, setLang, t, formatNumber, formatRegionName } = useI18n();
   const [confirmingReset, setConfirmingReset] = useState(false);
   const [confirmingAbandon, setConfirmingAbandon] = useState(false);
 
@@ -70,7 +73,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [countryCode, setCountryCode] = useState('ES');
   const [loadingProfile, setLoadingProfile] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
-  const [profileFeedback, setProfileFeedback] = useState<string | null>(null);
+  const [profileFeedback, setProfileFeedback] = useState<{
+    key?: TranslationKey;
+    raw?: string;
+  } | null>(null);
   const [feedbackSuccess, setFeedbackSuccess] = useState(false);
   const [copiedGuestId, setCopiedGuestId] = useState(false);
   const [authStatus, setAuthStatus] = useState<AuthAccountStatus | null>(null);
@@ -109,7 +115,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       .catch(() => {
         if (!cancelled) {
           setFeedbackSuccess(false);
-          setProfileFeedback('No se pudo cargar el perfil local.');
+          setProfileFeedback({ key: 'settings.profile.loadError' });
         }
       })
       .finally(() => {
@@ -133,6 +139,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   const presetMatch = COUNTRY_PRESETS.find((c) => c.code === countryCode);
   const activeFlag = presetMatch?.flag ?? countryCodeToFlagEmoji(countryCode);
+  const resolvedProfileFeedback = profileFeedback
+    ? profileFeedback.key
+      ? t(profileFeedback.key)
+      : (profileFeedback.raw ?? null)
+    : null;
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -150,10 +161,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       setNickname(updated.nickname);
       setCountryCode(updated.countryCode);
       setFeedbackSuccess(true);
-      setProfileFeedback('Perfil guardado');
+      setProfileFeedback({ key: 'settings.profile.saved' });
     } catch {
       setFeedbackSuccess(false);
-      setProfileFeedback('Error al guardar el perfil.');
+      setProfileFeedback({ key: 'settings.profile.saveError' });
     } finally {
       setSavingProfile(false);
     }
@@ -166,7 +177,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     try {
       const result = await linkAccountWithGoogle();
       setFeedbackSuccess(result.ok);
-      setProfileFeedback(result.message);
+      setProfileFeedback({ raw: result.message });
       if (result.alreadyLinked) {
         const [loaded, status] = await Promise.all([
           backend.getProfile(),
@@ -177,7 +188,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       }
     } catch {
       setFeedbackSuccess(false);
-      setProfileFeedback('No se pudo vincular con Google.');
+      setProfileFeedback({ key: 'settings.profile.googleLinkError' });
     } finally {
       setLinkingGoogle(false);
     }
@@ -224,14 +235,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
             <div className="min-w-0">
               <div className="text-[10px] mland:text-[11px] font-mono-tabular font-extrabold uppercase tracking-widest text-[#ffd700] truncate">
-                Configuración Arcade
+                {t('settings.badge')}
               </div>
               <h2
                 id="settings-title"
                 onClick={handleSecretTap}
                 className="font-display text-xl mland:text-lg sm:text-2xl font-bold text-white leading-tight truncate select-none"
               >
-                AJUSTES DEL SISTEMA
+                {t('settings.title')}
               </h2>
             </div>
           </div>
@@ -239,7 +250,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Cerrar ajustes"
+            aria-label={t('settings.closeAria')}
             className="tablet-touch-target w-10 h-10 rounded-xl bg-slate-900/80 border border-white/20 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff]"
           >
             <X className="w-5 h-5" aria-hidden="true" />
@@ -257,22 +268,22 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <div className="flex items-center gap-2 min-w-0">
                 <User className="w-4 h-4 text-[#ffd700] shrink-0" aria-hidden="true" />
                 <h3 className="font-display text-base font-bold text-white truncate">
-                  Perfil del Míster
+                  {t('settings.profile.title')}
                 </h3>
               </div>
-              {profileFeedback && (
+              {resolvedProfileFeedback && (
                 <span
                   className={`text-[11px] font-mono-tabular font-bold shrink-0 ${
                     feedbackSuccess ? 'text-[#34d399]' : 'text-rose-300'
                   }`}
                 >
-                  {profileFeedback}
+                  {resolvedProfileFeedback}
                 </span>
               )}
             </div>
 
             {loadingProfile && !profile ? (
-              <p className="text-xs text-slate-400">Cargando perfil...</p>
+              <p className="text-xs text-slate-400">{t('settings.profile.loading')}</p>
             ) : (
               <>
                 {/* Apodo y País */}
@@ -282,7 +293,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       htmlFor="settings-nickname"
                       className="block text-[11px] font-semibold text-slate-300"
                     >
-                      Apodo del míster
+                      {t('settings.profile.nicknameLabel')}
                     </label>
                     <input
                       id="settings-nickname"
@@ -293,7 +304,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         if (profileFeedback) setProfileFeedback(null);
                       }}
                       maxLength={24}
-                      placeholder="Míster_Invitado"
+                      placeholder={t('settings.profile.nicknamePlaceholder')}
                       className="w-full min-w-0 min-h-[42px] px-3 py-2 rounded-xl bg-slate-950/75 border border-white/15 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-[#00f0ff] focus-visible:ring-2 focus-visible:ring-[#00f0ff]/60 transition-colors"
                     />
                   </div>
@@ -303,7 +314,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       htmlFor="settings-country"
                       className="block text-[11px] font-semibold text-slate-300"
                     >
-                      País (bandera e ISO)
+                      {t('settings.profile.countryLabel')}
                     </label>
                     <select
                       id="settings-country"
@@ -325,7 +336,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           value={country.code}
                           className="bg-slate-950 text-white"
                         >
-                          {country.flag} {country.code} · {country.name}
+                          {country.flag} {country.code} · {formatRegionName(country.code, country.name)}
                         </option>
                       ))}
                     </select>
@@ -334,7 +345,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
                 {!isNicknameValid && (
                   <p className="text-[11px] text-amber-300">
-                    El apodo debe tener al menos 2 caracteres (máx. 24).
+                    {t('settings.profile.nicknameValidation', {
+                      min: formatNumber(2),
+                      max: formatNumber(24),
+                    })}
                   </p>
                 )}
 
@@ -348,14 +362,20 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   }`}
                 >
                   <Save className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>{savingProfile ? 'Guardando...' : 'Guardar Perfil'}</span>
+                  <span>
+                    {savingProfile
+                      ? t('settings.profile.saving')
+                      : t('settings.profile.saveButton')}
+                  </span>
                 </button>
 
                 {/* ID de invitado / cuenta visible */}
                 <div className="pt-2.5 border-t border-white/10 space-y-1 min-w-0">
                   <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
                     <span className="font-semibold text-slate-300">
-                      {authStatus?.isGoogleLinked ? 'ID de cuenta' : 'ID de invitado'}
+                      {authStatus?.isGoogleLinked
+                        ? t('settings.profile.accountId')
+                        : t('settings.profile.guestId')}
                     </span>
                     <span>{activeFlag} {countryCode}</span>
                   </div>
@@ -370,18 +390,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       type="button"
                       onClick={handleCopyGuestId}
                       disabled={!profile?.guestId}
-                      aria-label="Copiar ID de invitado"
+                      aria-label={t('settings.profile.copyGuestIdAria')}
                       className="tablet-touch-target min-h-[36px] mland:min-h-[40px] px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 text-[11px] font-semibold flex items-center justify-center gap-1 shrink-0 whitespace-nowrap cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff]"
                     >
                       {copiedGuestId ? (
                         <>
                           <Check className="w-3.5 h-3.5 text-[#34d399]" aria-hidden="true" />
-                          <span>Copiado</span>
+                          <span>{t('settings.profile.copied')}</span>
                         </>
                       ) : (
                         <>
                           <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>Copiar</span>
+                          <span>{t('settings.profile.copy')}</span>
                         </>
                       )}
                     </button>
@@ -394,7 +414,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <div className="w-full min-h-[42px] px-3.5 py-2 rounded-xl bg-emerald-950/50 border border-[#34d399]/40 text-xs font-bold text-[#34d399] flex items-center justify-between gap-2">
                       <span className="flex items-center gap-2 min-w-0">
                         <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
-                        <span className="truncate">Cuenta vinculada con Google</span>
+                        <span className="truncate">{t('settings.profile.googleLinked')}</span>
                       </span>
                       {authStatus.email && (
                         <span className="text-[10px] mland:text-[11px] font-mono-tabular text-emerald-200/80 truncate max-w-[160px]">
@@ -416,16 +436,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       >
                         <Link2 className="w-4 h-4 shrink-0" aria-hidden="true" />
                         <span>
-                          {linkingGoogle ? 'Conectando con Google...' : 'Vincular con Google'}
+                          {linkingGoogle
+                            ? t('settings.profile.googleLinking')
+                            : t('settings.profile.googleLink')}
                         </span>
                       </button>
                       {!supabaseReady ? (
                         <p className="text-[11px] text-slate-400 leading-snug">
-                          Disponible al configurar la cuenta con las claves de Supabase.
+                          {t('settings.profile.googleUnavailableHint')}
                         </p>
                       ) : (
                         <p className="text-[11px] text-slate-400 leading-snug">
-                          Sesión de invitado activa: vincula Google para hacer permanente tu cuenta y conservar tus runs.
+                          {t('settings.profile.googleGuestHint')}
                         </p>
                       )}
                     </>
@@ -435,8 +457,54 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             )}
           </form>
 
-          {/* Columna derecha en horizontal: Audio, Info, Abandonar y Reset */}
+          {/* Columna derecha en horizontal: Idioma, Audio, Info, Abandonar y Reset */}
           <div className="space-y-3 min-w-0">
+          {/* Selector de Idioma */}
+          <div className="p-3 sm:p-3.5 rounded-2xl bg-black/40 border border-white/10 space-y-2.5 min-w-0">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Globe className="w-5 h-5 text-[#00f0ff] shrink-0" aria-hidden="true" />
+              <div className="min-w-0">
+                <div className="font-display text-base font-bold text-white truncate">
+                  {t('settings.language.title')}
+                </div>
+                <div className="text-xs text-slate-400 truncate">
+                  {t('settings.language.subtitle')}
+                </div>
+              </div>
+            </div>
+
+            <div
+              role="group"
+              aria-label={t('settings.language.selectorAria')}
+              className="grid grid-cols-2 gap-2"
+            >
+              <button
+                type="button"
+                aria-pressed={lang === 'es'}
+                onClick={() => setLang('es')}
+                className={`tablet-touch-target min-h-[40px] px-3 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff] ${
+                  lang === 'es'
+                    ? 'bg-[#00f0ff] text-slate-950 font-black shadow-[0_0_12px_rgba(0,240,255,0.3)]'
+                    : 'bg-white/10 text-slate-300 hover:bg-white/20 hover:text-white border border-white/10'
+                }`}
+              >
+                🇪🇸 {t('settings.language.es')}
+              </button>
+              <button
+                type="button"
+                aria-pressed={lang === 'en'}
+                onClick={() => setLang('en')}
+                className={`tablet-touch-target min-h-[40px] px-3 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff] ${
+                  lang === 'en'
+                    ? 'bg-[#00f0ff] text-slate-950 font-black shadow-[0_0_12px_rgba(0,240,255,0.3)]'
+                    : 'bg-white/10 text-slate-300 hover:bg-white/20 hover:text-white border border-white/10'
+                }`}
+              >
+                🇬🇧 {t('settings.language.en')}
+              </button>
+            </div>
+          </div>
+
           {/* Audio / Jukebox */}
           <div className="p-3 sm:p-3.5 rounded-2xl bg-black/40 border border-white/10 space-y-3 min-w-0">
             {/* Música */}
@@ -450,10 +518,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   )}
                   <div className="min-w-0">
                     <div className="font-display text-base font-bold text-white truncate">
-                      Música
+                      {t('settings.audio.musicTitle')}
                     </div>
                     <div className="text-xs text-slate-400 truncate">
-                      Melodía generativa por rival y menú
+                      {t('settings.audio.musicSubtitle')}
                     </div>
                   </div>
                 </div>
@@ -468,7 +536,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       : 'bg-white/10 text-slate-400 hover:bg-white/20'
                   }`}
                 >
-                  {musicEnabled ? 'ACTIVADO' : 'MUTED'}
+                  {musicEnabled ? t('settings.audio.on') : t('settings.audio.off')}
                 </button>
               </div>
 
@@ -480,11 +548,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   step={5}
                   value={Math.round(musicVolume * 100)}
                   onChange={(e) => onChangeMusicVolume(Number(e.target.value) / 100)}
-                  aria-label="Volumen de música"
+                  aria-label={t('settings.audio.musicVolumeAria')}
                   className="flex-1 min-w-0 accent-[#ffd700] cursor-pointer"
                 />
                 <span className="w-9 text-right text-[11px] font-mono-tabular font-bold text-slate-300 shrink-0">
-                  {Math.round(musicVolume * 100)}%
+                  {formatNumber(Math.round(musicVolume * 100))}%
                 </span>
               </div>
             </div>
@@ -500,10 +568,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   )}
                   <div className="min-w-0">
                     <div className="font-display text-base font-bold text-white truncate">
-                      Efectos
+                      {t('settings.audio.sfxTitle')}
                     </div>
                     <div className="text-xs text-slate-400 truncate">
-                      Sonido de estadios, balones y silbatos
+                      {t('settings.audio.sfxSubtitle')}
                     </div>
                   </div>
                 </div>
@@ -518,7 +586,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       : 'bg-white/10 text-slate-400 hover:bg-white/20'
                   }`}
                 >
-                  {soundEnabled ? 'ACTIVADO' : 'MUTED'}
+                  {soundEnabled ? t('settings.audio.on') : t('settings.audio.off')}
                 </button>
               </div>
 
@@ -530,11 +598,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   step={5}
                   value={Math.round(sfxVolume * 100)}
                   onChange={(e) => onChangeSfxVolume(Number(e.target.value) / 100)}
-                  aria-label="Volumen de efectos"
+                  aria-label={t('settings.audio.sfxVolumeAria')}
                   className="flex-1 min-w-0 accent-[#00f0ff] cursor-pointer"
                 />
                 <span className="w-9 text-right text-[11px] font-mono-tabular font-bold text-slate-300 shrink-0">
-                  {Math.round(sfxVolume * 100)}%
+                  {formatNumber(Math.round(sfxVolume * 100))}%
                 </span>
               </div>
             </div>
@@ -544,10 +612,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <div className="p-3.5 rounded-2xl bg-black/40 border border-white/10 space-y-1.5 text-xs text-slate-300">
             <div className="flex items-center gap-2 text-white font-bold font-display text-sm">
               <ShieldCheck className="w-4 h-4 text-[#34d399] shrink-0" />
-              RogueFut Motor Procedural v1.0
+              {t('settings.engine.title')}
             </div>
             <p className="text-slate-400 text-[11px] leading-relaxed">
-              Universo con más de 7.500 combinaciones procedurales de futbolistas, 18 prefijos de club y generación determinista Mulberry32.
+              {t('settings.engine.description', {
+                count: formatNumber(7500),
+                prefixes: formatNumber(18),
+              })}
             </p>
           </div>
 
@@ -558,10 +629,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" aria-hidden="true" />
                 <div className="min-w-0">
                   <div className="font-display text-base font-bold text-amber-200">
-                    Abandonar Run Activa
+                    {t('settings.abandon.title')}
                   </div>
                   <p className="text-xs text-amber-200/80 mt-0.5 leading-relaxed">
-                    Termina la partida en curso y borra su progreso guardado. Podrás comenzar una nueva carrera.
+                    {t('settings.abandon.description')}
                   </p>
                 </div>
               </div>
@@ -573,12 +644,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   className="w-full min-h-[42px] py-2.5 text-xs font-bold rounded-xl cursor-pointer flex items-center justify-center gap-1.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 transition-colors"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
-                  Abandonar Run
+                  {t('settings.abandon.cta')}
                 </button>
               ) : (
                 <div className="space-y-2 pt-1 border-t border-amber-500/20">
                   <p className="text-[11px] font-mono-tabular text-amber-300 text-center font-bold">
-                    ¿Abandonar la partida actual? Perderás el progreso de la run.
+                    {t('settings.abandon.confirmPrompt')}
                   </p>
                   <div className="flex items-center gap-2">
                     <button
@@ -586,7 +657,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       onClick={() => setConfirmingAbandon(false)}
                       className="tablet-touch-target arcade-btn-slate flex-1 min-h-[40px] py-2 text-xs font-bold rounded-xl cursor-pointer"
                     >
-                      Cancelar
+                      {t('common.cancel')}
                     </button>
                     <button
                       type="button"
@@ -597,7 +668,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       }}
                       className="tablet-touch-target flex-1 min-h-[40px] py-2 text-xs font-bold rounded-xl cursor-pointer bg-amber-600 hover:bg-amber-500 text-slate-950 font-mono-tabular transition-colors"
                     >
-                      Confirmar
+                      {t('common.confirm')}
                     </button>
                   </div>
                 </div>
@@ -611,10 +682,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <AlertTriangle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" aria-hidden="true" />
               <div className="min-w-0">
                 <div className="font-display text-base font-bold text-rose-200">
-                  Restablecer Datos Locales
+                  {t('settings.reset.title')}
                 </div>
                 <p className="text-xs text-rose-200/80 mt-0.5 leading-relaxed">
-                  Borra la partida activa guardada, el Salón de la Gloria y el registro diario en este navegador.
+                  {t('settings.reset.description')}
                 </p>
               </div>
             </div>
@@ -626,12 +697,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 className="arcade-btn-crimson w-full min-h-[42px] py-2.5 text-xs font-bold rounded-xl cursor-pointer flex items-center justify-center gap-1.5"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                Borrar Datos Guardados
+                {t('settings.reset.cta')}
               </button>
             ) : (
               <div className="space-y-2 pt-1 border-t border-rose-500/20">
                 <p className="text-[11px] font-mono-tabular text-rose-300 text-center font-bold">
-                  ¿Seguro? Esta acción es irreversible.
+                  {t('settings.reset.confirmPrompt')}
                 </p>
                 <div className="flex items-center gap-2">
                   <button
@@ -639,7 +710,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     onClick={() => setConfirmingReset(false)}
                     className="tablet-touch-target arcade-btn-slate flex-1 min-h-[40px] py-2 text-xs font-bold rounded-xl cursor-pointer"
                   >
-                    Cancelar
+                    {t('common.cancel')}
                   </button>
                   <button
                     type="button"
@@ -650,7 +721,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     }}
                     className="tablet-touch-target arcade-btn-crimson flex-1 min-h-[40px] py-2 text-xs font-bold rounded-xl cursor-pointer"
                   >
-                    Sí, borrar todo
+                    {t('settings.reset.confirmCta')}
                   </button>
                 </div>
               </div>
@@ -672,7 +743,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             onClick={onClose}
             className="tablet-touch-target arcade-btn-slate min-h-[40px] px-5 py-2 text-xs font-bold rounded-xl cursor-pointer"
           >
-            Aceptar
+            {t('common.accept')}
           </button>
         </div>
       </div>
@@ -681,7 +752,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Consola de Tests Unitarios"
+          aria-label={t('settings.testsConsoleAria')}
           className="fixed inset-0 z-[60] flex items-center justify-center p-2 sm:p-5 overlay-safe-padding bg-black/90 backdrop-blur-md"
         >
           <div className="w-full max-w-3xl h-[92dvh] max-h-[92dvh] flex flex-col min-h-0">
