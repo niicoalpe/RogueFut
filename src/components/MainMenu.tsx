@@ -591,7 +591,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                         </div>
                       ) : (
                         <p className="text-[13px] text-slate-200">
-                          Sin reliquias equipadas todavía.
+                          Sin talentos equipados todavía.
                         </p>
                       )}
                     </div>
@@ -601,7 +601,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
             ) : (
               <div className="flex flex-col gap-3 py-0.5">
                 <p className="text-[clamp(13px,1vw,15px)] text-slate-100 leading-relaxed">
-                  ¡Bienvenido, Míster! Forma tu XI de cromos, encadena tácticas y reliquias, y conquista las 4 divisiones hasta el Olimpo Continental.
+                  ¡Bienvenido, Míster! Forma tu XI de cromos, encadena tácticas y talentos, y conquista las 4 divisiones hasta el Olimpo Continental.
                 </p>
                 <div className="pt-2.5 border-t border-white/15 font-mono-tabular text-[12px] lg:text-[13px] font-semibold text-emerald-200">
                   4 divisiones · 11 cromos · Modo Infinito
@@ -627,7 +627,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
               aria-valuenow={discoveryStats.discoveredCount}
               aria-valuemin={0}
               aria-valuemax={discoveryStats.totalCount}
-              aria-label="Progreso de reliquias descubiertas"
+              aria-label="Progreso de talentos descubiertos"
             >
               <div
                 className="h-full w-full rounded-full bg-gradient-to-r from-[#10b981] via-[#34d399] to-[#ffd700] origin-left"
@@ -639,7 +639,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
 
             <div className="flex items-center justify-between gap-2 pt-0.5">
               <span className="text-[12px] lg:text-[13px] font-medium text-slate-100 truncate">
-                Reliquias en el Álbum
+                Talentos en el Álbum
               </span>
               <button
                 type="button"

@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Flame,
   Layers,
+  Lock,
   Shield,
   Sparkles,
   Sprout,
@@ -43,29 +44,91 @@ interface AlbumModalProps {
 type AlbumSectionTab = 'PERKS' | 'EDITIONS' | 'FORMATIONS';
 type RarityFilter = 'ALL' | PerkRarity;
 
+const ALBUM_FILTERS_STORAGE_KEY = 'roguefut_album_filters_v1';
+
+interface AlbumFilterState {
+  rarityFilter: RarityFilter;
+  onlyUnlocked: boolean;
+}
+
 const RARITY_ORDER: readonly PerkRarity[] = ['LEGENDARIA', 'RARA', 'COMUN'];
+
+function isValidRarityFilter(value: unknown): value is RarityFilter {
+  return (
+    value === 'ALL' ||
+    (typeof value === 'string' &&
+      (RARITY_ORDER as readonly string[]).includes(value))
+  );
+}
+
+function loadAlbumFilterState(): AlbumFilterState {
+  try {
+    if (typeof localStorage === 'undefined') {
+      return { rarityFilter: 'ALL', onlyUnlocked: false };
+    }
+    const raw = localStorage.getItem(ALBUM_FILTERS_STORAGE_KEY);
+    if (!raw) return { rarityFilter: 'ALL', onlyUnlocked: false };
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') {
+      return { rarityFilter: 'ALL', onlyUnlocked: false };
+    }
+    const obj = parsed as Record<string, unknown>;
+    return {
+      rarityFilter: isValidRarityFilter(obj.rarityFilter)
+        ? obj.rarityFilter
+        : 'ALL',
+      onlyUnlocked:
+        typeof obj.onlyUnlocked === 'boolean' ? obj.onlyUnlocked : false,
+    };
+  } catch {
+    return { rarityFilter: 'ALL', onlyUnlocked: false };
+  }
+}
+
+function saveAlbumFilterState(state: AlbumFilterState): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(ALBUM_FILTERS_STORAGE_KEY, JSON.stringify(state));
+    }
+  } catch {
+    // Ignorar fallos de cuota o almacenamiento restringido
+  }
+}
 
 const RARITY_HEADER_META: Record<
   PerkRarity,
-  { title: string; priceInfo: string; badgeClass: string; borderClass: string }
+  {
+    title: string;
+    priceInfo: string;
+    badgeClass: string;
+    borderClass: string;
+    lockedBorderClass: string;
+    lockedIconClass: string;
+  }
 > = {
   LEGENDARIA: {
-    title: 'Reliquias Legendarias',
+    title: 'Talentos Legendarios',
     priceInfo: 'Compra 14 MON · Venta 7 MON',
     badgeClass: 'bg-[#ffd700] text-slate-950',
     borderClass: 'border-[#ffd700]/65',
+    lockedBorderClass: 'border-[#ffd700]/25',
+    lockedIconClass: 'text-[#ffd700]/75',
   },
   RARA: {
-    title: 'Reliquias Raras',
+    title: 'Talentos Raros',
     priceInfo: 'Compra 9 MON · Venta 4 MON',
     badgeClass: 'bg-[#00f0ff] text-slate-950',
     borderClass: 'border-[#00f0ff]/60',
+    lockedBorderClass: 'border-[#00f0ff]/25',
+    lockedIconClass: 'text-[#00f0ff]/75',
   },
   COMUN: {
-    title: 'Reliquias Comunes',
+    title: 'Talentos Comunes',
     priceInfo: 'Compra 6 MON · Venta 3 MON',
     badgeClass: 'bg-slate-200 text-slate-950',
     borderClass: 'border-slate-300/45',
+    lockedBorderClass: 'border-slate-500/35',
+    lockedIconClass: 'text-slate-400',
   },
 };
 
@@ -288,7 +351,16 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
   onClose,
 }) => {
   const [activeTab, setActiveTab] = useState<AlbumSectionTab>('PERKS');
-  const [rarityFilter, setRarityFilter] = useState<RarityFilter>('ALL');
+  const [rarityFilter, setRarityFilter] = useState<RarityFilter>(
+    () => loadAlbumFilterState().rarityFilter
+  );
+  const [onlyUnlocked, setOnlyUnlocked] = useState<boolean>(
+    () => loadAlbumFilterState().onlyUnlocked
+  );
+
+  useEffect(() => {
+    saveAlbumFilterState({ rarityFilter, onlyUnlocked });
+  }, [rarityFilter, onlyUnlocked]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -323,11 +395,40 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
     return groups;
   }, []);
 
+  const rarityCounts = useMemo(() => {
+    const counts: Record<PerkRarity, { unlocked: number; total: number }> = {
+      LEGENDARIA: { unlocked: 0, total: 0 },
+      RARA: { unlocked: 0, total: 0 },
+      COMUN: { unlocked: 0, total: 0 },
+    };
+    for (const rarity of RARITY_ORDER) {
+      const entries = groupedPerks[rarity];
+      const unlocked = entries.filter(({ perk }) =>
+        discoveryStats.discoveredSet.has(perk.id)
+      ).length;
+      counts[rarity] = { unlocked, total: entries.length };
+    }
+    return counts;
+  }, [groupedPerks, discoveryStats.discoveredSet]);
+
   if (!isOpen) return null;
 
   const visibleRarities =
     rarityFilter === 'ALL' ? RARITY_ORDER : [rarityFilter];
   const totalPerksCount = discoveryStats.totalCount;
+  const scopedCounts =
+    rarityFilter === 'ALL'
+      ? {
+          unlocked: discoveryStats.discoveredCount,
+          total: totalPerksCount,
+        }
+      : rarityCounts[rarityFilter];
+  const hasVisiblePerks = visibleRarities.some((rarity) => {
+    const entries = groupedPerks[rarity];
+    return onlyUnlocked
+      ? entries.some(({ perk }) => discoveryStats.discoveredSet.has(perk.id))
+      : entries.length > 0;
+  });
 
   return (
     <div
@@ -426,7 +527,7 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
                   : 'text-slate-300 hover:text-white'
               }`}
             >
-              {totalPerksCount} Talentos y Reliquias
+              Talentos
             </button>
             <button
               type="button"
@@ -453,28 +554,81 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
           </div>
 
           {activeTab === 'PERKS' && (
-            <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+            <div
+              role="group"
+              aria-label="Filtros del álbum"
+              className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 w-full sm:w-auto max-w-full overflow-x-auto no-scrollbar"
+            >
               {(
                 [
-                  { id: 'ALL', label: `Todos (${totalPerksCount})` },
-                  { id: 'LEGENDARIA', label: `Legendario (${groupedPerks.LEGENDARIA.length})` },
-                  { id: 'RARA', label: `Raro (${groupedPerks.RARA.length})` },
-                  { id: 'COMUN', label: `Común (${groupedPerks.COMUN.length})` },
-                ] as const
+                  {
+                    id: 'ALL' as const,
+                    label: 'Todos',
+                    unlocked: discoveryStats.discoveredCount,
+                    total: totalPerksCount,
+                  },
+                  {
+                    id: 'LEGENDARIA' as const,
+                    label: 'Legendario',
+                    unlocked: rarityCounts.LEGENDARIA.unlocked,
+                    total: rarityCounts.LEGENDARIA.total,
+                  },
+                  {
+                    id: 'RARA' as const,
+                    label: 'Raro',
+                    unlocked: rarityCounts.RARA.unlocked,
+                    total: rarityCounts.RARA.total,
+                  },
+                  {
+                    id: 'COMUN' as const,
+                    label: 'Común',
+                    unlocked: rarityCounts.COMUN.unlocked,
+                    total: rarityCounts.COMUN.total,
+                  },
+                ]
               ).map((f) => (
                 <button
                   key={f.id}
                   type="button"
+                  aria-pressed={rarityFilter === f.id}
                   onClick={() => setRarityFilter(f.id)}
-                  className={`tablet-touch-target mland:min-h-[40px] px-2 sm:px-2.5 py-1 rounded-lg text-[10px] mland:text-[11px] sm:text-[11px] font-mono-tabular font-bold border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  className={`tablet-touch-target mland:min-h-[40px] px-2 sm:px-2.5 py-1 rounded-lg text-[10.5px] mland:text-[11px] sm:text-[11px] font-mono-tabular font-bold border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     rarityFilter === f.id
                       ? 'bg-emerald-800 border-[#34d399] text-white'
                       : 'bg-slate-950/70 border-white/15 text-slate-300 hover:border-white/40'
                   }`}
                 >
-                  {f.label}
+                  {f.label} {f.unlocked}/{f.total}
                 </button>
               ))}
+
+              <button
+                type="button"
+                role="switch"
+                aria-checked={onlyUnlocked}
+                onClick={() => setOnlyUnlocked((prev) => !prev)}
+                className={`tablet-touch-target mland:min-h-[40px] inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10.5px] mland:text-[11px] sm:text-[11px] font-mono-tabular font-bold border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  onlyUnlocked
+                    ? 'bg-[#ffd700]/20 border-[#ffd700] text-[#ffd700]'
+                    : 'bg-slate-950/70 border-white/15 text-slate-300 hover:border-white/40'
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`inline-flex items-center w-6 h-3.5 rounded-full p-0.5 transition-colors shrink-0 ${
+                    onlyUnlocked ? 'bg-[#ffd700]' : 'bg-slate-700'
+                  }`}
+                >
+                  <span
+                    className={`w-2.5 h-2.5 rounded-full bg-slate-950 transition-transform ${
+                      onlyUnlocked ? 'translate-x-2.5' : 'translate-x-0'
+                    }`}
+                  />
+                </span>
+                <span>
+                  Solo desbloqueados {scopedCounts.unlocked}/{scopedCounts.total}
+                </span>
+              </button>
             </div>
           )}
         </div>
@@ -484,10 +638,17 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
           {activeTab === 'PERKS' &&
             visibleRarities.map((rarity) => {
               const meta = RARITY_HEADER_META[rarity];
-              const entries = groupedPerks[rarity];
-              const unlockedInSection = entries.filter(({ perk }) =>
-                discoveryStats.discoveredSet.has(perk.id)
-              ).length;
+              const allEntries = groupedPerks[rarity];
+              const unlockedInSection = rarityCounts[rarity].unlocked;
+              const entries = onlyUnlocked
+                ? allEntries.filter(({ perk }) =>
+                    discoveryStats.discoveredSet.has(perk.id)
+                  )
+                : allEntries;
+
+              if (onlyUnlocked && entries.length === 0) {
+                return null;
+              }
 
               return (
                 <section key={rarity} className="space-y-3 min-w-0">
@@ -503,7 +664,7 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
                           : 'Común'}
                       </span>
                       <h3 className="font-display text-lg sm:text-2xl font-bold text-white leading-tight">
-                        {meta.title} ({unlockedInSection}/{entries.length})
+                        {meta.title} ({unlockedInSection}/{allEntries.length})
                       </h3>
                     </div>
                     <span className="text-[11px] sm:text-xs font-mono-tabular text-[#ffd700] font-bold">
@@ -520,38 +681,37 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
                         return (
                           <article
                             key={perk.id}
-                            aria-label={`Reliquia #${String(number).padStart(2, '0')} sin descubrir`}
-                            className="rounded-2xl border-2 border-slate-700/75 bg-[#050c09] p-3 sm:p-3.5 flex items-start gap-2.5 sm:gap-3.5 min-w-0 overflow-hidden"
+                            aria-label="Talento sin descubrir"
+                            className={`rounded-2xl border-2 bg-[#050c09] p-3 sm:p-3.5 flex items-start gap-2.5 sm:gap-3.5 min-w-0 overflow-hidden ${meta.lockedBorderClass}`}
                           >
-                            <div className="flex flex-col items-center gap-1 shrink-0">
-                              <div className="relative w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-slate-950 border border-slate-700/80 p-1.5 flex items-center justify-center overflow-hidden">
-                                {/* Silueta oscura del perk real */}
-                                <PerkIllustration
-                                  perk={perk}
-                                  className="w-full h-full brightness-0 opacity-25 contrast-200 select-none pointer-events-none"
+                            <div
+                              className={`relative w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-gradient-to-b from-slate-900/90 to-slate-950 border p-1.5 flex items-center justify-center overflow-hidden shrink-0 ${meta.lockedBorderClass}`}
+                            >
+                              {/* Silueta oscura sutil del talento real */}
+                              <PerkIllustration
+                                perk={perk}
+                                className="w-full h-full brightness-0 opacity-15 contrast-200 select-none pointer-events-none"
+                              />
+                              <div
+                                aria-hidden="true"
+                                className="absolute inset-0 bg-slate-950/55 flex items-center justify-center"
+                              >
+                                <Lock
+                                  className={`w-5 h-5 sm:w-6 sm:h-6 ${meta.lockedIconClass}`}
+                                  strokeWidth={2}
                                 />
-                                {/* Cadenas y candado superpuestos */}
-                                <div
-                                  aria-hidden="true"
-                                  className="absolute inset-0 bg-gradient-to-b from-slate-950/35 via-slate-950/55 to-slate-950/85 flex items-center justify-center"
-                                >
-                                  <span className="text-base sm:text-lg leading-none tracking-tighter drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)] select-none">
-                                    ⛓️🔒
-                                  </span>
-                                </div>
                               </div>
-                              <span className="font-mono-tabular text-[10px] mland:text-[11px] font-bold text-slate-500">
-                                #{String(number).padStart(2, '0')}
-                              </span>
                             </div>
 
                             <div className="min-w-0 flex-1 space-y-1.5">
                               <div className="flex flex-wrap items-center justify-between gap-1.5 min-w-0">
-                                <h4 className="font-display text-lg sm:text-xl font-bold text-slate-400 leading-tight break-words">
-                                  ??? (Sin descubrir)
+                                <h4 className="font-display text-lg sm:text-xl font-bold text-slate-300 leading-tight break-words">
+                                  ???
                                 </h4>
-                                <span className="font-mono-tabular text-[10px] mland:text-[11px] font-bold text-slate-500 shrink-0">
-                                  BLOQUEADO
+                                <span
+                                  className={`px-2 py-0.5 rounded-md border bg-slate-950/80 font-mono-tabular text-[10px] mland:text-[11px] font-bold text-slate-400 shrink-0 ${meta.lockedBorderClass}`}
+                                >
+                                  Bloqueado
                                 </span>
                               </div>
 
@@ -621,6 +781,27 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
                 </section>
               );
             })}
+
+          {activeTab === 'PERKS' && !hasVisiblePerks && (
+            <div className="rounded-2xl border border-white/15 bg-black/40 p-6 text-center space-y-3">
+              <p className="text-sm font-bold text-slate-200">
+                No hay talentos desbloqueados con este filtro todavía.
+              </p>
+              <p className="text-xs text-slate-400">
+                Equipa o usa talentos durante tus runs para desbloquearlos en el Álbum del Míster.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setRarityFilter('ALL');
+                  setOnlyUnlocked(false);
+                }}
+                className="tablet-touch-target arcade-btn-slate mland:min-h-[40px] inline-flex items-center px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer"
+              >
+                Mostrar todos los talentos
+              </button>
+            </div>
+          )}
 
           {activeTab === 'EDITIONS' && (
             <section className="space-y-4 min-w-0">
