@@ -257,6 +257,15 @@ function formatMobileTacticalBonus(bonusLabel: string | null): string | null {
   return bonusLabel;
 }
 
+/** Splits selected cards into at most 2 balanced rows (1-3 -> 1 row, 4 -> 2+2, 5 -> 3+2, 6 -> 3+3). */
+function splitCardsIntoRows<T>(items: T[]): T[][] {
+  const count = items.length;
+  if (count === 0) return [];
+  if (count <= 3) return [items];
+  if (count === 4) return [items.slice(0, 2), items.slice(2, 4)];
+  return [items.slice(0, 3), items.slice(3)];
+}
+
 export const GameArena: React.FC<GameArenaProps> = ({
   run,
   soundEnabled,
@@ -302,6 +311,10 @@ export const GameArena: React.FC<GameArenaProps> = ({
   const [dragSession, setDragSession] = useState<DragSession | null>(null);
   const [showSquadBottomFade, setShowSquadBottomFade] = useState(false);
   const [showSquadRightFade, setShowSquadRightFade] = useState(false);
+  const [seqFade, setSeqFade] = useState<{ left: boolean; right: boolean }>({
+    left: false,
+    right: false,
+  });
   const [squadFilter, setSquadFilter] = useState<'ALL' | Position>('ALL');
   const [inspectedCard, setInspectedCard] = useState<PlayerCard | null>(null);
   const [pcFocusTarget, setPcFocusTarget] = useState<'none' | 'combos' | 'goal'>('none');
@@ -319,6 +332,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
   const goalSectionRef = useRef<HTMLElement | null>(null);
   const pcComboBadgeRef = useRef<HTMLDivElement | null>(null);
   const pcSequenceRef = useRef<HTMLDivElement | null>(null);
+  const mobileSeqRef = useRef<HTMLDivElement | null>(null);
   const powerBarRef = useRef<HTMLDivElement | null>(null);
   const cameraCleanupRef = useRef<(() => void) | null>(null);
   const returnCleanupRef = useRef<(() => void) | null>(null);
@@ -1760,11 +1774,6 @@ export const GameArena: React.FC<GameArenaProps> = ({
 
   const mobilePlayCols =
     matchState.config.formation === '5-3-2' && availableCount >= 6 ? 6 : 5;
-  const activePlayRowCols =
-    matchState.config.formation === '5-3-2' &&
-    Math.min(maxSelectable, availableCount) >= 6
-      ? 6
-      : 5;
 
   const updateSquadScrollFade = useCallback(() => {
     const el = squadScrollRef.current;
@@ -1777,6 +1786,65 @@ export const GameArena: React.FC<GameArenaProps> = ({
     const atRight = el.scrollLeft + el.clientWidth >= el.scrollWidth - 4;
     setShowSquadRightFade(hasHOverflow && !atRight);
   }, []);
+
+  const updateSeqFade = useCallback(() => {
+    const el = mobileSeqRef.current;
+    if (!el) {
+      setSeqFade((prev) =>
+        prev.left || prev.right ? { left: false, right: false } : prev
+      );
+      return;
+    }
+    const hasOverflow = el.scrollWidth > el.clientWidth + 3;
+    const left = hasOverflow && el.scrollLeft > 3;
+    const right = hasOverflow && el.scrollLeft + el.clientWidth < el.scrollWidth - 3;
+    setSeqFade((prev) =>
+      prev.left === left && prev.right === right ? prev : { left, right }
+    );
+  }, []);
+
+  const displayCardsSig = displayCards.map((c) => c.id).join(',');
+
+  useLayoutEffect(() => {
+    updateSeqFade();
+  }, [displayCardsSig, layoutMode, updateSeqFade]);
+
+  useEffect(() => {
+    let rafId = 0;
+    const scheduleUpdate = () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        updateSeqFade();
+      });
+    };
+
+    const seqEl = mobileSeqRef.current;
+    const ro =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(scheduleUpdate)
+        : null;
+    if (ro && seqEl) ro.observe(seqEl);
+    window.addEventListener('resize', scheduleUpdate);
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      ro?.disconnect();
+      window.removeEventListener('resize', scheduleUpdate);
+    };
+  }, [updateSeqFade]);
+
+  useEffect(() => {
+    if (shotPhase !== 'cards' || highlightedCardIdx < 0) return;
+    const seqEl = mobileSeqRef.current;
+    if (!seqEl) return;
+    const badge = seqEl.querySelector<HTMLElement>(
+      `[data-seq-idx="${highlightedCardIdx}"]`
+    );
+    badge?.scrollIntoView({
+      behavior: prefersReducedMotionQuery() ? 'auto' : 'smooth',
+      inline: 'nearest',
+      block: 'nearest',
+    });
+  }, [shotPhase, highlightedCardIdx]);
 
   const captureSquadRects = useCallback(() => {
     const nextMap = new Map<string, { rect: DOMRect; exhausted: boolean }>();
@@ -2477,74 +2545,91 @@ export const GameArena: React.FC<GameArenaProps> = ({
           )}
         </div>
 
-        <div
-          className={`mobile-seq-bar shrink-0 ${
-            isMobileLandscape ? 'h-[20px]' : 'h-[19px] md:h-[22px]'
-          } rounded-lg border border-white/15 bg-black/40 px-1.5 flex flex-nowrap overflow-x-auto no-scrollbar items-center justify-start gap-1`}
-        >
-          {displayCards.length > 0 ? (
-            tacticalSeq.cardRoles.map((node, idx) => {
-              const posBanner = POSITION_BANNER[node.position];
-              const isNodeLit =
-                shotPhase === 'cards' && highlightedCardIdx === idx;
-              const wasNodeLit =
-                shotPhase === 'cards' && highlightedCardIdx > idx;
-              const arrowLit =
-                shotPhase === 'cards' && highlightedCardIdx >= idx;
-              const mobileRole = formatMobileTacticalRole(node.roleLabel);
-              const mobileBonus = formatMobileTacticalBonus(node.bonusLabel);
+        <div className="relative shrink-0 min-w-0">
+          <div
+            ref={mobileSeqRef}
+            onScroll={updateSeqFade}
+            className={`mobile-seq-bar shrink-0 ${
+              isMobileLandscape ? 'h-[20px]' : 'h-[19px] md:h-[22px]'
+            } rounded-lg border border-white/15 bg-black/40 px-1.5 flex flex-nowrap overflow-x-auto no-scrollbar items-center justify-start gap-0.5 md:gap-1`}
+          >
+            {displayCards.length > 0 ? (
+              tacticalSeq.cardRoles.map((node, idx) => {
+                const posBanner = POSITION_BANNER[node.position];
+                const isNodeLit =
+                  shotPhase === 'cards' && highlightedCardIdx === idx;
+                const wasNodeLit =
+                  shotPhase === 'cards' && highlightedCardIdx > idx;
+                const arrowLit =
+                  shotPhase === 'cards' && highlightedCardIdx >= idx;
+                const mobileRole = formatMobileTacticalRole(node.roleLabel);
+                const mobileBonus = formatMobileTacticalBonus(node.bonusLabel);
 
-              return (
-                <React.Fragment key={`${node.cardId}-mseq-${idx}`}>
-                  {idx > 0 && (
-                    <ArrowRight
-                      aria-hidden="true"
-                      className={`w-2.5 h-2.5 shrink-0 transition-transform duration-150 ${
-                        node.paredWithPrevious
-                          ? 'text-[#00f0ff]'
-                          : arrowLit
-                          ? 'text-[#ffd700] scale-110'
-                          : 'text-[#ffd700]/75'
-                      }`}
-                    />
-                  )}
-                  <div
-                    className={`gpu-layer inline-flex items-center gap-0.5 px-1 py-[1px] rounded-md border font-mono-tabular text-[10px] mland:text-[11px] font-bold transition-transform duration-150 shrink-0 whitespace-nowrap leading-none ${
-                      isNodeLit
-                        ? 'bg-[#ffd700] text-slate-950 border-white scale-105'
-                        : wasNodeLit
-                        ? 'bg-emerald-900/80 text-white border-[#34d399]'
-                        : node.bonusActive
-                        ? 'bg-emerald-950/90 text-white border-[#34d399]/70'
-                        : 'bg-slate-900/85 text-slate-200 border-white/20'
-                    }`}
-                  >
-                    <span
-                      className={`px-1 py-[1px] rounded text-[10px] mland:text-[11px] font-extrabold leading-none ${posBanner.bg} ${posBanner.text}`}
-                    >
-                      {mobileRole}
-                    </span>
-                    {mobileBonus && (
-                      <span
-                        className={
-                          isNodeLit
-                            ? 'text-slate-950 font-black'
-                            : node.bonusActive
+                return (
+                  <React.Fragment key={`${node.cardId}-mseq-${idx}`}>
+                    {idx > 0 && (
+                      <ArrowRight
+                        aria-hidden="true"
+                        className={`w-2 h-2 md:w-2.5 md:h-2.5 shrink-0 transition-transform duration-150 ${
+                          node.paredWithPrevious
                             ? 'text-[#00f0ff]'
-                            : 'text-amber-300/85'
-                        }
-                      >
-                        {mobileBonus}
-                      </span>
+                            : arrowLit
+                            ? 'text-[#ffd700] scale-110'
+                            : 'text-[#ffd700]/75'
+                        }`}
+                      />
                     )}
-                  </div>
-                </React.Fragment>
-              );
-            })
-          ) : (
-            <span className="text-[10px] mland:text-[11px] font-mono-tabular text-slate-300/75 whitespace-nowrap truncate">
-              1º Salida (DEF/POR) → Pase (MED) → Últ. Remate (DEL)
-            </span>
+                    <div
+                      data-seq-idx={idx}
+                      className={`gpu-layer inline-flex items-center gap-0.5 px-1 py-[1px] rounded-md border font-mono-tabular text-[9.5px] md:text-[10.5px] mland:text-[11px] font-bold transition-transform duration-150 shrink-0 whitespace-nowrap leading-none ${
+                        isNodeLit
+                          ? 'bg-[#ffd700] text-slate-950 border-white scale-105'
+                          : wasNodeLit
+                          ? 'bg-emerald-900/80 text-white border-[#34d399]'
+                          : node.bonusActive
+                          ? 'bg-emerald-950/90 text-white border-[#34d399]/70'
+                          : 'bg-slate-900/85 text-slate-200 border-white/20'
+                      }`}
+                    >
+                      <span
+                        className={`px-1 py-[1px] rounded text-[9.5px] md:text-[10.5px] mland:text-[11px] font-extrabold leading-none ${posBanner.bg} ${posBanner.text}`}
+                      >
+                        {mobileRole}
+                      </span>
+                      {mobileBonus && (
+                        <span
+                          className={
+                            isNodeLit
+                              ? 'text-slate-950 font-black'
+                              : node.bonusActive
+                              ? 'text-[#00f0ff]'
+                              : 'text-amber-300/85'
+                          }
+                        >
+                          {mobileBonus}
+                        </span>
+                      )}
+                    </div>
+                  </React.Fragment>
+                );
+              })
+            ) : (
+              <span className="text-[10px] mland:text-[11px] font-mono-tabular text-slate-300/75 whitespace-nowrap truncate">
+                1º Salida (DEF/POR) → Pase (MED) → Últ. Remate (DEL)
+              </span>
+            )}
+          </div>
+          {seqFade.left && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute left-[1px] top-[1px] bottom-[1px] w-4 rounded-l-lg bg-gradient-to-r from-slate-950/95 via-slate-950/65 to-transparent z-10"
+            />
+          )}
+          {seqFade.right && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute right-[1px] top-[1px] bottom-[1px] w-5 rounded-r-lg bg-gradient-to-l from-slate-950/95 via-slate-950/65 to-transparent z-10"
+            />
           )}
         </div>
         </div>
@@ -2698,14 +2783,18 @@ export const GameArena: React.FC<GameArenaProps> = ({
         {/* CARTAS SELECCIONADAS EN ZONA DE JUGADA */}
         <div
           ref={playZoneRef}
-          className={`mobile-play-zone-flex shrink-0 md:flex-none rounded-xl pc:rounded-2xl border-2 px-1 pc:px-2.5 py-1 pc:py-2 flex items-center justify-center transition-colors duration-150 ${
+          className={`mobile-play-zone-flex relative shrink-0 md:flex-none rounded-xl pc:rounded-2xl border-2 px-1.5 pc:px-3 py-1.5 pc:py-2.5 flex items-center justify-center transition-colors duration-150 ${
+            isMobileLandscape
+              ? ''
+              : 'min-h-[144px] min-[380px]:min-h-[154px] md:min-h-[172px] pc:min-h-[clamp(248px,33.5dvh,336px)]'
+          } ${
             dragSession?.hoverTarget?.zone === 'play'
               ? 'border-[#00f0ff] bg-emerald-900/55 ring-2 ring-[#00f0ff]/60'
               : 'border-white/12 bg-emerald-950/35'
           }`}
         >
           {availableCount === 0 && displayCards.length === 0 ? (
-            <div className="max-w-lg w-full rounded-2xl border-2 border-amber-400/60 bg-black/55 p-3 pc:p-6 text-center space-y-2 pc:space-y-3">
+            <div className="relative z-10 max-w-lg w-full rounded-2xl border-2 border-amber-400/60 bg-black/55 p-3 pc:p-6 text-center space-y-2 pc:space-y-3">
               <HeartPulse
                 className="w-7 h-7 pc:w-9 pc:h-9 text-[#34d399] mx-auto"
                 aria-hidden="true"
@@ -2754,462 +2843,515 @@ export const GameArena: React.FC<GameArenaProps> = ({
             </div>
           ) : (
             <>
-              {/* MÓVIL Y TABLET (< pc): CUADRÍCULA FIJA DE 3 COLUMNAS (O 1 FILA EN APAISADO) SIN SALTOS */}
+              {/* MÓVIL Y TABLET (< pc): CENTRADO 1-2 FILAS EN VERTICAL/TABLET, 1 FILA COMPACTA EN APAISADO */}
               <div
-                className={`${isMobileLandscape ? '' : 'pc:hidden'} grid grid-cols-3 mobile-play-grid ${
-                  mobilePlayCols === 6 ? 'mobile-play-grid-6' : 'mobile-play-grid-5'
-                } gap-1 md:gap-1.5 w-full items-stretch`}
+                className={`${
+                  isMobileLandscape
+                    ? 'relative z-10 flex items-center justify-center gap-1 w-full'
+                    : 'pc:hidden relative z-10 flex flex-col items-center justify-center gap-1.5 md:gap-2 w-full'
+                }`}
               >
-                {Array.from({ length: mobilePlayCols }).map((_, i) => {
-                  const placedCard = displayCards[i];
-                  if (placedCard) {
-                    const contrib = livePreviewCalc?.cardContributions[i];
-                    const seqRole = tacticalSeq.cardRoles[i];
-                    const isLit = shotPhase === 'cards' && highlightedCardIdx === i;
-                    const wasLit = shotPhase === 'cards' && highlightedCardIdx > i;
-                    const totalCardChips = contrib
-                      ? contrib.baseCalidad +
-                        contrib.finisherBonusChips +
-                        contrib.editionChips
-                      : placedCard.attributes.calidad;
-                    const isStrikerFinisher =
-                      Boolean(seqRole) &&
-                      seqRole.role === 'REMATE' &&
-                      seqRole.effectivePosition === 'DEL';
-                    const isFalso9 = liveFalso9Id === placedCard.id;
-                    const isBeingDragged =
-                      dragSession?.source === 'play' &&
-                      dragSession.card.id === placedCard.id;
-                    const isSwapTarget =
-                      dragSession?.source === 'play' &&
-                      dragSession.hoverTarget?.zone === 'play' &&
-                      dragSession.hoverTarget.slotIndex === i &&
-                      dragSession.fromIndex !== i;
-                    const isSquadInsertTarget =
-                      dragSession?.source === 'squad' &&
-                      dragSession.hoverTarget?.zone === 'play' &&
-                      dragSession.hoverTarget.slotIndex === i;
-                    const canDragReorder =
-                      shotPhase === 'idle' &&
-                      revivingKind === null &&
-                      displayCards.length >= 2;
+                {displayCards.length === 0 ? (
+                  <div
+                    className={`flex items-center justify-center ${
+                      isMobileLandscape ? 'gap-1 w-full' : 'gap-1.5 md:gap-2.5 w-full'
+                    }`}
+                  >
+                    {Array.from({
+                      length: isMobileLandscape ? mobilePlayCols : Math.max(minRequired, 2),
+                    }).map((_, i) => {
+                      const isRequiredSlot = i < minRequired;
+                      const isFiveThreeTwoExtra = i === 5;
+                      const isSquadDropNextSlot =
+                        i === 0 &&
+                        dragSession?.source === 'squad' &&
+                        dragSession.hoverTarget?.zone === 'play';
+                      const slotLabel = isFiveThreeTwoExtra
+                        ? '6º DEF'
+                        : i === 0
+                        ? '1º Salida'
+                        : i === 1
+                        ? '2º Remate'
+                        : `${i + 1}º`;
 
-                    return (
-                      <div
-                        key={`${placedCard.id}-mslot-${i}`}
-                        className="relative flex items-stretch w-full mobile-slot-card mobile-slot-occupied md:contents"
-                      >
-                        <button
+                      return (
+                        <div
+                          key={`empty-mslot-${i}`}
                           ref={(el) => {
                             mobilePlaySlotRefs.current[i] = el;
                           }}
-                          type="button"
-                          disabled={shotPhase !== 'idle'}
-                          onPointerDown={(e) => handleStartPlaySlotDrag(e, placedCard, i)}
-                          onContextMenu={(e) => {
-                            if (isMobileVerticalViewport() || isMobileLandscapeViewport()) e.preventDefault();
-                          }}
-                          onClick={() => handleCardTap(placedCard)}
-                          title={
-                            shotPhase === 'idle'
-                              ? canDragReorder
-                                ? `Toca para retirar o arrastra a otro hueco para reordenar a ${placedCard.name}`
-                                : `Toca para retirar a ${placedCard.name}`
-                              : undefined
-                          }
-                          className={`gpu-layer relative text-left w-full h-full mobile-slot-card mobile-slot-occupied select-none flex flex-col items-stretch transition-[transform,opacity] duration-200 ease-out disabled:cursor-default ${
-                            canDragReorder
-                              ? 'touch-none cursor-grab active:cursor-grabbing'
-                              : 'cursor-pointer'
-                          } ${
-                            isBeingDragged
-                              ? 'opacity-35 scale-95'
-                              : isSwapTarget || isSquadInsertTarget
-                              ? 'z-20 scale-[1.04]'
-                              : isLit
-                              ? 'z-20 -translate-y-2 scale-105'
-                              : wasLit
-                              ? 'z-10 -translate-y-1'
-                              : ''
+                          className={`gpu-layer ${
+                            isMobileLandscape
+                              ? mobilePlayCols === 6
+                                ? 'w-[calc((100%-1.25rem)/6)]'
+                                : 'w-[calc((100%-1rem)/5)]'
+                              : 'w-[calc((100%-0.75rem)/3)] max-w-[116px] md:max-w-[126px]'
+                          } mobile-slot-card mobile-slot-empty rounded-xl border-2 border-dashed flex flex-col items-center justify-center p-1 text-center transition-transform duration-150 ${
+                            isSquadDropNextSlot
+                              ? 'border-[#34d399] bg-emerald-900/55 ring-2 ring-[#34d399] text-white scale-[1.03]'
+                              : isRequiredSlot
+                              ? 'border-[#ffd700]/80 bg-black/35 text-emerald-100/95'
+                              : isFiveThreeTwoExtra
+                              ? 'border-[#00f0ff]/45 bg-sky-950/20 text-sky-200/80'
+                              : 'border-white/20 bg-black/15 text-emerald-100/50'
                           }`}
                         >
-                          {(isSwapTarget || isSquadInsertTarget) && (
-                            <div
-                              className={`pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 z-30 whitespace-nowrap px-1.5 py-0.5 rounded-full text-slate-950 text-[9px] mland:text-[11px] font-mono-tabular font-black ${
-                                isSquadInsertTarget ? 'bg-[#34d399]' : 'bg-[#00f0ff]'
+                          <div className="mobile-slot-mini-view flex flex-row items-center justify-center gap-1 leading-none">
+                            <Plus
+                              className={`w-3.5 h-3.5 shrink-0 ${
+                                isSquadDropNextSlot
+                                  ? 'text-[#34d399]'
+                                  : isFiveThreeTwoExtra
+                                  ? 'text-[#00f0ff]'
+                                  : isRequiredSlot
+                                  ? 'text-[#ffd700]'
+                                  : 'text-white/40'
+                              }`}
+                              aria-hidden="true"
+                            />
+                            <span
+                              className={`font-display text-xs font-bold leading-none ${
+                                isSquadDropNextSlot
+                                  ? 'text-[#34d399]'
+                                  : isRequiredSlot
+                                  ? 'text-[#ffd700]'
+                                  : isFiveThreeTwoExtra
+                                  ? 'text-sky-200'
+                                  : 'text-white/55'
                               }`}
                             >
-                              {isSquadInsertTarget ? '↓' : '⇄'}
-                            </div>
-                          )}
-
-                          {(isLit ||
-                            (shotPhase === 'impact' &&
-                              !contrib?.blockedByBossModifier)) && (
-                            <div className="gpu-layer pointer-events-none absolute -top-5 left-1/2 -translate-x-1/2 z-30 whitespace-nowrap px-1.5 py-0.5 rounded-md bg-slate-950 border border-[#ffd700] text-[9px] mland:text-[11px] font-mono-tabular font-extrabold text-[#00f0ff] animate-goal-banner">
-                              {contrib?.blockedByBossModifier
-                                ? 'BLOQ'
-                                : `+${Math.round(totalCardChips)}${
-                                    contrib && contrib.editionMultFactor > 1
-                                      ? ` · x${contrib.editionMultFactor}`
-                                      : ''
-                                  }`}
-                            </div>
-                          )}
-
-                          <div
-                            className={`h-full w-full rounded-xl flex flex-col flex-1 ${
-                              isSquadInsertTarget
-                                ? 'ring-2 ring-[#34d399]'
-                                : isSwapTarget
-                                ? 'ring-2 ring-[#00f0ff]'
-                                : isLit
-                                ? 'ring-2 ring-[#ffd700]'
-                                : isFalso9
-                                ? 'ring-2 ring-rose-400'
-                                : seqRole?.bonusActive
-                                ? 'ring-2 ring-[#34d399]'
-                                : 'ring-2 ring-[#ffd700]/75'
-                            }`}
-                          >
-                            <PitchCollectibleCard
-                              card={placedCard}
-                              orderNumber={i + 1}
-                              isFinisher={isStrikerFinisher}
-                              finisherBadgeText={`${cardTexts.finisherShort} +50%`}
-                              isFalso9={isFalso9}
-                              finisherBonusChips={contrib?.finisherBonusChips ?? 0}
-                              blockedByBossModifier={
-                                opponent.bossModifier === 'BARRO_FISICO_60' &&
-                                placedCard.attributes.fisico < 60
-                              }
-                              compact
-                              compactLayout="slot"
-                              showSlotChips={isMobileVertical}
-                              reserveInfoCorner={isMobileVertical}
-                              lang={lang}
-                            />
+                              {isFiveThreeTwoExtra ? '6º DEF' : `${i + 1}º`}
+                            </span>
                           </div>
-                        </button>
 
-                        {isMobileVertical && (
-                          <button
-                            type="button"
-                            aria-label={`${cardTexts.inspectAriaPrefix} ${placedCard.name}`}
-                            onPointerDown={(e) => e.stopPropagation()}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setInspectedCard(placedCard);
-                            }}
-                            className="mobile-landscape-hide-info md:hidden absolute top-0 right-0 z-20 w-[22px] h-[20px] flex items-center justify-center rounded-tr-lg rounded-bl-md bg-black/55 hover:bg-black/75 text-white border-l border-b border-white/25 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#ffd700]"
-                          >
-                            <Info className="w-3 h-3" aria-hidden="true" />
-                          </button>
-                        )}
-                      </div>
-                    );
-                  }
-
-                  const isRequiredSlot = i < minRequired;
-                  const isFiveThreeTwoExtra = i === 5;
-                  const isSquadDropNextSlot =
-                    i === displayCards.length &&
-                    dragSession?.source === 'squad' &&
-                    dragSession.hoverTarget?.zone === 'play';
-                  const slotLabel = isFiveThreeTwoExtra
-                    ? '6º DEF'
-                    : i === 0
-                    ? '1º Salida'
-                    : i === 1
-                    ? '2º Remate'
-                    : `${i + 1}º`;
-
-                  return (
-                    <div
-                      key={`empty-mslot-${i}`}
-                      ref={(el) => {
-                        mobilePlaySlotRefs.current[i] = el;
-                      }}
-                      className={`gpu-layer w-full mobile-slot-card mobile-slot-empty rounded-xl border-2 border-dashed flex flex-col items-center justify-center p-1 text-center transition-transform duration-150 ${
-                        isSquadDropNextSlot
-                          ? 'border-[#34d399] bg-emerald-900/55 ring-2 ring-[#34d399] text-white scale-[1.03]'
-                          : isRequiredSlot
-                          ? 'border-[#ffd700]/80 bg-black/35 text-emerald-100/95'
-                          : isFiveThreeTwoExtra
-                          ? 'border-[#00f0ff]/45 bg-sky-950/20 text-sky-200/80'
-                          : 'border-white/20 bg-black/15 text-emerald-100/50'
-                      }`}
-                    >
-                      {/* Mini casilla en móvil (< 768px y apaisado): solo '+' + ordinal */}
-                      <div className="mobile-slot-mini-view flex flex-row items-center justify-center gap-1 leading-none">
-                        <Plus
-                          className={`w-3.5 h-3.5 shrink-0 ${
-                            isSquadDropNextSlot
-                              ? 'text-[#34d399]'
-                              : isFiveThreeTwoExtra
-                              ? 'text-[#00f0ff]'
-                              : isRequiredSlot
-                              ? 'text-[#ffd700]'
-                              : 'text-white/40'
-                          }`}
-                          aria-hidden="true"
-                        />
-                        <span
-                          className={`font-display text-xs font-bold leading-none ${
-                            isSquadDropNextSlot
-                              ? 'text-[#34d399]'
-                              : isRequiredSlot
-                              ? 'text-[#ffd700]'
-                              : isFiveThreeTwoExtra
-                              ? 'text-sky-200'
-                              : 'text-white/55'
-                          }`}
-                        >
-                          {isFiveThreeTwoExtra ? '6º DEF' : `${i + 1}º`}
-                        </span>
-                      </div>
-
-                      {/* Casilla completa en Tablet (768–1024px) */}
-                      <div className="mobile-slot-tablet-view flex flex-col items-center justify-center">
-                        <Sparkles
-                          className={`w-3.5 h-3.5 mb-1 ${
-                            isSquadDropNextSlot
-                              ? 'text-[#34d399]'
-                              : isFiveThreeTwoExtra
-                              ? 'text-[#00f0ff]'
-                              : isRequiredSlot
-                              ? 'text-[#ffd700]/85'
-                              : 'text-white/25'
-                          }`}
-                          aria-hidden="true"
-                        />
-                        <span
-                          className={`font-display text-xs font-bold leading-none ${
-                            isSquadDropNextSlot
-                              ? 'text-[#34d399]'
-                              : isRequiredSlot
-                              ? 'text-[#ffd700]'
-                              : isFiveThreeTwoExtra
-                              ? 'text-sky-200'
-                              : 'text-white/55'
-                          }`}
-                        >
-                          {slotLabel}
-                        </span>
-                        <span className="text-[9.5px] mt-0.5 leading-none opacity-75">
-                          {isRequiredSlot ? 'Obligatorio' : 'Opcional'}
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* ESCRITORIO (pc >= 1024px): CUADRÍCULA COMPLETA DE HUECOS 1 A 5 (O 6 CON 5-3-2) */}
-              <div
-                className={`${isMobileLandscape ? 'hidden' : 'hidden pc:grid'} ${
-                  activePlayRowCols === 6 ? 'pc:grid-cols-6' : 'pc:grid-cols-5'
-                } pc:gap-2 w-full items-stretch`}
-              >
-                {Array.from({ length: activePlayRowCols }).map((_, idx) => {
-                  const card = displayCards[idx];
-                  if (card) {
-                    const contrib = livePreviewCalc?.cardContributions[idx];
-                    const seqRole = tacticalSeq.cardRoles[idx];
-                    const isLit = shotPhase === 'cards' && highlightedCardIdx === idx;
-                    const wasLit = shotPhase === 'cards' && highlightedCardIdx > idx;
-                    const totalCardChips = contrib
-                      ? contrib.baseCalidad +
-                        contrib.finisherBonusChips +
-                        contrib.editionChips
-                      : card.attributes.calidad;
-                    const isStrikerFinisher =
-                      Boolean(seqRole) &&
-                      seqRole.role === 'REMATE' &&
-                      seqRole.effectivePosition === 'DEL';
-                    const isFalso9 = liveFalso9Id === card.id;
-                    const isBeingDragged =
-                      dragSession?.source === 'play' &&
-                      dragSession.card.id === card.id;
-                    const isSwapTarget =
-                      dragSession?.source === 'play' &&
-                      dragSession.hoverTarget?.zone === 'play' &&
-                      dragSession.hoverTarget.slotIndex === idx &&
-                      dragSession.fromIndex !== idx;
-                    const isSquadInsertTarget =
-                      dragSession?.source === 'squad' &&
-                      dragSession.hoverTarget?.zone === 'play' &&
-                      dragSession.hoverTarget.slotIndex === idx;
-                    const canDragReorder =
-                      shotPhase === 'idle' &&
-                      revivingKind === null &&
-                      displayCards.length >= 2;
-
+                          <div className="mobile-slot-tablet-view flex flex-col items-center justify-center">
+                            <Sparkles
+                              className={`w-3.5 h-3.5 mb-1 ${
+                                isSquadDropNextSlot
+                                  ? 'text-[#34d399]'
+                                  : isFiveThreeTwoExtra
+                                  ? 'text-[#00f0ff]'
+                                  : isRequiredSlot
+                                  ? 'text-[#ffd700]/85'
+                                  : 'text-white/25'
+                              }`}
+                              aria-hidden="true"
+                            />
+                            <span
+                              className={`font-display text-xs font-bold leading-none ${
+                                isSquadDropNextSlot
+                                  ? 'text-[#34d399]'
+                                  : isRequiredSlot
+                                  ? 'text-[#ffd700]'
+                                  : isFiveThreeTwoExtra
+                                  ? 'text-sky-200'
+                                  : 'text-white/55'
+                              }`}
+                            >
+                              {slotLabel}
+                            </span>
+                            <span className="text-[9.5px] mt-0.5 leading-none opacity-75">
+                              {isRequiredSlot ? 'Obligatorio' : 'Opcional'}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  (isMobileLandscape
+                    ? [displayCards]
+                    : splitCardsIntoRows(displayCards)
+                  ).map((rowCards, rowIdx, rowsArr) => {
+                    const baseIndex =
+                      rowIdx === 0 ? 0 : rowsArr[0].length;
                     return (
                       <div
-                        key={`${card.id}-pcslot-${idx}`}
-                        className="relative flex items-stretch w-full pc:h-[clamp(146px,20.5dvh,184px)]"
+                        key={`mobile-play-row-${rowIdx}`}
+                        className={`flex items-center justify-center w-full ${
+                          isMobileLandscape
+                            ? 'gap-1'
+                            : 'gap-1.5 md:gap-2.5'
+                        }`}
                       >
-                        <button
+                        {rowCards.map((placedCard, localIdx) => {
+                          const i = baseIndex + localIdx;
+                          const contrib = livePreviewCalc?.cardContributions[i];
+                          const seqRole = tacticalSeq.cardRoles[i];
+                          const isLit = shotPhase === 'cards' && highlightedCardIdx === i;
+                          const wasLit = shotPhase === 'cards' && highlightedCardIdx > i;
+                          const isChainFinisher = i === displayCards.length - 1;
+                          const totalCardChips = contrib
+                            ? contrib.baseCalidad +
+                              contrib.finisherBonusChips +
+                              contrib.editionChips
+                            : placedCard.attributes.calidad;
+                          const isStrikerFinisher =
+                            Boolean(seqRole) &&
+                            seqRole.role === 'REMATE' &&
+                            seqRole.effectivePosition === 'DEL';
+                          const isFalso9 = liveFalso9Id === placedCard.id;
+                          const isBeingDragged =
+                            dragSession?.source === 'play' &&
+                            dragSession.card.id === placedCard.id;
+                          const isSwapTarget =
+                            dragSession?.source === 'play' &&
+                            dragSession.hoverTarget?.zone === 'play' &&
+                            dragSession.hoverTarget.slotIndex === i &&
+                            dragSession.fromIndex !== i;
+                          const isSquadInsertTarget =
+                            dragSession?.source === 'squad' &&
+                            dragSession.hoverTarget?.zone === 'play' &&
+                            dragSession.hoverTarget.slotIndex === i;
+                          const canDragReorder =
+                            shotPhase === 'idle' &&
+                            revivingKind === null &&
+                            displayCards.length >= 2;
+
+                          return (
+                            <div
+                              key={placedCard.id}
+                              className={`relative flex items-stretch shrink-0 ${
+                                isMobileLandscape
+                                  ? mobilePlayCols === 6
+                                    ? 'w-[calc((100%-1.25rem)/6)]'
+                                    : 'w-[calc((100%-1rem)/5)]'
+                                  : 'w-[calc((100%-0.75rem)/3)] max-w-[116px] md:max-w-[126px]'
+                              } mobile-slot-card mobile-slot-occupied animate-elastic-drop`}
+                            >
+                              <button
+                                ref={(el) => {
+                                  mobilePlaySlotRefs.current[i] = el;
+                                }}
+                                type="button"
+                                disabled={shotPhase !== 'idle'}
+                                onPointerDown={(e) => handleStartPlaySlotDrag(e, placedCard, i)}
+                                onContextMenu={(e) => {
+                                  if (isMobileVerticalViewport() || isMobileLandscapeViewport()) e.preventDefault();
+                                }}
+                                onClick={() => handleCardTap(placedCard)}
+                                title={
+                                  shotPhase === 'idle'
+                                    ? canDragReorder
+                                      ? `Toca para retirar o arrastra a otro hueco para reordenar a ${placedCard.name}`
+                                      : `Toca para retirar a ${placedCard.name}`
+                                    : undefined
+                                }
+                                className={`gpu-layer relative text-left w-full h-full mobile-slot-card mobile-slot-occupied select-none flex flex-col items-stretch transition-[transform,opacity,filter] duration-200 ease-out disabled:cursor-default ${
+                                  canDragReorder
+                                    ? 'touch-none cursor-grab active:cursor-grabbing'
+                                    : 'cursor-pointer'
+                                } ${
+                                  isBeingDragged
+                                    ? 'opacity-35 scale-95'
+                                    : isSwapTarget || isSquadInsertTarget
+                                    ? 'z-20 scale-[1.04]'
+                                    : isLit
+                                    ? 'z-20 -translate-y-2 scale-105'
+                                    : wasLit
+                                    ? 'z-10 -translate-y-1'
+                                    : isChainFinisher && !isMobileLandscape
+                                    ? 'z-10 -translate-y-1 drop-shadow-[0_0_10px_rgba(255,215,0,0.35)]'
+                                    : ''
+                                }`}
+                              >
+                                {(isSwapTarget || isSquadInsertTarget) && (
+                                  <div
+                                    className={`pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 z-30 whitespace-nowrap px-1.5 py-0.5 rounded-full text-slate-950 text-[9px] mland:text-[11px] font-mono-tabular font-black ${
+                                      isSquadInsertTarget ? 'bg-[#34d399]' : 'bg-[#00f0ff]'
+                                    }`}
+                                  >
+                                    {isSquadInsertTarget ? '↓' : '⇄'}
+                                  </div>
+                                )}
+
+                                {(isLit ||
+                                  (shotPhase === 'impact' &&
+                                    !contrib?.blockedByBossModifier)) && (
+                                  <div className="gpu-layer pointer-events-none absolute -top-5 left-1/2 -translate-x-1/2 z-30 whitespace-nowrap px-1.5 py-0.5 rounded-md bg-slate-950 border border-[#ffd700] text-[9px] mland:text-[11px] font-mono-tabular font-extrabold text-[#00f0ff] animate-goal-banner">
+                                    {contrib?.blockedByBossModifier
+                                      ? 'BLOQ'
+                                      : `+${Math.round(totalCardChips)}${
+                                          contrib && contrib.editionMultFactor > 1
+                                            ? ` · x${contrib.editionMultFactor}`
+                                            : ''
+                                        }`}
+                                  </div>
+                                )}
+
+                                <div
+                                  className={`h-full w-full rounded-xl flex flex-col flex-1 ${
+                                    isSquadInsertTarget
+                                      ? 'ring-2 ring-[#34d399]'
+                                      : isSwapTarget
+                                      ? 'ring-2 ring-[#00f0ff]'
+                                      : isLit
+                                      ? 'ring-2 ring-[#ffd700]'
+                                      : isFalso9
+                                      ? 'ring-2 ring-rose-400'
+                                      : isChainFinisher
+                                      ? 'ring-2 ring-[#ffd700]'
+                                      : seqRole?.bonusActive
+                                      ? 'ring-2 ring-[#34d399]'
+                                      : 'ring-2 ring-[#ffd700]/75'
+                                  }`}
+                                >
+                                  <PitchCollectibleCard
+                                    card={placedCard}
+                                    orderNumber={i + 1}
+                                    isFinisher={isStrikerFinisher}
+                                    finisherBadgeText={`${cardTexts.finisherShort} +50%`}
+                                    isFalso9={isFalso9}
+                                    finisherBonusChips={contrib?.finisherBonusChips ?? 0}
+                                    blockedByBossModifier={
+                                      opponent.bossModifier === 'BARRO_FISICO_60' &&
+                                      placedCard.attributes.fisico < 60
+                                    }
+                                    compact
+                                    compactLayout="slot"
+                                    showSlotChips={isMobileVertical}
+                                    reserveInfoCorner={isMobileVertical}
+                                    lang={lang}
+                                  />
+                                </div>
+                              </button>
+
+                              {isMobileVertical && (
+                                <button
+                                  type="button"
+                                  aria-label={`${cardTexts.inspectAriaPrefix} ${placedCard.name}`}
+                                  onPointerDown={(e) => e.stopPropagation()}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setInspectedCard(placedCard);
+                                  }}
+                                  className="mobile-landscape-hide-info md:hidden absolute top-0 right-0 z-20 w-[22px] h-[20px] flex items-center justify-center rounded-tr-lg rounded-bl-md bg-black/55 hover:bg-black/75 text-white border-l border-b border-white/25 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#ffd700]"
+                                >
+                                  <Info className="w-3 h-3" aria-hidden="true" />
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+
+              {/* ESCRITORIO (pc >= 1024px): DISTRIBUCIÓN CENTRADA Y EQUILIBRADA (1-3: 1 FILA, 4: 2+2, 5: 3+2) */}
+              <div
+                className={`${
+                  isMobileLandscape ? 'hidden' : 'hidden pc:flex'
+                } relative z-10 flex-col items-center justify-center pc:gap-2.5 w-full`}
+              >
+                {displayCards.length === 0 ? (
+                  <div className="flex items-center justify-center pc:gap-3 w-full">
+                    {Array.from({ length: Math.max(minRequired, 2) }).map((_, idx) => {
+                      const isRequiredSlot = idx < minRequired;
+                      const isSquadDropNextSlot =
+                        idx === 0 &&
+                        dragSession?.source === 'squad' &&
+                        dragSession.hoverTarget?.zone === 'play';
+
+                      return (
+                        <div
+                          key={`pc-empty-${idx}`}
                           ref={(el) => {
                             pcPlaySlotRefs.current[idx] = el;
                           }}
-                          type="button"
-                          disabled={shotPhase !== 'idle'}
-                          onPointerDown={(e) => handleStartPlaySlotDrag(e, card, idx)}
-                          onContextMenu={(e) => {
-                            if (isCoarsePointer()) e.preventDefault();
-                          }}
-                          onClick={() => handleCardTap(card)}
-                          title={
-                            shotPhase === 'idle'
-                              ? canDragReorder
-                                ? `Toca para retirar o arrastra a otro hueco para reordenar a ${card.name}`
-                                : `Toca para retirar a ${card.name}`
-                              : undefined
-                          }
-                          className={`gpu-layer relative text-left w-full h-full select-none transition-[transform,opacity] duration-200 ease-out disabled:cursor-default ${
-                            canDragReorder
-                              ? 'touch-none cursor-grab active:cursor-grabbing'
-                              : 'cursor-pointer'
-                          } ${
-                            isBeingDragged
-                              ? 'opacity-35 scale-95'
-                              : isSwapTarget || isSquadInsertTarget
-                              ? 'z-20 scale-[1.04]'
-                              : isLit
-                              ? 'z-20 -translate-y-3 scale-105'
-                              : wasLit
-                              ? 'z-10 -translate-y-1'
-                              : 'pc:hover:-translate-y-1'
+                          className={`gpu-layer pc:w-[min(152px,calc((100%-1.5rem)/3))] pc:h-[clamp(114px,15.5dvh,156px)] shrink-0 rounded-xl border-2 border-dashed flex flex-col items-center justify-center p-2 text-center transition-transform duration-150 ${
+                            isSquadDropNextSlot
+                              ? 'border-[#34d399] bg-emerald-900/55 ring-2 ring-[#34d399] text-white scale-[1.03]'
+                              : isRequiredSlot
+                              ? 'border-[#ffd700]/75 bg-black/35 text-emerald-100/90'
+                              : 'border-white/20 bg-black/15 text-emerald-100/50'
                           }`}
                         >
-                          {seqRole?.paredWithPrevious && (
-                            <div className="pointer-events-none absolute -top-2 left-1.5 z-30 px-1.5 py-0.5 rounded bg-[#042f38] border border-[#00f0ff] text-[8.5px] font-mono-tabular font-extrabold text-[#00f0ff] whitespace-nowrap">
-                              PARED +30
-                            </div>
-                          )}
-
-                          {(isSwapTarget || isSquadInsertTarget) && (
-                            <div
-                              className={`pointer-events-none absolute -top-2.5 left-1/2 -translate-x-1/2 z-30 whitespace-nowrap px-2 py-0.5 rounded-full text-slate-950 text-[9px] font-mono-tabular font-black ${
-                                isSquadInsertTarget ? 'bg-[#34d399]' : 'bg-[#00f0ff]'
-                              }`}
-                            >
-                              ⇄ INTERCAMBIAR
-                            </div>
-                          )}
-
-                          {(isLit ||
-                            (shotPhase === 'impact' &&
-                              !contrib?.blockedByBossModifier)) && (
-                            <div className="gpu-layer pointer-events-none absolute -top-6 left-1/2 -translate-x-1/2 z-30 whitespace-nowrap px-2 py-0.5 rounded-lg bg-slate-950 border border-[#ffd700] text-[11px] font-mono-tabular font-extrabold text-[#00f0ff] animate-goal-banner">
-                              {contrib?.blockedByBossModifier
-                                ? 'BLOQ'
-                                : `+${Math.round(totalCardChips)}${
-                                    contrib && contrib.editionMultFactor > 1
-                                      ? ` · x${contrib.editionMultFactor}`
-                                      : ''
-                                  }`}
-                            </div>
-                          )}
-
-                          <div
-                            className={`h-full w-full rounded-xl ${
-                              isSquadInsertTarget
-                                ? 'ring-3 ring-[#34d399]'
-                                : isSwapTarget
-                                ? 'ring-3 ring-[#00f0ff]'
-                                : isLit
-                                ? 'ring-3 ring-[#ffd700]'
-                                : isFalso9
-                                ? 'ring-2 ring-rose-400'
-                                : seqRole?.bonusActive
-                                ? 'ring-2 ring-[#34d399]'
-                                : 'ring-2 ring-[#ffd700]/75'
+                          <Sparkles
+                            className={`w-4 h-4 mb-1.5 ${
+                              isRequiredSlot ? 'text-[#ffd700]/80' : 'text-white/30'
+                            }`}
+                            aria-hidden="true"
+                          />
+                          <span
+                            className={`font-display text-sm font-bold leading-tight ${
+                              isRequiredSlot ? 'text-white/95' : 'text-white/65'
                             }`}
                           >
-                            <PitchCollectibleCard
-                              card={card}
-                              orderNumber={idx + 1}
-                              isFinisher={isStrikerFinisher}
-                              finisherBadgeText={`${cardTexts.finisherShort} +50%`}
-                              isFalso9={isFalso9}
-                              finisherBonusChips={contrib?.finisherBonusChips ?? 0}
-                              blockedByBossModifier={
-                                opponent.bossModifier === 'BARRO_FISICO_60' &&
-                                card.attributes.fisico < 60
-                              }
-                              compact
-                              compactLayout="slot"
-                              lang={lang}
-                            />
-                          </div>
-                        </button>
+                            {idx === 0
+                              ? '1º Salida'
+                              : idx === 1 && minRequired >= 2
+                              ? '2º Remate'
+                              : `${idx + 1}º Opcional`}
+                          </span>
+                          <span className="text-[10.5px] mt-1 leading-snug">
+                            {idx === 0
+                              ? 'DEF/POR (+25)'
+                              : idx === 1 && minRequired >= 2
+                              ? 'DEL (+50%)'
+                              : matchState.config.formation === '5-3-2'
+                              ? 'Hasta 6 c/DEF'
+                              : 'Hasta 5'}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  splitCardsIntoRows(displayCards).map((rowCards, rowIdx, rowsArr) => {
+                    const baseIndex = rowIdx === 0 ? 0 : rowsArr[0].length;
+                    return (
+                      <div
+                        key={`pc-play-row-${rowIdx}`}
+                        className="flex items-center justify-center pc:gap-3 w-full"
+                      >
+                        {rowCards.map((card, localIdx) => {
+                          const idx = baseIndex + localIdx;
+                          const contrib = livePreviewCalc?.cardContributions[idx];
+                          const seqRole = tacticalSeq.cardRoles[idx];
+                          const isLit = shotPhase === 'cards' && highlightedCardIdx === idx;
+                          const wasLit = shotPhase === 'cards' && highlightedCardIdx > idx;
+                          const isChainFinisher = idx === displayCards.length - 1;
+                          const totalCardChips = contrib
+                            ? contrib.baseCalidad +
+                              contrib.finisherBonusChips +
+                              contrib.editionChips
+                            : card.attributes.calidad;
+                          const isStrikerFinisher =
+                            Boolean(seqRole) &&
+                            seqRole.role === 'REMATE' &&
+                            seqRole.effectivePosition === 'DEL';
+                          const isFalso9 = liveFalso9Id === card.id;
+                          const isBeingDragged =
+                            dragSession?.source === 'play' &&
+                            dragSession.card.id === card.id;
+                          const isSwapTarget =
+                            dragSession?.source === 'play' &&
+                            dragSession.hoverTarget?.zone === 'play' &&
+                            dragSession.hoverTarget.slotIndex === idx &&
+                            dragSession.fromIndex !== idx;
+                          const isSquadInsertTarget =
+                            dragSession?.source === 'squad' &&
+                            dragSession.hoverTarget?.zone === 'play' &&
+                            dragSession.hoverTarget.slotIndex === idx;
+                          const canDragReorder =
+                            shotPhase === 'idle' &&
+                            revivingKind === null &&
+                            displayCards.length >= 2;
+
+                          return (
+                            <div
+                              key={card.id}
+                              className="relative flex items-stretch pc:w-[min(152px,calc((100%-1.5rem)/3))] pc:h-[clamp(114px,15.5dvh,156px)] shrink-0 animate-elastic-drop"
+                            >
+                              <button
+                                ref={(el) => {
+                                  pcPlaySlotRefs.current[idx] = el;
+                                }}
+                                type="button"
+                                disabled={shotPhase !== 'idle'}
+                                onPointerDown={(e) => handleStartPlaySlotDrag(e, card, idx)}
+                                onContextMenu={(e) => {
+                                  if (isCoarsePointer()) e.preventDefault();
+                                }}
+                                onClick={() => handleCardTap(card)}
+                                title={
+                                  shotPhase === 'idle'
+                                    ? canDragReorder
+                                      ? `Toca para retirar o arrastra a otro hueco para reordenar a ${card.name}`
+                                      : `Toca para retirar a ${card.name}`
+                                    : undefined
+                                }
+                                className={`gpu-layer relative text-left w-full h-full select-none transition-[transform,opacity,filter] duration-200 ease-out disabled:cursor-default ${
+                                  canDragReorder
+                                    ? 'touch-none cursor-grab active:cursor-grabbing'
+                                    : 'cursor-pointer'
+                                } ${
+                                  isBeingDragged
+                                    ? 'opacity-35 scale-95'
+                                    : isSwapTarget || isSquadInsertTarget
+                                    ? 'z-20 scale-[1.04]'
+                                    : isLit
+                                    ? 'z-20 -translate-y-3 scale-105'
+                                    : wasLit
+                                    ? 'z-10 -translate-y-1'
+                                    : isChainFinisher
+                                    ? 'z-10 -translate-y-1.5 drop-shadow-[0_0_14px_rgba(255,215,0,0.4)] pc:hover:-translate-y-2.5'
+                                    : 'pc:hover:-translate-y-1'
+                                }`}
+                              >
+                                {seqRole?.paredWithPrevious && (
+                                  <div className="pointer-events-none absolute -top-2 left-1.5 z-30 px-1.5 py-0.5 rounded bg-[#042f38] border border-[#00f0ff] text-[8.5px] font-mono-tabular font-extrabold text-[#00f0ff] whitespace-nowrap">
+                                    PARED +30
+                                  </div>
+                                )}
+
+                                {(isSwapTarget || isSquadInsertTarget) && (
+                                  <div
+                                    className={`pointer-events-none absolute -top-2.5 left-1/2 -translate-x-1/2 z-30 whitespace-nowrap px-2 py-0.5 rounded-full text-slate-950 text-[9px] font-mono-tabular font-black ${
+                                      isSquadInsertTarget ? 'bg-[#34d399]' : 'bg-[#00f0ff]'
+                                    }`}
+                                  >
+                                    ⇄ INTERCAMBIAR
+                                  </div>
+                                )}
+
+                                {(isLit ||
+                                  (shotPhase === 'impact' &&
+                                    !contrib?.blockedByBossModifier)) && (
+                                  <div className="gpu-layer pointer-events-none absolute -top-6 left-1/2 -translate-x-1/2 z-30 whitespace-nowrap px-2 py-0.5 rounded-lg bg-slate-950 border border-[#ffd700] text-[11px] font-mono-tabular font-extrabold text-[#00f0ff] animate-goal-banner">
+                                    {contrib?.blockedByBossModifier
+                                      ? 'BLOQ'
+                                      : `+${Math.round(totalCardChips)}${
+                                          contrib && contrib.editionMultFactor > 1
+                                            ? ` · x${contrib.editionMultFactor}`
+                                            : ''
+                                        }`}
+                                  </div>
+                                )}
+
+                                <div
+                                  className={`h-full w-full rounded-xl ${
+                                    isSquadInsertTarget
+                                      ? 'ring-3 ring-[#34d399]'
+                                      : isSwapTarget
+                                      ? 'ring-3 ring-[#00f0ff]'
+                                      : isLit
+                                      ? 'ring-3 ring-[#ffd700]'
+                                      : isFalso9
+                                      ? 'ring-2 ring-rose-400'
+                                      : isChainFinisher
+                                      ? 'ring-2 ring-[#ffd700]'
+                                      : seqRole?.bonusActive
+                                      ? 'ring-2 ring-[#34d399]'
+                                      : 'ring-2 ring-[#ffd700]/75'
+                                  }`}
+                                >
+                                  <PitchCollectibleCard
+                                    card={card}
+                                    orderNumber={idx + 1}
+                                    isFinisher={isStrikerFinisher}
+                                    finisherBadgeText={`${cardTexts.finisherShort} +50%`}
+                                    isFalso9={isFalso9}
+                                    finisherBonusChips={contrib?.finisherBonusChips ?? 0}
+                                    blockedByBossModifier={
+                                      opponent.bossModifier === 'BARRO_FISICO_60' &&
+                                      card.attributes.fisico < 60
+                                    }
+                                    compact
+                                    compactLayout="slot"
+                                    lang={lang}
+                                  />
+                                </div>
+                              </button>
+                            </div>
+                          );
+                        })}
                       </div>
                     );
-                  }
-
-                  const isRequiredSlot = idx < minRequired;
-                  const isFiveThreeTwoExtra = idx === 5;
-                  const isSquadDropNextSlot =
-                    idx === displayCards.length &&
-                    dragSession?.source === 'squad' &&
-                    dragSession.hoverTarget?.zone === 'play';
-
-                  return (
-                    <div
-                      key={`pc-empty-${idx}`}
-                      ref={(el) => {
-                        pcPlaySlotRefs.current[idx] = el;
-                      }}
-                      className={`gpu-layer w-full pc:h-[clamp(146px,20.5dvh,184px)] rounded-xl border-2 border-dashed flex flex-col items-center justify-center p-2 text-center transition-transform duration-150 ${
-                        isSquadDropNextSlot
-                          ? 'border-[#34d399] bg-emerald-900/55 ring-2 ring-[#34d399] text-white scale-[1.03]'
-                          : isRequiredSlot
-                          ? 'border-[#ffd700]/75 bg-black/35 text-emerald-100/90'
-                          : isFiveThreeTwoExtra
-                          ? 'border-[#00f0ff]/45 bg-sky-950/20 text-sky-200/80'
-                          : 'border-white/20 bg-black/15 text-emerald-100/50'
-                      }`}
-                    >
-                      <Sparkles
-                        className={`w-4 h-4 mb-1.5 ${
-                          isFiveThreeTwoExtra
-                            ? 'text-[#00f0ff]'
-                            : isRequiredSlot
-                            ? 'text-[#ffd700]/80'
-                            : 'text-white/30'
-                        }`}
-                        aria-hidden="true"
-                      />
-                      <span
-                        className={`font-display text-sm font-bold leading-tight ${
-                          isRequiredSlot ? 'text-white/95' : 'text-white/65'
-                        }`}
-                      >
-                        {isFiveThreeTwoExtra
-                          ? '6º Muro DEF'
-                          : idx === 0
-                          ? '1º Salida'
-                          : idx === 1 && minRequired >= 2
-                          ? '2º Remate'
-                          : `${idx + 1}º Opcional`}
-                      </span>
-                      <span className="text-[10.5px] mt-1 leading-snug">
-                        {isFiveThreeTwoExtra
-                          ? 'Requiere 1 DEF'
-                          : idx === 0
-                          ? 'DEF/POR (+25)'
-                          : idx === 1 && minRequired >= 2
-                          ? 'DEL (+50%)'
-                          : matchState.config.formation === '5-3-2'
-                          ? 'Hasta 6 c/DEF'
-                          : 'Hasta 5'}
-                      </span>
-                    </div>
-                  );
-                })}
+                  })
+                )}
               </div>
             </>
           )}
