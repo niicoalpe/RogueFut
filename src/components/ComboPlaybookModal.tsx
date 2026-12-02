@@ -21,6 +21,8 @@ import {
   SYNERGY_TAG_ORDER,
   SYNERGY_TAG_RULES,
 } from '../core/rulesMetadata';
+import { useI18n } from '../i18n';
+import type { TranslationKey } from '../i18n/es';
 import { PegadaIcon } from './PegadaIcon';
 
 interface ComboPlaybookModalProps {
@@ -41,7 +43,8 @@ type MiniCardTone =
   | 'TANQUE';
 
 interface MiniCardSpec {
-  label: string;
+  label?: string;
+  labelKey?: TranslationKey;
   tone: MiniCardTone;
 }
 
@@ -72,9 +75,9 @@ const PLAYBOOK_ENTRIES: PlaybookEntry[] = [
     icon: <Compass className="w-4 h-4 text-[#ffd700]" aria-hidden="true" />,
     accentBorder: 'border-[#ffd700]/45 bg-amber-950/20',
     cards: [
-      { label: 'POR/DEF', tone: 'DEF' },
-      { label: 'MED', tone: 'MED' },
-      { label: 'DEL', tone: 'DEL' },
+      { labelKey: 'playbook.card.gkDef', tone: 'DEF' },
+      { labelKey: 'playbook.card.mid', tone: 'MED' },
+      { labelKey: 'playbook.card.fwd', tone: 'DEL' },
     ],
     ordered: true,
   },
@@ -83,8 +86,8 @@ const PLAYBOOK_ENTRIES: PlaybookEntry[] = [
     icon: <Zap className="w-4 h-4 text-[#00f0ff]" aria-hidden="true" />,
     accentBorder: 'border-sky-400/35 bg-sky-950/20',
     cards: [
-      { label: 'DEF', tone: 'DEF' },
-      { label: 'DEL', tone: 'DEL' },
+      { labelKey: 'playbook.card.def', tone: 'DEF' },
+      { labelKey: 'playbook.card.fwd', tone: 'DEL' },
     ],
   },
   {
@@ -92,8 +95,8 @@ const PLAYBOOK_ENTRIES: PlaybookEntry[] = [
     icon: <Handshake className="w-4 h-4 text-[#00f0ff]" aria-hidden="true" />,
     accentBorder: 'border-[#00f0ff]/40 bg-cyan-950/20',
     cards: [
-      { label: 'MED', tone: 'MED' },
-      { label: 'MED', tone: 'MED' },
+      { labelKey: 'playbook.card.mid', tone: 'MED' },
+      { labelKey: 'playbook.card.mid', tone: 'MED' },
     ],
     ordered: true,
     linkedPairs: true,
@@ -103,9 +106,9 @@ const PLAYBOOK_ENTRIES: PlaybookEntry[] = [
     icon: <Swords className="w-4 h-4 text-rose-400" aria-hidden="true" />,
     accentBorder: 'border-rose-400/35 bg-rose-950/20',
     cards: [
-      { label: 'DEL', tone: 'DEL' },
-      { label: 'DEL', tone: 'DEL' },
-      { label: 'DEL', tone: 'DEL' },
+      { labelKey: 'playbook.card.fwd', tone: 'DEL' },
+      { labelKey: 'playbook.card.fwd', tone: 'DEL' },
+      { labelKey: 'playbook.card.fwd', tone: 'DEL' },
     ],
   },
   {
@@ -136,8 +139,8 @@ const PLAYBOOK_ENTRIES: PlaybookEntry[] = [
     icon: <Sprout className="w-4 h-4 text-[#34d399]" aria-hidden="true" />,
     accentBorder: 'border-emerald-400/35 bg-emerald-950/20',
     cards: [
-      { label: 'CANT', tone: 'CANTERANO' },
-      { label: 'CANT', tone: 'CANTERANO' },
+      { labelKey: 'playbook.card.cant', tone: 'CANTERANO' },
+      { labelKey: 'playbook.card.cant', tone: 'CANTERANO' },
     ],
   },
   {
@@ -145,8 +148,8 @@ const PLAYBOOK_ENTRIES: PlaybookEntry[] = [
     icon: <Star className="w-4 h-4 text-[#ffd700]" aria-hidden="true" />,
     accentBorder: 'border-[#ffd700]/40 bg-yellow-950/20',
     cards: [
-      { label: 'CRACK', tone: 'CRACK' },
-      { label: 'CRACK', tone: 'CRACK' },
+      { labelKey: 'playbook.card.crack', tone: 'CRACK' },
+      { labelKey: 'playbook.card.crack', tone: 'CRACK' },
     ],
   },
   {
@@ -154,8 +157,8 @@ const PLAYBOOK_ENTRIES: PlaybookEntry[] = [
     icon: <Shield className="w-4 h-4 text-sky-300" aria-hidden="true" />,
     accentBorder: 'border-sky-400/40 bg-sky-950/25',
     cards: [
-      { label: 'MURO', tone: 'MURO' },
-      { label: 'MURO', tone: 'MURO' },
+      { labelKey: 'playbook.card.wall', tone: 'MURO' },
+      { labelKey: 'playbook.card.wall', tone: 'MURO' },
     ],
   },
   {
@@ -163,8 +166,8 @@ const PLAYBOOK_ENTRIES: PlaybookEntry[] = [
     icon: <Flame className="w-4 h-4 text-orange-400" aria-hidden="true" />,
     accentBorder: 'border-orange-400/45 bg-orange-950/25',
     cards: [
-      { label: 'PASE', tone: 'ANY' },
-      { label: 'TANQUE', tone: 'TANQUE' },
+      { labelKey: 'playbook.card.pass', tone: 'ANY' },
+      { labelKey: 'playbook.card.tank', tone: 'TANQUE' },
     ],
     ordered: true,
   },
@@ -178,46 +181,16 @@ const SECONDARY_COMBO_IDS = [
   'control-total',
 ] as const;
 
-const PLAYBOOK_TEXTS = {
-  es: {
-    title: 'PIZARRA TÁCTICA DEL MÍSTER — GUÍA DE COMBOS',
-    subtitle:
-      'Combina entre 2 y 5 cromos en cualquier ataque (hasta 6 en 5-3-2 con DEF). Los combos compatibles se acumulan con las sinergias de etiqueta y aplican compresión suave (soft-cap) al apilar multiplicadores.',
-    closeAria: 'Cerrar pizarra',
-    closeBtn: 'Cerrar Pizarra',
-    otherCombosLabel: 'Otros combos activos:',
-    synergiesTitle: 'Sinergias de Etiqueta (2+ en jugada · acumulables con su Combo de Pizarra):',
-    stackNote: '+ combo:',
-    touchOrderLabel: 'Bonos por orden de toque:',
-    touchOrderItems: [
-      '1º DEF o POR (+25 Pegada)',
-      'Cada MED intermedio (+0.35 Mult)',
-      'Último cromo DEL (+50% Calidad)',
-    ],
-    attrBonusLabel: 'Bonos de atributos:',
-  },
-  en: {
-    title: "GAFFER'S PLAYBOOK — COMBO GUIDE",
-    subtitle:
-      'Combine 2 to 5 cards in any attack (up to 6 in 5-3-2 with a DEF). Compatible combos stack with tag synergies and apply a gentle soft-cap when stacking multipliers.',
-    closeAria: 'Close playbook',
-    closeBtn: 'Close Playbook',
-    otherCombosLabel: 'Other active combos:',
-    synergiesTitle: 'Tag Synergies (2+ in play · stackable with their Playbook Combo):',
-    stackNote: '+ combo:',
-    touchOrderLabel: 'Touch-order bonuses:',
-    touchOrderItems: [
-      '1st DEF or GK (+25 Power)',
-      'Each middle MID (+0.35 Mult)',
-      'Last card FWD (+50% Quality)',
-    ],
-    attrBonusLabel: 'Attribute bonuses:',
-  },
-} as const;
+const TOUCH_ORDER_KEYS: readonly TranslationKey[] = [
+  'playbook.touchOrder.0',
+  'playbook.touchOrder.1',
+  'playbook.touchOrder.2',
+];
 
 export const ComboPlaybookModal: React.FC<ComboPlaybookModalProps> =
-  React.memo(({ open, lang = 'es', onClose }) => {
-    const t = PLAYBOOK_TEXTS[lang];
+  React.memo(({ open, lang, onClose }) => {
+    const { t, lang: ctxLang } = useI18n();
+    const activeLang = lang ?? ctxLang;
     useEffect(() => {
       if (!open) return;
       const handleKeyDown = (e: KeyboardEvent) => {
@@ -259,18 +232,18 @@ export const ComboPlaybookModal: React.FC<ComboPlaybookModalProps> =
                 id="combo-playbook-title"
                 className="font-display text-xl sm:text-3xl mland:text-xl font-extrabold tracking-wide text-white leading-tight"
               >
-                {t.title}
+                {t('playbook.title')}
               </h2>
             </div>
             <p className="text-xs sm:text-sm mland:text-xs text-emerald-100/80">
-              {t.subtitle}
+              {t('playbook.subtitle')}
             </p>
           </div>
 
           <button
             type="button"
             onClick={onClose}
-            aria-label={t.closeAria}
+            aria-label={t('playbook.closeAria')}
             className="tablet-touch-target w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 flex items-center justify-center text-slate-200 hover:text-white transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-[#ffd700]"
           >
             <X className="w-5 h-5" aria-hidden="true" />
@@ -282,10 +255,10 @@ export const ComboPlaybookModal: React.FC<ComboPlaybookModalProps> =
         <div className="grid grid-cols-1 mland:grid-cols-2 md:grid-cols-2 gap-3.5 mland:gap-2.5">
           {PLAYBOOK_ENTRIES.map((entry) => {
             const rule = PLAYBOOK_COMBO_RULES[entry.id];
-            const title = rule ? rule.title[lang] : entry.id;
-            const requirement = rule ? rule.requirement[lang] : '';
-            const pegadaText = rule?.pegadaText?.[lang];
-            const multText = rule?.multText?.[lang];
+            const title = rule ? rule.title[activeLang] : entry.id;
+            const requirement = rule ? rule.requirement[activeLang] : '';
+            const pegadaText = rule?.pegadaText?.[activeLang];
+            const multText = rule?.multText?.[activeLang];
             return (
               <div
                 key={entry.id}
@@ -336,7 +309,7 @@ export const ComboPlaybookModal: React.FC<ComboPlaybookModalProps> =
                       <div
                         className={`h-10 sm:h-11 mland:h-9 min-w-[36px] px-2 rounded-lg border-2 flex flex-col items-center justify-center shadow-md font-display text-xs font-extrabold tracking-wide ${MINI_CARD_STYLES[c.tone]}`}
                       >
-                        <span>{c.label}</span>
+                        <span>{c.labelKey ? t(c.labelKey) : c.label}</span>
                       </div>
                     </React.Fragment>
                   ))}
@@ -351,16 +324,16 @@ export const ComboPlaybookModal: React.FC<ComboPlaybookModalProps> =
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="inline-flex items-center gap-1 font-bold text-[#ffd700]">
               <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-              {t.otherCombosLabel}
+              {t('playbook.otherCombosLabel')}
             </span>
             {SECONDARY_COMBO_IDS.map((comboId, idx) => {
               const c = PLAYBOOK_COMBO_RULES[comboId];
-              const reward = c.pegadaText?.[lang] ?? c.multText?.[lang] ?? '';
+              const reward = c.pegadaText?.[activeLang] ?? c.multText?.[activeLang] ?? '';
               return (
                 <React.Fragment key={comboId}>
                   {idx > 0 && <span aria-hidden="true">·</span>}
                   <span>
-                    {c.title[lang]} ({c.requirement[lang]}: {reward})
+                    {c.title[activeLang]} ({c.requirement[activeLang]}: {reward})
                   </span>
                 </React.Fragment>
               );
@@ -368,19 +341,19 @@ export const ComboPlaybookModal: React.FC<ComboPlaybookModalProps> =
           </div>
 
           <div className="rounded-xl bg-black/35 border border-white/10 p-2.5 space-y-1.5">
-            <div className="font-bold text-[#34d399]">{t.synergiesTitle}</div>
+            <div className="font-bold text-[#34d399]">{t('playbook.synergiesTitle')}</div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
               {SYNERGY_TAG_ORDER.map((tagKey) => {
                 const rule = SYNERGY_TAG_RULES[tagKey];
                 return (
                   <div key={tagKey} className="leading-snug text-emerald-100/85">
-                    <strong className="text-white">{rule.label[lang]}:</strong>{' '}
-                    {rule.synergyEffect[lang]}
+                    <strong className="text-white">{rule.label[activeLang]}:</strong>{' '}
+                    {rule.synergyEffect[activeLang]}
                     {rule.associatedCombo && (
                       <span className="text-[#ffd700] font-semibold">
                         {' '}
-                        ({t.stackNote} {rule.associatedCombo.name[lang]}{' '}
-                        {rule.associatedCombo.effect[lang]})
+                        ({t('playbook.stackNote')} {rule.associatedCombo.name[activeLang]}{' '}
+                        {rule.associatedCombo.effect[activeLang]})
                       </span>
                     )}
                   </div>
@@ -390,23 +363,23 @@ export const ComboPlaybookModal: React.FC<ComboPlaybookModalProps> =
           </div>
 
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-emerald-200/75">
-            <span className="font-bold text-[#00f0ff]">{t.touchOrderLabel}</span>
-            {t.touchOrderItems.map((item, idx) => (
-              <React.Fragment key={item}>
+            <span className="font-bold text-[#00f0ff]">{t('playbook.touchOrderLabel')}</span>
+            {TOUCH_ORDER_KEYS.map((key, idx) => (
+              <React.Fragment key={key}>
                 {idx > 0 && <span aria-hidden="true">·</span>}
-                <span>{item}</span>
+                <span>{t(key)}</span>
               </React.Fragment>
             ))}
           </div>
 
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-emerald-200/75">
-            <span className="font-bold text-amber-300">{t.attrBonusLabel}</span>
+            <span className="font-bold text-amber-300">{t('playbook.attrBonusLabel')}</span>
             <span>
-              {ATTRIBUTE_RULES.fisico.label[lang]}: {ATTRIBUTE_RULES.fisico.hint[lang]}
+              {ATTRIBUTE_RULES.fisico.label[activeLang]}: {ATTRIBUTE_RULES.fisico.hint[activeLang]}
             </span>
             <span aria-hidden="true">·</span>
             <span>
-              {ATTRIBUTE_RULES.mentalidad.label[lang]}: {ATTRIBUTE_RULES.mentalidad.hint[lang]}
+              {ATTRIBUTE_RULES.mentalidad.label[activeLang]}: {ATTRIBUTE_RULES.mentalidad.hint[activeLang]}
             </span>
           </div>
         </div>
@@ -419,7 +392,7 @@ export const ComboPlaybookModal: React.FC<ComboPlaybookModalProps> =
             onClick={onClose}
             className="tablet-touch-target min-h-[42px] arcade-btn-emerald px-8 py-2.5 rounded-2xl font-display text-lg sm:text-xl font-bold tracking-wide cursor-pointer focus-visible:outline-2 focus-visible:outline-[#ffd700]"
           >
-            {t.closeBtn}
+            {t('playbook.closeBtn')}
           </button>
         </div>
       </div>

@@ -931,6 +931,218 @@ export const es = {
   'managerProfile.div.3': '1ª Div. · Plata',
   'managerProfile.div.4': 'Élite · Olimpo',
   'managerProfile.scoreUnit': 'Peligro',
+
+  // PerkBadges
+  'perk.archetype.TIKI_TAKA': 'Tiki-Taka',
+  'perk.archetype.CONTRAGOLPE': 'Contragolpe',
+  'perk.archetype.MURO': 'Muro',
+  'perk.archetype.ESTRELLAS': 'Estrellas',
+  'perk.archetype.FLEX': 'Flex',
+  'perk.scaling.pegUnit': 'PEG',
+  'perk.scaling.currentPrefix': 'Actual',
+  'perk.scaling.stackOne': '{count} activación',
+  'perk.scaling.stackMany': '{count} activaciones',
+  'perk.scaling.goalOne': '{count} gol en la run',
+  'perk.scaling.goalMany': '{count} goles en la run',
+  'perk.scaling.winOne': '{count} victoria',
+  'perk.scaling.winMany': '{count} victorias',
+  'perk.scaling.upgradeOne': '{count} mejora',
+  'perk.scaling.upgradeMany': '{count} mejoras',
+
+  // ActivePerksBar
+  'activePerks.op.power': '+{val} PEGADA',
+  'activePerks.op.addMult': '+{val} MULT',
+  'activePerks.op.xMult': 'x{val} MULT',
+  'activePerks.op.rival': '{pct}% RIVAL',
+  'activePerks.unlockedSlots': '{count} Huecos Desbloqueados',
+  'activePerks.talentSlots': 'Huecos de Talentos',
+  'activePerks.removeAria': 'Quitar {name}',
+  'activePerks.leftShort': 'Izq.',
+  'activePerks.rightShort': 'Der.',
+  'activePerks.equipLabel': 'Equipar Talento:',
+  'activePerks.allEquipped': 'Todos los talentos del catálogo están equipados.',
+  'activePerks.sequenceTitle': 'Secuencia de izquierda a derecha ({source})',
+  'activePerks.baseLabel': 'Base:',
+
+  // CardQueueInspector
+  'queue.sectionAria': 'Cola del Once Titular',
+  'queue.title': 'Cola del Once Titular',
+  'queue.subtitle': 'Cola circular · Siguiente #{next} ({name}) · {def} DEF / {med} MED / {del} DEL',
+  'queue.resetBtn': 'Reiniciar Once',
+  'queue.formationLocked': 'Formación inicial {formation} (bloqueada toda la run)',
+  'queue.fiveThreeTwoActive': ' (Activa: +1 L)',
+  'queue.fiveThreeTwoReq': ' (Requiere >=3 DEF)',
+  'queue.dragTitle': 'Arrastra para reordenar',
+  'queue.barroBlocked': 'FIS < 60: 0 PEGADA',
+  'queue.nextBadge': 'SIGUIENTE #{num}',
+  'queue.finisherBadge': 'REMATADOR',
+  'queue.inChainBadge': 'EN CADENA',
+  'queue.calidadTitle': 'Calidad (PEGADA base)',
+  'queue.calidadAria': 'Calidad de {name}',
+  'queue.fisicoTitle': 'Físico',
+  'queue.mentalidadTitle': 'Mentalidad',
+  'queue.noTags': 'Sin etiquetas',
+  'queue.editionAria': 'Edición de {name}',
+  'queue.moveUpTitle': 'Subir posición en la cola',
+  'queue.moveDownTitle': 'Bajar posición en la cola',
+
+  // ComboPlaybookModal
+  'playbook.title': 'PIZARRA TÁCTICA DEL MÍSTER — GUÍA DE COMBOS',
+  'playbook.subtitle':
+    'Combina entre 2 y 5 cromos en cualquier ataque (hasta 6 en 5-3-2 con DEF). Los combos compatibles se acumulan con las sinergias de etiqueta y aplican compresión suave (soft-cap) al apilar multiplicadores.',
+  'playbook.closeAria': 'Cerrar pizarra',
+  'playbook.closeBtn': 'Cerrar Pizarra',
+  'playbook.otherCombosLabel': 'Otros combos activos:',
+  'playbook.synergiesTitle': 'Sinergias de Etiqueta (2+ en jugada · acumulables con su Combo de Pizarra):',
+  'playbook.stackNote': '+ combo:',
+  'playbook.touchOrderLabel': 'Bonos por orden de toque:',
+  'playbook.touchOrder.0': '1º DEF o POR (+25 Pegada)',
+  'playbook.touchOrder.1': 'Cada MED intermedio (+0.35 Mult)',
+  'playbook.touchOrder.2': 'Último cromo DEL (+50% Calidad)',
+  'playbook.attrBonusLabel': 'Bonos de atributos:',
+  'playbook.card.gkDef': 'POR/DEF',
+  'playbook.card.def': 'DEF',
+  'playbook.card.mid': 'MED',
+  'playbook.card.fwd': 'DEL',
+  'playbook.card.cant': 'CANT',
+  'playbook.card.crack': 'CRACK',
+  'playbook.card.wall': 'MURO',
+  'playbook.card.pass': 'PASE',
+  'playbook.card.tank': 'TANQUE',
+
+  // AlbumModal
+  'album.dialogAria': 'El Álbum del Míster',
+  'album.title': 'EL ÁLBUM DEL MÍSTER',
+  'album.subtitle': 'Colección Oficial · {count} Talentos · 5 Ediciones · 4 Sistemas',
+  'album.closeAria': 'Cerrar Álbum',
+  'album.closeBtn': 'Cerrar Álbum',
+  'album.footerHint': 'Pulsa Esc o el botón para volver',
+  'album.progressSummary':
+    '🏆 Colección del Míster: {discovered}/{total} Desbloqueados ({pct}%)',
+  'album.progressHint': 'Progreso permanente entre runs',
+  'album.progressAria': 'Progreso de descubrimiento de talentos',
+  'album.tab.perks': 'Talentos',
+  'album.tab.editions': 'Ediciones',
+  'album.tab.formations': 'Formaciones',
+  'album.filtersAria': 'Filtros del álbum',
+  'album.filter.all': 'Todos',
+  'album.filter.legendary': 'Legendario',
+  'album.filter.rare': 'Raro',
+  'album.filter.common': 'Común',
+  'album.filter.onlyUnlocked': 'Solo desbloqueados {unlocked}/{total}',
+  'album.rarity.LEGENDARIA.title': 'Talentos Legendarios',
+  'album.rarity.LEGENDARIA.priceInfo': 'Compra 14 MON · Venta 7 MON',
+  'album.rarity.RARA.title': 'Talentos Raros',
+  'album.rarity.RARA.priceInfo': 'Compra 9 MON · Venta 4 MON',
+  'album.rarity.COMUN.title': 'Talentos Comunes',
+  'album.rarity.COMUN.priceInfo': 'Compra 6 MON · Venta 3 MON',
+  'album.lockedCardAria': 'Talento sin descubrir',
+  'album.lockedBadge': 'Bloqueado',
+  'album.lockedDesc':
+    'Equipa o usa este talento al menos una vez en cualquier run para revelar su ilustración, estadísticas y sinergias.',
+  'album.equippedBadge': 'EN USO',
+  'album.pricePair': '{buy} / +{sell} MON',
+  'album.emptyTitle': 'No hay talentos desbloqueados con este filtro todavía.',
+  'album.emptyDesc':
+    'Equipa o usa talentos durante tus runs para desbloquearlos en el Álbum del Míster.',
+  'album.showAllBtn': 'Mostrar todos los talentos',
+  'album.editions.title': 'Vitrina de Ediciones Especiales de Cromos',
+  'album.editions.subtitle':
+    'Inspecciona el acabado visual y la bonificación exacta de cada edición al abrir sobres o fichar en tienda.',
+  'album.editions.cardTitle': 'CROMO {label}',
+  'album.editions.normalTitle': 'CROMO NORMAL (Estándar)',
+  'album.formations.title': 'Sistemas Tácticos y Pasivas de Campo',
+  'album.formations.subtitle':
+    'Tu formación es tu mazo inicial: se elige al empezar la carrera y queda bloqueada hasta el final de la run (en el Reto Diario viene fijada por la semilla del día).',
+  'album.formations.activeBadge': 'ACTIVA',
+  'album.formationTip.4-4-2':
+    'Mazo inicial 1 POR · 4 DEF · 4 MED · 2 DEL. Sistema sólido que premia con +0.20 Mult cuando combinas 3 o más líneas distintas (ej. DEF + MED + DEL o POR + DEF + MED).',
+  'album.formationTip.5-3-2':
+    'Mazo inicial 1 POR · 5 DEF · 3 MED · 2 DEL. Permite alinear hasta 6 cromos (si hay 1 DEF) y suma +12 PEGADA por cada DEF en la jugada. Activa Asedio Masivo (5+ cromos) tanto con 5 como con 6 cartas.',
+  'album.formationTip.4-3-3':
+    'Mazo inicial 1 POR · 4 DEF · 3 MED · 3 DEL. El Tridente Ofensivo (3 DEL en la jugada) es accesible de serie, sin Falso 9: cada DEL aporta además +12 PEGADA.',
+  'album.formationTip.3-5-2':
+    'Mazo inicial 1 POR · 3 DEF · 5 MED · 2 DEL. Escala el Multiplicador (+0.14 por cada MED) junto a Pared Corta y Control Total.',
+  'album.synergy.maletin':
+    'Sinergia: Ideal contra Jefes defensivos o junto a Hooligans para desplomar la barra rival.',
+  'album.synergy.home':
+    'Sinergia: Brilla en partidos impares (1º y 3º de cada división, en casa).',
+  'album.synergy.pasePared':
+    'Sinergia: Combina con Pared Corta, Jugada de Pizarra y formación 3-5-2.',
+  'album.synergy.defMuro':
+    'Sinergia: Explota el sistema 5-3-2 Muro Defensivo y los combos Contragolpe Letal.',
+  'album.synergy.revive':
+    'Sinergia: Permite lanzar asedios de 4-5 cromos pronto y recuperar titulares para el final.',
+  'album.synergy.corner':
+    'Sinergia: Suma +30 PEGADA fácil en Jugada de Pizarra o cadenas largas de 3+ cromos.',
+  'album.synergy.cantera':
+    'Sinergia: Multiplica su valor con cromos edición Canterano y Química de Cantera.',
+  'album.synergy.porMult':
+    'Sinergia: Inicia jugadas con POR → MED → DEL para sumar Salida Limpia + Jugada de Pizarra.',
+  'album.synergy.fisico':
+    'Sinergia: Combina de maravilla con jugadores Tanque y plantillas con Físico ≥ 60 frente a Barro F.C.',
+  'album.synergy.firstAttack':
+    'Sinergia: Golpea fuerte en la Ocasión 1 para jugar el resto del partido con ventaja.',
+  'album.synergy.delFinish':
+    'Sinergia: Coloca siempre un DEL al final (o juega 4-3-3 Tridente Ofensivo).',
+  'album.synergy.aspersor':
+    'Sinergia: Duplica el impacto de jugadas rápidas de 2 cartas (Contragolpe Directo o Doble DEL).',
+  'album.synergy.primaGol':
+    'Sinergia: Genera economía explosiva para cobrar hasta +5 MON de interés en las recompensas al ganar el partido.',
+  'album.synergy.falso9':
+    'Sinergia: Convierte a tu mejor MED en rematador estrella aunque no tengas DEL disponible.',
+  'album.synergy.climax':
+    'Sinergia: Contrarresta directamente la defensa +25% de Galácticos Continentales en Ocasión 4.',
+  'album.synergy.crackDuo':
+    'Sinergia: Combina con Sociedad Galáctica (2+ Cracks) para alcanzar multiplicadores > x4.',
+  'album.synergy.barrilete':
+    'Sinergia: Reserva tu cromo con mayor Calidad (o Canterano entrenado) para la Ocasión 4.',
+  'album.synergy.laser':
+    'Sinergia: Elimina la mala suerte del portero rival cuando superas x3.00 Mult.',
+  'album.synergy.manoDios':
+    'Sinergia: Seguro de vida ante el 10% del larguero; combina bien con Ruleta Rusa del Míster.',
+  'album.synergy.ruleta':
+    'Sinergia: Alto riesgo. Acompáñalo con Mano de Dios para transformar el palo en gol.',
+  'album.synergy.rondo':
+    'Sinergia: Escala rápido en formaciones 3-5-2 encadenando 2+ MED consecutivos o Control Total (3 MED).',
+  'album.synergy.cazagoles':
+    'Sinergia: Colócalo a la izquierda de tus talentos xMult; crece con cada gol que marcas en la run.',
+  'album.synergy.fortin':
+    'Sinergia: Juega al menos 2 DEF en alguna jugada (p. ej. Contragolpe Letal o 5-3-2) en cada victoria.',
+  'album.synergy.clausula':
+    'Sinergia: Invierte en fichajes, entrenamientos y mejoras Foil en la tienda para escalar su +Mult.',
+  'album.synergy.metronomo':
+    'Sinergia: Juega cadenas de 4+ cartas con al menos 2 MED (ideal en 3-5-2 junto a Pared Infinita y Rondo Eterno).',
+  'album.synergy.cajaB':
+    'Sinergia: Activa Pared Rápida (2 MED seguidos) o Control Total (3 MED) en el partido para cobrar +4 MON al ganar.',
+  'album.synergy.cerebro':
+    'Sinergia: Colócalo a la derecha de Metrónomo del Centro y juega cadenas de 5 cartas con 3+ MED (Asedio Masivo + Control Total).',
+  'album.synergy.balonLargo':
+    'Sinergia: Juega 2-3 cartas sin MED o saltando directo de DEF a DEL (Contragolpe Directo / Contragolpe Letal).',
+  'album.synergy.zancada':
+    'Sinergia: Remata cadenas cortas (<=3 cartas) con un DEL de Físico >= 75, combinando con El 9 Tanque y Bota de Fuego.',
+  'album.synergy.contragolpeQuirurgico':
+    'Sinergia: Potencia al máximo las jugadas rápidas de 2-3 cartas junto a Aspersor Traicionero y Zancada Supersónica.',
+  'album.synergy.dobleCerrojo':
+    'Sinergia: Acumula DEF y POR en la cadena (5-3-2 Muro Defensivo) para sumar +16 PEGADA por cada defensa o portero.',
+  'album.synergy.hormigon':
+    'Sinergia: Reduce un {pct}% la Barra Rival desde el primer ataque en cualquier ocasión; apílalo con El Maletín y Marcaje.',
+  'album.synergy.busDosPisos':
+    'Sinergia: Juega 3 o más DEF/POR en la cadena (Muro Infranqueable / 5-3-2) y coloca este Talento a la derecha de tus +Mult.',
+  'album.synergy.ojeador':
+    'Sinergia: Ahorra 2 MON al fichar cromos Raros en la tienda para escalar Cláusula de Rescisión y Tridente Galáctico.',
+  'album.synergy.egoGalactico':
+    'Sinergia: Brilla en jugadas de 1-2 cartas cuando incluyes cromos Raros o Foil (Foil también suma +20 PEGADA).',
+  'album.synergy.tridenteGalactico':
+    'Sinergia: Juega exactamente 3 cromos Raros o Foil; mejora cromos a Foil al saltar tienda o ficha Raros en mercado.',
+  'album.synergy.defaultAddMult':
+    'Sinergia: Colócalo a la IZQUIERDA de tus talentos xMult para multiplicar esta suma.',
+  'album.synergy.defaultXMult':
+    'Sinergia: Colócalo a la DERECHA de tus talentos +Mult (y supera x2.0 ante Petrodólares).',
+  'album.synergy.defaultRivalPct':
+    'Sinergia: Reduce el umbral del gol y facilita superar la zona de palo.',
+  'album.synergy.defaultPower':
+    'Sinergia: Suma PEGADA pura que se multiplica por tu Mult total de la jugada.',
 } as const;
 
 export type TranslationKey = keyof typeof es;

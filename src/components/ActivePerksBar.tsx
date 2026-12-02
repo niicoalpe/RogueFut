@@ -16,6 +16,7 @@ import {
 } from '../core';
 import { PERK_CATALOG } from '../core/data';
 import { Perk, PerkOperation, PerkRarity } from '../core/types';
+import { useI18n } from '../i18n';
 import { PegadaIcon } from './PegadaIcon';
 import { PerkIllustration } from './PerkIllustration';
 import {
@@ -43,17 +44,21 @@ interface ActivePerksBarProps {
   onAddPerk: (perk: Perk) => void;
 }
 
-function formatOperationLabel(op: PerkOperation, val: number): string {
+function formatOperationLabel(
+  op: PerkOperation,
+  val: number,
+  t: ReturnType<typeof useI18n>['t']
+): string {
   switch (op) {
     case '+fichas':
-      return `+${val} PEGADA`;
+      return t('activePerks.op.power', { val });
     case '+mult':
-      return `+${val.toFixed(2)} MULT`;
+      return t('activePerks.op.addMult', { val: val.toFixed(2) });
     case 'x_mult':
-      return `x${val.toFixed(2)} MULT`;
+      return t('activePerks.op.xMult', { val: val.toFixed(2) });
     case 'rival_barra_pct': {
       const pct = Math.round(val * 100);
-      return `${pct > 0 ? `+${pct}` : pct}% RIVAL`;
+      return t('activePerks.op.rival', { pct: pct > 0 ? `+${pct}` : String(pct) });
     }
   }
 }
@@ -105,14 +110,16 @@ export const ActivePerksBar: React.FC<ActivePerksBarProps> = ({
   previewSourceLabel,
   campaignMode = false,
   locked = false,
-  lang = 'es',
+  lang,
   totalRunGoals = 0,
   onChangeMaxSlots,
   onMovePerk,
   onRemovePerk,
   onAddPerk,
 }) => {
-  const t = TALENTS_I18N[lang];
+  const { t: uiT, lang: ctxLang } = useI18n();
+  const activeLang = lang ?? ctxLang;
+  const t = TALENTS_I18N[activeLang];
   const activePerks = perks.slice(0, maxSlots);
   const activeIdsSignature = activePerks.map((p) => p.id).join('|');
   const prevPerkIdsRef = useRef<string[]>(activePerks.map((p) => p.id));
@@ -184,12 +191,12 @@ export const ActivePerksBar: React.FC<ActivePerksBarProps> = ({
         {/* Selector de Huecos (3-5 en Banco de Pruebas; indicador fijo en Temporada) */}
         {campaignMode ? (
           <div className="px-3 py-1.5 rounded-xl bg-black/40 border border-[#ffd700]/35 font-mono-tabular text-xs font-bold text-[#ffd700]">
-            {maxSlots} Huecos Desbloqueados
+            {uiT('activePerks.unlockedSlots', { count: maxSlots })}
           </div>
         ) : (
           <div className="flex items-center gap-2.5">
             <span className="text-xs font-semibold text-slate-300 whitespace-nowrap">
-              Huecos de Talentos
+              {uiT('activePerks.talentSlots')}
             </span>
             <div className="flex items-center gap-1.5 bg-black/40 p-1 rounded-xl border border-white/10">
               {[3, 4, 5].map((cap) => (
@@ -239,7 +246,7 @@ export const ActivePerksBar: React.FC<ActivePerksBarProps> = ({
             const rarity: PerkRarity = perk.rarity ?? 'COMUN';
             const rarityStyle = RARITY_SLOT_STYLE[rarity];
             const isNewlyEquipped = Boolean(newlyEquippedIds[perk.id]);
-            const perkText = getLocalizedPerkText(perk, lang);
+            const perkText = getLocalizedPerkText(perk, activeLang);
 
             return (
               <div
@@ -271,8 +278,8 @@ export const ActivePerksBar: React.FC<ActivePerksBarProps> = ({
                     {!campaignMode && (
                       <button
                         type="button"
-                        aria-label={`Quitar ${perkText.name}`}
-                        title={`Quitar ${perkText.name}`}
+                        aria-label={uiT('activePerks.removeAria', { name: perkText.name })}
+                        title={uiT('activePerks.removeAria', { name: perkText.name })}
                         onClick={() => onRemovePerk(slotIdx)}
                         className="p-1 rounded-md text-slate-300 hover:text-white hover:bg-white/15 transition-colors cursor-pointer"
                       >
@@ -295,7 +302,11 @@ export const ActivePerksBar: React.FC<ActivePerksBarProps> = ({
                   <div
                     className={`inline-block mt-2 px-2 py-0.5 rounded border font-mono-tabular text-[11px] font-bold ${style.badge}`}
                   >
-                    {formatOperationLabel(perk.operation, getScaledPerkValue(perk, totalRunGoals))}
+                    {formatOperationLabel(
+                      perk.operation,
+                      getScaledPerkValue(perk, totalRunGoals),
+                      uiT
+                    )}
                   </div>
                 </div>
 
@@ -303,22 +314,22 @@ export const ActivePerksBar: React.FC<ActivePerksBarProps> = ({
                 <div className="flex items-center justify-between gap-1.5 mt-3 pt-2 border-t border-white/10">
                   <button
                     type="button"
-                    aria-label={`Mover ${perkText.name} a la izquierda`}
+                    aria-label={uiT('shop.moveLeftAria', { name: perkText.name })}
                     disabled={locked || slotIdx === 0}
                     onClick={() => onMovePerk(slotIdx, slotIdx - 1)}
                     className="arcade-btn-slate inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-md disabled:opacity-30 disabled:pointer-events-none transition-transform cursor-pointer"
                   >
                     <ArrowLeft className="w-3 h-3" aria-hidden="true" />
-                    Izq.
+                    {uiT('activePerks.leftShort')}
                   </button>
                   <button
                     type="button"
-                    aria-label={`Mover ${perkText.name} a la derecha`}
+                    aria-label={uiT('shop.moveRightAria', { name: perkText.name })}
                     disabled={locked || slotIdx === activePerks.length - 1}
                     onClick={() => onMovePerk(slotIdx, slotIdx + 1)}
                     className="arcade-btn-slate inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-md disabled:opacity-30 disabled:pointer-events-none transition-transform cursor-pointer"
                   >
-                    Der.
+                    {uiT('activePerks.rightShort')}
                     <ArrowRight className="w-3 h-3" aria-hidden="true" />
                   </button>
                 </div>
@@ -331,15 +342,15 @@ export const ActivePerksBar: React.FC<ActivePerksBarProps> = ({
         {!campaignMode && (
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <span className="text-xs font-semibold text-emerald-200 mr-1">
-              Equipar Talento:
+              {uiT('activePerks.equipLabel')}
             </span>
             {availableToAdd.length === 0 ? (
               <span className="text-xs text-slate-400">
-                Todos los talentos del catálogo están equipados.
+                {uiT('activePerks.allEquipped')}
               </span>
             ) : (
               availableToAdd.map((item) => {
-                const itemText = getLocalizedPerkText(item, lang);
+                const itemText = getLocalizedPerkText(item, activeLang);
                 return (
                 <button
                   key={item.id}
@@ -352,7 +363,7 @@ export const ActivePerksBar: React.FC<ActivePerksBarProps> = ({
                   <Plus className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
                   <span>{itemText.name}</span>
                   <span className="font-mono-tabular text-slate-300">
-                    ({formatOperationLabel(item.operation, item.value)})
+                    ({formatOperationLabel(item.operation, item.value, uiT)})
                   </span>
                 </button>
                 );
@@ -366,26 +377,27 @@ export const ActivePerksBar: React.FC<ActivePerksBarProps> = ({
       <div className="px-5 py-3.5 bg-black/35 flex flex-col gap-2.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="text-xs font-semibold text-slate-200">
-            Secuencia de izquierda a derecha ({previewSourceLabel})
+            {uiT('activePerks.sequenceTitle', { source: previewSourceLabel })}
           </span>
           <div className="flex items-center gap-2 font-mono-tabular text-sm">
             <span className="px-2.5 py-0.5 rounded bg-[#00f0ff]/15 border border-[#00f0ff]/40 text-[#00f0ff] font-bold">
-              {evaluation.fichas} PEGADA
+              {evaluation.fichas} {uiT('common.powerShort')}
             </span>
             <span className="text-slate-400 font-bold">×</span>
             <span className="px-2.5 py-0.5 rounded bg-[#ff3838]/20 border border-[#ff3838]/50 text-[#ff6b6b] font-bold">
-              {evaluation.mult.toFixed(2)} MULT
+              {evaluation.mult.toFixed(2)} {uiT('common.mult')}
             </span>
             <span className="text-slate-400 font-bold">=</span>
             <span className="px-3 py-0.5 rounded bg-[#ffd700]/15 border border-[#ffd700]/50 text-[#ffd700] font-bold shadow-[0_0_12px_rgba(255,215,0,0.25)]">
-              {previewPeligro} PELIGRO
+              {previewPeligro} {uiT('common.dangerUpper')}
             </span>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs font-mono-tabular">
           <div className="px-2.5 py-1.5 bg-white/5 border border-white/12 rounded-lg text-slate-200">
-            Base: <span className="text-[#00f0ff] font-bold">{previewBaseFichas}</span> ×{' '}
+            {uiT('activePerks.baseLabel')}{' '}
+            <span className="text-[#00f0ff] font-bold">{previewBaseFichas}</span> ×{' '}
             <span className="text-[#ff6b6b] font-bold">{previewBaseMult.toFixed(2)}</span>
           </div>
 
@@ -397,7 +409,7 @@ export const ActivePerksBar: React.FC<ActivePerksBarProps> = ({
               <div className="px-2.5 py-1.5 bg-white/8 border border-white/15 rounded-lg">
                 <span className="text-slate-400">#{step.slotIndex + 1} </span>
                 <span className="text-[#ffd700] font-semibold">
-                  {formatOperationLabel(step.operation, step.value)}
+                  {formatOperationLabel(step.operation, step.value, uiT)}
                 </span>
                 <span className="text-slate-400"> = </span>
                 <span className="text-[#00f0ff] font-bold">{step.fichasAfter}</span>

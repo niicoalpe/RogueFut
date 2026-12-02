@@ -2,23 +2,26 @@ import React from 'react';
 import { Shield, Sparkles, Star, Swords, TrendingUp, Zap } from 'lucide-react';
 import { getPerkArchetype, getScaledPerkValue } from '../core';
 import { BuildArchetype, Perk } from '../core/types';
+import { useI18n } from '../i18n';
+import { en } from '../i18n/en';
+import { es } from '../i18n/es';
 
 export type PerkUiLang = 'es' | 'en';
 
 export const ARCHETYPE_LABELS: Record<PerkUiLang, Record<BuildArchetype, string>> = {
   es: {
-    TIKI_TAKA: 'Tiki-Taka',
-    CONTRAGOLPE: 'Contragolpe',
-    MURO: 'Muro',
-    ESTRELLAS: 'Estrellas',
-    FLEX: 'Flex',
+    TIKI_TAKA: es['perk.archetype.TIKI_TAKA'],
+    CONTRAGOLPE: es['perk.archetype.CONTRAGOLPE'],
+    MURO: es['perk.archetype.MURO'],
+    ESTRELLAS: es['perk.archetype.ESTRELLAS'],
+    FLEX: es['perk.archetype.FLEX'],
   },
   en: {
-    TIKI_TAKA: 'Tiki-Taka',
-    CONTRAGOLPE: 'Counter',
-    MURO: 'Wall',
-    ESTRELLAS: 'Stars',
-    FLEX: 'Flex',
+    TIKI_TAKA: en['perk.archetype.TIKI_TAKA'],
+    CONTRAGOLPE: en['perk.archetype.CONTRAGOLPE'],
+    MURO: en['perk.archetype.MURO'],
+    ESTRELLAS: en['perk.archetype.ESTRELLAS'],
+    FLEX: en['perk.archetype.FLEX'],
   },
 };
 
@@ -76,16 +79,20 @@ export function getScaledPerkDisplayInfo(
   const scaled = getScaledPerkValue(perk, totalRunGoals);
   const stacks = Math.max(0, perk.scalingStacks ?? 0);
   const goals = Math.max(0, totalRunGoals);
+  const dict = lang === 'en' ? en : es;
+  const pegUnit = dict['perk.scaling.pegUnit'];
+  const formatCount = (template: string, count: number) =>
+    template.replace('{count}', String(count));
 
   switch (perk.specialEffect) {
     case 'RONDO_ETERNO_PARED_CONTROL':
       return {
-        currentValueLabel: `+${scaled} PEG`,
-        shortValueLabel: `+${scaled} PEG`,
-        progressLabel:
-          lang === 'en'
-            ? `${stacks} ${stacks === 1 ? 'stack' : 'stacks'}`
-            : `${stacks} ${stacks === 1 ? 'activación' : 'activaciones'}`,
+        currentValueLabel: `+${scaled} ${pegUnit}`,
+        shortValueLabel: `+${scaled} ${pegUnit}`,
+        progressLabel: formatCount(
+          stacks === 1 ? dict['perk.scaling.stackOne'] : dict['perk.scaling.stackMany'],
+          stacks
+        ),
         colorClass: 'text-[#00f0ff]',
         pillClass: 'bg-cyan-950/85 border-[#00f0ff]/45 text-[#00f0ff]',
       };
@@ -93,21 +100,21 @@ export function getScaledPerkDisplayInfo(
       return {
         currentValueLabel: `+${scaled.toFixed(2)} Mult`,
         shortValueLabel: `+${scaled.toFixed(2)} Mult`,
-        progressLabel:
-          lang === 'en'
-            ? `${goals} ${goals === 1 ? 'run goal' : 'run goals'}`
-            : `${goals} ${goals === 1 ? 'gol en la run' : 'goles en la run'}`,
+        progressLabel: formatCount(
+          goals === 1 ? dict['perk.scaling.goalOne'] : dict['perk.scaling.goalMany'],
+          goals
+        ),
         colorClass: 'text-amber-300',
         pillClass: 'bg-amber-950/85 border-amber-400/45 text-amber-300',
       };
     case 'FORTIN_INEXPUGNABLE_2DEF_WIN':
       return {
-        currentValueLabel: `+${scaled} PEG`,
-        shortValueLabel: `+${scaled} PEG`,
-        progressLabel:
-          lang === 'en'
-            ? `${stacks} ${stacks === 1 ? 'win' : 'wins'}`
-            : `${stacks} ${stacks === 1 ? 'victoria' : 'victorias'}`,
+        currentValueLabel: `+${scaled} ${pegUnit}`,
+        shortValueLabel: `+${scaled} ${pegUnit}`,
+        progressLabel: formatCount(
+          stacks === 1 ? dict['perk.scaling.winOne'] : dict['perk.scaling.winMany'],
+          stacks
+        ),
         colorClass: 'text-[#00f0ff]',
         pillClass: 'bg-cyan-950/85 border-[#00f0ff]/45 text-[#00f0ff]',
       };
@@ -115,10 +122,10 @@ export function getScaledPerkDisplayInfo(
       return {
         currentValueLabel: `+${scaled.toFixed(2)} Mult`,
         shortValueLabel: `+${scaled.toFixed(2)} Mult`,
-        progressLabel:
-          lang === 'en'
-            ? `${stacks} ${stacks === 1 ? 'stack' : 'stacks'}`
-            : `${stacks} ${stacks === 1 ? 'mejora' : 'mejoras'}`,
+        progressLabel: formatCount(
+          stacks === 1 ? dict['perk.scaling.upgradeOne'] : dict['perk.scaling.upgradeMany'],
+          stacks
+        ),
         colorClass: 'text-amber-300',
         pillClass: 'bg-amber-950/85 border-amber-400/45 text-amber-300',
       };
@@ -139,14 +146,15 @@ interface PerkArchetypeBadgeProps {
  */
 export const PerkArchetypeBadge: React.FC<PerkArchetypeBadgeProps> = ({
   perk,
-  lang = 'es',
+  lang,
   size = 'sm',
   className = '',
 }) => {
+  const { t } = useI18n();
   const archetype = getPerkArchetype(perk);
   const style = ARCHETYPE_BADGE_STYLE[archetype];
   const Icon = style.Icon;
-  const label = ARCHETYPE_LABELS[lang][archetype];
+  const label = lang ? ARCHETYPE_LABELS[lang][archetype] : t(`perk.archetype.${archetype}`);
 
   const sizeClass =
     size === 'xs'
@@ -179,14 +187,18 @@ interface PerkScalingBadgeProps {
 export const PerkScalingBadge: React.FC<PerkScalingBadgeProps> = ({
   perk,
   totalRunGoals = 0,
-  lang = 'es',
+  lang,
   compact = false,
   className = '',
 }) => {
-  const info = getScaledPerkDisplayInfo(perk, totalRunGoals, lang);
+  const { t, lang: ctxLang } = useI18n();
+  const activeLang = lang ?? ctxLang;
+  const info = getScaledPerkDisplayInfo(perk, totalRunGoals, activeLang);
   if (!info) return null;
 
-  const prefix = lang === 'en' ? 'Current' : 'Actual';
+  const prefix = lang
+    ? (lang === 'en' ? en : es)['perk.scaling.currentPrefix']
+    : t('perk.scaling.currentPrefix');
 
   return (
     <span

@@ -932,4 +932,216 @@ export const en: Record<TranslationKey, string> = {
   'managerProfile.div.3': '1st Div. · Silver',
   'managerProfile.div.4': 'Elite · Olympus',
   'managerProfile.scoreUnit': 'Danger',
+
+  // PerkBadges
+  'perk.archetype.TIKI_TAKA': 'Tiki-Taka',
+  'perk.archetype.CONTRAGOLPE': 'Counter',
+  'perk.archetype.MURO': 'Wall',
+  'perk.archetype.ESTRELLAS': 'Stars',
+  'perk.archetype.FLEX': 'Flex',
+  'perk.scaling.pegUnit': 'PWR',
+  'perk.scaling.currentPrefix': 'Current',
+  'perk.scaling.stackOne': '{count} stack',
+  'perk.scaling.stackMany': '{count} stacks',
+  'perk.scaling.goalOne': '{count} run goal',
+  'perk.scaling.goalMany': '{count} run goals',
+  'perk.scaling.winOne': '{count} win',
+  'perk.scaling.winMany': '{count} wins',
+  'perk.scaling.upgradeOne': '{count} stack',
+  'perk.scaling.upgradeMany': '{count} stacks',
+
+  // ActivePerksBar
+  'activePerks.op.power': '+{val} POWER',
+  'activePerks.op.addMult': '+{val} MULT',
+  'activePerks.op.xMult': 'x{val} MULT',
+  'activePerks.op.rival': '{pct}% RIVAL',
+  'activePerks.unlockedSlots': '{count} Unlocked Slots',
+  'activePerks.talentSlots': 'Talent Slots',
+  'activePerks.removeAria': 'Remove {name}',
+  'activePerks.leftShort': 'Left',
+  'activePerks.rightShort': 'Right',
+  'activePerks.equipLabel': 'Equip Talent:',
+  'activePerks.allEquipped': 'All catalog talents are equipped.',
+  'activePerks.sequenceTitle': 'Left-to-right sequence ({source})',
+  'activePerks.baseLabel': 'Base:',
+
+  // CardQueueInspector
+  'queue.sectionAria': 'Starting XI Queue',
+  'queue.title': 'Starting XI Queue',
+  'queue.subtitle': 'Circular queue · Next #{next} ({name}) · {def} DEF / {med} MID / {del} FWD',
+  'queue.resetBtn': 'Reset XI',
+  'queue.formationLocked': 'Starting formation {formation} (locked all run)',
+  'queue.fiveThreeTwoActive': ' (Active: +1 L)',
+  'queue.fiveThreeTwoReq': ' (Requires >=3 DEF)',
+  'queue.dragTitle': 'Drag to reorder',
+  'queue.barroBlocked': 'PHY < 60: 0 POWER',
+  'queue.nextBadge': 'NEXT #{num}',
+  'queue.finisherBadge': 'FINISHER',
+  'queue.inChainBadge': 'IN CHAIN',
+  'queue.calidadTitle': 'Quality (base POWER)',
+  'queue.calidadAria': 'Quality of {name}',
+  'queue.fisicoTitle': 'Physical',
+  'queue.mentalidadTitle': 'Mentality',
+  'queue.noTags': 'No tags',
+  'queue.editionAria': 'Edition of {name}',
+  'queue.moveUpTitle': 'Move up in queue',
+  'queue.moveDownTitle': 'Move down in queue',
+
+  // ComboPlaybookModal
+  'playbook.title': "GAFFER'S PLAYBOOK — COMBO GUIDE",
+  'playbook.subtitle':
+    'Combine 2 to 5 cards in any attack (up to 6 in 5-3-2 with a DEF). Compatible combos stack with tag synergies and apply a gentle soft-cap when stacking multipliers.',
+  'playbook.closeAria': 'Close playbook',
+  'playbook.closeBtn': 'Close Playbook',
+  'playbook.otherCombosLabel': 'Other active combos:',
+  'playbook.synergiesTitle': 'Tag Synergies (2+ in play · stackable with their Playbook Combo):',
+  'playbook.stackNote': '+ combo:',
+  'playbook.touchOrderLabel': 'Touch-order bonuses:',
+  'playbook.touchOrder.0': '1st DEF or GK (+25 POWER)',
+  'playbook.touchOrder.1': 'Each middle MID (+0.35 Mult)',
+  'playbook.touchOrder.2': 'Last card FWD (+50% QUA)',
+  'playbook.attrBonusLabel': 'Attribute bonuses:',
+  'playbook.card.gkDef': 'GK/DEF',
+  'playbook.card.def': 'DEF',
+  'playbook.card.mid': 'MID',
+  'playbook.card.fwd': 'FWD',
+  'playbook.card.cant': 'ACAD',
+  'playbook.card.crack': 'STAR',
+  'playbook.card.wall': 'WALL',
+  'playbook.card.pass': 'PASS',
+  'playbook.card.tank': 'TANK',
+
+  // AlbumModal
+  'album.dialogAria': "Manager's Album",
+  'album.title': "MANAGER'S ALBUM",
+  'album.subtitle': 'Official Collection · {count} Talents · 5 Editions · 4 Formations',
+  'album.closeAria': 'Close Album',
+  'album.closeBtn': 'Close Album',
+  'album.footerHint': 'Press Esc or the button to return',
+  'album.progressSummary':
+    "🏆 Manager's Collection: {discovered}/{total} Unlocked ({pct}%)",
+  'album.progressHint': 'Permanent progress across runs',
+  'album.progressAria': 'Talent discovery progress',
+  'album.tab.perks': 'Talents',
+  'album.tab.editions': 'Editions',
+  'album.tab.formations': 'Formations',
+  'album.filtersAria': 'Album filters',
+  'album.filter.all': 'All',
+  'album.filter.legendary': 'Legendary',
+  'album.filter.rare': 'Rare',
+  'album.filter.common': 'Common',
+  'album.filter.onlyUnlocked': 'Unlocked only {unlocked}/{total}',
+  'album.rarity.LEGENDARIA.title': 'Legendary Talents',
+  'album.rarity.LEGENDARIA.priceInfo': 'Buy 14 COINS · Sell 7 COINS',
+  'album.rarity.RARA.title': 'Rare Talents',
+  'album.rarity.RARA.priceInfo': 'Buy 9 COINS · Sell 4 COINS',
+  'album.rarity.COMUN.title': 'Common Talents',
+  'album.rarity.COMUN.priceInfo': 'Buy 6 COINS · Sell 3 COINS',
+  'album.lockedCardAria': 'Undiscovered talent',
+  'album.lockedBadge': 'Locked',
+  'album.lockedDesc':
+    'Equip or use this talent at least once in any run to reveal its artwork, stats, and synergies.',
+  'album.equippedBadge': 'EQUIPPED',
+  'album.pricePair': '{buy} / +{sell} COINS',
+  'album.emptyTitle': 'No talents unlocked with this filter yet.',
+  'album.emptyDesc':
+    'Equip or use talents during your runs to unlock them in the Manager Album.',
+  'album.showAllBtn': 'Show all talents',
+  'album.editions.title': 'Special Card Editions Showcase',
+  'album.editions.subtitle':
+    'Inspect the visual finish and exact bonus of each edition when opening packs or signing in the shop.',
+  'album.editions.cardTitle': '{label} CARD',
+  'album.editions.normalTitle': 'NORMAL CARD (Standard)',
+  'album.formations.title': 'Tactical Formations & Starting Decks',
+  'album.formations.subtitle':
+    'Your formation is your starting deck: chosen at the start of Career and locked for the entire run (in Daily Challenge it is fixed by the day seed).',
+  'album.formations.activeBadge': 'ACTIVE',
+  'album.formationTip.4-4-2':
+    'Starting deck 1 GK · 4 DEF · 4 MID · 2 FWD. Solid setup rewarding +0.20 Mult when combining 3+ distinct lines (e.g. DEF + MID + FWD or GK + DEF + MID).',
+  'album.formationTip.5-3-2':
+    'Starting deck 1 GK · 5 DEF · 3 MID · 2 FWD. Lets you field up to 6 cards (if 1 DEF is included) and adds +12 POWER for each DEF in the play. Triggers Massive Siege (5+ cards) with both 5 and 6 cards.',
+  'album.formationTip.4-3-3':
+    'Starting deck 1 GK · 4 DEF · 3 MID · 3 FWD. Attacking Trident (3 FWDs in the play) is available from the start without False 9: each FWD also adds +12 POWER.',
+  'album.formationTip.3-5-2':
+    'Starting deck 1 GK · 3 DEF · 5 MID · 2 FWD. Scales Multiplier (+0.14 per MID) alongside Short Wall and Total Control.',
+  'album.synergy.maletin':
+    'Synergy: Ideal against defensive Bosses or alongside Hooligans to collapse the rival bar.',
+  'album.synergy.home':
+    'Synergy: Shines in odd-numbered matches (1st and 3rd of each division, at home).',
+  'album.synergy.pasePared':
+    'Synergy: Pairs with Short Wall, Set Piece Play, and the 3-5-2 formation.',
+  'album.synergy.defMuro':
+    'Synergy: Exploits the 5-3-2 Defensive Wall system and Lethal Counter combos.',
+  'album.synergy.revive':
+    'Synergy: Lets you launch 4-5 card sieges early and recover starters for the finish.',
+  'album.synergy.corner':
+    'Synergy: Adds an easy +30 POWER in Set Piece Play or long 3+ card chains.',
+  'album.synergy.cantera':
+    'Synergy: Multiplies its value with Academy edition cards and Academy Chemistry.',
+  'album.synergy.porMult':
+    'Synergy: Start plays with GK → MID → FWD to stack Clean Build-up + Set Piece Play.',
+  'album.synergy.fisico':
+    'Synergy: Pairs great with Tank players and squads with PHY ≥ 60 against Mud F.C.',
+  'album.synergy.firstAttack':
+    'Synergy: Strike hard on Chance 1 to play the rest of the match ahead.',
+  'album.synergy.delFinish':
+    'Synergy: Always place a FWD at the end (or play 4-3-3 Attacking Trident).',
+  'album.synergy.aspersor':
+    'Synergy: Doubles the impact of fast 2-card plays (Direct Counter or Double Striker).',
+  'album.synergy.primaGol':
+    'Synergy: Generates explosive economy to earn up to +5 COINS interest in match win rewards.',
+  'album.synergy.falso9':
+    'Synergy: Turns your best MID into a star finisher even when no FWD is available.',
+  'album.synergy.climax':
+    'Synergy: Directly counters Continental Galacticos +25% defense on Chance 4.',
+  'album.synergy.crackDuo':
+    'Synergy: Pairs with Galactico Society (2+ Stars) to reach multipliers > x4.',
+  'album.synergy.barrilete':
+    'Synergy: Save your highest-QUA card (or trained Academy) for Chance 4.',
+  'album.synergy.laser':
+    'Synergy: Removes rival keeper bad luck once you exceed x3.00 Mult.',
+  'album.synergy.manoDios':
+    'Synergy: Safety net against the 10% crossbar; pairs well with Manager Roulette.',
+  'album.synergy.ruleta':
+    'Synergy: High risk. Pair with Hand of God to turn the post into a goal.',
+  'album.synergy.rondo':
+    'Synergy: Scales fast in 3-5-2 formations chaining 2+ consecutive MIDs or Total Control (3 MID).',
+  'album.synergy.cazagoles':
+    'Synergy: Place to the left of your xMult talents; grows with every goal you score in the run.',
+  'album.synergy.fortin':
+    'Synergy: Play at least 2 DEFs in any play (e.g. Lethal Counter or 5-3-2) in every win.',
+  'album.synergy.clausula':
+    'Synergy: Invest in signings, training, and Foil upgrades in the shop to scale its +Mult.',
+  'album.synergy.metronomo':
+    'Synergy: Play 4+ card chains with at least 2 MIDs (ideal in 3-5-2 with Endless Wall and Eternal Rondo).',
+  'album.synergy.cajaB':
+    'Synergy: Trigger Quick Wall (2 consecutive MIDs) or Total Control (3 MIDs) in the match to earn +4 COINS on win.',
+  'album.synergy.cerebro':
+    'Synergy: Place to the right of Midfield Metronome and play 5-card chains with 3+ MIDs (Massive Siege + Total Control).',
+  'album.synergy.balonLargo':
+    'Synergy: Play 2-3 cards without MIDs or jumping straight from DEF to FWD (Direct Counter / Lethal Counter).',
+  'album.synergy.zancada':
+    'Synergy: Finish short chains (<=3 cards) with a FWD with PHY >= 75, pairing with Target Man 9 and Fire Boot.',
+  'album.synergy.contragolpeQuirurgico':
+    'Synergy: Supercharge fast 2-3 card plays alongside Treacherous Sprinkler and Supersonic Stride.',
+  'album.synergy.dobleCerrojo':
+    'Synergy: Stack DEF and GK in the chain (5-3-2 Defensive Wall) for +16 POWER per defender or keeper.',
+  'album.synergy.hormigon':
+    'Synergy: Cuts the Rival Bar by {pct}% from the very first attack in any chance; stack with Briefcase and Tight Marking.',
+  'album.synergy.busDosPisos':
+    'Synergy: Play 3+ DEF/GK in the chain (Unbreakable Wall / 5-3-2) and place this Talent to the right of your +Mults.',
+  'album.synergy.ojeador':
+    'Synergy: Save 2 COINS when signing Rare cards in the shop to scale Release Clause and Galactico Trident.',
+  'album.synergy.egoGalactico':
+    'Synergy: Shines in 1-2 card plays when including Rare or Foil cards (Foil also adds +20 POWER).',
+  'album.synergy.tridenteGalactico':
+    'Synergy: Play exactly 3 Rare or Foil cards; upgrade cards to Foil when skipping shop or sign Rares in market.',
+  'album.synergy.defaultAddMult':
+    'Synergy: Place to the LEFT of your xMult talents to multiply this sum.',
+  'album.synergy.defaultXMult':
+    'Synergy: Place to the RIGHT of your +Mult talents (and exceed x2.0 against Petrodollars).',
+  'album.synergy.defaultRivalPct':
+    'Synergy: Lowers the goal threshold and makes clearing the post zone easier.',
+  'album.synergy.defaultPower':
+    'Synergy: Adds pure POWER multiplied by your total play Mult.',
 };

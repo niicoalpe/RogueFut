@@ -29,6 +29,8 @@ import {
   PerkRarity,
   PlayerCard,
 } from '../core/types';
+import { useI18n } from '../i18n';
+import type { TranslationKey } from '../i18n/es';
 import { PitchCollectibleCard } from './CollectibleCard';
 import { PerkArchetypeBadge, PerkUiLang } from './PerkBadges';
 import { PerkIllustration } from './PerkIllustration';
@@ -99,8 +101,8 @@ function saveAlbumFilterState(state: AlbumFilterState): void {
 const RARITY_HEADER_META: Record<
   PerkRarity,
   {
-    title: string;
-    priceInfo: string;
+    titleKey: TranslationKey;
+    priceInfoKey: TranslationKey;
     badgeClass: string;
     borderClass: string;
     lockedBorderClass: string;
@@ -108,24 +110,24 @@ const RARITY_HEADER_META: Record<
   }
 > = {
   LEGENDARIA: {
-    title: 'Talentos Legendarios',
-    priceInfo: 'Compra 14 MON · Venta 7 MON',
+    titleKey: 'album.rarity.LEGENDARIA.title',
+    priceInfoKey: 'album.rarity.LEGENDARIA.priceInfo',
     badgeClass: 'bg-[#ffd700] text-slate-950',
     borderClass: 'border-[#ffd700]/65',
     lockedBorderClass: 'border-[#ffd700]/25',
     lockedIconClass: 'text-[#ffd700]/75',
   },
   RARA: {
-    title: 'Talentos Raros',
-    priceInfo: 'Compra 9 MON · Venta 4 MON',
+    titleKey: 'album.rarity.RARA.title',
+    priceInfoKey: 'album.rarity.RARA.priceInfo',
     badgeClass: 'bg-[#00f0ff] text-slate-950',
     borderClass: 'border-[#00f0ff]/60',
     lockedBorderClass: 'border-[#00f0ff]/25',
     lockedIconClass: 'text-[#00f0ff]/75',
   },
   COMUN: {
-    title: 'Talentos Comunes',
-    priceInfo: 'Compra 6 MON · Venta 3 MON',
+    titleKey: 'album.rarity.COMUN.title',
+    priceInfoKey: 'album.rarity.COMUN.priceInfo',
     badgeClass: 'bg-slate-200 text-slate-950',
     borderClass: 'border-slate-300/45',
     lockedBorderClass: 'border-slate-500/35',
@@ -133,102 +135,107 @@ const RARITY_HEADER_META: Record<
   },
 };
 
-function getPerkSynergyTip(perk: Perk): string {
+function getPerkSynergyTip(
+  perk: Perk,
+  t: ReturnType<typeof useI18n>['t']
+): string {
   switch (perk.specialEffect) {
     case 'MALETIN_KICKOFF_15':
     case 'MALETIN_KICKOFF_25':
-      return 'Sinergia: Ideal contra Jefes defensivos o junto a Hooligans para desplomar la barra rival.';
+      return t('album.synergy.maletin');
     case 'FACTOR_ESTADIO_HOME_20':
     case 'GRADA_HOME_MULT_45':
     case 'HOOLIGANS_HOME_15':
     case 'HOOLIGANS_HOME_25':
-      return 'Sinergia: Brilla en partidos impares (1º y 3º de cada división, en casa).';
+      return t('album.synergy.home');
     case 'PASE_HUECO_2_MED_25':
     case 'PARED_INFINITA_MULT_50':
-      return 'Sinergia: Combina con Pared Corta, Jugada de Pizarra y formación 3-5-2.';
+      return t('album.synergy.pasePared');
     case 'AUTOBUS_DEF_35':
     case 'MARCAJE_DEF_10':
     case 'CATENACCIO_ROTO_2DEF_X2':
-      return 'Sinergia: Explota el sistema 5-3-2 Muro Defensivo y los combos Contragolpe Letal.';
+      return t('album.synergy.defMuro');
     case 'SUERO_REVIVE_1':
     case 'INYECCION_REVIVE_2':
-      return 'Sinergia: Permite lanzar asedios de 4-5 cromos pronto y recuperar titulares para el final.';
+      return t('album.synergy.revive');
     case 'CORNER_3PLUS_30':
-      return 'Sinergia: Suma +30 PEGADA fácil en Jugada de Pizarra o cadenas largas de 3+ cromos.';
+      return t('album.synergy.corner');
     case 'CANTERA_CHIPS_18':
-      return 'Sinergia: Multiplica su valor con cromos edición Canterano y Química de Cantera.';
+      return t('album.synergy.cantera');
     case 'POR_MULT_60':
-      return 'Sinergia: Inicia jugadas con POR → MED → DEL para sumar Salida Limpia + Jugada de Pizarra.';
+      return t('album.synergy.porMult');
     case 'FISICO70_CHIPS_28':
     case 'ALL_FIS60_MULT_50':
-      return 'Sinergia: Combina de maravilla con jugadores Tanque y plantillas con Físico ≥ 60 frente a Barro F.C.';
+      return t('album.synergy.fisico');
     case 'FIRST_ATTACK_CHIPS_35':
-      return 'Sinergia: Golpea fuerte en la Ocasión 1 para jugar el resto del partido con ventaja.';
+      return t('album.synergy.firstAttack');
     case 'DEL_CHIPS_15':
     case 'REMATE_DEL_CHIPS_55':
     case 'NUEVE_TANQUE_50':
-      return 'Sinergia: Coloca siempre un DEL al final (o juega 4-3-3 Tridente Ofensivo).';
+      return t('album.synergy.delFinish');
     case 'ASPERSOR_2CARDS_X2_PEGADA':
-      return 'Sinergia: Duplica el impacto de jugadas rápidas de 2 cartas (Contragolpe Directo o Doble DEL).';
+      return t('album.synergy.aspersor');
     case 'PRIMA_POR_GOL_2':
-      return 'Sinergia: Genera economía explosiva para cobrar hasta +5 MON de interés en las recompensas al ganar el partido.';
+      return t('album.synergy.primaGol');
     case 'FALSO_9':
-      return 'Sinergia: Convierte a tu mejor MED en rematador estrella aunque no tengas DEL disponible.';
+      return t('album.synergy.falso9');
     case 'CLIMAX_BARRA_MINUS_18':
-      return 'Sinergia: Contrarresta directamente la defensa +25% de Galácticos Continentales en Ocasión 4.';
+      return t('album.synergy.climax');
     case 'CRACK_DUO_X2':
-      return 'Sinergia: Combina con Sociedad Galáctica (2+ Cracks) para alcanzar multiplicadores > x4.';
+      return t('album.synergy.crackDuo');
     case 'BARRILETE_CHANCE4_X3_PEGADA':
-      return 'Sinergia: Reserva tu cromo con mayor Calidad (o Canterano entrenado) para la Ocasión 4.';
+      return t('album.synergy.barrilete');
     case 'LASER_VERDE_MULT3':
-      return 'Sinergia: Elimina la mala suerte del portero rival cuando superas x3.00 Mult.';
+      return t('album.synergy.laser');
     case 'MANO_DE_DIOS_PALO_GOL':
-      return 'Sinergia: Seguro de vida ante el 10% del larguero; combina bien con Ruleta Rusa del Míster.';
+      return t('album.synergy.manoDios');
     case 'RULETA_X3_OR_PALO':
-      return 'Sinergia: Alto riesgo. Acompáñalo con Mano de Dios para transformar el palo en gol.';
+      return t('album.synergy.ruleta');
     case 'RONDO_ETERNO_PARED_CONTROL':
-      return 'Sinergia: Escala rápido en formaciones 3-5-2 encadenando 2+ MED consecutivos o Control Total (3 MED).';
+      return t('album.synergy.rondo');
     case 'CAZAGOLES_CONTRA_GOALS_MULT':
-      return 'Sinergia: Colócalo a la izquierda de tus talentos xMult; crece con cada gol que marcas en la run.';
+      return t('album.synergy.cazagoles');
     case 'FORTIN_INEXPUGNABLE_2DEF_WIN':
-      return 'Sinergia: Juega al menos 2 DEF en alguna jugada (p. ej. Contragolpe Letal o 5-3-2) en cada victoria.';
+      return t('album.synergy.fortin');
     case 'CLAUSULA_RESCISION_SHOP_MULT':
-      return 'Sinergia: Invierte en fichajes, entrenamientos y mejoras Foil en la tienda para escalar su +Mult.';
+      return t('album.synergy.clausula');
     case 'METRONOMO_CENTRO_4CARDS_2MED_MULT':
-      return 'Sinergia: Juega cadenas de 4+ cartas con al menos 2 MED (ideal en 3-5-2 junto a Pared Infinita y Rondo Eterno).';
+      return t('album.synergy.metronomo');
     case 'CAJA_B_MASIA_WIN_COINS':
-      return 'Sinergia: Activa Pared Rápida (2 MED seguidos) o Control Total (3 MED) en el partido para cobrar +4 MON al ganar.';
+      return t('album.synergy.cajaB');
     case 'CEREBRO_TOTAL_5CARDS_3MED_XMULT':
-      return 'Sinergia: Colócalo a la derecha de Metrónomo del Centro y juega cadenas de 5 cartas con 3+ MED (Asedio Masivo + Control Total).';
+      return t('album.synergy.cerebro');
     case 'BALON_LARGO_FAST_CHIPS':
-      return 'Sinergia: Juega 2-3 cartas sin MED o saltando directo de DEF a DEL (Contragolpe Directo / Contragolpe Letal).';
+      return t('album.synergy.balonLargo');
     case 'ZANCADA_SUPERSONICA_DEL_FIS75_MULT':
-      return 'Sinergia: Remata cadenas cortas (<=3 cartas) con un DEL de Físico >= 75, combinando con El 9 Tanque y Bota de Fuego.';
+      return t('album.synergy.zancada');
     case 'CONTRAGOLPE_QUIRURGICO_FAST_XMULT':
-      return 'Sinergia: Potencia al máximo las jugadas rápidas de 2-3 cartas junto a Aspersor Traicionero y Zancada Supersónica.';
+      return t('album.synergy.contragolpeQuirurgico');
     case 'DOBLE_CERROJO_DEFPOR_CHIPS':
-      return 'Sinergia: Acumula DEF y POR en la cadena (5-3-2 Muro Defensivo) para sumar +16 PEGADA por cada defensa o portero.';
+      return t('album.synergy.dobleCerrojo');
     case 'HORMIGON_ARMADO_RIVAL_PCT':
-      return `Sinergia: Reduce un ${Math.round(Math.abs(PERK_BALANCE.HORMIGON_ARMADO.rivalBarraPct) * 100)}% la Barra Rival desde el primer ataque en cualquier ocasión; apílalo con El Maletín y Marcaje.`;
+      return t('album.synergy.hormigon', {
+        pct: Math.round(Math.abs(PERK_BALANCE.HORMIGON_ARMADO.rivalBarraPct) * 100),
+      });
     case 'BUS_DOS_PISOS_3DEFPOR_XMULT':
-      return 'Sinergia: Juega 3 o más DEF/POR en la cadena (Muro Infranqueable / 5-3-2) y coloca este Talento a la derecha de tus +Mult.';
+      return t('album.synergy.busDosPisos');
     case 'OJEADOR_ELITE_RARE_DISCOUNT':
-      return 'Sinergia: Ahorra 2 MON al fichar cromos Raros en la tienda para escalar Cláusula de Rescisión y Tridente Galáctico.';
+      return t('album.synergy.ojeador');
     case 'EGO_GALACTICO_SHORT_STAR_MULT':
-      return 'Sinergia: Brilla en jugadas de 1-2 cartas cuando incluyes cromos Raros o Foil (Foil también suma +20 PEGADA).';
+      return t('album.synergy.egoGalactico');
     case 'TRIDENTE_GALACTICO_3STARS_XMULT':
-      return 'Sinergia: Juega exactamente 3 cromos Raros o Foil; mejora cromos a Foil al saltar tienda o ficha Raros en mercado.';
+      return t('album.synergy.tridenteGalactico');
     default:
       if (perk.operation === '+mult') {
-        return 'Sinergia: Colócalo a la IZQUIERDA de tus talentos xMult para multiplicar esta suma.';
+        return t('album.synergy.defaultAddMult');
       }
       if (perk.operation === 'x_mult') {
-        return 'Sinergia: Colócalo a la DERECHA de tus talentos +Mult (y supera x2.0 ante Petrodólares).';
+        return t('album.synergy.defaultXMult');
       }
       if (perk.operation === 'rival_barra_pct') {
-        return 'Sinergia: Reduce el umbral del gol y facilita superar la zona de palo.';
+        return t('album.synergy.defaultRivalPct');
       }
-      return 'Sinergia: Suma PEGADA pura que se multiplica por tu Mult total de la jugada.';
+      return t('album.synergy.defaultPower');
   }
 }
 
@@ -303,35 +310,23 @@ const EDITION_SHOWCASE: EditionShowcaseItem[] = [
 
 const FORMATION_DIAGRAM_LINES: Record<
   FormationId,
-  { rows: number[]; tip: { es: string; en: string } }
+  { rows: number[]; tipKey: TranslationKey }
 > = {
   '4-4-2': {
     rows: [1, 4, 4, 2],
-    tip: {
-      es: 'Mazo inicial 1 POR · 4 DEF · 4 MED · 2 DEL. Sistema sólido que premia con +0.20 Mult cuando combinas 3 o más líneas distintas (ej. DEF + MED + DEL o POR + DEF + MED).',
-      en: 'Starting deck 1 GK · 4 DEF · 4 MID · 2 FWD. Solid setup rewarding +0.20 Mult when combining 3+ distinct lines (e.g. DEF + MID + FWD or GK + DEF + MID).',
-    },
+    tipKey: 'album.formationTip.4-4-2',
   },
   '5-3-2': {
     rows: [1, 5, 3, 2],
-    tip: {
-      es: 'Mazo inicial 1 POR · 5 DEF · 3 MED · 2 DEL. Permite alinear hasta 6 cromos (si hay 1 DEF) y suma +12 PEGADA por cada DEF en la jugada. Activa Asedio Masivo (5+ cromos) tanto con 5 como con 6 cartas.',
-      en: 'Starting deck 1 GK · 5 DEF · 3 MID · 2 FWD. Lets you field up to 6 cards (if 1 DEF is included) and adds +12 POWER for each DEF in the play. Triggers Massive Siege (5+ cards) with both 5 and 6 cards.',
-    },
+    tipKey: 'album.formationTip.5-3-2',
   },
   '4-3-3': {
     rows: [1, 4, 3, 3],
-    tip: {
-      es: 'Mazo inicial 1 POR · 4 DEF · 3 MED · 3 DEL. El Tridente Ofensivo (3 DEL en la jugada) es accesible de serie, sin Falso 9: cada DEL aporta además +12 PEGADA.',
-      en: 'Starting deck 1 GK · 4 DEF · 3 MID · 3 FWD. Attacking Trident (3 FWDs in the play) is available from the start without False 9: each FWD also adds +12 POWER.',
-    },
+    tipKey: 'album.formationTip.4-3-3',
   },
   '3-5-2': {
     rows: [1, 3, 5, 2],
-    tip: {
-      es: 'Mazo inicial 1 POR · 3 DEF · 5 MED · 2 DEL. Escala el Multiplicador (+0.14 por cada MED) junto a Pared Corta y Control Total.',
-      en: 'Starting deck 1 GK · 3 DEF · 5 MID · 2 FWD. Scales Multiplier (+0.14 per MID) alongside Short Wall and Total Control.',
-    },
+    tipKey: 'album.formationTip.3-5-2',
   },
 };
 
@@ -340,9 +335,11 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
   equippedPerks = [],
   discoveredPerkIds = [],
   activeFormation,
-  lang = 'es',
+  lang,
   onClose,
 }) => {
+  const { t, lang: ctxLang } = useI18n();
+  const activeLang = lang ?? ctxLang;
   const [activeTab, setActiveTab] = useState<AlbumSectionTab>('PERKS');
   const [rarityFilter, setRarityFilter] = useState<RarityFilter>(
     () => loadAlbumFilterState().rarityFilter
@@ -428,7 +425,7 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label="El Álbum del Míster"
+      aria-label={t('album.dialogAria')}
       className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-2 sm:p-5 overlay-safe-padding"
     >
       <div
@@ -444,10 +441,10 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
               </div>
               <div className="min-w-0 flex-1">
                 <h2 className="font-display text-lg mland:text-lg sm:text-3xl font-black tracking-wide text-[#ffd700] leading-none truncate">
-                  EL ÁLBUM DEL MÍSTER
+                  {t('album.title')}
                 </h2>
                 <p className="text-[10px] mland:text-[11px] sm:text-xs text-emerald-100/85 mt-1 mland:mt-0.5 font-mono-tabular leading-tight truncate">
-                  Colección Oficial · {totalPerksCount} Talentos · 5 Ediciones · 4 Sistemas
+                  {t('album.subtitle', { count: totalPerksCount })}
                 </p>
               </div>
             </div>
@@ -455,12 +452,12 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              aria-label="Cerrar Álbum"
+              aria-label={t('album.closeAria')}
               className="tablet-touch-target arcade-btn-slate mland:min-h-[40px] mland:min-w-[40px] inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-bold cursor-pointer whitespace-nowrap shrink-0"
             >
               <X className="w-3.5 h-3.5 sm:w-4 sm:h-4" aria-hidden="true" />
-              <span className="hidden xs:inline sm:inline">Cerrar</span>
-              <span className="hidden sm:inline mland:hidden">Álbum</span>
+              <span className="hidden xs:inline sm:inline">{t('common.close')}</span>
+              <span className="hidden sm:inline mland:hidden">{t('common.album')}</span>
             </button>
           </div>
 
@@ -471,15 +468,19 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
           >
             <div className="flex flex-wrap items-center justify-between gap-1.5 min-w-0">
               <span className="text-[11px] sm:text-xs font-mono-tabular font-bold text-[#ffd700] leading-snug">
-                🏆 Colección del Míster: {discoveryStats.discoveredCount}/{totalPerksCount} Desbloqueados ({discoveryStats.percentage}%)
+                {t('album.progressSummary', {
+                  discovered: discoveryStats.discoveredCount,
+                  total: totalPerksCount,
+                  pct: discoveryStats.percentage,
+                })}
               </span>
               <span className="text-[10px] mland:text-[11px] font-mono-tabular text-emerald-200/75 hidden sm:inline">
-                Progreso permanente entre runs
+                {t('album.progressHint')}
               </span>
             </div>
             <div
               role="progressbar"
-              aria-label="Progreso de descubrimiento de talentos"
+              aria-label={t('album.progressAria')}
               aria-valuemin={0}
               aria-valuemax={totalPerksCount}
               aria-valuenow={discoveryStats.discoveredCount}
@@ -526,7 +527,7 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
                   : 'text-slate-300 hover:text-white'
               }`}
             >
-              Talentos
+              {t('album.tab.perks')}
             </button>
             <button
               type="button"
@@ -537,7 +538,7 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
                   : 'text-slate-300 hover:text-white'
               }`}
             >
-              Ediciones
+              {t('album.tab.editions')}
             </button>
             <button
               type="button"
@@ -548,39 +549,39 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
                   : 'text-slate-300 hover:text-white'
               }`}
             >
-              Formaciones
+              {t('album.tab.formations')}
             </button>
           </div>
 
           {activeTab === 'PERKS' && (
             <div
               role="group"
-              aria-label="Filtros del álbum"
+              aria-label={t('album.filtersAria')}
               className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 w-full sm:w-auto max-w-full overflow-x-auto no-scrollbar"
             >
               {(
                 [
                   {
                     id: 'ALL' as const,
-                    label: 'Todos',
+                    label: t('album.filter.all'),
                     unlocked: discoveryStats.discoveredCount,
                     total: totalPerksCount,
                   },
                   {
                     id: 'LEGENDARIA' as const,
-                    label: 'Legendario',
+                    label: t('album.filter.legendary'),
                     unlocked: rarityCounts.LEGENDARIA.unlocked,
                     total: rarityCounts.LEGENDARIA.total,
                   },
                   {
                     id: 'RARA' as const,
-                    label: 'Raro',
+                    label: t('album.filter.rare'),
                     unlocked: rarityCounts.RARA.unlocked,
                     total: rarityCounts.RARA.total,
                   },
                   {
                     id: 'COMUN' as const,
-                    label: 'Común',
+                    label: t('album.filter.common'),
                     unlocked: rarityCounts.COMUN.unlocked,
                     total: rarityCounts.COMUN.total,
                   },
@@ -625,7 +626,10 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
                   />
                 </span>
                 <span>
-                  Solo desbloqueados {scopedCounts.unlocked}/{scopedCounts.total}
+                  {t('album.filter.onlyUnlocked', {
+                    unlocked: scopedCounts.unlocked,
+                    total: scopedCounts.total,
+                  })}
                 </span>
               </button>
             </div>
@@ -657,17 +661,17 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
                         className={`px-2 py-0.5 rounded font-mono-tabular text-[10px] mland:text-[11px] sm:text-[11px] font-black uppercase shrink-0 ${meta.badgeClass}`}
                       >
                         {rarity === 'LEGENDARIA'
-                          ? 'Legendario'
+                          ? t('album.filter.legendary')
                           : rarity === 'RARA'
-                          ? 'Raro'
-                          : 'Común'}
+                          ? t('album.filter.rare')
+                          : t('album.filter.common')}
                       </span>
                       <h3 className="font-display text-lg sm:text-2xl font-bold text-white leading-tight">
-                        {meta.title} ({unlockedInSection}/{allEntries.length})
+                        {t(meta.titleKey)} ({unlockedInSection}/{allEntries.length})
                       </h3>
                     </div>
                     <span className="text-[11px] sm:text-xs font-mono-tabular text-[#ffd700] font-bold">
-                      {meta.priceInfo}
+                      {t(meta.priceInfoKey)}
                     </span>
                   </div>
 
@@ -680,7 +684,7 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
                         return (
                           <article
                             key={perk.id}
-                            aria-label="Talento sin descubrir"
+                            aria-label={t('album.lockedCardAria')}
                             className={`rounded-2xl border-2 bg-[#050c09] p-3 sm:p-3.5 flex items-start gap-2.5 sm:gap-3.5 min-w-0 overflow-hidden ${meta.lockedBorderClass}`}
                           >
                             <div
@@ -710,12 +714,12 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
                                 <span
                                   className={`px-2 py-0.5 rounded-md border bg-slate-950/80 font-mono-tabular text-[10px] mland:text-[11px] font-bold text-slate-400 shrink-0 ${meta.lockedBorderClass}`}
                                 >
-                                  Bloqueado
+                                  {t('album.lockedBadge')}
                                 </span>
                               </div>
 
                               <p className="text-[11px] sm:text-xs text-slate-500 leading-snug">
-                                Equipa o usa este talento al menos una vez en cualquier run para revelar su ilustración, estadísticas y sinergias.
+                                {t('album.lockedDesc')}
                               </p>
                             </div>
                           </article>
@@ -724,7 +728,7 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
 
                       const buyPrice = getPerkPurchasePrice(perk);
                       const sellPrice = getPerkSellPrice(perk);
-                      const perkText = getLocalizedPerkText(perk, lang);
+                      const perkText = getLocalizedPerkText(perk, activeLang);
 
                       return (
                         <article
@@ -750,17 +754,17 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
                                 <h4 className="font-display text-lg sm:text-xl font-bold text-white leading-tight break-words">
                                   {perkText.name}
                                 </h4>
-                                <PerkArchetypeBadge perk={perk} lang={lang} size="xs" />
+                                <PerkArchetypeBadge perk={perk} lang={activeLang} size="xs" />
                               </div>
                               <div className="flex items-center gap-1.5 font-mono-tabular text-[10px] mland:text-[11px] sm:text-[11px] font-bold shrink-0">
                                 {isEquipped && (
                                   <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/20 border border-[#34d399] text-[#34d399] text-[10px] mland:text-[11px]">
                                     <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
-                                    {lang === 'en' ? 'EQUIPPED' : 'EN USO'}
+                                    {t('album.equippedBadge')}
                                   </span>
                                 )}
                                 <span className="text-[#ffd700] whitespace-nowrap">
-                                  {buyPrice} / +{sellPrice} MON
+                                  {t('album.pricePair', { buy: buyPrice, sell: sellPrice })}
                                 </span>
                               </div>
                             </div>
@@ -770,7 +774,7 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
                             </p>
 
                             <p className="text-[11px] text-emerald-200/85 bg-emerald-950/55 border border-emerald-500/20 rounded-lg px-2.5 py-1.5 leading-snug">
-                              {getPerkSynergyTip(perk)}
+                              {getPerkSynergyTip(perk, t)}
                             </p>
                           </div>
                         </article>
@@ -784,10 +788,10 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
           {activeTab === 'PERKS' && !hasVisiblePerks && (
             <div className="rounded-2xl border border-white/15 bg-black/40 p-6 text-center space-y-3">
               <p className="text-sm font-bold text-slate-200">
-                No hay talentos desbloqueados con este filtro todavía.
+                {t('album.emptyTitle')}
               </p>
               <p className="text-xs text-slate-400">
-                Equipa o usa talentos durante tus runs para desbloquearlos en el Álbum del Míster.
+                {t('album.emptyDesc')}
               </p>
               <button
                 type="button"
@@ -797,7 +801,7 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
                 }}
                 className="tablet-touch-target arcade-btn-slate mland:min-h-[40px] inline-flex items-center px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer"
               >
-                Mostrar todos los talentos
+                {t('album.showAllBtn')}
               </button>
             </div>
           )}
@@ -806,20 +810,19 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
             <section className="space-y-4 min-w-0">
               <div className="pb-2 border-b border-white/15">
                 <h3 className="font-display text-xl sm:text-2xl font-bold text-white">
-                  Vitrina de Ediciones Especiales de Cromos
+                  {t('album.editions.title')}
                 </h3>
                 <p className="text-xs text-emerald-100/80 mt-0.5">
-                  Inspecciona el acabado visual y la bonificación exacta de cada edición al abrir sobres o fichar en tienda.
+                  {t('album.editions.subtitle')}
                 </p>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
                 {EDITION_SHOWCASE.map((item, idx) => {
                   const rule = CARD_EDITION_RULES[item.edition];
-                  const editionTitle =
-                    lang === 'en'
-                      ? `${rule.label.en.toUpperCase()} CARD`
-                      : `CROMO ${rule.label.es.toUpperCase()}`;
+                  const editionTitle = t('album.editions.cardTitle', {
+                    label: rule.label[activeLang].toUpperCase(),
+                  });
                   return (
                     <article
                       key={item.edition}
@@ -852,16 +855,16 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
                           card={item.sampleCard}
                           orderNumber={idx + 1}
                           isFinisher={false}
-                          lang={lang}
+                          lang={activeLang}
                         />
                       </div>
 
                       <div className="space-y-1.5">
                         <div className="px-2.5 py-1 rounded-lg bg-black/55 border border-white/15 font-mono-tabular text-xs font-black text-[#00f0ff] text-center">
-                          {rule.shortEffect[lang]}
+                          {rule.shortEffect[activeLang]}
                         </div>
                         <p className="text-[11px] text-slate-200 leading-snug">
-                          {rule.fullDescription[lang]}
+                          {rule.fullDescription[activeLang]}
                         </p>
                       </div>
                     </article>
@@ -874,16 +877,14 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
                 <div className="flex items-center gap-2 text-xs font-mono-tabular font-bold text-slate-200">
                   <Shield className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
                   <span>
-                    {lang === 'en'
-                      ? 'NORMAL CARD (Standard)'
-                      : 'CROMO NORMAL (Estándar)'}
+                    {t('album.editions.normalTitle')}
                   </span>
                   <span className="px-1.5 py-0.5 rounded bg-slate-800 border border-white/15 text-[#ffd700]">
                     {CARD_EDITION_RULES.NORMAL.shopRatePct}%
                   </span>
                 </div>
                 <p className="text-xs text-slate-300">
-                  {CARD_EDITION_RULES.NORMAL.synergyTip[lang]}
+                  {CARD_EDITION_RULES.NORMAL.synergyTip[activeLang]}
                 </p>
               </div>
             </section>
@@ -893,21 +894,17 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
             <section className="space-y-4 min-w-0">
               <div className="pb-2 border-b border-white/15">
                 <h3 className="font-display text-xl sm:text-2xl font-bold text-white">
-                  {lang === 'en'
-                    ? 'Tactical Formations & Starting Decks'
-                    : 'Sistemas Tácticos y Pasivas de Campo'}
+                  {t('album.formations.title')}
                 </h3>
                 <p className="text-xs text-emerald-100/80 mt-0.5">
-                  {lang === 'en'
-                    ? 'Your formation is your starting deck: chosen at the start of Career and locked for the entire run (in Daily Challenge it is fixed by the day seed).'
-                    : 'Tu formación es tu mazo inicial: se elige al empezar la carrera y queda bloqueada hasta el final de la run (en el Reto Diario viene fijada por la semilla del día).'}
+                  {t('album.formations.subtitle')}
                 </p>
               </div>
 
               <div className="grid grid-cols-1 mland:grid-cols-2 md:grid-cols-2 gap-3.5 sm:gap-4">
                 {(['4-4-2', '5-3-2', '4-3-3', '3-5-2'] as FormationId[]).map(
                   (fId) => {
-                    const spec = getLocalizedFormationText(fId, lang);
+                    const spec = getLocalizedFormationText(fId, activeLang);
                     const diagram = FORMATION_DIAGRAM_LINES[fId];
                     const isActive = activeFormation === fId;
                     const icon =
@@ -965,7 +962,7 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
                             </div>
                             {isActive && (
                               <span className="font-mono-tabular text-[10px] mland:text-[11px] font-black px-2 py-0.5 rounded bg-[#ffd700] text-slate-950 shrink-0">
-                                {lang === 'en' ? 'ACTIVE' : 'ACTIVA'}
+                                {t('album.formations.activeBadge')}
                               </span>
                             )}
                           </div>
@@ -974,7 +971,7 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
                             {spec.summary}
                           </p>
                           <p className="text-[11px] sm:text-xs text-slate-300 leading-snug">
-                            {diagram.tip[lang]}
+                            {t(diagram.tipKey)}
                           </p>
                         </div>
                       </article>
@@ -989,14 +986,14 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
         {/* Pie con Botón Limpio [Cerrar Álbum] */}
         <footer className="px-3 sm:px-6 py-2.5 mland:py-2 sm:py-3 bg-black/55 border-t border-white/15 flex items-center justify-between gap-2 sm:gap-3 shrink-0">
           <span className="text-[10px] mland:text-[11px] sm:text-xs font-mono-tabular text-emerald-200/80 min-w-0 truncate">
-            Pulsa Esc o el botón para volver
+            {t('album.footerHint')}
           </span>
           <button
             type="button"
             onClick={onClose}
             className="tablet-touch-target arcade-btn-gold mland:min-h-[40px] inline-flex items-center gap-2 px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-black cursor-pointer whitespace-nowrap shrink-0"
           >
-            Cerrar Álbum
+            {t('album.closeBtn')}
           </button>
         </footer>
       </div>

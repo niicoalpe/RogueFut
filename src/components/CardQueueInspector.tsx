@@ -6,8 +6,9 @@ import {
   GripVertical,
   RotateCcw,
 } from 'lucide-react';
-import { FORMATIONS, hasFiveThreeTwoBonus } from '../core';
+import { getLocalizedFormationText, hasFiveThreeTwoBonus } from '../core';
 import { BossModifierId, CardEdition, FormationId, PlayerCard } from '../core/types';
+import { useI18n } from '../i18n';
 import { EDITION_META, POSITION_BANNER } from './CollectibleCard';
 
 interface CardQueueInspectorProps {
@@ -47,6 +48,7 @@ export const CardQueueInspector: React.FC<CardQueueInspectorProps> = ({
   onUpdateCalidad,
   onResetSquad,
 }) => {
+  const { t, lang } = useI18n();
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
 
@@ -85,17 +87,23 @@ export const CardQueueInspector: React.FC<CardQueueInspectorProps> = ({
 
   return (
     <section
-      aria-label="Cola del Once Titular"
+      aria-label={t('queue.sectionAria')}
       className="dugout-shelf border-2 border-white/15 rounded-2xl overflow-hidden"
     >
       {/* Cabecera */}
       <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4 border-b border-white/12 bg-black/25">
         <div>
           <h2 className="font-display text-2xl font-bold tracking-wide text-white leading-none">
-            Cola del Once Titular
+            {t('queue.title')}
           </h2>
           <p className="text-xs text-emerald-200/80 mt-1 font-mono-tabular">
-            Cola circular · Siguiente #{queueCursor + 1} ({squad[queueCursor]?.name}) · {defCount} DEF / {medCount} MED / {delCount} DEL
+            {t('queue.subtitle', {
+              next: queueCursor + 1,
+              name: squad[queueCursor]?.name ?? '',
+              def: defCount,
+              med: medCount,
+              del: delCount,
+            })}
           </p>
         </div>
 
@@ -106,7 +114,7 @@ export const CardQueueInspector: React.FC<CardQueueInspectorProps> = ({
             className="arcade-btn-slate inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg transition-transform whitespace-nowrap shrink-0 cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-            Reiniciar Once
+            {t('queue.resetBtn')}
           </button>
         )}
       </div>
@@ -115,10 +123,10 @@ export const CardQueueInspector: React.FC<CardQueueInspectorProps> = ({
       <div className="px-5 py-3.5 border-b border-white/12 bg-black/20">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
           <span className="text-xs font-semibold text-slate-200">
-            Formación inicial {formation} (bloqueada toda la run)
+            {t('queue.formationLocked', { formation })}
           </span>
           <span className="text-xs text-slate-300">
-            {FORMATIONS[formation].summary}
+            {getLocalizedFormationText(formation, lang).summary}
             {formation === '5-3-2' && (
               <span
                 className={
@@ -127,7 +135,7 @@ export const CardQueueInspector: React.FC<CardQueueInspectorProps> = ({
                     : ' text-amber-300 font-semibold'
                 }
               >
-                {fiveThreeTwoActive ? ' (Activa: +1 L)' : ' (Requiere >=3 DEF)'}
+                {fiveThreeTwoActive ? t('queue.fiveThreeTwoActive') : t('queue.fiveThreeTwoReq')}
               </span>
             )}
           </span>
@@ -183,7 +191,7 @@ export const CardQueueInspector: React.FC<CardQueueInspectorProps> = ({
                   {!locked && (
                     <span
                       className="cursor-grab opacity-80 hover:opacity-100 shrink-0"
-                      title="Arrastra para reordenar"
+                      title={t('queue.dragTitle')}
                     >
                       <GripVertical className="w-3.5 h-3.5" aria-hidden="true" />
                     </span>
@@ -199,18 +207,18 @@ export const CardQueueInspector: React.FC<CardQueueInspectorProps> = ({
                 <div className="flex items-center gap-1.5 font-mono-tabular text-[10px] font-bold shrink-0">
                   {blockedByBarro && (
                     <span className="px-1.5 py-0.5 rounded bg-rose-950 text-rose-200 border border-rose-400/60">
-                      FIS &lt; 60: 0 PEGADA
+                      {t('queue.barroBlocked')}
                     </span>
                   )}
                   {isCursor && (
                     <span className="px-1.5 py-0.5 rounded bg-slate-950 text-[#00f0ff]">
-                      SIGUIENTE #{index + 1}
+                      {t('queue.nextBadge', { num: index + 1 })}
                     </span>
                   )}
                   {isInChain && (
                     <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#ffd700] text-slate-950">
                       {isFinisher && <Crown className="w-3 h-3" aria-hidden="true" />}
-                      {isFinisher ? 'REMATADOR' : 'EN CADENA'}
+                      {isFinisher ? t('queue.finisherBadge') : t('queue.inChainBadge')}
                     </span>
                   )}
                 </div>
@@ -222,10 +230,10 @@ export const CardQueueInspector: React.FC<CardQueueInspectorProps> = ({
                   <div className="flex items-center gap-2.5 text-xs font-mono-tabular">
                     {campaignMode ? (
                       <span
-                        title="Calidad (PEGADA base)"
+                        title={t('queue.calidadTitle')}
                         className={isMaldito ? 'text-purple-200' : 'text-slate-700'}
                       >
-                        CAL{' '}
+                        {t('common.quaShort')}{' '}
                         <strong
                           className={`${
                             blockedByBarro
@@ -243,10 +251,10 @@ export const CardQueueInspector: React.FC<CardQueueInspectorProps> = ({
                     ) : (
                       <label
                         className="inline-flex items-center gap-1 font-bold"
-                        title="Calidad (PEGADA base)"
+                        title={t('queue.calidadTitle')}
                       >
                         <span className={isMaldito ? 'text-purple-200' : 'text-slate-600'}>
-                          CAL
+                          {t('common.quaShort')}
                         </span>
                         <input
                           type="number"
@@ -256,7 +264,7 @@ export const CardQueueInspector: React.FC<CardQueueInspectorProps> = ({
                           onChange={(e) =>
                             onUpdateCalidad(card.id, Number(e.target.value) || 1)
                           }
-                          aria-label={`Calidad de ${card.name}`}
+                          aria-label={t('queue.calidadAria', { name: card.name })}
                           className={`w-12 px-1.5 py-0.5 rounded font-bold text-right border focus:outline-none ${
                             isMaldito
                               ? 'bg-purple-950 border-purple-400/50 text-[#00f0ff]'
@@ -266,7 +274,7 @@ export const CardQueueInspector: React.FC<CardQueueInspectorProps> = ({
                       </label>
                     )}
                     <span
-                      title="Físico"
+                      title={t('queue.fisicoTitle')}
                       className={
                         blockedByBarro
                           ? isMaldito
@@ -277,13 +285,13 @@ export const CardQueueInspector: React.FC<CardQueueInspectorProps> = ({
                           : 'text-slate-700'
                       }
                     >
-                      FIS <strong>{card.attributes.fisico}</strong>
+                      {t('common.phyShort')} <strong>{card.attributes.fisico}</strong>
                     </span>
                     <span
-                      title="Mentalidad"
+                      title={t('queue.mentalidadTitle')}
                       className={isMaldito ? 'text-purple-200' : 'text-slate-700'}
                     >
-                      MEN <strong>{card.attributes.mentalidad}</strong>
+                      {t('common.menShort')} <strong>{card.attributes.mentalidad}</strong>
                     </span>
                   </div>
 
@@ -292,7 +300,7 @@ export const CardQueueInspector: React.FC<CardQueueInspectorProps> = ({
                       isMaldito ? 'text-purple-200' : 'text-slate-600'
                     }`}
                   >
-                    {card.tags.length > 0 ? card.tags.join(' · ') : 'Sin etiquetas'} ·{' '}
+                    {card.tags.length > 0 ? card.tags.join(' · ') : t('queue.noTags')} ·{' '}
                     <span className="font-semibold">
                       {EDITION_META[card.edition].effect}
                     </span>
@@ -313,7 +321,7 @@ export const CardQueueInspector: React.FC<CardQueueInspectorProps> = ({
                     </span>
                   ) : (
                     <select
-                      aria-label={`Edición de ${card.name}`}
+                      aria-label={t('queue.editionAria', { name: card.name })}
                       value={card.edition}
                       onChange={(e) =>
                         onUpdateEdition(card.id, e.target.value as CardEdition)
@@ -336,8 +344,8 @@ export const CardQueueInspector: React.FC<CardQueueInspectorProps> = ({
                     <>
                       <button
                         type="button"
-                        aria-label={`Subir a ${card.name}`}
-                        title="Subir posición en la cola"
+                        aria-label={t('shop.moveUpAria', { name: card.name })}
+                        title={t('queue.moveUpTitle')}
                         disabled={index === 0}
                         onClick={() => onMoveCard(index, index - 1)}
                         className={`p-1.5 rounded border disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer ${
@@ -350,8 +358,8 @@ export const CardQueueInspector: React.FC<CardQueueInspectorProps> = ({
                       </button>
                       <button
                         type="button"
-                        aria-label={`Bajar a ${card.name}`}
-                        title="Bajar posición en la cola"
+                        aria-label={t('shop.moveDownAria', { name: card.name })}
+                        title={t('queue.moveDownTitle')}
                         disabled={index === squad.length - 1}
                         onClick={() => onMoveCard(index, index + 1)}
                         className={`p-1.5 rounded border disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer ${
