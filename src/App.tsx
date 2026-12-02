@@ -107,6 +107,12 @@ import type { HallOfFameEntry } from './components/RankingsModal';
 import { SettingsModal } from './components/SettingsModal';
 import { StarterPerkPicker } from './components/StarterPerkPicker';
 import { TabletPortraitOverlay } from './components/TabletPortraitOverlay';
+import { TutorialOverlay } from './components/TutorialOverlay';
+import {
+  PRE_MATCH_TUTORIAL_STEPS,
+  PRE_MATCH_TUTORIAL_STORAGE_KEY,
+  useTutorial,
+} from './tutorial';
 import {
   backend,
   buildSubmittedRunFromState,
@@ -629,6 +635,25 @@ export default function App() {
   const [coinHudPop, setCoinHudPop] = useState(false);
   const [scoreHudPop, setScoreHudPop] = useState(false);
 
+  const anyModalOpen =
+    albumOpen ||
+    dailyModalOpen ||
+    dailyVerificationOpen ||
+    rankingsOpen ||
+    settingsOpen ||
+    Boolean(managerProfileTarget);
+
+  const preMatchTutorial = useTutorial({
+    steps: PRE_MATCH_TUTORIAL_STEPS,
+    storageKey: PRE_MATCH_TUTORIAL_STORAGE_KEY,
+    enabled:
+      appView === 'game' &&
+      runState.phase === 'PRE_MATCH' &&
+      !anyModalOpen &&
+      !isTabletPortrait,
+    autoStart: true,
+  });
+
   const prevLivesRef = useRef<number>(initialSetup.readyRun.lives);
   const prevCoinsRef = useRef<number>(initialSetup.readyRun.coins);
   const prevScoreRef = useRef<{ user: number; rival: number; seed: string }>({
@@ -1057,11 +1082,13 @@ export default function App() {
     clearDiscoveredPerks();
     clearDailyStreakState();
     clearLocalBackendRuns();
+    preMatchTutorial.reset();
     try {
       localStorage.removeItem(HALL_OF_FAME_KEY);
       localStorage.removeItem(BEST_RECORD_KEY);
       localStorage.removeItem(UI_RUN_META_KEY);
       localStorage.removeItem(DAILY_LOCKOUT_STORAGE_KEY);
+      localStorage.removeItem(PRE_MATCH_TUTORIAL_STORAGE_KEY);
     } catch {
       // ignore
     }
@@ -1824,7 +1851,10 @@ export default function App() {
       {/* BARRA SUPERIOR DE JUEGO LIMPIA Y ENFOCADA */}
       {isMobileLandscape ? (
         !inGameArena ? (
-          <header className="relative z-10 h-[44px] shrink-0 border-b border-[#ffd700]/30 bg-black/85 pt-[env(safe-area-inset-top)]">
+          <header
+            data-tutorial="prematch-header"
+            className="relative z-10 h-[44px] shrink-0 border-b border-[#ffd700]/30 bg-black/85 pt-[env(safe-area-inset-top)]"
+          >
             <div className="h-full px-2 flex items-center justify-between gap-2 min-w-0">
               <div className="flex items-center gap-1.5 shrink-0">
                 <button
@@ -1900,7 +1930,10 @@ export default function App() {
           </header>
         ) : null
       ) : (
-        <header className="relative z-10 border-b border-[#ffd700]/30 md:border-b-2 md:border-white/15 bg-gradient-to-b from-[#072916]/95 via-[#051d10]/95 to-black/95 md:bg-none md:bg-black/85 shrink-0 pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
+        <header
+          data-tutorial="prematch-header"
+          className="relative z-10 border-b border-[#ffd700]/30 md:border-b-2 md:border-white/15 bg-gradient-to-b from-[#072916]/95 via-[#051d10]/95 to-black/95 md:bg-none md:bg-black/85 shrink-0 pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
+        >
           {/* Móvil (< 768px): barra compacta (~83 px), simétrica y alineada con tarjetas inferiores (px-2) */}
           <div className="mobile-landscape-header md:hidden max-w-[1280px] mx-auto px-2 py-[3px] flex flex-col gap-1">
             {/* Fila 1 (40 px): Inicio a la izquierda, Marcador protagonista en el centro, Ajustes a la derecha */}
@@ -2458,6 +2491,19 @@ export default function App() {
           onContinue={() => setAcknowledgedExtraTimeSeed(runState.matchState.config.seed)}
         />
       )}
+
+      <TutorialOverlay
+        isActive={preMatchTutorial.isActive}
+        steps={preMatchTutorial.steps}
+        currentStepIndex={preMatchTutorial.currentStepIndex}
+        currentStep={preMatchTutorial.currentStep}
+        canGoBack={preMatchTutorial.canGoBack}
+        isLastStep={preMatchTutorial.isLastStep}
+        onNext={preMatchTutorial.next}
+        onBack={preMatchTutorial.back}
+        onSkip={preMatchTutorial.skip}
+        onStepUnavailable={preMatchTutorial.handleStepUnavailable}
+      />
 
       <TabletPortraitOverlay visible={isTabletPortrait} lang={lang} />
     </div>

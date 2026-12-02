@@ -129,4 +129,20 @@ export const en: Record<TranslationKey, string> = {
     'Are you sure you want to restart your current career?',
   'menu.restartModal.description':
     'Your saved run in progress will be erased and you will start a new career from 3rd Division.',
+
+  'tutorial.dialogAria': 'Guided tutorial',
+  'tutorial.progressAria': 'Step {current} of {total}',
+  'tutorial.back': 'Back',
+  'tutorial.next': 'Next',
+  'tutorial.finish': 'Finish',
+  'tutorial.skip': 'Skip tutorial',
+  'tutorial.prematch.header.title': 'Manager HUD',
+  'tutorial.prematch.header.body':
+    'Track your current division, match number, available coins, and equipped Talents here.',
+  'tutorial.prematch.rival.title': 'Opponent Report',
+  'tutorial.prematch.rival.body':
+    'Check the rival crest, elemental style, and match intel before stepping onto the pitch.',
+  'tutorial.prematch.play.title': 'Kick Off!',
+  'tutorial.prematch.play.body':
+    'Once your tactics are ready, press here to start the match and take your shots on goal.',
 };

@@ -126,6 +126,22 @@ export const es = {
   'menu.restartModal.title': '¿Seguro que quieres reiniciar tu carrera actual?',
   'menu.restartModal.description':
     'Se borrará la run guardada en curso y empezarás una nueva partida desde 3ª División.',
+
+  'tutorial.dialogAria': 'Tutorial guiado',
+  'tutorial.progressAria': 'Paso {current} de {total}',
+  'tutorial.back': 'Atrás',
+  'tutorial.next': 'Siguiente',
+  'tutorial.finish': 'Finalizar',
+  'tutorial.skip': 'Saltar tutorial',
+  'tutorial.prematch.header.title': 'Panel del Míster',
+  'tutorial.prematch.header.body':
+    'Aquí controlas tu división, el partido actual, tus monedas disponibles y los Talentos equipados.',
+  'tutorial.prematch.rival.title': 'Informe del Rival',
+  'tutorial.prematch.rival.body':
+    'Revisa el escudo, el estilo elemental y los datos del rival antes de saltar al césped.',
+  'tutorial.prematch.play.title': '¡Salta al Césped!',
+  'tutorial.prematch.play.body':
+    'Cuando tengas lista tu táctica, pulsa aquí para iniciar el partido y empezar a disparar a puerta.',
 } as const;
 
 export type TranslationKey = keyof typeof es;

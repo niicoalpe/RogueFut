@@ -345,7 +345,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
         <div className="flex-1 min-h-0 grid grid-cols-[minmax(0,45fr)_minmax(0,55fr)] overflow-hidden">
           {/* Columna Izquierda: Rival, datos clave y modificador de jefe */}
           <div className="min-h-0 flex flex-col justify-between gap-2 p-2.5 border-r border-white/15 bg-black/25 overflow-y-auto overscroll-contain no-scrollbar">
-            <div className="flex items-center gap-2.5 min-w-0 shrink-0">
+            <div data-tutorial="prematch-rival" className="flex items-center gap-2.5 min-w-0 shrink-0">
               <div
                 className="w-12 h-12 rounded-xl bg-slate-950/85 border-2 flex items-center justify-center shrink-0"
                 style={{
@@ -582,6 +582,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
               )}
               <button
                 type="button"
+                data-tutorial="prematch-play"
                 onClick={onStartMatch}
                 className="arcade-btn-emerald flex-1 min-h-[42px] px-4 py-2 rounded-xl text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer shadow-[0_4px_16px_rgba(16,185,129,0.35)] active:scale-[0.98] transition-transform whitespace-nowrap"
               >
@@ -598,7 +599,10 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
           {/* ============================================================== */}
           <div className="flex-1 min-h-0 flex flex-col justify-between md:hidden">
         {/* ZONA 1: RIVAL (Arriba - Disposición horizontal compacta en móvil vertical) */}
-        <div className="shrink-0 pt-1.5 pb-1 px-2.5 flex flex-col gap-1.5 border-b border-white/10 bg-black/25">
+        <div
+          data-tutorial="prematch-rival"
+          className="shrink-0 pt-1.5 pb-1 px-2.5 flex flex-col gap-1.5 border-b border-white/10 bg-black/25"
+        >
           <div className="flex items-center gap-2.5 min-w-0">
             {/* Escudo compacto a la izquierda */}
             <div
@@ -854,6 +858,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
           )}
           <button
             type="button"
+            data-tutorial="prematch-play"
             onClick={onStartMatch}
             className="arcade-btn-emerald flex-1 h-12 sm:h-14 min-h-[48px] rounded-xl text-base font-bold flex items-center justify-center gap-2.5 cursor-pointer shadow-[0_4px_16px_rgba(16,185,129,0.35)] active:scale-[0.98] transition-transform whitespace-nowrap"
           >
@@ -869,7 +874,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
       <div className="hidden md:flex md:flex-col pc:flex-1 pc:min-h-0 pc:justify-between pc:overflow-y-auto pc:no-scrollbar pc-scroll-pane-fallback">
         {/* Cabecera Rival y Botón de Salto al Césped */}
         <div className="px-4 pc:px-5 py-3 pc:py-[clamp(8px,1.25dvh,14px)] border-b border-white/20 bg-black/40 flex items-center justify-between gap-4 shrink-0">
-          <div className="flex items-center gap-3 min-w-0 max-w-full">
+          <div data-tutorial="prematch-rival" className="flex items-center gap-3 min-w-0 max-w-full">
             <div
               className="w-12 h-12 pc:w-12 pc:h-12 rounded-2xl bg-slate-950 border-2 flex items-center justify-center shrink-0"
               style={{
@@ -919,6 +924,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
             )}
             <button
               type="button"
+              data-tutorial="prematch-play"
               onClick={onStartMatch}
               className="tablet-touch-target arcade-btn-emerald inline-flex items-center justify-center gap-2 px-6 py-2.5 text-base font-bold rounded-xl cursor-pointer whitespace-nowrap shrink-0"
             >

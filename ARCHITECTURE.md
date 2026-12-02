@@ -679,6 +679,7 @@ Todas las funciones del core son **puras** y devuelven nuevo estado; `commitRun`
 | `RankingsModal` | Legado | Tipos `HallOfFameEntry` y modal previo |
 | `SettingsModal` | Siempre | Perfil del míster, vinculación con Google, audio y utilidades (`max-h-[92dvh]`, `overlay-safe-padding`, rejilla `mland:grid-cols-2` scrollable, botones `>= 40 px` y textos `>= 11 px`) |
 | `SlotMachinePackModal` | SHOP / Pack activo | Apertura de sobre con rodillos compactados en `useMobileLandscape` (`172 px`), cabecera fija `>= 40 px`, `overlay-safe-padding`, rejilla 3 columnas con scroll interno y texto `>= 11 px` |
+| `TutorialOverlay` | Contextual (`PRE_MATCH` inicial) | Sistema de tutorial guiado reutilizable (`createPortal`, `z-[90]`) impulsado por `useTutorial` (`src/tutorial/useTutorial.ts`) y pasos declarativos en `src/tutorial/steps.ts` (`data-tutorial="..."`, claves i18n `{es, en}` y posición preferida). Destaca el objetivo con `getBoundingClientRect` + `box-shadow: 0 0 0 9999px rgba(0,0,0,.78)`, borde luminoso con pulso GPU-only (`transform` y `opacity`, respetando `prefers-reduced-motion`), recalcula en `resize`/`orientationchange`/`scroll` y salta automáticamente pasos cuyo objetivo no existe o no es visible. Adapta el bocadillo en móvil (hoja inferior que evita tapar el foco), tablet `768–1023px` (tarjeta centrada dentro del marco vertical) y PC `>= 1024px` (junto al elemento con flecha y volteo automático). |
 
 ### Interacción de cromos y layout responsivo (`< 768px` móvil, `mland` móvil horizontal, `>= 1024px` PC y tablet horizontal)
 
