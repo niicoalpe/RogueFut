@@ -280,7 +280,7 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({
   const measure = useCallback(() => {
     if (!isActive || !currentStep) return;
 
-    const el = findVisibleTutorialTarget(currentStep.target);
+    const el = findVisibleTutorialTarget(currentStep.target, false);
     if (!el) {
       targetElRef.current = null;
       setSpotlight(null);
@@ -555,7 +555,7 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({
               />
               <h3
                 id="tutorial-step-title"
-                className="font-display text-lg font-extrabold text-[#ffd700] leading-tight tracking-wide truncate"
+                className="font-display text-base sm:text-lg font-extrabold text-[#ffd700] leading-tight tracking-wide line-clamp-2"
               >
                 {titleText}
               </h3>

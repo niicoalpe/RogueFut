@@ -108,11 +108,8 @@ import { SettingsModal } from './components/SettingsModal';
 import { StarterPerkPicker } from './components/StarterPerkPicker';
 import { TabletPortraitOverlay } from './components/TabletPortraitOverlay';
 import { TutorialOverlay } from './components/TutorialOverlay';
-import {
-  PRE_MATCH_TUTORIAL_STEPS,
-  PRE_MATCH_TUTORIAL_STORAGE_KEY,
-  useTutorial,
-} from './tutorial';
+import { TutorialWelcomeModal } from './components/TutorialWelcomeModal';
+import { useGuidedTutorial, type TutorialPhase } from './tutorial';
 import {
   backend,
   buildSubmittedRunFromState,
@@ -643,15 +640,34 @@ export default function App() {
     settingsOpen ||
     Boolean(managerProfileTarget);
 
-  const preMatchTutorial = useTutorial({
-    steps: PRE_MATCH_TUTORIAL_STEPS,
-    storageKey: PRE_MATCH_TUTORIAL_STORAGE_KEY,
-    enabled:
-      appView === 'game' &&
-      runState.phase === 'PRE_MATCH' &&
+  const isGoldenGoalIntroActive =
+    appView === 'game' &&
+    runState.phase === 'IN_MATCH' &&
+    runState.matchState.status === 'EXTRA_TIME' &&
+    !showingArenaImpact &&
+    acknowledgedExtraTimeSeed !== runState.matchState.config.seed &&
+    (runState.matchState.selectedCardIds?.length ?? 0) === 0;
+
+  const activeTutorialPhase: TutorialPhase | null =
+    appView !== 'game' || runState.isDailyChallenge
+      ? null
+      : runState.phase === 'PRE_MATCH'
+        ? 'prematch'
+        : runState.phase === 'IN_MATCH' && !showingArenaImpact && !isGoldenGoalIntroActive
+          ? 'match'
+          : runState.phase === 'SHOP' && !runState.activePack
+            ? 'shop'
+            : null;
+
+  const guidedTutorial = useGuidedTutorial({
+    activePhase: activeTutorialPhase,
+    enabled: !anyModalOpen && !isTabletPortrait,
+    canShowWelcome:
+      appView === 'menu' &&
+      !hasSavedRun &&
+      !hasObsoleteSavedRun &&
       !anyModalOpen &&
       !isTabletPortrait,
-    autoStart: true,
   });
 
   const prevLivesRef = useRef<number>(initialSetup.readyRun.lives);
@@ -1082,13 +1098,12 @@ export default function App() {
     clearDiscoveredPerks();
     clearDailyStreakState();
     clearLocalBackendRuns();
-    preMatchTutorial.reset();
+    guidedTutorial.resetToUnseen();
     try {
       localStorage.removeItem(HALL_OF_FAME_KEY);
       localStorage.removeItem(BEST_RECORD_KEY);
       localStorage.removeItem(UI_RUN_META_KEY);
       localStorage.removeItem(DAILY_LOCKOUT_STORAGE_KEY);
-      localStorage.removeItem(PRE_MATCH_TUTORIAL_STORAGE_KEY);
     } catch {
       // ignore
     }
@@ -1111,7 +1126,7 @@ export default function App() {
         totalGoalsScored: 0,
       },
     });
-  }, [dailyMeta.dateKey]);
+  }, [dailyMeta.dateKey, guidedTutorial.resetToUnseen]);
 
   const verifyAndSubmitRun = useCallback(
     (
@@ -1708,9 +1723,19 @@ export default function App() {
           musicVolume={musicVolume}
           onChangeMusicVolume={setMusicVolumeState}
           onResetAllData={handleResetAllData}
+          onReplayTutorial={guidedTutorial.replayTutorial}
           hasActiveRun={hasSavedRun}
           onAbandonRun={handleAbandonRun}
           onLaunchMutatorTest={handleLaunchMutatorTest}
+        />
+
+        <TutorialWelcomeModal
+          isOpen={guidedTutorial.shouldShowWelcome}
+          onAccept={() => {
+            guidedTutorial.acceptWelcome();
+            handleNewCareer();
+          }}
+          onSkip={guidedTutorial.dismissWelcome}
         />
 
         <TabletPortraitOverlay visible={isTabletPortrait} lang={lang} />
@@ -1852,7 +1877,6 @@ export default function App() {
       {isMobileLandscape ? (
         !inGameArena ? (
           <header
-            data-tutorial="prematch-header"
             className="relative z-10 h-[44px] shrink-0 border-b border-[#ffd700]/30 bg-black/85 pt-[env(safe-area-inset-top)]"
           >
             <div className="h-full px-2 flex items-center justify-between gap-2 min-w-0">
@@ -1931,7 +1955,6 @@ export default function App() {
         ) : null
       ) : (
         <header
-          data-tutorial="prematch-header"
           className="relative z-10 border-b border-[#ffd700]/30 md:border-b-2 md:border-white/15 bg-gradient-to-b from-[#072916]/95 via-[#051d10]/95 to-black/95 md:bg-none md:bg-black/85 shrink-0 pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
         >
           {/* Móvil (< 768px): barra compacta (~83 px), simétrica y alineada con tarjetas inferiores (px-2) */}
@@ -2478,6 +2501,12 @@ export default function App() {
         musicVolume={musicVolume}
         onChangeMusicVolume={setMusicVolumeState}
         onResetAllData={handleResetAllData}
+        onReplayTutorial={() => {
+          guidedTutorial.replayTutorial();
+          if (!runState.isDailyChallenge && activeTutorialPhase !== null) {
+            setSettingsOpen(false);
+          }
+        }}
         hasActiveRun={hasSavedRun || (!runState.isDailyChallenge && runState.phase !== 'GAME_OVER')}
         onAbandonRun={handleAbandonRun}
         onLaunchMutatorTest={handleLaunchMutatorTest}
@@ -2493,16 +2522,16 @@ export default function App() {
       )}
 
       <TutorialOverlay
-        isActive={preMatchTutorial.isActive}
-        steps={preMatchTutorial.steps}
-        currentStepIndex={preMatchTutorial.currentStepIndex}
-        currentStep={preMatchTutorial.currentStep}
-        canGoBack={preMatchTutorial.canGoBack}
-        isLastStep={preMatchTutorial.isLastStep}
-        onNext={preMatchTutorial.next}
-        onBack={preMatchTutorial.back}
-        onSkip={preMatchTutorial.skip}
-        onStepUnavailable={preMatchTutorial.handleStepUnavailable}
+        isActive={guidedTutorial.isActive}
+        steps={guidedTutorial.steps}
+        currentStepIndex={guidedTutorial.currentStepIndex}
+        currentStep={guidedTutorial.currentStep}
+        canGoBack={guidedTutorial.canGoBack}
+        isLastStep={guidedTutorial.isLastStep}
+        onNext={guidedTutorial.next}
+        onBack={guidedTutorial.back}
+        onSkip={guidedTutorial.skip}
+        onStepUnavailable={guidedTutorial.handleStepUnavailable}
       />
 
       <TabletPortraitOverlay visible={isTabletPortrait} lang={lang} />

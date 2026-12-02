@@ -70,6 +70,11 @@ export const es = {
   'settings.reset.confirmPrompt': '¿Seguro? Esta acción es irreversible.',
   'settings.reset.confirmCta': 'Sí, borrar todo',
   'settings.testsConsoleAria': 'Consola de Tests Unitarios',
+  'settings.tutorial.title': 'Tutorial guiado',
+  'settings.tutorial.description':
+    'Vuelve a ver la guía paso a paso en la previa, el partido y la Tienda del Míster.',
+  'settings.tutorial.cta': 'Repetir tutorial',
+  'settings.tutorial.queued': '¡Listo! Se activará al entrar en una Carrera.',
 
   'menu.asideLeftAria': 'Resumen de carrera y colección',
   'menu.asideRightAria': 'Clasificación diaria y abanico de cromos',
@@ -133,15 +138,45 @@ export const es = {
   'tutorial.next': 'Siguiente',
   'tutorial.finish': 'Finalizar',
   'tutorial.skip': 'Saltar tutorial',
-  'tutorial.prematch.header.title': 'Panel del Míster',
-  'tutorial.prematch.header.body':
-    'Aquí controlas tu división, el partido actual, tus monedas disponibles y los Talentos equipados.',
-  'tutorial.prematch.rival.title': 'Informe del Rival',
+  'tutorial.welcome.badge': '¡Bienvenido, Míster!',
+  'tutorial.welcome.title': '¿Quieres hacer el tutorial guiado?',
+  'tutorial.welcome.body':
+    'Te enseñamos en menos de un minuto la formación inicial, cómo montar jugadas en el partido y cómo fichar en la Tienda del Míster.',
+  'tutorial.welcome.accept': 'Sí, enséñame',
+  'tutorial.welcome.skip': 'Saltar, ya sé jugar',
+  'tutorial.prematch.formation.title': 'Formación inicial',
+  'tutorial.prematch.formation.body':
+    'Elige tu dibujo en D1-P1: define tu 11 real (POR, DEF, MED y DEL) y queda fijo toda la carrera.',
+  'tutorial.prematch.rival.title': 'Rival y objetivo',
   'tutorial.prematch.rival.body':
-    'Revisa el escudo, el estilo elemental y los datos del rival antes de saltar al césped.',
-  'tutorial.prematch.play.title': '¡Salta al Césped!',
+    'Revisa la Barra Rival (defensa a superar en cada ocasión) y los goles rivales que debes vencer para ganar.',
+  'tutorial.prematch.play.title': '¡Jugar Partido!',
   'tutorial.prematch.play.body':
-    'Cuando tengas lista tu táctica, pulsa aquí para iniciar el partido y empezar a disparar a puerta.',
+    'Cuando tengas lista tu formación, pulsa aquí para saltar al césped y empezar el partido.',
+  'tutorial.match.squad.title': 'Tu plantilla',
+  'tutorial.match.squad.body':
+    'Elige entre 2 y 5 cromos para montar tu jugada. Cada cromo se agota tras jugarlo en el partido.',
+  'tutorial.match.playzone.title': 'Zona de jugada y orden',
+  'tutorial.match.playzone.body':
+    'El orden importa: Salida → Pases → Rematador (último cromo). Pulsa «Combos» para ver sinergias extra.',
+  'tutorial.match.rivalbar.title': 'Barra Rival en vivo',
+  'tutorial.match.rivalbar.body':
+    'Compara tu Peligro estimado frente a la Defensa rival: rojo es Fallo, ámbar es Palo (50%) y verde es Gol seguro.',
+  'tutorial.match.shoot.title': 'Disparo y Revulsivos',
+  'tutorial.match.shoot.body':
+    'Pulsa «¡Disparar a puerta!» para resolver la ocasión. Activa un Revulsivo antes de tirar para un impulso extra.',
+  'tutorial.shop.offers.title': 'Monedas y ofertas',
+  'tutorial.shop.offers.body':
+    'Usa tus monedas para fichar cromos que mejoren tu 11 titular o abre Sobres para elegir 1 de 3 jugadores.',
+  'tutorial.shop.talents.title': 'Talentos',
+  'tutorial.shop.talents.body':
+    'Pasivas que multiplican tu Peligro. Se aplican de izquierda a derecha: ordénalos para exprimir tus combos.',
+  'tutorial.shop.training.title': 'Entrenamiento y Revulsivos',
+  'tutorial.shop.training.body':
+    'Sube la Calidad (+5 CAL) de tus cromos clave o repón revulsivos gastados antes del próximo duelo.',
+  'tutorial.shop.next.title': 'Siguiente partido',
+  'tutorial.shop.next.body':
+    'Cuando acabes tus fichajes, pulsa aquí para pasar al siguiente partido de tu división.',
 } as const;
 
 export type TranslationKey = keyof typeof es;

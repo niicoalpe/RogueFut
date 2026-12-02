@@ -4,6 +4,7 @@ import {
   Check,
   Copy,
   Globe,
+  GraduationCap,
   Link2,
   Music,
   RotateCcw,
@@ -42,6 +43,7 @@ interface SettingsModalProps {
   musicVolume: number;
   onChangeMusicVolume: (volume: number) => void;
   onResetAllData: () => void;
+  onReplayTutorial?: () => void;
   hasActiveRun?: boolean;
   onAbandonRun?: () => void;
   onLaunchMutatorTest?: (modifierId: DailyModifierId) => void;
@@ -61,6 +63,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   musicVolume,
   onChangeMusicVolume,
   onResetAllData,
+  onReplayTutorial,
   hasActiveRun = false,
   onAbandonRun,
   onLaunchMutatorTest,
@@ -68,6 +71,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const { lang, setLang, t, formatNumber, formatRegionName } = useI18n();
   const [confirmingReset, setConfirmingReset] = useState(false);
   const [confirmingAbandon, setConfirmingAbandon] = useState(false);
+  const [tutorialQueued, setTutorialQueued] = useState(false);
 
   const [profile, setProfile] = useState<PlayerProfile | null>(null);
   const [nickname, setNickname] = useState('');
@@ -94,6 +98,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     if (!isOpen) {
       setConfirmingReset(false);
       setConfirmingAbandon(false);
+      setTutorialQueued(false);
       setProfileFeedback(null);
       setFeedbackSuccess(false);
       setCopiedGuestId(false);
@@ -622,6 +627,47 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               })}
             </p>
           </div>
+
+          {/* Tutorial Guiado */}
+          {onReplayTutorial && (
+            <div className="p-3.5 rounded-2xl bg-black/40 border border-[#ffd700]/25 space-y-2.5 min-w-0">
+              <div className="flex items-start gap-2.5 min-w-0">
+                <GraduationCap
+                  className="w-5 h-5 text-[#ffd700] shrink-0 mt-0.5"
+                  aria-hidden="true"
+                />
+                <div className="min-w-0">
+                  <div className="font-display text-base font-bold text-white leading-tight">
+                    {t('settings.tutorial.title')}
+                  </div>
+                  <p className="text-[11px] text-slate-300 mt-0.5 leading-snug">
+                    {t('settings.tutorial.description')}
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  onReplayTutorial();
+                  setTutorialQueued(true);
+                }}
+                className="tablet-touch-target arcade-btn-gold w-full min-h-[42px] py-2 px-3 text-xs font-extrabold rounded-xl cursor-pointer flex items-center justify-center gap-1.5"
+              >
+                <GraduationCap className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{t('settings.tutorial.cta')}</span>
+              </button>
+
+              {tutorialQueued && (
+                <p
+                  role="status"
+                  className="text-[11px] font-semibold text-[#34d399] text-center leading-snug"
+                >
+                  {t('settings.tutorial.queued')}
+                </p>
+              )}
+            </div>
+          )}
 
           {/* Abandonar Run Activa */}
           {hasActiveRun && onAbandonRun && (

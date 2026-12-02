@@ -345,7 +345,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
         <div className="flex-1 min-h-0 grid grid-cols-[minmax(0,45fr)_minmax(0,55fr)] overflow-hidden">
           {/* Columna Izquierda: Rival, datos clave y modificador de jefe */}
           <div className="min-h-0 flex flex-col justify-between gap-2 p-2.5 border-r border-white/15 bg-black/25 overflow-y-auto overscroll-contain no-scrollbar">
-            <div data-tutorial="prematch-rival" className="flex items-center gap-2.5 min-w-0 shrink-0">
+            <div className="flex items-center gap-2.5 min-w-0 shrink-0">
               <div
                 className="w-12 h-12 rounded-xl bg-slate-950/85 border-2 flex items-center justify-center shrink-0"
                 style={{
@@ -390,7 +390,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
             )}
 
             {/* 3 tarjetas de datos en horizontal */}
-            <div className="grid grid-cols-3 gap-1.5 shrink-0 items-stretch">
+            <div data-tutorial="prematch-rival" className="grid grid-cols-3 gap-1.5 shrink-0 items-stretch">
               <div className="p-2 rounded-xl bg-black/40 border border-white/15 flex flex-col justify-between gap-0.5 min-w-0">
                 <div className="text-[11px] font-semibold text-emerald-200 flex items-center gap-1 leading-tight">
                   <Swords className="w-3.5 h-3.5 text-[#ffd700] shrink-0" aria-hidden="true" />
@@ -486,7 +486,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
 
           {/* Columna Derecha: Formación 2x2 desplazable + Botones siempre visibles */}
           <div className="min-h-0 flex flex-col justify-between p-2.5 gap-2 overflow-hidden">
-            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar space-y-1.5">
+            <div data-tutorial="prematch-formation" className="flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar space-y-1.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
                   <Sparkles className="w-3.5 h-3.5 text-[#ffd700] shrink-0" aria-hidden="true" />
@@ -600,7 +600,6 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
           <div className="flex-1 min-h-0 flex flex-col justify-between md:hidden">
         {/* ZONA 1: RIVAL (Arriba - Disposición horizontal compacta en móvil vertical) */}
         <div
-          data-tutorial="prematch-rival"
           className="shrink-0 pt-1.5 pb-1 px-2.5 flex flex-col gap-1.5 border-b border-white/10 bg-black/25"
         >
           <div className="flex items-center gap-2.5 min-w-0">
@@ -686,7 +685,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
         {/* ZONA 2: CENTRO (Datos y Formación 2x2 sin scroll en móvil vertical) */}
         <div className="flex-1 min-h-0 flex flex-col justify-evenly py-1.5 px-2.5 gap-2 overflow-hidden">
           {/* DATOS: 3 tarjetas compactas con números grandes */}
-          <div className="grid grid-cols-3 gap-1.5 sm:gap-2 shrink-0 items-stretch">
+          <div data-tutorial="prematch-rival" className="grid grid-cols-3 gap-1.5 sm:gap-2 shrink-0 items-stretch">
             {/* Barra Rival */}
             <div className="p-2 rounded-xl bg-black/40 border border-white/15 flex flex-col justify-between gap-0.5 h-full min-w-0">
               <div className="text-[11px] sm:text-xs font-semibold text-emerald-200 flex items-center gap-1 leading-tight">
@@ -755,7 +754,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
           </div>
 
           {/* FORMACIÓN TÁCTICA: 4 seleccionables en Partido 1 de Carrera, bloqueada después */}
-          <div className="shrink-0 flex flex-col gap-1.5">
+          <div data-tutorial="prematch-formation" className="shrink-0 flex flex-col gap-1.5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5 text-[#ffd700] shrink-0" aria-hidden="true" />
@@ -874,7 +873,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
       <div className="hidden md:flex md:flex-col pc:flex-1 pc:min-h-0 pc:justify-between pc:overflow-y-auto pc:no-scrollbar pc-scroll-pane-fallback">
         {/* Cabecera Rival y Botón de Salto al Césped */}
         <div className="px-4 pc:px-5 py-3 pc:py-[clamp(8px,1.25dvh,14px)] border-b border-white/20 bg-black/40 flex items-center justify-between gap-4 shrink-0">
-          <div data-tutorial="prematch-rival" className="flex items-center gap-3 min-w-0 max-w-full">
+          <div className="flex items-center gap-3 min-w-0 max-w-full">
             <div
               className="w-12 h-12 pc:w-12 pc:h-12 rounded-2xl bg-slate-950 border-2 flex items-center justify-center shrink-0"
               style={{
@@ -946,7 +945,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
         )}
 
         {/* Informe del Rival + Plantilla (3 columnas) */}
-        <div className="p-4 pc:px-5 pc:py-[clamp(8px,1.25dvh,16px)] grid grid-cols-3 gap-3 border-b border-white/15 bg-black/20 shrink-0">
+        <div data-tutorial="prematch-rival" className="p-4 pc:px-5 pc:py-[clamp(8px,1.25dvh,16px)] grid grid-cols-3 gap-3 border-b border-white/15 bg-black/20 shrink-0">
           <div className="p-3 pc:px-3.5 pc:py-[clamp(8px,1.15dvh,14px)] rounded-xl bg-black/35 border border-white/15">
             <div className="text-xs font-semibold text-emerald-200 flex items-center gap-1 leading-tight whitespace-nowrap">
               <Swords className="w-4 h-4 text-[#ffd700] shrink-0" aria-hidden="true" />
@@ -1017,7 +1016,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
         <TacticalPitchBoard squad={squad} formation={formation} lang={lang} />
 
         {/* Formación Táctica: 4 seleccionables en Partido 1 de Carrera, bloqueada después */}
-        <div className="p-4 pc:px-5 pc:py-[clamp(6px,1dvh,12px)] bg-black/30 space-y-2 pc:space-y-1.5 pc:shrink-0">
+        <div data-tutorial="prematch-formation" className="p-4 pc:px-5 pc:py-[clamp(6px,1dvh,12px)] bg-black/30 space-y-2 pc:space-y-1.5 pc:shrink-0">
           <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
             <div className="flex items-center gap-1.5 min-w-0">
               <Sparkles className="w-3.5 h-3.5 text-[#ffd700] shrink-0" aria-hidden="true" />

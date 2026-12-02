@@ -72,6 +72,11 @@ export const en: Record<TranslationKey, string> = {
   'settings.reset.confirmPrompt': 'Are you sure? This action cannot be undone.',
   'settings.reset.confirmCta': 'Yes, delete all',
   'settings.testsConsoleAria': 'Unit Tests Console',
+  'settings.tutorial.title': 'Guided Tutorial',
+  'settings.tutorial.description':
+    'Replay the step-by-step guide across pre-match, match, and the Manager Shop.',
+  'settings.tutorial.cta': 'Replay tutorial',
+  'settings.tutorial.queued': 'Ready! It will start when you enter a Career.',
 
   'menu.asideLeftAria': 'Career and collection summary',
   'menu.asideRightAria': 'Daily leaderboard and card fan',
@@ -136,13 +141,43 @@ export const en: Record<TranslationKey, string> = {
   'tutorial.next': 'Next',
   'tutorial.finish': 'Finish',
   'tutorial.skip': 'Skip tutorial',
-  'tutorial.prematch.header.title': 'Manager HUD',
-  'tutorial.prematch.header.body':
-    'Track your current division, match number, available coins, and equipped Talents here.',
-  'tutorial.prematch.rival.title': 'Opponent Report',
+  'tutorial.welcome.badge': 'Welcome, Gaffer!',
+  'tutorial.welcome.title': 'Want to take the guided tutorial?',
+  'tutorial.welcome.body':
+    "In under a minute we'll show you starting formations, how to build plays on the pitch, and how to shop at the Manager's Store.",
+  'tutorial.welcome.accept': 'Yes, show me',
+  'tutorial.welcome.skip': 'Skip, I already know',
+  'tutorial.prematch.formation.title': 'Starting Formation',
+  'tutorial.prematch.formation.body':
+    'Pick your shape in D1-M1: it defines your real Starting XI (GK, DEF, MID, FWD) and stays locked for the whole career.',
+  'tutorial.prematch.rival.title': 'Rival & Target',
   'tutorial.prematch.rival.body':
-    'Check the rival crest, elemental style, and match intel before stepping onto the pitch.',
-  'tutorial.prematch.play.title': 'Kick Off!',
+    'Check the Rival Bar (defense to beat each chance) and the rival goals you need to outscore to win.',
+  'tutorial.prematch.play.title': 'Play Match!',
   'tutorial.prematch.play.body':
-    'Once your tactics are ready, press here to start the match and take your shots on goal.',
+    'Once your formation is ready, press here to step onto the pitch and kick off the match.',
+  'tutorial.match.squad.title': 'Your Squad',
+  'tutorial.match.squad.body':
+    'Pick 2 to 5 cards to build a play. Each card becomes exhausted after you play it in the match.',
+  'tutorial.match.playzone.title': 'Play Zone & Order',
+  'tutorial.match.playzone.body':
+    'Order matters: Build-up → Passes → Finisher (last card). Open "Combos" to see bonus synergies.',
+  'tutorial.match.rivalbar.title': 'Live Rival Bar',
+  'tutorial.match.rivalbar.body':
+    'Compare your estimated Danger against Rival Defense: red is Miss, amber is Post (50%), and green is a sure Goal.',
+  'tutorial.match.shoot.title': 'Shoot & Super-Subs',
+  'tutorial.match.shoot.body':
+    'Press "Shoot on Goal!" to resolve the chance. Activate a Super-Sub before shooting for a decisive boost.',
+  'tutorial.shop.offers.title': 'Coins & Offers',
+  'tutorial.shop.offers.body':
+    'Spend coins to sign cards that upgrade your Starting XI, or open Packs to choose 1 of 3 players.',
+  'tutorial.shop.talents.title': 'Talents',
+  'tutorial.shop.talents.body':
+    'Passives that multiply your Danger. They trigger left to right—reorder them to maximize your combos.',
+  'tutorial.shop.training.title': 'Training & Super-Subs',
+  'tutorial.shop.training.body':
+    'Raise Quality (+5 QLT) on key cards or restock spent Super-Subs before the next clash.',
+  'tutorial.shop.next.title': 'Next Match',
+  'tutorial.shop.next.body':
+    'Once your shopping is done, press here to advance to the next match in your division.',
 };

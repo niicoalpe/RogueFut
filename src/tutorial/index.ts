@@ -1,12 +1,25 @@
 export {
+  MATCH_TUTORIAL_STEPS,
   PRE_MATCH_TUTORIAL_STEPS,
   PRE_MATCH_TUTORIAL_STORAGE_KEY,
+  SHOP_TUTORIAL_STEPS,
+  TUTORIAL_STEPS_BY_PHASE,
+  TUTORIAL_STORAGE_KEY,
+  type TutorialPhase,
   type TutorialPreferredPosition,
   type TutorialStep,
 } from './steps';
 export {
+  clearTutorialProgressStorage,
   findVisibleTutorialTarget,
+  loadTutorialProgress,
+  saveTutorialProgress,
+  useGuidedTutorial,
   useTutorial,
+  type TutorialLifecycleStatus,
+  type TutorialProgressState,
+  type UseGuidedTutorialOptions,
+  type UseGuidedTutorialReturn,
   type UseTutorialOptions,
   type UseTutorialReturn,
 } from './useTutorial';

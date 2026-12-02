@@ -207,6 +207,7 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
   return (
     <section
       ref={sectionRef}
+      data-tutorial="match-rivalbar"
       aria-label="Arena del Portero Jefe y Barra de Defensa"
       style={{
         background: theme.arenaBgGradient,

@@ -2322,7 +2322,10 @@ export const GameArena: React.FC<GameArenaProps> = ({
         )}
 
         {/* Botones de disparo y revulsivo en PC */}
-        <div className={`flex items-center gap-2 xl:gap-2.5 w-full min-w-0 ${getPcFocusClass('other')}`}>
+        <div
+          data-tutorial="match-shoot"
+          className={`flex items-center gap-2 xl:gap-2.5 w-full min-w-0 ${getPcFocusClass('other')}`}
+        >
           <button
             type="button"
             disabled={!canShoot}
@@ -2382,6 +2385,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
       >
       {/* 3. COMBO BADGE + ZONA DE JUGADA (2 A 5/6 CROMOS) */}
       <section
+        data-tutorial="match-playzone"
         aria-label="Zona de Jugada Activa"
         className={
           isMobileLandscape
@@ -3544,6 +3548,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
 
       {/* 5. ZONA DEL PULGAR: PLANTILLA HORIZONTAL CON SNAP (< 768px) / CUADRÍCULA CON SCROLL INTERNO (MÓVIL HORIZONTAL 2-COL / TABLET / PC) */}
       <section
+        data-tutorial="match-squad"
         aria-label="Tu Plantilla Disponible"
         className={
           isMobileLandscape
@@ -4053,6 +4058,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
 
       {/* ZONA DEL PULGAR EN MÓVIL Y TABLET (< pc): ¡DISPARAR A PUERTA! + REVULSIVO */}
       <div
+        data-tutorial="match-shoot"
         className={
           isMobileLandscape
             ? `col-start-1 row-start-4 shrink-0 z-30 rounded-xl bg-slate-950/95 border border-white/20 p-0.5 shadow-[0_6px_16px_rgba(0,0,0,0.65)] flex items-center gap-1.5 ${getPcFocusClass('other')}`
