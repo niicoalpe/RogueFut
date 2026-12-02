@@ -23,6 +23,12 @@ import {
   RankingScope,
   RankingsResponse,
 } from '../services/backend';
+import {
+  formatNumber as formatI18nNumber,
+  formatRegionName as formatI18nRegionName,
+  translate,
+  useI18n,
+} from '../i18n';
 import { usePrefersReducedMotion } from './DefeatScreen';
 import {
   ManagerProfileModal,
@@ -53,135 +59,6 @@ const ARCHETYPES: readonly RivalElementalArchetype[] = [
   'WALL',
 ];
 
-const LEADERBOARDS_TEXTS = {
-  es: {
-    eyebrow: 'Salón de la Fama · RogueFut',
-    title: 'RANKINGS',
-    closeAria: 'Cerrar rankings',
-    closeBtn: 'Cerrar',
-    tabsAria: 'Ámbitos de clasificación',
-    tabs: {
-      DAILY: 'RETO DIARIO',
-      MUNDIAL: 'MUNDIAL',
-      NACIONAL: 'NACIONAL',
-    },
-    dailyTag: 'Reto del Día · UTC',
-    dailySeed: (countFmt: string, count: number) =>
-      `Semilla sincronizada · ${countFmt} ${count === 1 ? 'jugador' : 'jugadores'}`,
-    globalSubtitle: 'Salón de la Fama · Modo Carrera e Infinito',
-    nationalSubtitle: (countryName: string, countryCode: string) =>
-      `Clasificación Nacional · ${countryName} (${countryCode})`,
-    careerOrderHint: (countFmt: string, count: number) =>
-      `Mejor run por jugador · ${countFmt} ${count === 1 ? 'jugador' : 'jugadores'}`,
-    cols: {
-      rank: 'Puesto',
-      club: 'Club',
-      manager: 'Míster',
-      matches: 'Partidos',
-      score: 'Peligro',
-      verified: 'Verif.',
-      verifiedTooltip: 'Verificación SHA-256',
-    },
-    youTag: '(Tú)',
-    scoreUnit: 'Peligro',
-    verifiedRow: 'Run verificada con SHA-256',
-    unverifiedRow: 'Sin verificar',
-    verifiedAria: 'Verificado',
-    unverifiedAria: 'Sin verificar',
-    victorySingular: 'Victoria',
-    victoryPlural: 'Victorias',
-    infiniteStage: (season: number) => `Élite Infinita · Temp. ${season}`,
-    divisionLabels: {
-      1: '3ª División · Liga del Barro',
-      2: '2ª División · Copa de Cemento',
-      3: '1ª División · Superliga de Plata',
-      4: 'División de Élite · Olimpo Continental',
-    } as Record<number, string>,
-    loadingList: 'Cargando clasificación...',
-    emptyTitle: 'Aún no hay marcas registradas',
-    emptySubtitle: 'Completa una run verificada para aparecer en esta tabla.',
-    offlineBanner: 'Sin conexión con el servidor. Mostrando marcas guardadas en este dispositivo.',
-    errorLoad: 'No se pudieron cargar las clasificaciones.',
-    retryBtn: 'Reintentar',
-    yourPositionTitle: (rankFmt: string, totalFmt: string, total: number) =>
-      `TU POSICIÓN · #${rankFmt} de ${totalFmt} ${total === 1 ? 'jugador' : 'jugadores'}`,
-    yourPositionHeader: 'TU POSICIÓN',
-    offlineBadge: 'sin conexión',
-    locateInList: 'Ver en lista',
-    locateAria: 'Desplazar la lista hasta tu posición',
-    countryFilterLabel: (flag: string, name: string, code: string) =>
-      `Filtro país: ${flag} ${name} (${code})`,
-    noMarkMessage: 'Aún no tienes marca en este ranking',
-    noMarkOfflineHint: 'Sin conexión · No hay marca local guardada para este ámbito',
-    playBtn: 'Jugar',
-    startFreshBtn: 'Empezar de cero',
-    viewProfileAria: (name: string) => `Ver perfil público de ${name}`,
-  },
-  en: {
-    eyebrow: 'Hall of Fame · RogueFut',
-    title: 'RANKINGS',
-    closeAria: 'Close rankings',
-    closeBtn: 'Close',
-    tabsAria: 'Leaderboard scopes',
-    tabs: {
-      DAILY: 'DAILY CHALLENGE',
-      MUNDIAL: 'GLOBAL',
-      NACIONAL: 'NATIONAL',
-    },
-    dailyTag: 'Daily Challenge · UTC',
-    dailySeed: (countFmt: string, count: number) =>
-      `Synced seed · ${countFmt} ${count === 1 ? 'player' : 'players'}`,
-    globalSubtitle: 'Hall of Fame · Career & Infinite Mode',
-    nationalSubtitle: (countryName: string, countryCode: string) =>
-      `National Ranking · ${countryName} (${countryCode})`,
-    careerOrderHint: (countFmt: string, count: number) =>
-      `Best run per player · ${countFmt} ${count === 1 ? 'player' : 'players'}`,
-    cols: {
-      rank: 'Rank',
-      club: 'Club',
-      manager: 'Manager',
-      matches: 'Matches',
-      score: 'Danger',
-      verified: 'Verif.',
-      verifiedTooltip: 'SHA-256 verification',
-    },
-    youTag: '(You)',
-    scoreUnit: 'Danger',
-    verifiedRow: 'SHA-256 verified run',
-    unverifiedRow: 'Unverified',
-    verifiedAria: 'Verified',
-    unverifiedAria: 'Unverified',
-    victorySingular: 'Win',
-    victoryPlural: 'Wins',
-    infiniteStage: (season: number) => `Infinite Elite · Season ${season}`,
-    divisionLabels: {
-      1: '3rd Division · Mud League',
-      2: '2nd Division · Cement Cup',
-      3: '1st Division · Silver Superleague',
-      4: 'Elite Division · Continental Olympus',
-    } as Record<number, string>,
-    loadingList: 'Loading leaderboard...',
-    emptyTitle: 'No scores recorded yet',
-    emptySubtitle: 'Complete a verified run to appear on this leaderboard.',
-    offlineBanner: 'Offline mode. Showing scores saved on this device.',
-    errorLoad: 'Could not load leaderboards.',
-    retryBtn: 'Retry',
-    yourPositionTitle: (rankFmt: string, totalFmt: string, total: number) =>
-      `YOUR POSITION · #${rankFmt} of ${totalFmt} ${total === 1 ? 'player' : 'players'}`,
-    yourPositionHeader: 'YOUR POSITION',
-    offlineBadge: 'offline',
-    locateInList: 'Jump to row',
-    locateAria: 'Scroll leaderboard to your row',
-    countryFilterLabel: (flag: string, name: string, code: string) =>
-      `Country filter: ${flag} ${name} (${code})`,
-    noMarkMessage: "You don't have a score in this ranking yet",
-    noMarkOfflineHint: 'Offline · No local score saved for this ranking',
-    playBtn: 'Play',
-    startFreshBtn: 'Start fresh',
-    viewProfileAria: (name: string) => `View public profile of ${name}`,
-  },
-} as const;
-
 function hashString(input: string): number {
   let h = 2166136261;
   for (let i = 0; i < input.length; i++) {
@@ -205,52 +82,42 @@ function resolveManagerCrestTheme(entry: LeaderboardEntry): RivalTheme {
 }
 
 function formatNumberLocale(value: number, lang: LeaderboardsLang): string {
-  const locale = lang === 'en' ? 'en-US' : 'es-ES';
-  return Math.round(Math.max(0, value)).toLocaleString(locale);
+  return formatI18nNumber(Math.round(Math.max(0, value)), lang);
 }
 
 function formatVictories(count: number, lang: LeaderboardsLang): string {
   const safe = Math.max(0, Math.round(count));
-  const t = LEADERBOARDS_TEXTS[lang];
-  return `${formatNumberLocale(safe, lang)} ${
-    safe === 1 ? t.victorySingular : t.victoryPlural
-  }`;
+  const unit = translate(
+    lang,
+    safe === 1 ? 'leaderboards.victorySingular' : 'leaderboards.victoryPlural'
+  );
+  return `${formatNumberLocale(safe, lang)} ${unit}`;
 }
 
 function formatDivisionStage(entry: LeaderboardEntry, lang: LeaderboardsLang): string {
-  const t = LEADERBOARDS_TEXTS[lang];
   if (entry.divisionReached >= 5) {
     const season = entry.divisionReached - 4;
-    return t.infiniteStage(season);
+    return translate(lang, 'leaderboards.infiniteStage', { season });
   }
-  return t.divisionLabels[entry.divisionReached] ?? entry.divisionLabel;
+  const divKey = (
+    {
+      1: 'leaderboards.div.1',
+      2: 'leaderboards.div.2',
+      3: 'leaderboards.div.3',
+      4: 'leaderboards.div.4',
+    } as const
+  )[entry.divisionReached];
+  return divKey ? translate(lang, divKey) : entry.divisionLabel;
 }
 
 function resolveCountryName(countryCode: string, lang: LeaderboardsLang): string {
-  if (lang === 'en') {
-    try {
-      if (typeof Intl !== 'undefined' && typeof Intl.DisplayNames === 'function') {
-        const display = new Intl.DisplayNames(['en'], { type: 'region' });
-        const resolved = display.of(countryCode);
-        if (resolved) return resolved;
-      }
-    } catch {
-      // Fallback below
-    }
-  } else {
+  if (lang === 'es') {
     const preset = COUNTRY_PRESETS.find((c) => c.code === countryCode);
     if (preset) return preset.name;
-    try {
-      if (typeof Intl !== 'undefined' && typeof Intl.DisplayNames === 'function') {
-        const display = new Intl.DisplayNames(['es'], { type: 'region' });
-        const resolved = display.of(countryCode);
-        if (resolved) return resolved;
-      }
-    } catch {
-      // Fallback below
-    }
   }
-  return COUNTRY_PRESETS.find((c) => c.code === countryCode)?.name ?? countryCode;
+  const fallback =
+    COUNTRY_PRESETS.find((c) => c.code === countryCode)?.name ?? countryCode;
+  return formatI18nRegionName(countryCode, lang, fallback);
 }
 
 function getRankDisplay(
@@ -274,7 +141,10 @@ interface LeaderboardRowProps {
 
 const LeaderboardRow: React.FC<LeaderboardRowProps> = React.memo(
   ({ entry, scope, rowIndex, lang, onSelect }) => {
-    const t = LEADERBOARDS_TEXTS[lang];
+    const tr = (
+      key: Parameters<typeof translate>[1],
+      params?: Parameters<typeof translate>[2]
+    ) => translate(lang, key, params);
     const theme = useMemo(() => resolveManagerCrestTheme(entry), [entry]);
     const { medal, label } = getRankDisplay(entry.rank, lang);
     const isBossCrest = entry.divisionReached >= 4 || entry.hasContinentalTrophy;
@@ -311,7 +181,7 @@ const LeaderboardRow: React.FC<LeaderboardRowProps> = React.memo(
             isCurrentUser: entry.isCurrentUser,
           })
         }
-        aria-label={t.viewProfileAria(entry.managerName)}
+        aria-label={tr('leaderboards.viewProfileAria', { name: entry.managerName })}
         data-current-user={entry.isCurrentUser ? 'true' : undefined}
         className={`w-full text-left rounded-xl border px-2.5 py-2 sm:px-3.5 sm:py-2.5 transition-colors cursor-pointer hover:border-[#00f0ff]/65 hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff] ${rowStyle}`}
       >
@@ -343,7 +213,7 @@ const LeaderboardRow: React.FC<LeaderboardRowProps> = React.memo(
               </span>
               {entry.isCurrentUser && (
                 <span className="text-[10px] mland:text-[11px] font-mono-tabular font-black text-[#00f0ff] shrink-0">
-                  {t.youTag}
+                  {tr('leaderboards.youTag')}
                 </span>
               )}
             </div>
@@ -359,12 +229,22 @@ const LeaderboardRow: React.FC<LeaderboardRowProps> = React.memo(
               <div className="text-xs font-black text-[#ffd700] leading-tight">
                 {scoreText}
               </div>
-              <div className="text-[9px] mland:text-[11px] text-slate-400 leading-tight">{t.scoreUnit}</div>
+              <div className="text-[9px] mland:text-[11px] text-slate-400 leading-tight">
+                {tr('leaderboards.scoreUnit')}
+              </div>
             </div>
             <span
               className="text-xs shrink-0 w-4 text-center"
-              title={entry.verified ? t.verifiedRow : t.unverifiedRow}
-              aria-label={entry.verified ? t.verifiedAria : t.unverifiedAria}
+              title={
+                entry.verified
+                  ? tr('leaderboards.verifiedRow')
+                  : tr('leaderboards.unverifiedRow')
+              }
+              aria-label={
+                entry.verified
+                  ? tr('leaderboards.verifiedAria')
+                  : tr('leaderboards.unverifiedAria')
+              }
             >
               {entry.verified ? '✅' : '—'}
             </span>
@@ -402,7 +282,7 @@ const LeaderboardRow: React.FC<LeaderboardRowProps> = React.memo(
               </span>
               {entry.isCurrentUser && (
                 <span className="text-[10px] mland:text-[11px] font-mono-tabular font-black text-[#00f0ff] shrink-0">
-                  {t.youTag}
+                  {tr('leaderboards.youTag')}
                 </span>
               )}
             </div>
@@ -419,15 +299,25 @@ const LeaderboardRow: React.FC<LeaderboardRowProps> = React.memo(
           {/* Peligro total */}
           <div className="text-right font-mono-tabular tabular-nums">
             <div className="text-sm font-black text-[#ffd700]">{scoreText}</div>
-            <div className="text-[10px] mland:text-[11px] text-slate-400">{t.scoreUnit}</div>
+            <div className="text-[10px] mland:text-[11px] text-slate-400">
+              {tr('leaderboards.scoreUnit')}
+            </div>
           </div>
 
           {/* Sello de verificación */}
           <div className="flex items-center justify-center">
             <span
               className="text-sm"
-              title={entry.verified ? t.verifiedRow : t.unverifiedRow}
-              aria-label={entry.verified ? t.verifiedAria : t.unverifiedAria}
+              title={
+                entry.verified
+                  ? tr('leaderboards.verifiedRow')
+                  : tr('leaderboards.unverifiedRow')
+              }
+              aria-label={
+                entry.verified
+                  ? tr('leaderboards.verifiedAria')
+                  : tr('leaderboards.unverifiedAria')
+              }
             >
               {entry.verified ? '✅' : '—'}
             </span>
@@ -462,14 +352,22 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
   isOpen,
   onClose,
   initialTab = 'DAILY',
-  lang = 'es',
+  lang,
   hasSavedCareerRun = false,
   onPlayCareer,
   onPlayDaily,
   onSelectPlayer,
   isNestedModalOpen = false,
 }) => {
-  const t = LEADERBOARDS_TEXTS[lang];
+  const { lang: i18nLang } = useI18n();
+  const activeLang = lang ?? i18nLang;
+  const tr = useCallback(
+    (
+      key: Parameters<typeof translate>[1],
+      params?: Parameters<typeof translate>[2]
+    ) => translate(activeLang, key, params),
+    [activeLang]
+  );
   const reducedMotion = usePrefersReducedMotion();
   const [activeTab, setActiveTab] = useState<RankingScope>(initialTab);
   const [profile, setProfile] = useState<PlayerProfile | null>(null);
@@ -505,7 +403,7 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
         setProfile(loadedProfile);
         setResponse(rankings);
         if (rankings.isOfflineFallback) {
-          setErrorMsg(rankings.errorMessage ?? t.offlineBanner);
+          setErrorMsg(rankings.errorMessage ?? tr('leaderboards.offlineBanner'));
         }
       } catch {
         // Respaldo defensivo adicional si el servicio remoto falla antes de devolver snapshot local
@@ -522,13 +420,13 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
           setResponse({
             ...localRankings,
             isOfflineFallback: true,
-            errorMessage: t.offlineBanner,
+            errorMessage: tr('leaderboards.offlineBanner'),
           });
-          setErrorMsg(t.offlineBanner);
+          setErrorMsg(tr('leaderboards.offlineBanner'));
         } catch {
           if (loadSeqRef.current !== requestId) return;
           setResponse(null);
-          setErrorMsg(t.errorLoad);
+          setErrorMsg(tr('leaderboards.errorLoad'));
         }
       } finally {
         if (loadSeqRef.current === requestId) {
@@ -536,7 +434,7 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
         }
       }
     },
-    [t.errorLoad, t.offlineBanner]
+    [tr]
   );
 
   useEffect(() => {
@@ -584,7 +482,7 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
     COUNTRY_PRESETS.find((c) => c.code === countryCode)?.flag ??
     profile?.countryFlag ??
     '🇪🇸';
-  const countryName = resolveCountryName(countryCode, lang);
+  const countryName = resolveCountryName(countryCode, activeLang);
   const dailyDateKey = response?.dailyDateKey ?? getDailyDateKeyUtc();
   const entries = response?.entries ?? [];
   const currentUserEntry = response?.currentUserEntry ?? null;
@@ -593,7 +491,11 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
       entries.some((e) => e.id === currentUserEntry.id || e.isCurrentUser)
   );
   const totalParticipants = response?.totalParticipants ?? entries.length;
-  const totalParticipantsFormatted = formatNumberLocale(totalParticipants, lang);
+  const totalParticipantsFormatted = formatNumberLocale(totalParticipants, activeLang);
+  const playerUnit =
+    totalParticipants === 1
+      ? tr('leaderboards.playerSingular')
+      : tr('leaderboards.playerPlural');
   const isOffline = Boolean(response?.isOfflineFallback || errorMsg);
 
   const handleEmptyAction = () => {
@@ -613,7 +515,9 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
   };
 
   const emptyActionLabel =
-    activeTab !== 'DAILY' && hasSavedCareerRun ? t.startFreshBtn : t.playBtn;
+    activeTab !== 'DAILY' && hasSavedCareerRun
+      ? tr('leaderboards.startFreshBtn')
+      : tr('leaderboards.playBtn');
 
   return (
     <div
@@ -631,13 +535,13 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
             </div>
             <div className="min-w-0">
               <div className="text-[10px] mland:text-[11px] font-mono-tabular font-bold text-[#ffd700] truncate">
-                {t.eyebrow}
+                {tr('leaderboards.eyebrow')}
               </div>
               <h2
                 id="leaderboards-title"
                 className="font-display text-xl mland:text-lg sm:text-3xl font-extrabold text-white tracking-wide leading-tight truncate"
               >
-                {t.title}
+                {tr('leaderboards.title')}
               </h2>
             </div>
           </div>
@@ -645,7 +549,7 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            aria-label={t.closeAria}
+            aria-label={tr('leaderboards.closeAria')}
             className="w-11 h-11 mland:w-10 mland:h-10 rounded-xl bg-slate-900/85 border border-white/20 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff]"
           >
             <X className="w-5 h-5" aria-hidden="true" />
@@ -655,7 +559,7 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
         {/* Pestañas de Clasificación (3 tabs) */}
         <nav
           data-tutorial="rankings-tabs"
-          aria-label={t.tabsAria}
+          aria-label={tr('leaderboards.tabsAria')}
           className="px-2.5 sm:px-4 py-2 mland:py-1.5 bg-black/35 border-b border-white/10 grid grid-cols-3 gap-1.5 sm:gap-2 shrink-0"
         >
           <button
@@ -669,7 +573,7 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
             }`}
           >
             <span aria-hidden="true">📅</span>
-            <span className="truncate">{t.tabs.DAILY}</span>
+            <span className="truncate">{tr('leaderboards.tab.DAILY')}</span>
           </button>
 
           <button
@@ -683,7 +587,7 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
             }`}
           >
             <span aria-hidden="true">🌍</span>
-            <span className="truncate">{t.tabs.MUNDIAL}</span>
+            <span className="truncate">{tr('leaderboards.tab.MUNDIAL')}</span>
           </button>
 
           <button
@@ -697,7 +601,7 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
             }`}
           >
             <span aria-hidden="true">{countryFlag}</span>
-            <span className="truncate">{t.tabs.NACIONAL}</span>
+            <span className="truncate">{tr('leaderboards.tab.NACIONAL')}</span>
           </button>
         </nav>
 
@@ -706,12 +610,15 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
           {activeTab === 'DAILY' && (
             <>
               <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#00f0ff]/15 border border-[#00f0ff]/45 text-[11px] sm:text-xs font-mono-tabular font-bold text-[#00f0ff]">
-                <span>{t.dailyTag}</span>
+                <span>{tr('leaderboards.dailyTag')}</span>
                 <span aria-hidden="true">·</span>
                 <span className="text-white tabular-nums">{dailyDateKey}</span>
               </div>
               <span className="text-[11px] font-mono-tabular text-slate-300 tabular-nums">
-                {t.dailySeed(totalParticipantsFormatted, totalParticipants)}
+                {tr('leaderboards.dailySeed', {
+                  count: totalParticipantsFormatted,
+                  unit: playerUnit,
+                })}
               </span>
             </>
           )}
@@ -720,10 +627,15 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
             <>
               <div className="flex items-center gap-1.5 text-xs text-cyan-200 min-w-0">
                 <Globe className="w-4 h-4 text-[#00f0ff] shrink-0" aria-hidden="true" />
-                <span className="truncate font-semibold">{t.globalSubtitle}</span>
+                <span className="truncate font-semibold">
+                  {tr('leaderboards.globalSubtitle')}
+                </span>
               </div>
               <span className="text-[11px] font-mono-tabular text-slate-400 tabular-nums">
-                {t.careerOrderHint(totalParticipantsFormatted, totalParticipants)}
+                {tr('leaderboards.careerOrderHint', {
+                  count: totalParticipantsFormatted,
+                  unit: playerUnit,
+                })}
               </span>
             </>
           )}
@@ -735,11 +647,17 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
                   {countryFlag}
                 </span>
                 <span className="truncate font-semibold">
-                  {t.nationalSubtitle(countryName, countryCode)}
+                  {tr('leaderboards.nationalSubtitle', {
+                    country: countryName,
+                    code: countryCode,
+                  })}
                 </span>
               </div>
               <span className="text-[11px] font-mono-tabular text-slate-400 tabular-nums">
-                {t.careerOrderHint(totalParticipantsFormatted, totalParticipants)}
+                {tr('leaderboards.careerOrderHint', {
+                  count: totalParticipantsFormatted,
+                  unit: playerUnit,
+                })}
               </span>
             </>
           )}
@@ -747,13 +665,13 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
 
         {/* Cabecera de columnas (escritorio) */}
         <div className="hidden sm:grid sm:grid-cols-[64px_34px_minmax(0,1.3fr)_minmax(0,1fr)_96px_32px] items-center gap-2.5 px-7 py-1.5 bg-black/30 border-b border-white/10 text-[10px] mland:text-[11px] font-mono-tabular font-bold text-slate-400 shrink-0">
-          <div className="text-center">{t.cols.rank}</div>
-          <div className="text-center">{t.cols.club}</div>
-          <div>{t.cols.manager}</div>
-          <div>{t.cols.matches}</div>
-          <div className="text-right">{t.cols.score}</div>
-          <div className="text-center" title={t.cols.verifiedTooltip}>
-            {t.cols.verified}
+          <div className="text-center">{tr('leaderboards.col.rank')}</div>
+          <div className="text-center">{tr('leaderboards.col.club')}</div>
+          <div>{tr('leaderboards.col.manager')}</div>
+          <div>{tr('leaderboards.col.matches')}</div>
+          <div className="text-right">{tr('leaderboards.col.score')}</div>
+          <div className="text-center" title={tr('leaderboards.col.verifiedTooltip')}>
+            {tr('leaderboards.col.verified')}
           </div>
         </div>
 
@@ -766,7 +684,9 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
             >
               <div className="flex items-center gap-2 min-w-0">
                 <WifiOff className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
-                <span className="min-w-0 leading-snug">{errorMsg ?? t.offlineBanner}</span>
+                <span className="min-w-0 leading-snug">
+                  {errorMsg ?? tr('leaderboards.offlineBanner')}
+                </span>
               </div>
               <button
                 type="button"
@@ -774,15 +694,19 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
                 className="tablet-touch-target arcade-btn-slate px-2.5 py-1.5 text-[11px] font-bold rounded-lg inline-flex items-center gap-1 shrink-0 cursor-pointer"
               >
                 <RefreshCw className="w-3 h-3" aria-hidden="true" />
-                <span>{t.retryBtn}</span>
+                <span>{tr('leaderboards.retryBtn')}</span>
               </button>
             </div>
           )}
 
           {loading ? (
-            <div aria-busy="true" aria-label={t.loadingList} className="space-y-2">
+            <div
+              aria-busy="true"
+              aria-label={tr('leaderboards.loadingList')}
+              className="space-y-2"
+            >
               <div className="text-center text-[11px] font-mono-tabular text-slate-300">
-                {t.loadingList}
+                {tr('leaderboards.loadingList')}
               </div>
               <LeaderboardSkeletonRows />
             </div>
@@ -796,14 +720,18 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
                 className="tablet-touch-target arcade-btn-slate px-4 py-2 text-xs font-bold rounded-xl cursor-pointer inline-flex items-center gap-1.5"
               >
                 <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>{t.retryBtn}</span>
+                <span>{tr('leaderboards.retryBtn')}</span>
               </button>
             </div>
           ) : entries.length === 0 ? (
             <div className="p-8 text-center rounded-2xl bg-black/30 border border-white/10 space-y-2">
               <Trophy className="w-10 h-10 text-slate-500 mx-auto" aria-hidden="true" />
-              <p className="font-display text-lg text-slate-200">{t.emptyTitle}</p>
-              <p className="text-xs text-slate-400">{t.emptySubtitle}</p>
+              <p className="font-display text-lg text-slate-200">
+                {tr('leaderboards.emptyTitle')}
+              </p>
+              <p className="text-xs text-slate-400">
+                {tr('leaderboards.emptySubtitle')}
+              </p>
             </div>
           ) : (
             entries.map((entry, idx) => (
@@ -815,7 +743,7 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
                   entry={entry}
                   scope={activeTab}
                   rowIndex={idx}
-                  lang={lang}
+                  lang={activeLang}
                   onSelect={handleSelectRow}
                 />
               </div>
@@ -841,19 +769,19 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
             </div>
           ) : currentUserEntry ? (
             (() => {
-              const rankFmt = formatNumberLocale(currentUserEntry.rank, lang);
-              const scoreFmt = formatNumberLocale(currentUserEntry.totalScore, lang);
-              const divisionFmt = formatDivisionStage(currentUserEntry, lang);
-              const victoriesFmt = formatVictories(currentUserEntry.matchesWon, lang);
+              const rankFmt = formatNumberLocale(currentUserEntry.rank, activeLang);
+              const scoreFmt = formatNumberLocale(currentUserEntry.totalScore, activeLang);
+              const divisionFmt = formatDivisionStage(currentUserEntry, activeLang);
+              const victoriesFmt = formatVictories(currentUserEntry.matchesWon, activeLang);
               const summaryCardInner = (
                 <div className="space-y-1.5 text-left min-w-0 w-full">
                   <div className="flex flex-wrap items-center justify-between gap-1.5 min-w-0">
                     <div className="text-[11px] sm:text-xs font-mono-tabular font-black tracking-wide text-[#00f0ff] tabular-nums">
-                      {t.yourPositionTitle(
-                        rankFmt,
-                        totalParticipantsFormatted,
-                        totalParticipants
-                      )}
+                      {tr('leaderboards.yourPositionTitle', {
+                        rank: rankFmt,
+                        total: totalParticipantsFormatted,
+                        unit: playerUnit,
+                      })}
                     </div>
 
                     <div className="flex flex-wrap items-center gap-1.5 shrink-0">
@@ -865,13 +793,13 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
                       {isOffline && (
                         <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-950/90 border border-amber-400/60 text-[10px] mland:text-[11px] font-mono-tabular font-bold text-amber-200 uppercase whitespace-nowrap">
                           <WifiOff className="w-3 h-3 shrink-0" aria-hidden="true" />
-                          <span>{t.offlineBadge}</span>
+                          <span>{tr('leaderboards.offlineBadge')}</span>
                         </span>
                       )}
                       {userInDisplayedEntries && (
                         <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[#00f0ff]/15 border border-[#00f0ff]/45 text-[10px] mland:text-[11px] font-mono-tabular font-bold text-[#00f0ff] whitespace-nowrap">
                           <LocateFixed className="w-3 h-3 shrink-0" aria-hidden="true" />
-                          <span>{t.locateInList}</span>
+                          <span>{tr('leaderboards.locateInList')}</span>
                         </span>
                       )}
                     </div>
@@ -890,8 +818,8 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
                           {currentUserEntry.verified && (
                             <span
                               className="text-xs shrink-0"
-                              title={t.verifiedRow}
-                              aria-label={t.verifiedAria}
+                              title={tr('leaderboards.verifiedRow')}
+                              aria-label={tr('leaderboards.verifiedAria')}
                             >
                               ✅
                             </span>
@@ -908,7 +836,7 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
                         {scoreFmt}
                       </div>
                       <div className="text-[10px] mland:text-[11px] text-slate-400 leading-tight">
-                        {t.scoreUnit}
+                        {tr('leaderboards.scoreUnit')}
                       </div>
                     </div>
                   </div>
@@ -920,7 +848,7 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
                   <button
                     type="button"
                     onClick={handleScrollToUserRow}
-                    aria-label={t.locateAria}
+                    aria-label={tr('leaderboards.locateAria')}
                     className="w-full rounded-xl border border-[#00f0ff]/70 bg-emerald-950/75 hover:bg-emerald-900/75 px-3 py-2 mland:py-1.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff]"
                   >
                     {summaryCardInner}
@@ -939,27 +867,31 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
               <div className="min-w-0 space-y-0.5">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="text-[10px] mland:text-[11px] font-mono-tabular font-black tracking-wider uppercase text-slate-400">
-                    {t.yourPositionHeader}
+                    {tr('leaderboards.yourPositionHeader')}
                   </span>
                   {activeTab === 'NACIONAL' && (
                     <span className="px-1.5 py-0.5 rounded bg-emerald-950/80 border border-emerald-400/35 text-[10px] mland:text-[11px] font-mono-tabular text-emerald-200">
-                      {t.countryFilterLabel(countryFlag, countryName, countryCode)}
+                      {tr('leaderboards.countryFilterLabel', {
+                        flag: countryFlag,
+                        name: countryName,
+                        code: countryCode,
+                      })}
                     </span>
                   )}
                   {isOffline && (
                     <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-950/90 border border-amber-400/60 text-[10px] mland:text-[11px] font-mono-tabular font-bold text-amber-200 uppercase">
                       <WifiOff className="w-3 h-3 shrink-0" aria-hidden="true" />
-                      <span>{t.offlineBadge}</span>
+                      <span>{tr('leaderboards.offlineBadge')}</span>
                     </span>
                   )}
                 </div>
                 <div className="flex items-center gap-1.5 text-xs sm:text-[13px] font-semibold text-slate-200 min-w-0">
                   <ShieldCheck className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
-                  <span className="truncate">{t.noMarkMessage}</span>
+                  <span className="truncate">{tr('leaderboards.noMarkMessage')}</span>
                 </div>
                 {isOffline && (
                   <div className="text-[11px] font-mono-tabular text-amber-200/85">
-                    {t.noMarkOfflineHint}
+                    {tr('leaderboards.noMarkOfflineHint')}
                   </div>
                 )}
               </div>
@@ -982,9 +914,13 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
           {/* Barra inferior con país / estado y botón Cerrar */}
           <div className="flex items-center justify-between gap-2 min-w-0">
             <div className="text-[11px] font-mono-tabular text-slate-400 truncate min-w-0">
-              {profile?.nickname ?? 'Míster_Invitado'} ·{' '}
+              {profile?.nickname ?? tr('settings.profile.nicknamePlaceholder')} ·{' '}
               {activeTab === 'NACIONAL'
-                ? t.countryFilterLabel(countryFlag, countryName, countryCode)
+                ? tr('leaderboards.countryFilterLabel', {
+                    flag: countryFlag,
+                    name: countryName,
+                    code: countryCode,
+                  })
                 : `${countryFlag} ${countryName}`}
             </div>
 
@@ -993,7 +929,7 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
               onClick={onClose}
               className="tablet-touch-target arcade-btn-slate min-h-[40px] px-4 py-1.5 text-xs font-bold rounded-xl cursor-pointer shrink-0 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff]"
             >
-              {t.closeBtn}
+              {tr('leaderboards.closeBtn')}
             </button>
           </div>
         </footer>
@@ -1003,7 +939,7 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
         <ManagerProfileModal
           isOpen={Boolean(internalProfileTarget)}
           target={internalProfileTarget}
-          lang={lang}
+          lang={activeLang}
           onClose={() => setInternalProfileTarget(null)}
         />
       )}

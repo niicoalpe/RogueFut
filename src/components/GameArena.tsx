@@ -34,6 +34,7 @@ import {
   Position,
   RunState,
 } from '../core/types';
+import { useI18n } from '../i18n';
 import {
   playCardStepFx,
   playCardTapFx,
@@ -65,68 +66,6 @@ import { OpponentGoal } from './OpponentGoal';
 import { PegadaIcon } from './PegadaIcon';
 import { PerksMedalRack } from './PerksMedalRack';
 import { ShotImpactOverlay } from './ShotImpactOverlay';
-
-const ARENA_CARD_TEXTS: Record<
-  CardLang,
-  {
-    revivePickShort: string;
-    reviveShort: string;
-    exhaustedShort: string;
-    finisherShort: string;
-    revivePickFull: string;
-    reviveFull: string;
-    exhaustedFull: string;
-    leadOutFull: string;
-    finisherFull: string;
-    passFull: string;
-    tapToRevive: string;
-    noEnergyMatch: string;
-    squadTitleShort: string;
-    filterAll: string;
-    filterEmpty: string;
-    showAllBtn: string;
-    inspectAriaPrefix: string;
-  }
-> = {
-  es: {
-    revivePickShort: 'ELEG',
-    reviveShort: 'REV',
-    exhaustedShort: 'AGOT',
-    finisherShort: 'REM',
-    revivePickFull: 'ELEGIDO',
-    reviveFull: 'REVIVIR',
-    exhaustedFull: 'AGOTADO',
-    leadOutFull: 'SALIDA',
-    finisherFull: 'REMATE',
-    passFull: 'PASE',
-    tapToRevive: 'Toca para recuperar energía',
-    noEnergyMatch: 'Sin energía este partido',
-    squadTitleShort: 'Tu Plantilla',
-    filterAll: 'Todos',
-    filterEmpty: 'Sin cromos en esta posición',
-    showAllBtn: 'Ver todos',
-    inspectAriaPrefix: 'Ver detalle de',
-  },
-  en: {
-    revivePickShort: 'PICK',
-    reviveShort: 'REV',
-    exhaustedShort: 'TIRED',
-    finisherShort: 'FIN',
-    revivePickFull: 'PICKED',
-    reviveFull: 'REVIVE',
-    exhaustedFull: 'EXHAUSTED',
-    leadOutFull: 'BUILD',
-    finisherFull: 'FINISH',
-    passFull: 'PASS',
-    tapToRevive: 'Tap to restore energy',
-    noEnergyMatch: 'Out of energy this match',
-    squadTitleShort: 'Your Squad',
-    filterAll: 'All',
-    filterEmpty: 'No cards in this position',
-    showAllBtn: 'Show all',
-    inspectAriaPrefix: 'View details for',
-  },
-};
 
 interface GameArenaProps {
   run: RunState;
@@ -238,24 +177,55 @@ function isSameHoverTarget(
   return a.zone === b.zone && a.slotIndex === b.slotIndex;
 }
 
-function formatMobileTacticalRole(roleLabel: string): string {
+function formatMobileTacticalRole(roleLabel: string, lang: CardLang): string {
+  if (lang === 'en') {
+    return roleLabel
+      .replace('Salida:', 'Bld:')
+      .replace('Pase:', 'Pas:')
+      .replace('Remate:', 'Fin:')
+      .replace('POR', 'GK')
+      .replace('MED', 'MID')
+      .replace('DEL', 'FWD');
+  }
   return roleLabel
     .replace('Salida:', 'Sal:')
     .replace('Pase:', 'Pas:')
     .replace('Remate:', 'Rem:');
 }
 
-function formatMobileTacticalBonus(bonusLabel: string | null): string | null {
+function formatDesktopTacticalRole(roleLabel: string, lang: CardLang): string {
+  if (lang !== 'en') return roleLabel;
+  return roleLabel
+    .replace('Salida:', 'Build:')
+    .replace('Pase:', 'Pass:')
+    .replace('Remate:', 'Finish:')
+    .replace('POR', 'GK')
+    .replace('MED', 'MID')
+    .replace('DEL', 'FWD');
+}
+
+function formatMobileTacticalBonus(bonusLabel: string | null, lang: CardLang): string | null {
   if (!bonusLabel) return null;
-  if (bonusLabel.startsWith('Salida Limpia')) return '+25 PG';
+  if (bonusLabel.startsWith('Salida Limpia')) return lang === 'en' ? '+25 PWR' : '+25 PG';
   if (bonusLabel.startsWith('Definición +50%')) {
     const m = /\(\+([\d.]+)/.exec(bonusLabel);
-    return m ? `+50%(+${m[1]})` : '+50% PG';
+    return m ? `+50%(+${m[1]})` : lang === 'en' ? '+50% PWR' : '+50% PG';
   }
-  if (bonusLabel.includes('FÍS < 60')) return 'FÍS<60';
-  if (bonusLabel.includes('No DEL')) return 'No DEL';
+  if (bonusLabel.includes('FÍS < 60')) return lang === 'en' ? 'PHY<60' : 'FÍS<60';
+  if (bonusLabel.includes('No DEL')) return lang === 'en' ? 'Not FWD' : 'No DEL';
   if (bonusLabel === '+0.35 Mult') return '+0.35×';
   return bonusLabel;
+}
+
+function formatDesktopTacticalBonus(bonusLabel: string | null, lang: CardLang): string | null {
+  if (!bonusLabel || lang !== 'en') return bonusLabel;
+  return bonusLabel
+    .replace('Salida Limpia', 'Clean Build-up')
+    .replace('Definición', 'Finishing')
+    .replace('FÍS < 60', 'PHY < 60')
+    .replace('No DEL', 'Not FWD')
+    .replace('PG', 'PWR')
+    .replace('Pegada', 'POWER');
 }
 
 /** Splits selected cards into at most 2 balanced rows (1-3 -> 1 row, 4 -> 2+2, 5 -> 3+2, 6 -> 3+3). */
@@ -284,9 +254,29 @@ export const GameArena: React.FC<GameArenaProps> = ({
   onExecuteDuel,
   onAdvanceAfterShot,
   onGoalCoinsBurst,
-  lang = 'es',
+  lang,
 }) => {
-  const cardTexts = ARENA_CARD_TEXTS[lang];
+  const { lang: i18nLang, t } = useI18n();
+  const activeLang: CardLang = lang ?? i18nLang;
+  const cardTexts = {
+    revivePickShort: t('arena.revivePickShort'),
+    reviveShort: t('arena.reviveShort'),
+    exhaustedShort: t('arena.exhaustedShort'),
+    finisherShort: t('arena.finisherShort'),
+    revivePickFull: t('arena.revivePickFull'),
+    reviveFull: t('arena.reviveFull'),
+    exhaustedFull: t('arena.exhaustedFull'),
+    leadOutFull: t('arena.leadOutFull'),
+    finisherFull: t('arena.finisherFull'),
+    passFull: t('arena.passFull'),
+    tapToRevive: t('arena.tapToRevive'),
+    noEnergyMatch: t('arena.noEnergyMatch'),
+    squadTitleShort: t('arena.squadTitle'),
+    filterAll: t('arena.filterAll'),
+    filterEmpty: t('arena.filterEmpty'),
+    showAllBtn: t('arena.showAllBtn'),
+    inspectAriaPrefix: t('arena.inspectAriaPrefix'),
+  };
   const { matchState, opponent, perks, maxPerkSlots } = run;
   const [shotPhase, setShotPhase] = useState<ShotPhase>('idle');
 
@@ -703,7 +693,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
   );
   const formationText = getLocalizedFormationText(
     matchState.config.formation,
-    lang
+    activeLang
   );
 
   const cardMap = new Map(matchState.squad.map((c) => [c.id, c]));
@@ -2167,7 +2157,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
             revivingKind={revivingKind}
             bossModifier={opponent.bossModifier}
             totalRunGoals={totalRunGoals}
-            lang={lang}
+            lang={activeLang}
             onTriggerInyeccion={handleToggleInyeccionMode}
             onTriggerSuero={handleToggleSueroMode}
             onReorderPerks={handleReorderPerks}
@@ -2235,7 +2225,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                 {activeFichas.toFixed(activeFichas % 1 === 0 ? 0 : 1)}
               </span>
               <span className="font-display text-[10px] xl:text-xs font-extrabold uppercase tracking-wider text-[#00f0ff]/90 leading-none">
-                PEGADA
+                {t('common.powerShort')}
               </span>
             </div>
           </div>
@@ -2249,7 +2239,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                 {activeMult.toFixed(2)}
               </span>
               <span className="font-display text-[10px] xl:text-xs font-extrabold uppercase tracking-wider text-rose-200/90 leading-none">
-                MULT
+                {t('common.mult')}
               </span>
             </div>
           </div>
@@ -2263,7 +2253,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                 {Math.round(activePeligro)}
               </span>
               <span className="font-display text-[10px] xl:text-xs font-extrabold uppercase tracking-wider text-amber-200/95 leading-none">
-                PELIGRO
+                {t('common.dangerUpper')}
               </span>
               {livePreviewCalc?.softCapApplied && (
                 <span className="ml-0.5 px-1 py-0.5 rounded bg-[#00f0ff]/20 border border-[#00f0ff]/60 font-mono-tabular text-[9px] font-bold text-[#00f0ff]">
@@ -2279,14 +2269,14 @@ export const GameArena: React.FC<GameArenaProps> = ({
           <div className="absolute bottom-full left-0 right-0 mb-2 z-40 max-h-[55dvh] overflow-y-auto p-3.5 rounded-2xl bg-slate-950/95 border-2 border-[#ffd700]/70 shadow-[0_14px_34px_rgba(0,0,0,0.88)]">
             <div className="flex items-center justify-between gap-2 mb-2.5">
               <span className="font-display text-lg font-bold text-[#ffd700]">
-                Banquillo de Revulsivos (1 uso por carta)
+                {t('arena.benchTitle')}
               </span>
               <button
                 type="button"
                 onClick={() => setRevulsivosOpen(false)}
                 className="tablet-touch-target px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold text-slate-200 hover:text-white cursor-pointer"
               >
-                Cerrar
+                {t('common.close')}
               </button>
             </div>
             <div className="grid grid-cols-1 gap-2">
@@ -2310,7 +2300,11 @@ export const GameArena: React.FC<GameArenaProps> = ({
                         {rev.name}
                       </span>
                       <span className="text-[10px] font-mono-tabular font-bold text-[#ffd700]">
-                        {rev.used ? 'AGOTADO' : isSelected ? 'ACTIVO' : 'ACTIVAR'}
+                        {rev.used
+                          ? t('arena.revUsed')
+                          : isSelected
+                          ? t('arena.revActive')
+                          : t('arena.revActivate')}
                       </span>
                     </div>
                     <p className="text-xs text-slate-300 mt-0.5">{rev.description}</p>
@@ -2339,18 +2333,18 @@ export const GameArena: React.FC<GameArenaProps> = ({
             <Target className="w-5 h-5 shrink-0" aria-hidden="true" />
             <span className="truncate">
               {shotPhase === 'cards'
-                ? 'ENCADENANDO...'
+                ? t('arena.shootChaining')
                 : shotPhase === 'combo'
-                ? '¡COMBO ACTIVADO!'
+                ? t('arena.shootComboFull')
                 : shotPhase === 'perks'
-                ? 'TALENTOS...'
+                ? t('arena.shootPerks')
                 : shotPhase === 'impact'
-                ? '¡DISPARADO!'
+                ? t('arena.shootImpact')
                 : liveSelectedCards.length < minRequired
                 ? minRequired < 2
-                  ? 'ELIGE 1 CROMO'
-                  : `ELIGE ${minRequired} A ${maxPossible} CROMOS`
-                : '¡DISPARAR A PUERTA!'}
+                  ? t('arena.shootPickOne')
+                  : t('arena.shootPickRangeFull', { min: minRequired, max: maxPossible })
+                : t('arena.shootCta')}
             </span>
           </button>
 
@@ -2368,7 +2362,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
             <span>
               {armedRevulsivo
                 ? armedRevulsivo.name
-                : `Revulsivo (${availableRevulsivos})`}
+                : t('arena.revBtn', { count: availableRevulsivos })}
             </span>
           </button>
         </div>
@@ -2386,7 +2380,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
       {/* 3. COMBO BADGE + ZONA DE JUGADA (2 A 5/6 CROMOS) */}
       <section
         data-tutorial="match-playzone"
-        aria-label="Zona de Jugada Activa"
+        aria-label={t('arena.playZoneAria')}
         className={
           isMobileLandscape
             ? `col-start-1 row-start-3 relative shrink-0 rounded-xl border-2 border-white/20 bg-black/35 px-1.5 py-0.5 ${getPcFocusClass('combos')}`
@@ -2402,24 +2396,24 @@ export const GameArena: React.FC<GameArenaProps> = ({
             <span className="font-display text-[13px] min-[380px]:text-sm pc:text-xl font-bold text-white tracking-wide leading-none truncate min-w-0">
               <span className={isMobileLandscape ? 'inline' : 'mobile-play-title-mobile md:hidden'}>
                 {matchState.status === 'EXTRA_TIME'
-                  ? `¡GOL DE ORO! · ${formationText.label}`
-                  : `Ocasión ${currentChanceDisplay}/${matchState.chancesRegularTotal} · ${formationText.label}`}
+                  ? `${t('arena.goldenGoalShort')} · ${formationText.label}`
+                  : `${t('arena.chanceShort', { current: currentChanceDisplay, total: matchState.chancesRegularTotal })} · ${formationText.label}`}
               </span>
               <span className={isMobileLandscape ? 'hidden' : 'mobile-play-title-tablet hidden md:inline pc:hidden'}>
                 {matchState.status === 'EXTRA_TIME'
-                  ? '¡GOL DE ORO!'
-                  : `Ocasión ${currentChanceDisplay}/${matchState.chancesRegularTotal}`}
+                  ? t('arena.goldenGoalShort')
+                  : t('arena.chanceShort', { current: currentChanceDisplay, total: matchState.chancesRegularTotal })}
               </span>
               <span className={isMobileLandscape ? 'hidden' : 'hidden pc:inline'}>
                 {matchState.status === 'EXTRA_TIME'
-                  ? '¡PRÓRROGA · GOL DE ORO!'
+                  ? t('arena.goldenGoalFull')
                   : isClimaxAttack && currentChanceDisplay === matchState.chancesRegularTotal
-                  ? `Ataque Final · Ocasión ${currentChanceDisplay}/${matchState.chancesRegularTotal}`
-                  : `Zona de Jugada · Ocasión ${currentChanceDisplay}/${matchState.chancesRegularTotal}`}
+                  ? t('arena.chanceFinal', { current: currentChanceDisplay, total: matchState.chancesRegularTotal })
+                  : t('arena.chancePlayZone', { current: currentChanceDisplay, total: matchState.chancesRegularTotal })}
               </span>
             </span>
             <span className={`${isMobileLandscape ? 'hidden' : 'hidden md:inline text-[10px] pc:text-xs font-mono-tabular text-emerald-200/90 shrink-0'}`}>
-              ({liveSelectedCards.length}/{Math.min(maxSelectable, Math.max(liveSelectedCards.length, availableCount))} · mín. {minRequired})
+              ({liveSelectedCards.length}/{Math.min(maxSelectable, Math.max(liveSelectedCards.length, availableCount))} · {t('arena.minCards', { min: minRequired })})
             </span>
           </div>
 
@@ -2440,7 +2434,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                 } inline-flex items-center gap-1 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 font-semibold cursor-pointer whitespace-nowrap`}
               >
                 <RotateCcw className="w-3 h-3 shrink-0" aria-hidden="true" />
-                <span>Limpiar</span>
+                <span>{t('arena.clearSelection')}</span>
               </button>
             )}
             <button
@@ -2451,8 +2445,8 @@ export const GameArena: React.FC<GameArenaProps> = ({
               } inline-flex items-center gap-1 pc:gap-1.5 rounded-lg pc:rounded-xl bg-emerald-950/90 hover:bg-emerald-900 border border-[#ffd700]/75 hover:border-[#ffd700] text-[#ffd700] font-bold transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#ffd700] whitespace-nowrap`}
             >
               <ClipboardList className="w-3 h-3 pc:w-3.5 pc:h-3.5 shrink-0" aria-hidden="true" />
-              <span className={isMobileLandscape ? '' : 'pc:hidden'}>Combos</span>
-              <span className={isMobileLandscape ? 'hidden' : 'hidden pc:inline'}>Pizarra de Combos</span>
+              <span className={isMobileLandscape ? '' : 'pc:hidden'}>{t('arena.combosShort')}</span>
+              <span className={isMobileLandscape ? 'hidden' : 'hidden pc:inline'}>{t('arena.combosFull')}</span>
             </button>
           </div>
         </div>
@@ -2461,7 +2455,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
         {!isMobileLandscape && (() => {
           const activeFormationBonusLabel = livePreviewCalc
             ? livePreviewCalc.formationChipsBonus > 0
-              ? `+${livePreviewCalc.formationChipsBonus} PEGADA`
+              ? `+${livePreviewCalc.formationChipsBonus} ${t('common.powerShort')}`
               : livePreviewCalc.formationMultBonus > 0
               ? `+${livePreviewCalc.formationMultBonus.toFixed(2)} Mult`
               : null
@@ -2528,7 +2522,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                 rawComboMult > 1 ? applyComboSoftCap(rawComboMult) : 1;
               const comboNames = liveCombos.map((c) => c.name).join(' + ');
               const bonusParts: string[] = [];
-              if (totalComboPegada > 0) bonusParts.push(`+${totalComboPegada} PG`);
+              if (totalComboPegada > 0) bonusParts.push(`+${totalComboPegada} ${t('common.powerAbbr')}`);
               if (totalComboMult > 1) {
                 bonusParts.push(
                   `x${totalComboMult.toFixed(2).replace(/(\.\d)0$/, '$1')}`
@@ -2578,8 +2572,8 @@ export const GameArena: React.FC<GameArenaProps> = ({
               <Sparkles className="w-3 h-3 text-[#ffd700]/60 shrink-0" aria-hidden="true" />
               <span className="truncate">
                 {isMobileLandscape
-                  ? 'Combos / «Combos»'
-                  : 'Combina posiciones o tags · Pulsa «Combos»'}
+                  ? t('arena.comboHintLandscape')
+                  : t('arena.comboHintMobile')}
               </span>
             </div>
           )}
@@ -2602,8 +2596,8 @@ export const GameArena: React.FC<GameArenaProps> = ({
                   shotPhase === 'cards' && highlightedCardIdx > idx;
                 const arrowLit =
                   shotPhase === 'cards' && highlightedCardIdx >= idx;
-                const mobileRole = formatMobileTacticalRole(node.roleLabel);
-                const mobileBonus = formatMobileTacticalBonus(node.bonusLabel);
+                const mobileRole = formatMobileTacticalRole(node.roleLabel, activeLang);
+                const mobileBonus = formatMobileTacticalBonus(node.bonusLabel, activeLang);
 
                 return (
                   <React.Fragment key={`${node.cardId}-mseq-${idx}`}>
@@ -2655,7 +2649,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
               })
             ) : (
               <span className="text-[10px] mland:text-[11px] font-mono-tabular text-slate-300/75 whitespace-nowrap truncate">
-                1º Salida (DEF/POR) → Pase (MED) → Últ. Remate (DEL)
+                {t('arena.seqHint')}
               </span>
             )}
           </div>
@@ -2700,7 +2694,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                   rawComboMult > 1 ? applyComboSoftCap(rawComboMult) : 1;
                 const comboNames = liveCombos.map((c) => c.name).join(' + ');
                 const bonusParts: string[] = [];
-                if (totalComboPegada > 0) bonusParts.push(`+${totalComboPegada} PEGADA`);
+                if (totalComboPegada > 0) bonusParts.push(`+${totalComboPegada} ${t('common.powerShort')}`);
                 if (totalComboMult > 1) {
                   bonusParts.push(
                     `x${totalComboMult.toFixed(2).replace(/(\.\d)0$/, '$1')} Mult`
@@ -2746,7 +2740,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
             ) : (
               <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-200/60">
                 <Sparkles className="w-3.5 h-3.5 text-[#ffd700]/65 shrink-0" aria-hidden="true" />
-                <span>Combina posiciones o tags para activar sinergias de jugada</span>
+                <span>{t('arena.comboHintDesktop')}</span>
               </div>
             )}
           </div>
@@ -2764,6 +2758,8 @@ export const GameArena: React.FC<GameArenaProps> = ({
                   shotPhase === 'cards' && highlightedCardIdx > idx;
                 const arrowLit =
                   shotPhase === 'cards' && highlightedCardIdx >= idx;
+                const desktopRole = formatDesktopTacticalRole(node.roleLabel, activeLang);
+                const desktopBonus = formatDesktopTacticalBonus(node.bonusLabel, activeLang);
 
                 return (
                   <React.Fragment key={`${node.cardId}-seq-${idx}`}>
@@ -2771,7 +2767,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                       <div className="flex items-center gap-0.5 shrink-0">
                         {idx === firstParedIdx && (
                           <span className="text-[9px] font-mono-tabular font-extrabold text-[#00f0ff] bg-[#042f38] border border-[#00f0ff]/60 px-1 py-0.5 rounded whitespace-nowrap">
-                            Pared +30
+                            {t('arena.oneTwo')}
                           </span>
                         )}
                         <ArrowRight
@@ -2801,9 +2797,9 @@ export const GameArena: React.FC<GameArenaProps> = ({
                       <span
                         className={`px-1 py-0.5 rounded text-[9.5px] font-extrabold leading-none ${posBanner.bg} ${posBanner.text}`}
                       >
-                        {node.roleLabel}
+                        {desktopRole}
                       </span>
-                      {node.bonusLabel && (
+                      {desktopBonus && (
                         <span
                           className={
                             isNodeLit
@@ -2813,7 +2809,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                               : 'text-amber-300/85'
                           }
                         >
-                          {node.bonusLabel}
+                          {desktopBonus}
                         </span>
                       )}
                     </div>
@@ -2822,7 +2818,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
               })
             ) : (
               <span className="text-[11px] font-mono-tabular text-slate-300/70 whitespace-nowrap">
-                1º Salida (DEF/POR) → Pase (MED) → Últ. Remate (DEL)
+                {t('arena.seqHint')}
               </span>
             )}
           </div>
@@ -2848,14 +2844,14 @@ export const GameArena: React.FC<GameArenaProps> = ({
                 aria-hidden="true"
               />
               <h3 className="font-display text-xl pc:text-2xl font-bold text-white">
-                ¡Toda la plantilla está agotada!
+                {t('arena.allExhaustedTitle')}
               </h3>
               <p className="text-xs text-emerald-100/85">
                 {canUseInyeccion
-                  ? 'Activa tu Inyección Milagrosa para revivir hasta 2 jugadores agotados y completar el ataque.'
+                  ? t('arena.allExhaustedInyeccion')
                   : canUseSuero
-                  ? 'Activa tu Suero Fisiológico para recuperar a 1 jugador agotado.'
-                  : 'Reagrupa de emergencia a 2 jugadores cansados para lanzar este último ataque.'}
+                  ? t('arena.allExhaustedSuero')
+                  : t('arena.allExhaustedEmergency')}
               </p>
               {canUseInyeccion ? (
                 <button
@@ -2864,7 +2860,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                   className="arcade-btn-emerald inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold cursor-pointer"
                 >
                   <Syringe className="w-4 h-4" aria-hidden="true" />
-                  Usar Inyección Milagrosa (Revivir 2)
+                  {t('arena.btnUseInyeccion')}
                 </button>
               ) : canUseSuero ? (
                 <button
@@ -2873,7 +2869,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                   className="arcade-btn-emerald inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold cursor-pointer"
                 >
                   <Droplets className="w-4 h-4" aria-hidden="true" />
-                  Usar Suero Fisiológico (Revivir 1)
+                  {t('arena.btnUseSuero')}
                 </button>
               ) : (
                 <button
@@ -2885,7 +2881,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                   className="arcade-btn-gold inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold cursor-pointer"
                 >
                   <HeartPulse className="w-4 h-4" aria-hidden="true" />
-                  Último Aliento (Recuperar 2 Jugadores)
+                  {t('arena.btnLastBreath')}
                 </button>
               )}
             </div>
@@ -2915,12 +2911,12 @@ export const GameArena: React.FC<GameArenaProps> = ({
                         dragSession?.source === 'squad' &&
                         dragSession.hoverTarget?.zone === 'play';
                       const slotLabel = isFiveThreeTwoExtra
-                        ? '6º DEF'
+                        ? t('arena.slot6Def')
                         : i === 0
-                        ? '1º Salida'
+                        ? t('arena.slot1Build')
                         : i === 1
-                        ? '2º Remate'
-                        : `${i + 1}º`;
+                        ? t('arena.slot2Finish')
+                        : t('arena.slotOrdinal', { n: i + 1 });
 
                       return (
                         <div
@@ -2968,7 +2964,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                                   : 'text-white/55'
                               }`}
                             >
-                              {isFiveThreeTwoExtra ? '6º DEF' : `${i + 1}º`}
+                              {isFiveThreeTwoExtra ? t('arena.slot6Def') : t('arena.slotOrdinal', { n: i + 1 })}
                             </span>
                           </div>
 
@@ -2999,7 +2995,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                               {slotLabel}
                             </span>
                             <span className="text-[9.5px] mt-0.5 leading-none opacity-75">
-                              {isRequiredSlot ? 'Obligatorio' : 'Opcional'}
+                              {isRequiredSlot ? t('arena.slotRequired') : t('arena.slotOptional')}
                             </span>
                           </div>
                         </div>
@@ -3081,8 +3077,8 @@ export const GameArena: React.FC<GameArenaProps> = ({
                                 title={
                                   shotPhase === 'idle'
                                     ? canDragReorder
-                                      ? `Toca para retirar o arrastra a otro hueco para reordenar a ${placedCard.name}`
-                                      : `Toca para retirar a ${placedCard.name}`
+                                      ? t('arena.slotTooltipDrag', { name: placedCard.name })
+                                      : t('arena.slotTooltipRemove', { name: placedCard.name })
                                     : undefined
                                 }
                                 className={`gpu-layer relative text-left w-full h-full mobile-slot-card mobile-slot-occupied select-none flex flex-col items-stretch transition-[transform,opacity,filter] duration-200 ease-out disabled:cursor-default ${
@@ -3118,7 +3114,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                                     !contrib?.blockedByBossModifier)) && (
                                   <div className="gpu-layer pointer-events-none absolute -top-5 left-1/2 -translate-x-1/2 z-30 whitespace-nowrap px-1.5 py-0.5 rounded-md bg-slate-950 border border-[#ffd700] text-[9px] mland:text-[11px] font-mono-tabular font-extrabold text-[#00f0ff] animate-goal-banner">
                                     {contrib?.blockedByBossModifier
-                                      ? 'BLOQ'
+                                      ? t('arena.blockedShort')
                                       : `+${Math.round(totalCardChips)}${
                                           contrib && contrib.editionMultFactor > 1
                                             ? ` · x${contrib.editionMultFactor}`
@@ -3159,7 +3155,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                                     compactLayout="slot"
                                     showSlotChips={isMobileVertical}
                                     reserveInfoCorner={isMobileVertical}
-                                    lang={lang}
+                                    lang={activeLang}
                                   />
                                 </div>
                               </button>
@@ -3228,19 +3224,19 @@ export const GameArena: React.FC<GameArenaProps> = ({
                             }`}
                           >
                             {idx === 0
-                              ? '1º Salida'
+                              ? t('arena.slot1Build')
                               : idx === 1 && minRequired >= 2
-                              ? '2º Remate'
-                              : `${idx + 1}º Opcional`}
+                              ? t('arena.slot2Finish')
+                              : t('arena.slotOptionalOrdinal', { n: idx + 1 })}
                           </span>
                           <span className="text-[10.5px] mt-1 leading-snug">
                             {idx === 0
-                              ? 'DEF/POR (+25)'
+                              ? t('arena.slotHintBuild')
                               : idx === 1 && minRequired >= 2
-                              ? 'DEL (+50%)'
+                              ? t('arena.slotHintFinish')
                               : matchState.config.formation === '5-3-2'
-                              ? 'Hasta 6 c/DEF'
-                              : 'Hasta 5'}
+                              ? t('arena.slotHintMax6')
+                              : t('arena.slotHintMax5')}
                           </span>
                         </div>
                       );
@@ -3307,8 +3303,8 @@ export const GameArena: React.FC<GameArenaProps> = ({
                                 title={
                                   shotPhase === 'idle'
                                     ? canDragReorder
-                                      ? `Toca para retirar o arrastra a otro hueco para reordenar a ${card.name}`
-                                      : `Toca para retirar a ${card.name}`
+                                      ? t('arena.slotTooltipDrag', { name: card.name })
+                                      : t('arena.slotTooltipRemove', { name: card.name })
                                     : undefined
                                 }
                                 className={`gpu-layer relative text-left w-full h-full select-none transition-[transform,opacity,filter] duration-200 ease-out disabled:cursor-default ${
@@ -3331,7 +3327,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                               >
                                 {idx === firstParedIdx && (
                                   <div className="pointer-events-none absolute -top-2 left-1.5 z-30 px-1.5 py-0.5 rounded bg-[#042f38] border border-[#00f0ff] text-[8.5px] font-mono-tabular font-extrabold text-[#00f0ff] whitespace-nowrap">
-                                    PARED +30
+                                    {t('arena.oneTwoUpper')}
                                   </div>
                                 )}
 
@@ -3341,7 +3337,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                                       isSquadInsertTarget ? 'bg-[#34d399]' : 'bg-[#00f0ff]'
                                     }`}
                                   >
-                                    ⇄ INTERCAMBIAR
+                                    {t('arena.swapLabel')}
                                   </div>
                                 )}
 
@@ -3350,7 +3346,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                                     !contrib?.blockedByBossModifier)) && (
                                   <div className="gpu-layer pointer-events-none absolute -top-6 left-1/2 -translate-x-1/2 z-30 whitespace-nowrap px-2 py-0.5 rounded-lg bg-slate-950 border border-[#ffd700] text-[11px] font-mono-tabular font-extrabold text-[#00f0ff] animate-goal-banner">
                                     {contrib?.blockedByBossModifier
-                                      ? 'BLOQ'
+                                      ? t('arena.blockedShort')
                                       : `+${Math.round(totalCardChips)}${
                                           contrib && contrib.editionMultFactor > 1
                                             ? ` · x${contrib.editionMultFactor}`
@@ -3389,7 +3385,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                                     }
                                     compact
                                     compactLayout="slot"
-                                    lang={lang}
+                                    lang={activeLang}
                                   />
                                 </div>
                               </button>
@@ -3420,7 +3416,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                   isMobileLandscape ? '' : 'md:text-[9px]'
                 } pc:text-base font-extrabold uppercase tracking-wide pc:tracking-wider text-[#00f0ff]/90 leading-none`}
               >
-                PEGADA
+                {t('common.powerShort')}
               </span>
             </div>
           </div>
@@ -3438,7 +3434,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                   isMobileLandscape ? '' : 'md:text-[9px]'
                 } pc:text-base font-extrabold uppercase tracking-wide pc:tracking-wider text-rose-200/90 leading-none`}
               >
-                MULT
+                {t('common.mult')}
               </span>
             </div>
           </div>
@@ -3456,7 +3452,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                   isMobileLandscape ? '' : 'md:text-[9px]'
                 } pc:text-base font-extrabold uppercase tracking-wide pc:tracking-wider text-amber-200/95 leading-none`}
               >
-                PELIGRO
+                {t('common.dangerUpper')}
               </span>
               {livePreviewCalc?.softCapApplied && (
                 <span
@@ -3482,7 +3478,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
           >
             <div className="flex items-center justify-between gap-2 mb-2">
               <span className="font-display text-base font-bold text-[#ffd700]">
-                Banquillo de Revulsivos (1 uso por carta)
+                {t('arena.benchTitle')}
               </span>
               <button
                 type="button"
@@ -3491,7 +3487,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                   isMobileLandscape ? 'min-h-[40px] px-3 py-1' : ''
                 } text-xs font-semibold text-slate-300 hover:text-white cursor-pointer rounded-lg bg-white/10`}
               >
-                Cerrar
+                {t('common.close')}
               </button>
             </div>
             <div className="grid grid-cols-1 gap-2">
@@ -3517,7 +3513,11 @@ export const GameArena: React.FC<GameArenaProps> = ({
                         {rev.name}
                       </span>
                       <span className="text-[11px] font-mono-tabular font-bold text-[#ffd700]">
-                        {rev.used ? 'AGOTADO' : isSelected ? 'ACTIVO' : 'ACTIVAR'}
+                        {rev.used
+                          ? t('arena.revUsed')
+                          : isSelected
+                          ? t('arena.revActive')
+                          : t('arena.revActivate')}
                       </span>
                     </div>
                     <p className="text-[11px] text-slate-300 mt-0.5">{rev.description}</p>
@@ -3549,7 +3549,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
       {/* 5. ZONA DEL PULGAR: PLANTILLA HORIZONTAL CON SNAP (< 768px) / CUADRÍCULA CON SCROLL INTERNO (MÓVIL HORIZONTAL 2-COL / TABLET / PC) */}
       <section
         data-tutorial="match-squad"
-        aria-label="Tu Plantilla Disponible"
+        aria-label={t('arena.squadAria')}
         className={
           isMobileLandscape
             ? `col-start-2 row-start-1 row-span-4 h-full min-h-0 flex flex-col dugout-shelf border-2 border-white/15 rounded-xl px-1.5 py-1 transition-colors duration-150 overflow-hidden ${getPcFocusClass('other')}`
@@ -3560,7 +3560,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
           <div className="min-w-0 flex flex-wrap items-center gap-2">
             <h2 className="font-display text-[13px] min-[380px]:text-sm pc:text-lg font-bold text-white leading-none">
               <span className={isMobileLandscape ? '' : 'pc:hidden'}>{cardTexts.squadTitleShort}</span>
-              <span className={isMobileLandscape ? 'hidden' : 'hidden pc:inline'}>Tu Plantilla</span>
+              <span className={isMobileLandscape ? 'hidden' : 'hidden pc:inline'}>{t('arena.squadTitle')}</span>
             </h2>
             <span
               className={`inline-flex items-center gap-1 font-mono-tabular text-[11px] pc:text-xs font-extrabold ${
@@ -3569,23 +3569,23 @@ export const GameArena: React.FC<GameArenaProps> = ({
             >
               <Users className="w-3 h-3 pc:w-3.5 pc:h-3.5" aria-hidden="true" />
               {availableCount}/{matchState.squad.length}
-              <span className={isMobileLandscape ? 'hidden' : 'hidden pc:inline'}>Disp.</span>
+              <span className={isMobileLandscape ? 'hidden' : 'hidden pc:inline'}>{t('arena.availShort')}</span>
             </span>
 
             {/* Filtros por posición en PC (>= 1024px) */}
             {!isMobileLandscape && (
               <div
                 role="group"
-                aria-label="Filtrar plantilla por posición"
+                aria-label={t('arena.filterAria')}
                 className="hidden pc:flex items-center gap-1 ml-1"
               >
                 {(
                   [
                     { key: 'ALL', label: cardTexts.filterAll },
-                    { key: 'POR', label: POSITION_LABELS_I18N[lang].POR.label },
-                    { key: 'DEF', label: POSITION_LABELS_I18N[lang].DEF.label },
-                    { key: 'MED', label: POSITION_LABELS_I18N[lang].MED.label },
-                    { key: 'DEL', label: POSITION_LABELS_I18N[lang].DEL.label },
+                    { key: 'POR', label: POSITION_LABELS_I18N[activeLang].POR.label },
+                    { key: 'DEF', label: POSITION_LABELS_I18N[activeLang].DEF.label },
+                    { key: 'MED', label: POSITION_LABELS_I18N[activeLang].MED.label },
+                    { key: 'DEL', label: POSITION_LABELS_I18N[activeLang].DEL.label },
                   ] as const
                 ).map((f) => {
                   const active = squadFilter === f.key;
@@ -3622,12 +3622,12 @@ export const GameArena: React.FC<GameArenaProps> = ({
               >
                 <Syringe className="w-3 h-3 pc:w-3.5 pc:h-3.5" aria-hidden="true" />
                 <span className={isMobileLandscape ? '' : 'pc:hidden'}>
-                  {revivingKind === 'inyeccion' ? 'Cancelar' : 'Inyección (2)'}
+                  {revivingKind === 'inyeccion' ? t('common.cancel') : t('arena.inyeccionShort')}
                 </span>
                 <span className={isMobileLandscape ? 'hidden' : 'hidden pc:inline'}>
                   {revivingKind === 'inyeccion'
-                    ? 'Cancelar Inyección'
-                    : 'Inyección (Revivir 2)'}
+                    ? t('arena.inyeccionCancel')
+                    : t('arena.inyeccionFull')}
                 </span>
               </button>
             )}
@@ -3644,12 +3644,12 @@ export const GameArena: React.FC<GameArenaProps> = ({
               >
                 <Droplets className="w-3 h-3 pc:w-3.5 pc:h-3.5" aria-hidden="true" />
                 <span className={isMobileLandscape ? '' : 'pc:hidden'}>
-                  {revivingKind === 'suero' ? 'Cancelar' : 'Suero (1)'}
+                  {revivingKind === 'suero' ? t('common.cancel') : t('arena.sueroShort')}
                 </span>
                 <span className={isMobileLandscape ? 'hidden' : 'hidden pc:inline'}>
                   {revivingKind === 'suero'
-                    ? 'Cancelar Suero'
-                    : 'Suero (Revivir 1)'}
+                    ? t('arena.sueroCancel')
+                    : t('arena.sueroFull')}
                 </span>
               </button>
             )}
@@ -3657,7 +3657,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
             {displayedExhaustedSet.size > 0 && (
               <div className="inline-flex items-center gap-1 text-[11px] pc:text-xs font-semibold text-amber-300">
                 <Droplets className="w-3 h-3 pc:w-3.5 pc:h-3.5 text-sky-300" aria-hidden="true" />
-                <span>{displayedExhaustedSet.size} agot.</span>
+                <span>{t('arena.exhaustedCount', { count: displayedExhaustedSet.size })}</span>
               </div>
             )}
           </div>
@@ -3666,14 +3666,11 @@ export const GameArena: React.FC<GameArenaProps> = ({
         {revivingKind !== null && (
           <p className="text-[11px] pc:text-xs text-emerald-200/90 mb-1 shrink-0">
             {revivingKind === 'inyeccion'
-              ? `Inyección Milagrosa activa: elige hasta ${Math.min(
-                  2,
-                  exhaustedSet.size
-                )} jugadores agotados para devolverlos al campo (${revivePicks.length}/${Math.min(
-                  2,
-                  exhaustedSet.size
-                )}).`
-              : 'Suero Fisiológico activo: elige 1 jugador agotado para recuperarlo.'}
+              ? t('arena.inyeccionPrompt', {
+                  max: Math.min(2, exhaustedSet.size),
+                  picked: revivePicks.length,
+                })
+              : t('arena.sueroPrompt')}
           </p>
         )}
 
@@ -3690,10 +3687,10 @@ export const GameArena: React.FC<GameArenaProps> = ({
           {(
             [
               { key: 'ALL', label: cardTexts.filterAll },
-              { key: 'POR', label: POSITION_LABELS_I18N[lang].POR.label },
-              { key: 'DEF', label: POSITION_LABELS_I18N[lang].DEF.label },
-              { key: 'MED', label: POSITION_LABELS_I18N[lang].MED.label },
-              { key: 'DEL', label: POSITION_LABELS_I18N[lang].DEL.label },
+              { key: 'POR', label: POSITION_LABELS_I18N[activeLang].POR.label },
+              { key: 'DEF', label: POSITION_LABELS_I18N[activeLang].DEF.label },
+              { key: 'MED', label: POSITION_LABELS_I18N[activeLang].MED.label },
+              { key: 'DEL', label: POSITION_LABELS_I18N[activeLang].DEL.label },
             ] as const
           ).map((f) => {
             const active = squadFilter === f.key;
@@ -3778,12 +3775,12 @@ export const GameArena: React.FC<GameArenaProps> = ({
                   opponent.bossModifier === 'BARRO_FISICO_60' &&
                   card.attributes.fisico < 60;
                 const pos = POSITION_BANNER[card.position];
-                const posLabels = POSITION_LABELS_I18N[lang][card.position];
+                const posLabels = POSITION_LABELS_I18N[activeLang][card.position];
                 const isMaldito = card.edition === 'MALDITO';
                 const isFoil = card.edition === 'FOIL';
                 const isHolo = card.edition === 'HOLOGRAFICO';
                 const isCanterano = card.edition === 'CANTERANO';
-                const { editionLabel, filteredTags } = getCardDisplayMeta(card, lang);
+                const { editionLabel, filteredTags } = getCardDisplayMeta(card, activeLang);
                 const limitForCard = getMaxCardsAllowedForAttack(matchState, card.id);
                 const selectionOrder = selectedIds.indexOf(card.id) + 1;
                 const isBeingDraggedFromSquad =
@@ -3881,7 +3878,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                           compactLayout="squad"
                           compactStatusBadge={mobileStatusBadge}
                           reserveInfoCorner={isMobileVertical || isMobileLandscape}
-                          lang={lang}
+                          lang={activeLang}
                         />
                       </div>
 
@@ -3970,7 +3967,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                                   : 'text-sky-700 font-extrabold'
                               }
                             >
-                              {card.attributes.calidad} C
+                              {card.attributes.calidad} {t('arena.statC')}
                             </span>
                             <span
                               className={
@@ -3983,7 +3980,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                                   : 'text-slate-700'
                               }
                             >
-                              {card.attributes.fisico} F
+                              {card.attributes.fisico} {t('arena.statF')}
                             </span>
                             <span
                               className={
@@ -3992,7 +3989,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                                   : 'text-slate-600'
                               }
                             >
-                              {card.attributes.mentalidad} M
+                              {card.attributes.mentalidad} {t('arena.statM')}
                             </span>
                           </div>
                         </div>
@@ -4080,18 +4077,18 @@ export const GameArena: React.FC<GameArenaProps> = ({
           <Target className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span className="truncate">
             {shotPhase === 'cards'
-              ? 'ENCADENANDO...'
+              ? t('arena.shootChaining')
               : shotPhase === 'combo'
-              ? '¡COMBO!'
+              ? t('arena.shootComboShort')
               : shotPhase === 'perks'
-              ? 'TALENTOS...'
+              ? t('arena.shootPerks')
               : shotPhase === 'impact'
-              ? '¡DISPARADO!'
+              ? t('arena.shootImpact')
               : liveSelectedCards.length < minRequired
               ? minRequired < 2
-                ? 'ELIGE 1 CROMO'
-                : `ELIGE ${minRequired}-${maxPossible} CROMOS`
-              : '¡DISPARAR A PUERTA!'}
+                ? t('arena.shootPickOne')
+                : t('arena.shootPickRangeShort', { min: minRequired, max: maxPossible })
+              : t('arena.shootCta')}
           </span>
         </button>
 
@@ -4101,8 +4098,8 @@ export const GameArena: React.FC<GameArenaProps> = ({
           onClick={() => setRevulsivosOpen((o) => !o)}
           aria-label={
             armedRevulsivo
-              ? `Revulsivo: ${armedRevulsivo.name}`
-              : `Jugar Revulsivo (${availableRevulsivos})`
+              ? t('arena.revBtnAriaActive', { name: armedRevulsivo.name })
+              : t('arena.revBtnAriaIdle', { count: availableRevulsivos })
           }
           className={`px-2.5 ${
             isMobileLandscape ? 'min-h-[40px] min-w-[44px] py-1.5' : 'py-[clamp(6px,1.1dvh,10px)] md:py-2'
@@ -4137,7 +4134,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
               isFinisher={false}
               compact
               compactLayout={dragSession.source === 'play' ? 'slot' : 'squad'}
-              lang={lang}
+              lang={activeLang}
             />
           </div>
         </div>
@@ -4145,7 +4142,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
 
       <ComboPlaybookModal
         open={playbookOpen}
-        lang={lang}
+        lang={activeLang}
         onClose={handleClosePlaybook}
       />
 
@@ -4163,7 +4160,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
         return (
           <CardDetailSheet
             card={inspectedCard}
-            lang={lang}
+            lang={activeLang}
             isSelected={isSelected}
             selectionOrder={isSelected ? idx + 1 : 0}
             isExhausted={

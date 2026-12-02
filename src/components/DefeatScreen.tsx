@@ -7,131 +7,45 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import {
-  getDivisionInfo,
   getMatchesInDivision,
   getPerkDiscoveryStats,
   hashSeed,
   resolveRivalTheme,
 } from '../core';
 import { RunState } from '../core/types';
+import {
+  getDivisionNameKey,
+  getDivisionTierKey,
+  translate,
+  TranslationKey,
+  useI18n,
+} from '../i18n';
 import { playHeartCrackFx } from '../utils/audio';
 import { RivalCrest } from './RivalCrest';
 
 export type DefeatLang = 'es' | 'en';
 export type DefeatHeadlineCause = 'goals' | 'goldenGoal' | 'closeCall';
 
-export const DEFEAT_HEADLINES: Record<
-  DefeatLang,
-  Record<DefeatHeadlineCause, readonly [string, string, string]>
+const DEFEAT_HEADLINE_KEYS: Record<
+  DefeatHeadlineCause,
+  readonly [TranslationKey, TranslationKey, TranslationKey]
 > = {
-  es: {
-    goals: [
-      '¡DESPIDO FULMINANTE! El presidente no perdona',
-      '¡PAÑOLADA EN LA GRADA! La afición pide explicaciones',
-      '¡FIN DE CICLO EN EL BANQUILLO! El vestuario se rompe',
-    ],
-    goldenGoal: [
-      '¡LA PRÓRROGA TE MATA! A un tiro de la gloria',
-      '¡CRUELDAD EN EL DESCUENTO! El Gol de Oro dictó sentencia',
-      '¡MUERTE SÚBITA LETAL! Caíste en el último suspiro',
-    ],
-    closeCall: [
-      '¡POR UN PELO! Te faltó un suspiro',
-      '¡ROZANDO LA HAZAÑA! El balón no quiso entrar',
-      '¡A MILÍMETROS DEL MILAGRO! Final de infarto',
-    ],
-  },
-  en: {
-    goals: [
-      'SACKED ON THE SPOT! The chairman shows no mercy',
-      'OUTRAGE IN THE STANDS! Fans demand answers',
-      'END OF THE ROAD! The dressing room falls apart',
-    ],
-    goldenGoal: [
-      'KILLED IN EXTRA TIME! One shot shy of glory',
-      'HEARTBREAK AT THE DEATH! Golden Goal ends it all',
-      'SUDDEN DEATH TRAGEDY! Undone on the final kick',
-    ],
-    closeCall: [
-      'BY A WHISKER! You came agonizingly close',
-      'INCHES FROM THE MIRACLE! The ball refused to drop',
-      'RAZOR-THIN FINISH! A hair’s breadth from victory',
-    ],
-  },
+  goals: [
+    'defeat.headline.goals.0',
+    'defeat.headline.goals.1',
+    'defeat.headline.goals.2',
+  ],
+  goldenGoal: [
+    'defeat.headline.goldenGoal.0',
+    'defeat.headline.goldenGoal.1',
+    'defeat.headline.goldenGoal.2',
+  ],
+  closeCall: [
+    'defeat.headline.closeCall.0',
+    'defeat.headline.closeCall.1',
+    'defeat.headline.closeCall.2',
+  ],
 };
-
-export const DEFEAT_SCREEN_TEXTS = {
-  es: {
-    masthead: 'EDICIÓN EXTRA · PRENSA DEPORTIVA',
-    dailyTag: 'RETO DIARIO',
-    tapToSkip: 'Toca para saltar',
-    causeGoals: (u: number, r: number) =>
-      `Derrota: has encajado más goles (${u} - ${r}).`,
-    causeGoldenGoal: (u: number, r: number) =>
-      `Eliminado en la prórroga: el Gol de Oro no entró (${u} - ${r}).`,
-    careerEnds: 'Tu carrera termina aquí.',
-    youLabel: 'TÚ',
-    stats: {
-      matchesWon: 'Partidos ganados',
-      divisionReached: 'División alcanzada',
-      bestPlay: 'Mejor jugada',
-      bestPlaySub: 'Mayor Peligro',
-      totalGoals: 'Goles totales',
-      divPrefix: 'Div.',
-      elitePrefix: 'Élite T',
-    },
-    newRecordSeal: '¡NUEVO RÉCORD!',
-    newRecordDetail: (won: number) =>
-      `${won} ${won === 1 ? 'partido ganado' : 'partidos ganados'}`,
-    yourRecord: (best: number) =>
-      `Tu récord: ${best} ${best === 1 ? 'partido' : 'partidos'}`,
-    recordZeroHint: 'Gana 1 partido para estrenarlo',
-    recordTiedHint: '¡Empatado! Te falta 1 para superarlo',
-    recordMissingHint: (needed: number) =>
-      `Te ${needed === 1 ? 'falta 1 partido' : `faltan ${needed} partidos`} para superarlo`,
-    albumProgress: (newCount: number, discovered: number, total: number) =>
-      `Álbum: +${newCount} ${newCount === 1 ? 'talento nuevo' : 'talentos nuevos'} (${discovered}/${total})`,
-    anotherRunBtn: 'OTRA CARRERA',
-    finalSummaryBtn: 'Ver resumen final',
-    menuBtn: 'Menú',
-    ariaLabel: 'Pantalla de Derrota',
-  },
-  en: {
-    masthead: 'EXTRA EDITION · BACK PAGE',
-    dailyTag: 'DAILY CHALLENGE',
-    tapToSkip: 'Tap to skip',
-    causeGoals: (u: number, r: number) =>
-      `Defeat: you conceded more goals (${u} - ${r}).`,
-    causeGoldenGoal: (u: number, r: number) =>
-      `Knocked out in extra time: the Golden Goal missed (${u} - ${r}).`,
-    careerEnds: 'Your career ends here.',
-    youLabel: 'YOU',
-    stats: {
-      matchesWon: 'Matches won',
-      divisionReached: 'Division reached',
-      bestPlay: 'Best play',
-      bestPlaySub: 'Peak Danger',
-      totalGoals: 'Total goals',
-      divPrefix: 'Div.',
-      elitePrefix: 'Elite S',
-    },
-    newRecordSeal: 'NEW RECORD!',
-    newRecordDetail: (won: number) =>
-      `${won} ${won === 1 ? 'match won' : 'matches won'}`,
-    yourRecord: (best: number) =>
-      `Your record: ${best} ${best === 1 ? 'match' : 'matches'}`,
-    recordZeroHint: 'Win 1 match to set a record',
-    recordTiedHint: 'Tied! 1 more match to beat it',
-    recordMissingHint: (needed: number) =>
-      `${needed} more ${needed === 1 ? 'match' : 'matches'} to beat it`,
-    albumProgress: (newCount: number, discovered: number, total: number) =>
-      `Album: +${newCount} new ${newCount === 1 ? 'talent' : 'talents'} (${discovered}/${total})`,
-    anotherRunBtn: 'ANOTHER RUN',
-    finalSummaryBtn: 'View final summary',
-    menuBtn: 'Menu',
-    ariaLabel: 'Defeat Screen',
-  },
-} as const;
 
 export interface DefeatContextInfo {
   isExtraTimeDefeat: boolean;
@@ -146,7 +60,6 @@ export function resolveDefeatContext(
   run: RunState,
   lang: DefeatLang = 'es'
 ): DefeatContextInfo {
-  const t = DEFEAT_SCREEN_TEXTS[lang];
   const { matchState } = run;
   const lastChance =
     matchState.history.length > 0
@@ -167,29 +80,31 @@ export function resolveDefeatContext(
     ? 'goldenGoal'
     : 'goals';
 
-  const pool = DEFEAT_HEADLINES[lang][headlineCause];
+  const pool = DEFEAT_HEADLINE_KEYS[headlineCause];
   const variantIdx =
     hashSeed(`${run.runSeed}::${run.division}-${run.matchNumber}::${headlineCause}`) %
     pool.length;
 
   const causeText = isExtraTimeDefeat
-    ? t.causeGoldenGoal(matchState.golesUsuario, matchState.golesRival)
-    : t.causeGoals(matchState.golesUsuario, matchState.golesRival);
+    ? translate(lang, 'defeat.causeGoldenGoal', {
+        user: matchState.golesUsuario,
+        rival: matchState.golesRival,
+      })
+    : translate(lang, 'defeat.causeGoals', {
+        user: matchState.golesUsuario,
+        rival: matchState.golesRival,
+      });
 
-  const causeTitle =
-    lang === 'en'
-      ? isExtraTimeDefeat
-        ? 'Knocked out in extra time'
-        : 'Defeat on goals'
-      : isExtraTimeDefeat
-      ? 'Eliminado en la prórroga'
-      : 'Derrota por goles';
+  const causeTitle = translate(
+    lang,
+    isExtraTimeDefeat ? 'defeat.causeTitleGoldenGoal' : 'defeat.causeTitleGoals'
+  );
 
   return {
     isExtraTimeDefeat,
     hasCloseCall,
     headlineCause,
-    headline: pool[variantIdx],
+    headline: translate(lang, pool[variantIdx]),
     causeText,
     causeTitle,
   };
@@ -392,7 +307,7 @@ export interface DefeatScreenProps {
 export const DefeatScreen: React.FC<DefeatScreenProps> = ({
   run,
   soundEnabled = true,
-  lang = 'es',
+  lang,
   bestPlayPeligro,
   previousBestMatchesWon,
   newPerksInRun,
@@ -401,7 +316,8 @@ export const DefeatScreen: React.FC<DefeatScreenProps> = ({
   onProceedPostMatch,
   onBackToMenu,
 }) => {
-  const t = DEFEAT_SCREEN_TEXTS[lang];
+  const { lang: i18nLang, t, formatNumber } = useI18n();
+  const activeLang = lang ?? i18nLang;
   const reducedMotion = usePrefersReducedMotion();
   const [skipped, setSkipped] = useState(false);
   const [sequenceFinished, setSequenceFinished] = useState(false);
@@ -434,13 +350,14 @@ export const DefeatScreen: React.FC<DefeatScreenProps> = ({
   };
 
   const { matchState, opponent } = run;
-  const divisionInfo = getDivisionInfo(run.division);
+  const divisionTierLabel = t(getDivisionTierKey(run.division));
+  const divisionNameLabel = t(getDivisionNameKey(run.division));
   const totalMatchesInDiv = getMatchesInDivision(run.division);
   const rivalTheme = resolveRivalTheme(opponent);
 
   const defeatContext = useMemo(
-    () => resolveDefeatContext(run, lang),
-    [run, lang]
+    () => resolveDefeatContext(run, activeLang),
+    [run, activeLang]
   );
   const { headline, causeText } = defeatContext;
 
@@ -504,7 +421,7 @@ export const DefeatScreen: React.FC<DefeatScreenProps> = ({
       )}
 
       <section
-        aria-label={t.ariaLabel}
+        aria-label={t('defeat.ariaLabel')}
         className={`relative w-full max-w-xl mland:max-w-[760px] pc:max-w-2xl max-h-[92dvh] flex flex-col overflow-hidden rounded-2xl pc:rounded-3xl border-2 border-[#ef4444]/75 bg-gradient-to-b from-[#1b0d12] via-[#100b10] to-[#080a0f] p-3 mland:p-2.5 [@media(min-height:740px)]:p-4 pc:p-5 shadow-[0_22px_50px_rgba(0,0,0,0.85)] ${
           skipReveal ? '' : 'gpu-layer animate-defeat-shake'
         }`}
@@ -515,7 +432,7 @@ export const DefeatScreen: React.FC<DefeatScreenProps> = ({
             aria-hidden="true"
             className="pointer-events-none absolute top-2 right-3 text-[10px] mland:text-[11px] font-mono-tabular text-rose-200/65 z-10"
           >
-            {t.tapToSkip}
+            {t('defeat.tapToSkip')}
           </div>
         )}
 
@@ -545,7 +462,7 @@ export const DefeatScreen: React.FC<DefeatScreenProps> = ({
             </span>
             <span className="font-display font-black text-sm [@media(min-height:740px)]:text-base tabular-nums whitespace-nowrap">
               <span className="text-[#34d399]">
-                {t.youLabel} {matchState.golesUsuario}
+                {t('common.you')} {matchState.golesUsuario}
               </span>
               <span className="text-slate-400 mx-1">-</span>
               <span className="text-[#ff6b6b]">{matchState.golesRival}</span>
@@ -555,8 +472,16 @@ export const DefeatScreen: React.FC<DefeatScreenProps> = ({
             </span>
             <span className="text-[11px] text-slate-400 whitespace-nowrap">
               {run.isInfiniteMode
-                ? `ÉT${run.infiniteSeason} · P${run.matchNumber}/${totalMatchesInDiv}`
-                : `${divisionInfo.tierLabel} · P${run.matchNumber}/${totalMatchesInDiv}`}
+                ? t('app.header.infiniteShort', {
+                    season: run.infiniteSeason,
+                    match: run.matchNumber,
+                    total: totalMatchesInDiv,
+                  })
+                : t('app.header.divisionShort', {
+                    tier: divisionTierLabel,
+                    match: run.matchNumber,
+                    total: totalMatchesInDiv,
+                  })}
             </span>
           </div>
         </div>
@@ -569,12 +494,12 @@ export const DefeatScreen: React.FC<DefeatScreenProps> = ({
           }`}
         >
           <div className="flex items-center justify-center gap-2 text-[10px] mland:text-[11px] [@media(min-height:740px)]:text-[11px] font-mono-tabular font-bold tracking-[0.12em] uppercase text-rose-300/90">
-            <span>{t.masthead}</span>
+            <span>{t('defeat.masthead')}</span>
             {run.isDailyChallenge && run.dailyChallenge && (
               <>
                 <span aria-hidden="true">·</span>
                 <span className="text-[#ffd700]">
-                  {t.dailyTag} {run.dailyChallenge.dateKey}
+                  {t('defeat.dailyTag')} {run.dailyChallenge.dateKey}
                 </span>
               </>
             )}
@@ -589,7 +514,7 @@ export const DefeatScreen: React.FC<DefeatScreenProps> = ({
 
           <p className="mt-1.5 pc:mt-1 text-xs [@media(min-height:740px)]:text-[13px] pc:text-sm text-rose-100/95 leading-snug">
             <span>{causeText}</span>{' '}
-            <strong className="text-white font-bold">{t.careerEnds}</strong>
+            <strong className="text-white font-bold">{t('defeat.careerEnds')}</strong>
           </p>
         </div>
 
@@ -600,7 +525,7 @@ export const DefeatScreen: React.FC<DefeatScreenProps> = ({
             className={`rounded-xl bg-black/45 border border-white/10 px-2.5 py-1.5 [@media(min-height:740px)]:p-2.5 ${staggerClass}`}
           >
             <div className="text-[10px] mland:text-[11px] [@media(min-height:740px)]:text-[11px] text-slate-400 leading-tight">
-              {t.stats.matchesWon}
+              {t('defeat.stats.matchesWon')}
             </div>
             <div className="mt-0.5 font-display text-xl [@media(min-height:740px)]:text-2xl pc:text-3xl font-black text-[#34d399] tabular-nums leading-none">
               {animMatchesWon}
@@ -612,16 +537,16 @@ export const DefeatScreen: React.FC<DefeatScreenProps> = ({
             className={`rounded-xl bg-black/45 border border-white/10 px-2.5 py-1.5 [@media(min-height:740px)]:p-2.5 min-w-0 ${staggerClass}`}
           >
             <div className="text-[10px] mland:text-[11px] [@media(min-height:740px)]:text-[11px] text-slate-400 leading-tight">
-              {t.stats.divisionReached}
+              {t('defeat.stats.divisionReached')}
             </div>
             <div className="mt-0.5 flex items-baseline gap-1.5 min-w-0">
               <span className="font-display text-lg [@media(min-height:740px)]:text-xl pc:text-2xl font-black text-[#ffd700] tabular-nums leading-none shrink-0">
                 {run.isInfiniteMode
-                  ? `${t.stats.elitePrefix}${animDivisionNum}`
-                  : divisionInfo.tierLabel}
+                  ? `${t('defeat.stats.elitePrefix')}${animDivisionNum}`
+                  : divisionTierLabel}
               </span>
               <span className="text-[10px] mland:text-[11px] text-amber-200/80 truncate">
-                {divisionInfo.name}
+                {divisionNameLabel}
               </span>
             </div>
           </div>
@@ -631,14 +556,14 @@ export const DefeatScreen: React.FC<DefeatScreenProps> = ({
             className={`rounded-xl bg-black/45 border border-white/10 px-2.5 py-1.5 [@media(min-height:740px)]:p-2.5 ${staggerClass}`}
           >
             <div className="text-[10px] mland:text-[11px] [@media(min-height:740px)]:text-[11px] text-slate-400 leading-tight">
-              {t.stats.bestPlay}
+              {t('defeat.stats.bestPlay')}
             </div>
             <div className="mt-0.5 flex items-baseline gap-1.5">
               <span className="font-display text-xl [@media(min-height:740px)]:text-2xl pc:text-3xl font-black text-[#00f0ff] tabular-nums leading-none">
-                {animBestPlay}
+                {formatNumber(animBestPlay)}
               </span>
               <span className="text-[10px] mland:text-[11px] text-cyan-200/75 whitespace-nowrap">
-                {t.stats.bestPlaySub}
+                {t('defeat.stats.bestPlaySub')}
               </span>
             </div>
           </div>
@@ -648,7 +573,7 @@ export const DefeatScreen: React.FC<DefeatScreenProps> = ({
             className={`rounded-xl bg-black/45 border border-white/10 px-2.5 py-1.5 [@media(min-height:740px)]:p-2.5 ${staggerClass}`}
           >
             <div className="text-[10px] mland:text-[11px] [@media(min-height:740px)]:text-[11px] text-slate-400 leading-tight">
-              {t.stats.totalGoals}
+              {t('defeat.stats.totalGoals')}
             </div>
             <div className="mt-0.5 font-display text-xl [@media(min-height:740px)]:text-2xl pc:text-3xl font-black text-white tabular-nums leading-none">
               {animGoalsTotal}
@@ -671,26 +596,41 @@ export const DefeatScreen: React.FC<DefeatScreenProps> = ({
                   }`}
                 >
                   <Award className="w-3.5 h-3.5 text-[#713f12] shrink-0" aria-hidden="true" />
-                  {t.newRecordSeal}
+                  {t('defeat.newRecordSeal')}
                 </span>
                 <span className="font-mono-tabular text-amber-200 font-semibold">
-                  {t.newRecordDetail(run.matchesWon)}
+                  {t(
+                    run.matchesWon === 1
+                      ? 'defeat.newRecordDetailOne'
+                      : 'defeat.newRecordDetailMany',
+                    { count: run.matchesWon }
+                  )}
                 </span>
               </div>
             ) : (
               <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 font-mono-tabular text-slate-200">
                 <span className="font-bold text-[#ffd700]">
-                  {t.yourRecord(previousBestMatchesWon)}
+                  {t(
+                    previousBestMatchesWon === 1
+                      ? 'defeat.yourRecordOne'
+                      : 'defeat.yourRecordMany',
+                    { count: previousBestMatchesWon }
+                  )}
                 </span>
                 <span aria-hidden="true" className="text-slate-500">
                   ·
                 </span>
                 <span className="text-rose-200">
                   {previousBestMatchesWon === 0
-                    ? t.recordZeroHint
+                    ? t('defeat.recordZeroHint')
                     : isTiedRecord
-                    ? t.recordTiedHint
-                    : t.recordMissingHint(matchesNeededToBeat)}
+                    ? t('defeat.recordTiedHint')
+                    : t(
+                        matchesNeededToBeat === 1
+                          ? 'defeat.recordMissingOne'
+                          : 'defeat.recordMissingMany',
+                        { count: matchesNeededToBeat }
+                      )}
                 </span>
               </div>
             )}
@@ -699,10 +639,15 @@ export const DefeatScreen: React.FC<DefeatScreenProps> = ({
           <div className="flex items-center gap-2 text-xs [@media(min-height:740px)]:text-[13px] font-mono-tabular text-emerald-200/95">
             <BookOpen className="w-3.5 h-3.5 text-[#34d399] shrink-0" aria-hidden="true" />
             <span>
-              {t.albumProgress(
-                newPerksInRun,
-                discoveryStats.discoveredCount,
-                discoveryStats.totalCount
+              {t(
+                newPerksInRun === 1
+                  ? 'defeat.albumProgressOne'
+                  : 'defeat.albumProgressMany',
+                {
+                  count: newPerksInRun,
+                  discovered: discoveryStats.discoveredCount,
+                  total: discoveryStats.totalCount,
+                }
               )}
             </span>
           </div>
@@ -724,7 +669,7 @@ export const DefeatScreen: React.FC<DefeatScreenProps> = ({
             className="tablet-touch-target arcade-btn-gold w-full mland:w-auto mland:flex-[1.2] min-h-[44px] mland:min-h-[42px] [@media(min-height:740px)]:min-h-[48px] pc:min-h-[48px] px-5 py-2 rounded-xl font-display text-lg mland:text-base [@media(min-height:740px)]:text-xl pc:text-xl font-black tracking-wider inline-flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-white"
           >
             <RotateCcw className="w-5 h-5 shrink-0" aria-hidden="true" />
-            <span>{t.anotherRunBtn}</span>
+            <span>{t('defeat.anotherRunBtn')}</span>
           </button>
 
           <div className="flex items-center gap-2 mland:flex-1">
@@ -736,7 +681,7 @@ export const DefeatScreen: React.FC<DefeatScreenProps> = ({
               }}
               className="tablet-touch-target arcade-btn-slate border border-white/15 flex-1 min-h-[40px] mland:min-h-[42px] [@media(min-height:740px)]:min-h-[44px] px-3.5 py-2 rounded-xl text-xs [@media(min-height:740px)]:text-sm font-bold text-slate-100 inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-white"
             >
-              <span>{t.finalSummaryBtn}</span>
+              <span>{t('defeat.finalSummaryBtn')}</span>
               <ChevronRight className="w-4 h-4 shrink-0" aria-hidden="true" />
             </button>
 
@@ -750,7 +695,7 @@ export const DefeatScreen: React.FC<DefeatScreenProps> = ({
                 className="tablet-touch-target arcade-btn-slate border border-white/15 min-h-[40px] mland:min-h-[42px] [@media(min-height:740px)]:min-h-[44px] px-3.5 py-2 rounded-xl text-xs [@media(min-height:740px)]:text-sm font-bold text-[#ffd700] inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-white"
               >
                 <Home className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>{t.menuBtn}</span>
+                <span>{t('common.menu')}</span>
               </button>
             )}
           </div>

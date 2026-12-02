@@ -124,7 +124,12 @@ import {
   loadDailyStreakState,
   recordDailyChallengeStarted,
 } from './services/dailyStreak';
-import { useI18n } from './i18n';
+import {
+  getDivisionNameKey,
+  getDivisionTierKey,
+  TranslateFn,
+  useI18n,
+} from './i18n';
 import { playPerkShiftFx, playShopCoinFx, setSfxVolume } from './utils/audio';
 import { useMobileLandscape, useTabletOrientation } from './utils/device';
 import {
@@ -141,56 +146,6 @@ const MUSIC_ENABLED_KEY = 'roguefut_music_enabled_v1';
 const MUSIC_VOLUME_KEY = 'roguefut_music_volume_v1';
 const BEST_RECORD_KEY = 'roguefut_best_record_v1';
 const UI_RUN_META_KEY = 'roguefut_ui_run_meta_v1';
-
-const HEADER_I18N: Record<
-  'es' | 'en',
-  {
-    settingsAria: string;
-    settingsTitle: string;
-    homeAria: string;
-    homeTitle: string;
-    menuLabel: string;
-    scoreUserLabel: string;
-    scoreRivalLabel: string;
-    scoreAria: (userGoals: number, rivalGoals: number) => string;
-    coinsAria: (coins: number) => string;
-    divisionShort: (division: number, match: number, total: number) => string;
-    infiniteShort: (season: number, match: number, total: number) => string;
-    divisionMatchAria: (division: number, match: number, total: number) => string;
-    infiniteMatchAria: (season: number, match: number, total: number) => string;
-  }
-> = {
-  es: {
-    settingsAria: 'Abrir ajustes',
-    settingsTitle: 'Ajustes',
-    homeAria: 'Volver al Menú Principal',
-    homeTitle: 'Menú',
-    menuLabel: 'Menú',
-    scoreUserLabel: 'TÚ',
-    scoreRivalLabel: 'RIVAL',
-    scoreAria: (u, r) => `Resultado: ${u} a ${r}`,
-    coinsAria: (c) => `${c} monedas`,
-    divisionShort: (d, m, t) => `${getDivisionInfo(d).tierLabel} · P${m}/${t}`,
-    infiniteShort: (s, m, t) => `ÉT${s} · P${m}/${t}`,
-    divisionMatchAria: (d, m, t) => `${getDivisionInfo(d).tierLabel}, Partido ${m} de ${t}`,
-    infiniteMatchAria: (s, m, t) => `Élite Infinita Temporada ${s}, Partido ${m} de ${t}`,
-  },
-  en: {
-    settingsAria: 'Open settings',
-    settingsTitle: 'Settings',
-    homeAria: 'Return to Main Menu',
-    homeTitle: 'Menu',
-    menuLabel: 'Menu',
-    scoreUserLabel: 'YOU',
-    scoreRivalLabel: 'RIVAL',
-    scoreAria: (u, r) => `Score: ${u} to ${r}`,
-    coinsAria: (c) => `${c} coins`,
-    divisionShort: (d, m, t) => `${getDivisionInfo(d).tierLabel} · M${m}/${t}`,
-    infiniteShort: (s, m, t) => `IS${s} · M${m}/${t}`,
-    divisionMatchAria: (d, m, t) => `${getDivisionInfo(d).tierLabel}, Match ${m} of ${t}`,
-    infiniteMatchAria: (s, m, t) => `Infinite Elite Season ${s}, Match ${m} of ${t}`,
-  },
-};
 
 interface BestRecordStorage {
   bestMatchesWon: number;
@@ -447,20 +402,28 @@ function kickoffMatch(run: RunState): {
   return { readyRun, matchRng };
 }
 
-function formatGoalTargetText(golesUsuario: number, golesRival: number): string {
+function formatGoalTargetText(
+  golesUsuario: number,
+  golesRival: number,
+  t: TranslateFn
+): string {
   const targetToWin = golesRival + 1;
   const remaining = targetToWin - golesUsuario;
   if (remaining <= 0) {
-    return '¡Vas por delante! Mantén la ventaja';
+    return t('app.header.goalAhead');
   }
   if (golesUsuario === 0) {
-    return `¡Marca ${targetToWin} ${targetToWin === 1 ? 'gol' : 'goles'} para ganar!`;
+    return targetToWin === 1
+      ? t('app.header.goalNeedOne')
+      : t('app.header.goalNeedMany', { count: targetToWin });
   }
-  return `¡Marca ${remaining} ${remaining === 1 ? 'gol' : 'goles'} más para ganar!`;
+  return remaining === 1
+    ? t('app.header.goalNeedMoreOne')
+    : t('app.header.goalNeedMoreMany', { count: remaining });
 }
 
 export default function App() {
-  const { lang } = useI18n();
+  const { lang, t, formatNumber } = useI18n();
   const [appView, setAppView] = useState<'menu' | 'game'>('menu');
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() =>
     loadBooleanFlag(SOUND_ENABLED_KEY, true)
@@ -1294,7 +1257,7 @@ export default function App() {
               });
             } catch (err) {
               const errorMessage =
-                err instanceof Error ? err.message : 'Error al enviar la run.';
+                err instanceof Error ? err.message : t('app.error.submitRun');
               onServerResolved?.({
                 status: finalRun.isDailyChallenge ? 'DAILY_REJECTED' : 'NOT_PERSONAL_BEST',
                 message: errorMessage,
@@ -1308,7 +1271,7 @@ export default function App() {
 
       return verification;
     },
-    []
+    [t]
   );
 
   const finalizeAndVerifyDailyRun = useCallback(
@@ -1351,7 +1314,7 @@ export default function App() {
           const rec = buildAttemptRecord(
             localVerification,
             false,
-            serverRes.errorMessage ?? 'Sin conexión con el servidor.'
+            serverRes.errorMessage ?? t('app.error.serverOffline')
           );
           saveDailyLockoutRecord(rec);
           setDailyLockoutRecord(rec);
@@ -1400,7 +1363,7 @@ export default function App() {
         localVerification,
         false,
         localVerification.valida
-          ? 'Verificación en servidor pendiente...'
+          ? t('app.daily.pendingVerification')
           : localVerification.motivoInvalidez
       );
       saveDailyLockoutRecord(initialRecord);
@@ -1408,7 +1371,7 @@ export default function App() {
       setDailyVerificationResult(localVerification);
       setDailyVerificationOpen(true);
     },
-    [verifyAndSubmitRun]
+    [verifyAndSubmitRun, t]
   );
 
   const handleToggleCard = useCallback(
@@ -1857,7 +1820,8 @@ export default function App() {
   }
 
   // VISTA 2: IN-GAME SCREEN (Cleaned top bar, 100% focused on football)
-  const divisionInfo = getDivisionInfo(runState.division);
+  const divisionTier = t(getDivisionTierKey(runState.division));
+  const divisionName = t(getDivisionNameKey(runState.division));
   const { matchState } = runState;
   const inGameArena =
     runState.phase === 'IN_MATCH' ||
@@ -1874,8 +1838,26 @@ export default function App() {
     acknowledgedExtraTimeSeed !== runState.matchState.config.seed &&
     (runState.matchState.selectedCardIds?.length ?? 0) === 0;
 
-  const headerTexts = HEADER_I18N[lang];
   const totalMatchesInDiv = getMatchesInDivision(runState.division);
+  const headerTexts = {
+    settingsAria: t('app.header.settingsAria'),
+    settingsTitle: t('app.header.settingsTitle'),
+    homeAria: t('app.header.homeAria'),
+    homeTitle: t('app.header.homeTitle'),
+    menuLabel: t('common.menu'),
+    scoreUserLabel: t('common.you'),
+    scoreRivalLabel: t('common.rival'),
+    scoreAria: (user: number, rival: number) => t('app.header.scoreAria', { user, rival }),
+    coinsAria: (coins: number) => t('app.header.coinsAria', { coins }),
+    divisionShort: (match: number, total: number) =>
+      t('app.header.divisionShort', { tier: divisionTier, match, total }),
+    infiniteShort: (season: number, match: number, total: number) =>
+      t('app.header.infiniteShort', { season, match, total }),
+    divisionMatchAria: (match: number, total: number) =>
+      t('app.header.divisionMatchAria', { tier: divisionTier, match, total }),
+    infiniteMatchAria: (season: number, match: number, total: number) =>
+      t('app.header.infiniteMatchAria', { season, match, total }),
+  };
   const perksBarLocked =
     runState.phase === 'STARTER_PICK' ||
     inPostSummary ||
@@ -1932,7 +1914,7 @@ export default function App() {
               title={`${activeDailyMod.title} · ${activeDailyMod.description}`}
               className="hidden min-[800px]:inline-flex items-center gap-1 px-1.5 h-7 rounded-md bg-[#00f0ff] text-slate-950 font-mono-tabular font-black text-[11px] shrink-0"
             >
-              DIARIO
+              {t('app.daily.tagShort')}
             </span>
           )}
         </div>
@@ -2019,7 +2001,6 @@ export default function App() {
                           totalMatchesInDiv
                         )
                       : headerTexts.divisionShort(
-                          runState.division,
                           runState.matchNumber,
                           totalMatchesInDiv
                         )}
@@ -2146,7 +2127,6 @@ export default function App() {
                         totalMatchesInDiv
                       )
                     : headerTexts.divisionMatchAria(
-                        runState.division,
                         runState.matchNumber,
                         totalMatchesInDiv
                       )
@@ -2167,7 +2147,6 @@ export default function App() {
                         totalMatchesInDiv
                       )
                     : headerTexts.divisionShort(
-                        runState.division,
                         runState.matchNumber,
                         totalMatchesInDiv
                       )}
@@ -2231,8 +2210,17 @@ export default function App() {
                 />
                 <span className="truncate">
                   {runState.isInfiniteMode
-                    ? `Élite Infinita T${runState.infiniteSeason} · PARTIDO ${runState.matchNumber}/${totalMatchesInDiv}`
-                    : `${divisionInfo.tierLabel}: ${divisionInfo.name} · PARTIDO ${runState.matchNumber}/${totalMatchesInDiv}`}
+                    ? t('app.header.desktopInfinite', {
+                        season: runState.infiniteSeason,
+                        match: runState.matchNumber,
+                        total: totalMatchesInDiv,
+                      })
+                    : t('app.header.desktopDivision', {
+                        tier: divisionTier,
+                        name: divisionName,
+                        match: runState.matchNumber,
+                        total: totalMatchesInDiv,
+                      })}
                 </span>
               </div>
 
@@ -2257,7 +2245,7 @@ export default function App() {
                     </span>
                   </span>
                   <span className="hidden lg:inline-flex items-center pl-2.5 ml-0.5 border-l border-[#ffd700]/35 font-mono-tabular text-xs font-extrabold text-[#ffd700] tracking-normal">
-                    {formatGoalTargetText(matchState.golesUsuario, matchState.golesRival)}
+                    {formatGoalTargetText(matchState.golesUsuario, matchState.golesRival, t)}
                   </span>
                 </div>
               )}
@@ -2339,13 +2327,13 @@ export default function App() {
           {/* BANNER ACTIVO DE RETO DIARIO */}
           {activeDailyMod && !(isMobileLandscape && inGameArena) && runState.dailyChallenge && (
             <section
-              aria-label="Banner de Reto Diario Activo"
+              aria-label={t('app.daily.bannerAria')}
               title={activeDailyMod.description}
               className="shrink-0 rounded-xl border border-[#00f0ff]/65 bg-gradient-to-r from-[#1e1b4b]/95 via-[#0f172a]/95 to-[#1e1b4b]/95 px-2 pc:px-3 py-0.5 pc:py-1 flex items-center justify-between gap-2 text-xs min-w-0"
             >
               <div className="flex items-center gap-1.5 min-w-0 flex-1">
                 <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-[#00f0ff] text-slate-950 font-mono-tabular font-black text-[9px] mland:text-[11px] shrink-0">
-                  DIARIO · {runState.dailyChallenge.dateKey}
+                  {t('app.daily.tagWithDate', { date: runState.dailyChallenge.dateKey })}
                 </span>
                 <DailyMutatorBadge
                   modifierId={runState.dailyChallenge.modifierId}
@@ -2359,7 +2347,9 @@ export default function App() {
 
               <div className="flex items-center gap-1.5 pc:gap-2 font-mono-tabular text-[10px] mland:text-[11px] pc:text-[11px] font-bold shrink-0 whitespace-nowrap">
                 <span className="text-[#00f0ff]">
-                  Peligro: {Math.round(runState.totalPeligro ?? 0)}
+                  {t('app.daily.dangerStat', {
+                    value: formatNumber(Math.round(runState.totalPeligro ?? 0)),
+                  })}
                 </span>
               </div>
             </section>

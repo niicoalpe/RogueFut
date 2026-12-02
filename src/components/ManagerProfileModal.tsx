@@ -23,6 +23,12 @@ import {
   countryCodeToFlagEmoji,
   PublicManagerProfile,
 } from '../services/backend';
+import {
+  formatNumber as formatI18nNumber,
+  formatRegionName as formatI18nRegionName,
+  translate,
+  useI18n,
+} from '../i18n';
 import { RivalCrest } from './RivalCrest';
 
 export interface ManagerProfilePreview {
@@ -49,89 +55,6 @@ const ARCHETYPES: readonly RivalElementalArchetype[] = [
   'WALL',
 ];
 
-const PROFILE_MODAL_TEXTS = {
-  es: {
-    eyebrow: 'Ficha del Míster · RogueFut',
-    youBadge: 'Tú',
-    closeAria: 'Cerrar perfil del mánager',
-    closeBtn: 'Cerrar',
-    loading: 'Cargando perfil del mánager...',
-    errorTitle: 'No se pudo cargar el perfil público.',
-    errorHint: 'Comprueba tu conexión o inténtalo de nuevo.',
-    retryBtn: 'Reintentar',
-    notFoundTitle: 'Perfil público no disponible',
-    notFoundHint:
-      'Este mánager todavía no tiene estadísticas públicas registradas en el servidor.',
-    careerTitle: 'Carrera',
-    careerRuns: (n: number) => `${n} ${n === 1 ? 'run' : 'runs'}`,
-    careerEmpty: 'Sin carreras registradas todavía.',
-    bestScore: 'Mejor Peligro',
-    maxDivision: 'Máx. División',
-    maxWins: 'Máx. Victorias',
-    totalRuns: 'Runs totales',
-    dailyTitle: 'Reto Diario',
-    dailyPlayedCount: (n: number) => `${n} ${n === 1 ? 'reto' : 'retos'}`,
-    dailyEmpty: 'Aún no ha completado retos diarios verificados.',
-    bestMark: 'Mejor resultado',
-    playedLabel: 'Retos jugados',
-    currentStreak: 'Racha actual',
-    bestStreak: 'Mejor racha',
-    daysCount: (n: number) => `${n} ${n === 1 ? 'día' : 'días'}`,
-    recentDailyTitle: 'Últimos 5 Retos Diarios',
-    recentDailyEmpty: 'Sin historial diario verificado reciente.',
-    winsShort: (n: number) => `${n}V`,
-    divShort: (d: number) => (d >= 5 ? `Inf. T${d - 4}` : `Div. ${d}`),
-    infiniteStage: (season: number) => `Élite Infinita T${season}`,
-    divisionLabels: {
-      1: '3ª Div. · Barro',
-      2: '2ª Div. · Cemento',
-      3: '1ª Div. · Plata',
-      4: 'Élite · Olimpo',
-    } as Record<number, string>,
-    scoreUnit: 'Peligro',
-  },
-  en: {
-    eyebrow: 'Manager Profile · RogueFut',
-    youBadge: 'You',
-    closeAria: 'Close manager profile',
-    closeBtn: 'Close',
-    loading: 'Loading manager profile...',
-    errorTitle: 'Could not load public profile.',
-    errorHint: 'Check your connection or try again.',
-    retryBtn: 'Retry',
-    notFoundTitle: 'Public profile unavailable',
-    notFoundHint:
-      'This manager has no public stats recorded on the server yet.',
-    careerTitle: 'Career',
-    careerRuns: (n: number) => `${n} ${n === 1 ? 'run' : 'runs'}`,
-    careerEmpty: 'No career runs recorded yet.',
-    bestScore: 'Best Danger',
-    maxDivision: 'Max Division',
-    maxWins: 'Max Wins',
-    totalRuns: 'Total runs',
-    dailyTitle: 'Daily Challenge',
-    dailyPlayedCount: (n: number) => `${n} ${n === 1 ? 'daily' : 'dailies'}`,
-    dailyEmpty: 'No verified daily challenges completed yet.',
-    bestMark: 'Best result',
-    playedLabel: 'Challenges',
-    currentStreak: 'Current streak',
-    bestStreak: 'Best streak',
-    daysCount: (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`,
-    recentDailyTitle: 'Last 5 Daily Challenges',
-    recentDailyEmpty: 'No recent verified daily history.',
-    winsShort: (n: number) => `${n}W`,
-    divShort: (d: number) => (d >= 5 ? `Inf. S${d - 4}` : `Div. ${d}`),
-    infiniteStage: (season: number) => `Infinite Elite S${season}`,
-    divisionLabels: {
-      1: '3rd Div. · Mud',
-      2: '2nd Div. · Cement',
-      3: '1st Div. · Silver',
-      4: 'Elite · Olympus',
-    } as Record<number, string>,
-    scoreUnit: 'Danger',
-  },
-} as const;
-
 function hashString(input: string): number {
   let h = 2166136261;
   for (let i = 0; i < input.length; i++) {
@@ -153,44 +76,54 @@ function buildCrestTheme(userId: string, managerName: string): RivalTheme {
   });
 }
 
-function formatNumberLocale(value: number, lang: DailyUiLang): string {
-  return Math.round(Math.max(0, value)).toLocaleString(
-    lang === 'en' ? 'en-US' : 'es-ES'
-  );
-}
-
 function resolveCountryName(code: string, lang: DailyUiLang): string {
   const normalized = code.trim().toUpperCase();
   if (lang === 'es') {
     const preset = COUNTRY_PRESETS.find((c) => c.code === normalized);
     if (preset) return preset.name;
   }
-  try {
-    if (typeof Intl !== 'undefined' && typeof Intl.DisplayNames === 'function') {
-      const display = new Intl.DisplayNames([lang === 'en' ? 'en' : 'es'], {
-        type: 'region',
-      });
-      const resolved = display.of(normalized);
-      if (resolved) return resolved;
-    }
-  } catch {
-    // Fallback below
-  }
-  return COUNTRY_PRESETS.find((c) => c.code === normalized)?.name ?? normalized;
+  const fallback =
+    COUNTRY_PRESETS.find((c) => c.code === normalized)?.name ?? normalized;
+  return formatI18nRegionName(normalized, lang, fallback);
 }
 
 function formatDivisionLabel(division: number, lang: DailyUiLang): string {
   if (division <= 0) return '—';
-  const t = PROFILE_MODAL_TEXTS[lang];
   if (division >= 5) {
-    return t.infiniteStage(division - 4);
+    return translate(lang, 'managerProfile.infiniteStage', {
+      season: division - 4,
+    });
   }
-  return t.divisionLabels[division] ?? `Div. ${division}`;
+  const divKey = (
+    {
+      1: 'managerProfile.div.1',
+      2: 'managerProfile.div.2',
+      3: 'managerProfile.div.3',
+      4: 'managerProfile.div.4',
+    } as const
+  )[division];
+  return divKey
+    ? translate(lang, divKey)
+    : translate(lang, 'managerProfile.divShort', { div: division });
 }
 
 export const ManagerProfileModal: React.FC<ManagerProfileModalProps> = React.memo(
-  ({ isOpen, target, lang = 'es', onClose }) => {
-    const t = PROFILE_MODAL_TEXTS[lang];
+  ({ isOpen, target, lang, onClose }) => {
+    const { lang: i18nLang } = useI18n();
+    const activeLang = lang ?? i18nLang;
+    const tr = useCallback(
+      (
+        key: Parameters<typeof translate>[1],
+        params?: Parameters<typeof translate>[2]
+      ) => translate(activeLang, key, params),
+      [activeLang]
+    );
+    const fmtNum = useCallback(
+      (value: number) =>
+        formatI18nNumber(Math.round(Math.max(0, value)), activeLang),
+      [activeLang]
+    );
+
     const [profile, setProfile] = useState<PublicManagerProfile | null>(null);
     const [loading, setLoading] = useState<boolean>(false);
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -212,14 +145,14 @@ export const ManagerProfileModal: React.FC<ManagerProfileModalProps> = React.mem
         } catch {
           if (loadSeqRef.current !== seq) return;
           setProfile(null);
-          setErrorMsg(t.errorTitle);
+          setErrorMsg(tr('managerProfile.errorTitle'));
         } finally {
           if (loadSeqRef.current === seq) {
             setLoading(false);
           }
         }
       },
-      [t.errorTitle]
+      [tr]
     );
 
     useEffect(() => {
@@ -244,13 +177,15 @@ export const ManagerProfileModal: React.FC<ManagerProfileModalProps> = React.mem
     }, [isOpen, onClose]);
 
     const displayName =
-      profile?.managerName ?? target?.managerName ?? 'Míster_Invitado';
+      profile?.managerName ??
+      target?.managerName ??
+      tr('settings.profile.nicknamePlaceholder');
     const displayCountry = profile?.country ?? target?.country ?? 'ES';
     const displayFlag =
       profile?.countryFlag ??
       target?.countryFlag ??
       countryCodeToFlagEmoji(displayCountry);
-    const displayCountryName = resolveCountryName(displayCountry, lang);
+    const displayCountryName = resolveCountryName(displayCountry, activeLang);
     const isCurrentUser = Boolean(
       profile?.isCurrentUser ?? target?.isCurrentUser
     );
@@ -259,6 +194,15 @@ export const ManagerProfileModal: React.FC<ManagerProfileModalProps> = React.mem
       () => buildCrestTheme(targetUserId || 'guest', displayName),
       [targetUserId, displayName]
     );
+
+    const formatDaysCount = (n: number) =>
+      `${fmtNum(n)} ${
+        n === 1 ? tr('dailyStreak.daySingular') : tr('dailyStreak.dayPlural')
+      }`;
+    const formatDivShort = (d: number) =>
+      d >= 5
+        ? tr('managerProfile.divInfiniteShort', { season: d - 4 })
+        : tr('managerProfile.divShort', { div: d });
 
     if (!isOpen || !target) return null;
 
@@ -287,7 +231,7 @@ export const ManagerProfileModal: React.FC<ManagerProfileModalProps> = React.mem
               </div>
               <div className="min-w-0">
                 <div className="text-[10px] mland:text-[11px] font-mono-tabular font-bold uppercase tracking-wider text-[#00f0ff] truncate">
-                  {t.eyebrow}
+                  {tr('managerProfile.eyebrow')}
                 </div>
                 <div className="flex items-center gap-1.5 min-w-0 mt-0.5">
                   <h2
@@ -298,7 +242,7 @@ export const ManagerProfileModal: React.FC<ManagerProfileModalProps> = React.mem
                   </h2>
                   {isCurrentUser && (
                     <span className="px-1.5 py-0.5 rounded bg-[#00f0ff]/20 border border-[#00f0ff]/60 text-[#00f0ff] text-[10px] mland:text-[11px] font-mono-tabular font-black uppercase shrink-0">
-                      {t.youBadge}
+                      {tr('managerProfile.youBadge')}
                     </span>
                   )}
                 </div>
@@ -314,7 +258,7 @@ export const ManagerProfileModal: React.FC<ManagerProfileModalProps> = React.mem
             <button
               type="button"
               onClick={onClose}
-              aria-label={t.closeAria}
+              aria-label={tr('managerProfile.closeAria')}
               className="tablet-touch-target min-w-[40px] min-h-[40px] w-10 h-10 rounded-xl bg-slate-900/85 border border-white/20 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff]"
             >
               <X className="w-5 h-5" aria-hidden="true" />
@@ -326,11 +270,11 @@ export const ManagerProfileModal: React.FC<ManagerProfileModalProps> = React.mem
             {loading ? (
               <div
                 aria-busy="true"
-                aria-label={t.loading}
+                aria-label={tr('managerProfile.loading')}
                 className="space-y-3 animate-pulse"
               >
                 <div className="text-center text-xs font-mono-tabular text-slate-300">
-                  {t.loading}
+                  {tr('managerProfile.loading')}
                 </div>
                 <div className="rounded-2xl border border-white/10 bg-black/40 p-3 space-y-2">
                   <div className="h-4 w-28 rounded bg-white/15" />
@@ -358,14 +302,14 @@ export const ManagerProfileModal: React.FC<ManagerProfileModalProps> = React.mem
                 <p className="font-display text-base font-bold text-rose-100">
                   {errorMsg}
                 </p>
-                <p className="text-xs text-rose-200/80">{t.errorHint}</p>
+                <p className="text-xs text-rose-200/80">{tr('managerProfile.errorHint')}</p>
                 <button
                   type="button"
                   onClick={() => void loadProfile(targetUserId)}
                   className="tablet-touch-target arcade-btn-slate min-h-[40px] px-4 py-2 text-xs font-bold rounded-xl cursor-pointer inline-flex items-center gap-1.5"
                 >
                   <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{t.retryBtn}</span>
+                  <span>{tr('managerProfile.retryBtn')}</span>
                 </button>
               </div>
             ) : !profile ? (
@@ -375,10 +319,10 @@ export const ManagerProfileModal: React.FC<ManagerProfileModalProps> = React.mem
                   aria-hidden="true"
                 />
                 <p className="font-display text-base font-bold text-white">
-                  {t.notFoundTitle}
+                  {tr('managerProfile.notFoundTitle')}
                 </p>
                 <p className="text-xs text-slate-300 leading-relaxed">
-                  {t.notFoundHint}
+                  {tr('managerProfile.notFoundHint')}
                 </p>
               </div>
             ) : (
@@ -388,50 +332,55 @@ export const ManagerProfileModal: React.FC<ManagerProfileModalProps> = React.mem
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 text-xs sm:text-sm font-display font-extrabold uppercase tracking-wide text-[#34d399]">
                       <Trophy className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      <span>{t.careerTitle}</span>
+                      <span>{tr('managerProfile.careerTitle')}</span>
                     </div>
                     <span className="text-[11px] font-mono-tabular text-slate-300 tabular-nums">
-                      {t.careerRuns(profile.career.totalRuns)}
+                      {fmtNum(profile.career.totalRuns)}{' '}
+                      {profile.career.totalRuns === 1
+                        ? tr('managerProfile.runSingular')
+                        : tr('managerProfile.runPlural')}
                     </span>
                   </div>
 
                   {profile.career.totalRuns === 0 ? (
-                    <p className="text-xs text-slate-300/85">{t.careerEmpty}</p>
+                    <p className="text-xs text-slate-300/85">
+                      {tr('managerProfile.careerEmpty')}
+                    </p>
                   ) : (
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2">
                       <div className="rounded-xl bg-black/50 border border-white/10 px-2.5 py-2 min-w-0">
                         <div className="text-[10px] mland:text-[11px] font-mono-tabular uppercase text-slate-400 truncate">
-                          {t.bestScore}
+                          {tr('managerProfile.bestScore')}
                         </div>
                         <div className="font-display text-base sm:text-lg font-black text-[#ffd700] tabular-nums truncate">
-                          {formatNumberLocale(profile.career.bestScore, lang)}
+                          {fmtNum(profile.career.bestScore)}
                         </div>
                       </div>
 
                       <div className="rounded-xl bg-black/50 border border-white/10 px-2.5 py-2 min-w-0">
                         <div className="text-[10px] mland:text-[11px] font-mono-tabular uppercase text-slate-400 truncate">
-                          {t.maxDivision}
+                          {tr('managerProfile.maxDivision')}
                         </div>
                         <div className="font-display text-xs sm:text-sm font-extrabold text-emerald-200 leading-tight mt-0.5 truncate">
-                          {formatDivisionLabel(profile.career.maxDivision, lang)}
+                          {formatDivisionLabel(profile.career.maxDivision, activeLang)}
                         </div>
                       </div>
 
                       <div className="rounded-xl bg-black/50 border border-white/10 px-2.5 py-2 min-w-0">
                         <div className="text-[10px] mland:text-[11px] font-mono-tabular uppercase text-slate-400 truncate">
-                          {t.maxWins}
+                          {tr('managerProfile.maxWins')}
                         </div>
                         <div className="font-display text-base sm:text-lg font-black text-white tabular-nums truncate">
-                          {formatNumberLocale(profile.career.maxMatchesWon, lang)}
+                          {fmtNum(profile.career.maxMatchesWon)}
                         </div>
                       </div>
 
                       <div className="rounded-xl bg-black/50 border border-white/10 px-2.5 py-2 min-w-0">
                         <div className="text-[10px] mland:text-[11px] font-mono-tabular uppercase text-slate-400 truncate">
-                          {t.totalRuns}
+                          {tr('managerProfile.totalRuns')}
                         </div>
                         <div className="font-display text-base sm:text-lg font-black text-cyan-200 tabular-nums truncate">
-                          {formatNumberLocale(profile.career.totalRuns, lang)}
+                          {fmtNum(profile.career.totalRuns)}
                         </div>
                       </div>
                     </div>
@@ -443,10 +392,13 @@ export const ManagerProfileModal: React.FC<ManagerProfileModalProps> = React.mem
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 text-xs sm:text-sm font-display font-extrabold uppercase tracking-wide text-indigo-200">
                       <Calendar className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      <span>{t.dailyTitle}</span>
+                      <span>{tr('managerProfile.dailyTitle')}</span>
                     </div>
                     <span className="text-[11px] font-mono-tabular text-slate-300 tabular-nums">
-                      {t.dailyPlayedCount(profile.daily.totalPlayed)}
+                      {fmtNum(profile.daily.totalPlayed)}{' '}
+                      {profile.daily.totalPlayed === 1
+                        ? tr('managerProfile.dailySingular')
+                        : tr('managerProfile.dailyPlural')}
                     </span>
                   </div>
 
@@ -455,10 +407,10 @@ export const ManagerProfileModal: React.FC<ManagerProfileModalProps> = React.mem
                     <div className="rounded-xl bg-amber-950/35 border border-amber-400/30 px-2.5 py-2 flex items-center justify-between gap-2 min-w-0">
                       <div className="min-w-0">
                         <div className="text-[10px] mland:text-[11px] font-mono-tabular uppercase text-amber-200/80 truncate">
-                          {t.currentStreak}
+                          {tr('managerProfile.currentStreak')}
                         </div>
                         <div className="font-display text-sm sm:text-base font-black text-amber-200 tabular-nums truncate">
-                          {t.daysCount(profile.daily.currentStreak)}
+                          {formatDaysCount(profile.daily.currentStreak)}
                         </div>
                       </div>
                       <Flame
@@ -474,10 +426,10 @@ export const ManagerProfileModal: React.FC<ManagerProfileModalProps> = React.mem
                     <div className="rounded-xl bg-cyan-950/30 border border-cyan-400/25 px-2.5 py-2 flex items-center justify-between gap-2 min-w-0">
                       <div className="min-w-0">
                         <div className="text-[10px] mland:text-[11px] font-mono-tabular uppercase text-cyan-200/80 truncate">
-                          {t.bestStreak}
+                          {tr('managerProfile.bestStreak')}
                         </div>
                         <div className="font-display text-sm sm:text-base font-black text-cyan-200 tabular-nums truncate">
-                          {t.daysCount(profile.daily.bestStreak)}
+                          {formatDaysCount(profile.daily.bestStreak)}
                         </div>
                       </div>
                       <Trophy
@@ -488,34 +440,38 @@ export const ManagerProfileModal: React.FC<ManagerProfileModalProps> = React.mem
                   </div>
 
                   {profile.daily.totalPlayed === 0 ? (
-                    <p className="text-xs text-slate-300/85">{t.dailyEmpty}</p>
+                    <p className="text-xs text-slate-300/85">
+                      {tr('managerProfile.dailyEmpty')}
+                    </p>
                   ) : (
                     <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
                       <div className="rounded-xl bg-black/50 border border-white/10 px-2.5 py-2 min-w-0">
                         <div className="text-[10px] mland:text-[11px] font-mono-tabular uppercase text-slate-400 truncate">
-                          {t.bestScore}
+                          {tr('managerProfile.bestScore')}
                         </div>
                         <div className="font-display text-sm sm:text-base font-black text-[#ffd700] tabular-nums truncate">
-                          {formatNumberLocale(profile.daily.bestScore, lang)}
+                          {fmtNum(profile.daily.bestScore)}
                         </div>
                       </div>
 
                       <div className="rounded-xl bg-black/50 border border-white/10 px-2.5 py-2 min-w-0">
                         <div className="text-[10px] mland:text-[11px] font-mono-tabular uppercase text-slate-400 truncate">
-                          {t.bestMark}
+                          {tr('managerProfile.bestMark')}
                         </div>
                         <div className="font-display text-xs sm:text-sm font-black text-[#34d399] tabular-nums truncate mt-0.5">
-                          {t.winsShort(profile.daily.bestMatchesWon)} ·{' '}
-                          {t.divShort(profile.daily.bestDivisionReached)}
+                          {tr('managerProfile.winsShort', {
+                            count: profile.daily.bestMatchesWon,
+                          })}{' '}
+                          · {formatDivShort(profile.daily.bestDivisionReached)}
                         </div>
                       </div>
 
                       <div className="rounded-xl bg-black/50 border border-white/10 px-2.5 py-2 min-w-0">
                         <div className="text-[10px] mland:text-[11px] font-mono-tabular uppercase text-slate-400 truncate">
-                          {t.playedLabel}
+                          {tr('managerProfile.playedLabel')}
                         </div>
                         <div className="font-display text-sm sm:text-base font-black text-white tabular-nums truncate">
-                          {formatNumberLocale(profile.daily.totalPlayed, lang)}
+                          {fmtNum(profile.daily.totalPlayed)}
                         </div>
                       </div>
                     </div>
@@ -525,11 +481,13 @@ export const ManagerProfileModal: React.FC<ManagerProfileModalProps> = React.mem
                   <div className="pt-1 border-t border-white/10 space-y-1.5">
                     <div className="flex items-center gap-1.5 text-[11px] font-mono-tabular font-bold uppercase tracking-wider text-slate-300">
                       <Shield className="w-3.5 h-3.5 text-indigo-300 shrink-0" aria-hidden="true" />
-                      <span>{t.recentDailyTitle}</span>
+                      <span>{tr('managerProfile.recentDailyTitle')}</span>
                     </div>
 
                     {profile.recentDaily.length === 0 ? (
-                      <p className="text-xs text-slate-400">{t.recentDailyEmpty}</p>
+                      <p className="text-xs text-slate-400">
+                        {tr('managerProfile.recentDailyEmpty')}
+                      </p>
                     ) : (
                       <div className="space-y-1">
                         {profile.recentDaily.map((item) => {
@@ -538,7 +496,7 @@ export const ManagerProfileModal: React.FC<ManagerProfileModalProps> = React.mem
                             selectDailyMutatorForDate(item.dailyDate).mutator;
                           const mutatorTitle = pickLocalizedText(
                             mutator.titulo,
-                            lang
+                            activeLang
                           );
 
                           return (
@@ -556,17 +514,19 @@ export const ManagerProfileModal: React.FC<ManagerProfileModalProps> = React.mem
                                   </span>
                                 </div>
                                 <div className="text-[11px] font-mono-tabular text-slate-300/85 tabular-nums truncate">
-                                  {t.winsShort(item.matchesWon)} ·{' '}
-                                  {t.divShort(item.divisionReached)}
+                                  {tr('managerProfile.winsShort', {
+                                    count: item.matchesWon,
+                                  })}{' '}
+                                  · {formatDivShort(item.divisionReached)}
                                 </div>
                               </div>
 
                               <div className="text-right font-mono-tabular tabular-nums shrink-0">
                                 <div className="text-xs sm:text-sm font-black text-[#ffd700]">
-                                  {formatNumberLocale(item.totalScore, lang)}
+                                  {fmtNum(item.totalScore)}
                                 </div>
                                 <div className="text-[10px] mland:text-[11px] text-slate-400 leading-none">
-                                  {t.scoreUnit}
+                                  {tr('managerProfile.scoreUnit')}
                                 </div>
                               </div>
                             </div>
@@ -587,7 +547,7 @@ export const ManagerProfileModal: React.FC<ManagerProfileModalProps> = React.mem
               onClick={onClose}
               className="tablet-touch-target arcade-btn-slate min-h-[40px] px-4 py-1.5 text-xs font-bold rounded-xl cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff]"
             >
-              {t.closeBtn}
+              {tr('managerProfile.closeBtn')}
             </button>
           </footer>
         </div>

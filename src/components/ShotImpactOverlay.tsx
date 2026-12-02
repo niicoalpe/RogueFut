@@ -2,7 +2,8 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronRight, Coins } from 'lucide-react';
 import { ChanceRecord, PlayerCard } from '../core/types';
-import { POSITION_BANNER } from './CollectibleCard';
+import { useI18n } from '../i18n';
+import { POSITION_BANNER, POSITION_LABELS_I18N } from './CollectibleCard';
 
 interface ShotImpactOverlayProps {
   impactRecord: ChanceRecord;
@@ -33,15 +34,16 @@ const HUD_FLYING_COINS = [
   { cx0: '60px', cy0: '15px', cx1: '90px', cy1: '-65px', cx2: '180px', cy2: '-410px', delay: '300ms' },
 ] as const;
 
-const GOAL_COMMENTARIES = [
-  '¡Zapatazo a la escuadra!',
-  '¡Vaselina magistral!',
-  '¡Trallazo imparable!',
-  '¡Cabezazo inapelable!',
+const GOAL_COMMENTARY_KEYS = [
+  'impact.commentary.0',
+  'impact.commentary.1',
+  'impact.commentary.2',
+  'impact.commentary.3',
 ] as const;
 
 export const ShotImpactOverlay: React.FC<ShotImpactOverlayProps> = React.memo(
   ({ impactRecord, scorerCard, golesUsuario, onDismiss }) => {
+    const { lang, t } = useI18n();
     const outcome = impactRecord.duel.outcome;
 
     const commentaryIdx =
@@ -49,10 +51,13 @@ export const ShotImpactOverlay: React.FC<ShotImpactOverlayProps> = React.memo(
         impactRecord.chanceNumber +
           Math.round(impactRecord.duel.peligro) +
           golesUsuario
-      ) % GOAL_COMMENTARIES.length;
-    const goalCommentary = GOAL_COMMENTARIES[commentaryIdx];
+      ) % GOAL_COMMENTARY_KEYS.length;
+    const goalCommentary = t(GOAL_COMMENTARY_KEYS[commentaryIdx]);
     const scorerPosBanner = scorerCard
       ? POSITION_BANNER[scorerCard.position]
+      : null;
+    const scorerPosLabel = scorerCard
+      ? POSITION_LABELS_I18N[lang][scorerCard.position].label
       : null;
 
     const overlayNode = (
@@ -142,17 +147,17 @@ export const ShotImpactOverlay: React.FC<ShotImpactOverlayProps> = React.memo(
                 <div className="relative z-10 flex flex-col items-center">
                   {impactRecord.duel.manoDeDiosTriggered && (
                     <div className="mb-1 text-[10px] sm:text-xs mland:text-[11px] font-mono-tabular font-black uppercase tracking-wider bg-slate-950 text-[#ffd700] border border-[#ffd700] px-2.5 sm:px-3 py-0.5 rounded-full inline-block max-w-full">
-                      ¡MANO DE DIOS! · Palo convertido en ¡GOL!
+                      {t('impact.handOfGod')}
                     </div>
                   )}
                   {impactRecord.duel.laserVerdeApplied && (
                     <div className="mb-1 text-[10px] sm:text-xs mland:text-[11px] font-mono-tabular font-black uppercase tracking-wider bg-emerald-950 text-[#34d399] border border-[#34d399]/70 px-2.5 sm:px-3 py-0.5 rounded-full inline-block max-w-full">
-                      Láser Verde · Azar del portero anulado (0%)
+                      {t('impact.greenLaser')}
                     </div>
                   )}
                   {impactRecord.duel.ruletaResult === 'JACKPOT_X3' && (
                     <div className="mb-1 text-[10px] sm:text-xs mland:text-[11px] font-mono-tabular font-black uppercase tracking-wider bg-slate-950 text-[#ffd700] px-2.5 sm:px-3 py-0.5 rounded-full inline-block max-w-full">
-                      Ruleta Rusa del Míster: ¡Peligro x3.0!
+                      {t('impact.rouletteJackpot')}
                     </div>
                   )}
 
@@ -213,7 +218,7 @@ export const ShotImpactOverlay: React.FC<ShotImpactOverlayProps> = React.memo(
                     className="font-display text-3xl sm:text-6xl [@media(max-height:700px)]:text-[28px] font-black italic tracking-tight leading-none"
                     style={{ textShadow: '0 4px 0 rgba(133,77,14,0.65)' }}
                   >
-                    ¡¡GOLAZO!!
+                    {t('impact.goalTitle')}
                   </div>
                   <div className="font-display text-base sm:text-2xl [@media(max-height:700px)]:text-sm font-extrabold text-slate-950 mt-0.5 sm:mt-1">
                     {goalCommentary}
@@ -271,18 +276,18 @@ export const ShotImpactOverlay: React.FC<ShotImpactOverlayProps> = React.memo(
                         <span
                           className={`px-1.5 sm:px-2 py-0.5 rounded text-[10px] sm:text-[11px] mland:text-[11px] font-mono-tabular font-black shrink-0 ${scorerPosBanner.bg} ${scorerPosBanner.text}`}
                         >
-                          {scorerPosBanner.label}
+                          {scorerPosLabel ?? scorerPosBanner.label}
                         </span>
                         <div className="text-left min-w-0">
                           <div className="text-[9px] sm:text-[10px] mland:text-[11px] font-mono-tabular uppercase tracking-wider text-[#fde047] font-bold">
-                            Autor del Gol
+                            {t('impact.goalScorer')}
                           </div>
                           <div className="font-display text-sm sm:text-lg font-extrabold leading-tight text-white truncate">
                             {scorerCard.name}
                           </div>
                         </div>
                         <span className="ml-0.5 sm:ml-1 px-1.5 sm:px-2 py-0.5 rounded-lg bg-[#00f0ff]/15 border border-[#00f0ff]/50 font-mono-tabular text-[10px] sm:text-xs mland:text-[11px] font-extrabold text-[#00f0ff] shrink-0">
-                          CAL {scorerCard.attributes.calidad}
+                          {t('common.quaShort')} {scorerCard.attributes.calidad}
                         </span>
                       </div>
 
@@ -336,17 +341,21 @@ export const ShotImpactOverlay: React.FC<ShotImpactOverlayProps> = React.memo(
 
                   <div className="mt-2 sm:mt-2.5 [@media(max-height:700px)]:mt-1.5 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 font-mono-tabular text-[11px] sm:text-sm font-extrabold">
                     <span className="px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-xl bg-slate-950/15 text-slate-950">
-                      Peligro {Math.round(impactRecord.duel.peligro)} vs Barra Rival{' '}
-                      {Math.round(impactRecord.duel.barraEfectiva)}
+                      {t('impact.dangerVsBar', {
+                        danger: Math.round(impactRecord.duel.peligro),
+                        bar: Math.round(impactRecord.duel.barraEfectiva),
+                      })}
                     </span>
                     <span className="px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-xl bg-emerald-900 text-white">
-                      +1 Gol al Marcador
+                      {t('impact.plusOneGoal')}
                     </span>
                   </div>
                   {(impactRecord.instantCoinsEarned ?? 0) > 0 && (
                     <div className="mt-1.5 [@media(max-height:700px)]:mt-1 inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-xl bg-emerald-950 text-[#fde047] text-[11px] sm:text-xs font-mono-tabular font-extrabold">
-                      <Coins className="w-3.5 h-3.5" aria-hidden="true" />+
-                      {impactRecord.instantCoinsEarned} MON (Prima por Gol)
+                      <Coins className="w-3.5 h-3.5" aria-hidden="true" />
+                      {t('impact.goalCoinBonus', {
+                        coins: impactRecord.instantCoinsEarned ?? 0,
+                      })}
                     </div>
                   )}
                   <div className="mt-2.5 sm:mt-3.5 [@media(max-height:700px)]:mt-2 mland:mt-1.5 flex justify-center">
@@ -358,7 +367,7 @@ export const ShotImpactOverlay: React.FC<ShotImpactOverlayProps> = React.memo(
                       }}
                       className="arcade-btn-emerald animate-cta-pulse inline-flex items-center gap-1.5 sm:gap-2 px-4 sm:px-6 py-2 sm:py-2.5 [@media(max-height:700px)]:py-1.5 mland:min-h-[42px] mland:py-2 rounded-2xl font-display text-sm sm:text-xl [@media(max-height:700px)]:text-sm font-black tracking-wide cursor-pointer focus-visible:outline-2 focus-visible:outline-slate-950"
                     >
-                      <span>TOCAR PARA CONTINUAR</span>
+                      <span>{t('impact.tapToContinue')}</span>
                       <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
                     </button>
                   </div>
@@ -395,15 +404,15 @@ export const ShotImpactOverlay: React.FC<ShotImpactOverlayProps> = React.memo(
                 <div className="relative z-10 flex flex-col items-center">
                   {impactRecord.duel.ruletaResult === 'PALO_FORZADO' ? (
                     <div className="mb-1 text-[10px] sm:text-[11px] mland:text-[11px] font-mono-tabular font-black uppercase tracking-wider bg-slate-950/90 text-[#fde047] border border-[#fde047]/60 px-2.5 sm:px-3 py-0.5 rounded-full inline-block">
-                      Ruleta Rusa del Míster · ¡Cruz al Palo!
+                      {t('impact.roulettePost')}
                     </div>
                   ) : blockedByBalonDePlomo ? (
                     <div className="mb-1 text-[10px] sm:text-[11px] mland:text-[11px] font-mono-tabular font-black uppercase tracking-wider bg-slate-950/90 text-[#fde047] border border-[#fde047]/60 px-2.5 sm:px-3 py-0.5 rounded-full inline-block">
-                      Balón de Plomo · Necesitas Mult ≥ ×2.0 para marcar GOL
+                      {t('impact.leadBallPost')}
                     </div>
                   ) : (
                     <div className="mb-1 text-[10px] sm:text-[11px] mland:text-[11px] font-mono-tabular font-black uppercase tracking-[0.12em] sm:tracking-[0.2em] text-[#fed7aa]">
-                      Impacto Metálico · Madera Vibrante
+                      {t('impact.postEyebrow')}
                     </div>
                   )}
 
@@ -525,22 +534,22 @@ export const ShotImpactOverlay: React.FC<ShotImpactOverlayProps> = React.memo(
                       textShadow: '0 2px 0 #fb923c, 0 5px 0 #c2410c, 0 8px 14px rgba(0,0,0,0.72)',
                     }}
                   >
-                    ¡¡AL PALO!!
+                    {t('impact.postTitle')}
                   </div>
 
                   <div className="font-display text-sm sm:text-xl [@media(max-height:700px)]:text-sm font-bold text-[#fef08a] mt-1 sm:mt-1.5">
-                    ¡El travesaño escupe el disparo!
+                    {t('impact.postSubtitle')}
                   </div>
 
                   {/* Desglose [Peligro X] vs [Defensa Y] (¡A solo Z de diferencia!) */}
                   <div className="mt-2 sm:mt-2.5 [@media(max-height:700px)]:mt-1.5 px-2.5 sm:px-4 py-1 sm:py-1.5 rounded-xl bg-black/55 border border-[#fb923c]/60 font-mono-tabular text-[11px] sm:text-sm font-extrabold flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
-                    <span className="text-[#00f0ff]">Peligro {peligroNum}</span>
+                    <span className="text-[#00f0ff]">{t('impact.dangerLabel', { value: peligroNum })}</span>
                     <span className="text-orange-300">vs</span>
-                    <span className="text-white">Defensa {defensaNum}</span>
+                    <span className="text-white">{t('impact.defenseLabel', { value: defensaNum })}</span>
                     <span className="text-[#fde047]">
                       {blockedByBalonDePlomo
                         ? `(Mult ×${impactRecord.calculation.finalMult.toFixed(2)} < ×2.0)`
-                        : `(${diff > 0 ? `¡A solo ${diff} de diferencia!` : '¡A milímetros de entrar!'})`}
+                        : `(${diff > 0 ? t('impact.postDiff', { diff }) : t('impact.postInches')})`}
                     </span>
                   </div>
 
@@ -553,7 +562,7 @@ export const ShotImpactOverlay: React.FC<ShotImpactOverlayProps> = React.memo(
                       }}
                       className="arcade-btn-gold animate-cta-pulse inline-flex items-center gap-1.5 sm:gap-2 px-4 sm:px-6 py-2 sm:py-2.5 [@media(max-height:700px)]:py-1.5 mland:min-h-[42px] mland:py-2 rounded-2xl font-display text-sm sm:text-xl [@media(max-height:700px)]:text-sm font-black tracking-wide cursor-pointer focus-visible:outline-2 focus-visible:outline-white"
                     >
-                      <span>TOCAR PARA CONTINUAR</span>
+                      <span>{t('impact.tapToContinue')}</span>
                       <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
                     </button>
                   </div>
@@ -582,7 +591,7 @@ export const ShotImpactOverlay: React.FC<ShotImpactOverlayProps> = React.memo(
               {/* Marco metálico superior */}
               <div className="relative z-10 flex flex-col items-center">
                 <div className="mb-1 text-[10px] sm:text-[11px] mland:text-[11px] font-mono-tabular font-black uppercase tracking-[0.12em] sm:tracking-[0.2em] text-[#7dd3fc]">
-                  Escudo Blindado · Choque en Área Chica
+                  {t('impact.saveEyebrow')}
                 </div>
 
                 {/* Ilustración SVG: Guantes blindados repeliendo balón humeante + campo de fuerza */}
@@ -701,21 +710,21 @@ export const ShotImpactOverlay: React.FC<ShotImpactOverlayProps> = React.memo(
                     textShadow: '0 2px 0 #38bdf8, 0 5px 0 #0c4a6e, 0 8px 14px rgba(0,0,0,0.65)',
                   }}
                 >
-                  ¡¡PARADÓN DEL RIVAL!!
+                  {t('impact.saveTitle')}
                 </div>
 
                 <div className="font-display text-sm sm:text-xl [@media(max-height:700px)]:text-sm font-bold text-[#bae6fd] mt-1 sm:mt-1.5">
-                  ¡El guardameta salva a su equipo!
+                  {t('impact.saveSubtitle')}
                 </div>
 
                 {/* Comparativa directa [Peligro Generado] < [Defensa Rival] */}
                 <div className="mt-2 sm:mt-2.5 [@media(max-height:700px)]:mt-1.5 inline-flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-1 rounded-xl bg-slate-950/90 border border-[#38bdf8]/60 font-mono-tabular text-[11px] sm:text-sm font-extrabold">
                   <span className="text-[#00f0ff]">
-                    Peligro {Math.round(impactRecord.duel.peligro)}
+                    {t('impact.dangerLabel', { value: Math.round(impactRecord.duel.peligro) })}
                   </span>
                   <span className="text-rose-400 font-black">&lt;</span>
                   <span className="text-[#e0f2fe]">
-                    Defensa Rival {Math.round(impactRecord.duel.barraEfectiva)}
+                    {t('impact.rivalDefenseLabel', { value: Math.round(impactRecord.duel.barraEfectiva) })}
                   </span>
                 </div>
 
@@ -728,7 +737,7 @@ export const ShotImpactOverlay: React.FC<ShotImpactOverlayProps> = React.memo(
                     }}
                     className="arcade-btn-gold animate-cta-pulse inline-flex items-center gap-1.5 sm:gap-2 px-4 sm:px-6 py-2 sm:py-2.5 [@media(max-height:700px)]:py-1.5 mland:min-h-[42px] mland:py-2 rounded-2xl font-display text-sm sm:text-xl [@media(max-height:700px)]:text-sm font-black tracking-wide cursor-pointer focus-visible:outline-2 focus-visible:outline-white"
                   >
-                    <span>TOCAR PARA CONTINUAR</span>
+                    <span>{t('impact.tapToContinue')}</span>
                     <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
                   </button>
                 </div>

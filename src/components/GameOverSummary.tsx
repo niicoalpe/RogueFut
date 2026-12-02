@@ -12,12 +12,12 @@ import {
 } from 'lucide-react';
 import {
   getDailyModifierTexts,
-  getDivisionInfo,
   getMatchesInDivision,
   getPerkDiscoveryStats,
   resolveRivalTheme,
 } from '../core';
 import { RunState } from '../core/types';
+import { getDivisionNameKey, getDivisionTierKey, useI18n } from '../i18n';
 import {
   DailyCommunityStats,
   DailySubmitErrorCode,
@@ -76,126 +76,9 @@ export interface GameOverSummaryProps {
 
 type StatKey = 'matchesWon' | 'divisionsCleared' | 'totalPeligro' | 'totalGoalsScored';
 
-const GAME_OVER_TEXTS = {
-  es: {
-    ariaLabel: 'Fin de la Partida',
-    eyebrowNormal: 'FIN DE LA PARTIDA',
-    eyebrowDaily: (dateKey: string) => `RETO DIARIO · ${dateKey}`,
-    youLabel: 'TÚ',
-    matchLabel: (m: number, total: number) => `P${m}/${total}`,
-    infiniteStage: (level: number) => `Élite Infinita #${level}`,
-    careerEnds: 'Tu carrera termina aquí.',
-    stats: {
-      matchesWon: 'Partidos Ganados',
-      divisions: 'Divisiones',
-      totalPeligro: 'Peligro Total',
-      goalsScored: 'Goles Marcados',
-    },
-    bestRelativeBadge: 'MEJOR DATO',
-    surpassedRecordBadge: 'RÉCORD SUPERADO',
-    newRecordSeal: '¡NUEVO RÉCORD!',
-    newRecordDetail: (won: number) =>
-      `${won} ${won === 1 ? 'partido ganado' : 'partidos ganados'}`,
-    yourRecordShort: (best: number, needed: number) =>
-      `Tu récord: ${best} ${best === 1 ? 'partido' : 'partidos'} · ${
-        needed === 1 ? 'te faltó 1' : `te faltaron ${needed}`
-      }`,
-    albumProgress: (newCount: number, discovered: number, total: number) =>
-      `Álbum: +${newCount} ${
-        newCount === 1 ? 'talento nuevo' : 'talentos nuevos'
-      } (${discovered}/${total})`,
-    dailyResult: (dateKey: string, won: number, peligro: number) =>
-      `Reto Diario ${dateKey}: ${won} ${
-        won === 1 ? 'victoria' : 'victorias'
-      } · ${peligro} Peligro`,
-    rankLine: (scope: RankingScope, rank: number) => {
-      const scopeName =
-        scope === 'DAILY'
-          ? 'Reto Diario'
-          : scope === 'NACIONAL'
-          ? 'Nacional'
-          : 'Mundial';
-      return `Posición en Ranking ${scopeName}: #${rank}`;
-    },
-    careerNewPersonalBest: '¡Nuevo récord personal!',
-    careerNotPersonalBest: 'No supera tu mejor run',
-    dailyDateExpired:
-      'El reto diario ha caducado (pasó la medianoche UTC): la marca no se ha registrado.',
-    dailyVersionMismatch:
-      'Tu versión de la app está desactualizada respecto al servidor. Recarga la página para actualizar.',
-    dailyAlreadyPlayed:
-      'Ya tenías una marca oficial registrada hoy en el Reto Diario (se conserva tu primer intento).',
-    offlineFallback:
-      'Sin conexión con el servidor: la marca se guardó solo en local y no se envió al ranking online.',
-    dailyRejected: 'El servidor ha rechazado la marca del reto diario.',
-    buttons: {
-      newRun: 'NUEVA PARTIDA',
-      rankings: 'Rankings',
-      backToMenu: 'Volver al menú',
-      dailyCertificate: 'Ver Certificado Verificado',
-    },
-  },
-  en: {
-    ariaLabel: 'Game Over Summary',
-    eyebrowNormal: 'GAME OVER',
-    eyebrowDaily: (dateKey: string) => `DAILY CHALLENGE · ${dateKey}`,
-    youLabel: 'YOU',
-    matchLabel: (m: number, total: number) => `M${m}/${total}`,
-    infiniteStage: (level: number) => `Infinite Elite #${level}`,
-    careerEnds: 'Your career ends here.',
-    stats: {
-      matchesWon: 'Matches Won',
-      divisions: 'Divisions',
-      totalPeligro: 'Total Danger',
-      goalsScored: 'Goals Scored',
-    },
-    bestRelativeBadge: 'TOP STAT',
-    surpassedRecordBadge: 'NEW BEST',
-    newRecordSeal: 'NEW RECORD!',
-    newRecordDetail: (won: number) =>
-      `${won} ${won === 1 ? 'match won' : 'matches won'}`,
-    yourRecordShort: (best: number, needed: number) =>
-      `Your record: ${best} ${best === 1 ? 'match' : 'matches'} · ${needed} short`,
-    albumProgress: (newCount: number, discovered: number, total: number) =>
-      `Album: +${newCount} new ${
-        newCount === 1 ? 'talent' : 'talents'
-      } (${discovered}/${total})`,
-    dailyResult: (dateKey: string, won: number, peligro: number) =>
-      `Daily Challenge ${dateKey}: ${won} ${
-        won === 1 ? 'win' : 'wins'
-      } · ${peligro} Danger`,
-    rankLine: (scope: RankingScope, rank: number) => {
-      const scopeName =
-        scope === 'DAILY'
-          ? 'Daily Challenge'
-          : scope === 'NACIONAL'
-          ? 'National'
-          : 'Global';
-      return `${scopeName} Ranking Position: #${rank}`;
-    },
-    careerNewPersonalBest: 'New personal best!',
-    careerNotPersonalBest: 'Does not beat your best run',
-    dailyDateExpired:
-      'The daily challenge expired (UTC midnight passed): your score was not recorded.',
-    dailyVersionMismatch:
-      'Your app version is outdated compared to the server. Reload the page to update.',
-    dailyAlreadyPlayed:
-      'You already have an official Daily Challenge entry today (your first attempt is kept).',
-    offlineFallback:
-      'Could not reach the server: your score was saved locally only and not uploaded to online leaderboards.',
-    dailyRejected: 'The server rejected your daily challenge score.',
-    buttons: {
-      newRun: 'NEW RUN',
-      rankings: 'Rankings',
-      backToMenu: 'Back to menu',
-      dailyCertificate: 'View Verified Certificate',
-    },
-  },
-} as const;
-
 export const GameOverSummary: React.FC<GameOverSummaryProps> = ({
   run,
-  lang = 'es',
+  lang,
   soundEnabled = true,
   previousBestMatchesWon = 0,
   previousBestStats,
@@ -211,17 +94,19 @@ export const GameOverSummary: React.FC<GameOverSummaryProps> = ({
   onOpenRankings,
   onOpenDailyVerification,
 }) => {
-  const t = GAME_OVER_TEXTS[lang];
+  const { lang: i18nLang, t, formatNumber } = useI18n();
+  const activeLang = lang ?? i18nLang;
   const reducedMotion = usePrefersReducedMotion();
 
   const { matchState, opponent } = run;
-  const divisionInfo = getDivisionInfo(run.division);
+  const divisionTierLabel = t(getDivisionTierKey(run.division));
+  const divisionNameLabel = t(getDivisionNameKey(run.division));
   const totalMatchesInDiv = getMatchesInDivision(run.division);
   const rivalTheme = resolveRivalTheme(opponent);
 
   const { headline, causeText, causeTitle } = useMemo(
-    () => resolveDefeatContext(run, lang),
-    [run, lang]
+    () => resolveDefeatContext(run, activeLang),
+    [run, activeLang]
   );
 
   const isNewRecord = run.matchesWon > previousBestMatchesWon;
@@ -315,40 +200,40 @@ export const GameOverSummary: React.FC<GameOverSummaryProps> = ({
     : 'gpu-layer animate-defeat-stagger';
 
   const divisionContextLabel = run.isInfiniteMode
-    ? t.infiniteStage(run.infiniteSeason)
-    : `${divisionInfo.tierLabel}: ${divisionInfo.name}`;
+    ? t('gameOver.infiniteStage', { level: run.infiniteSeason })
+    : `${divisionTierLabel}: ${divisionNameLabel}`;
 
   const statCards: Array<{
     key: StatKey;
     label: string;
-    value: number;
+    value: string | number;
     valueColor: string;
     delayMs: number;
   }> = [
     {
       key: 'matchesWon',
-      label: t.stats.matchesWon,
+      label: t('gameOver.stats.matchesWon'),
       value: animMatchesWon,
       valueColor: 'text-[#34d399]',
       delayMs: 180,
     },
     {
       key: 'divisionsCleared',
-      label: t.stats.divisions,
+      label: t('gameOver.stats.divisions'),
       value: animDivisions,
       valueColor: 'text-[#ffd700]',
       delayMs: 260,
     },
     {
       key: 'totalPeligro',
-      label: t.stats.totalPeligro,
-      value: animTotalPeligro,
+      label: t('gameOver.stats.totalPeligro'),
+      value: formatNumber(animTotalPeligro),
       valueColor: 'text-[#00f0ff]',
       delayMs: 340,
     },
     {
       key: 'totalGoalsScored',
-      label: t.stats.goalsScored,
+      label: t('gameOver.stats.goalsScored'),
       value: animGoalsScored,
       valueColor: 'text-white',
       delayMs: 420,
@@ -362,7 +247,7 @@ export const GameOverSummary: React.FC<GameOverSummaryProps> = ({
 
   return (
     <section
-      aria-label={t.ariaLabel}
+      aria-label={t('gameOver.ariaLabel')}
       className="dugout-shelf border-2 border-[#ef4444]/75 rounded-2xl pc:rounded-3xl w-full max-w-2xl mland:max-w-[780px] max-h-[92dvh] flex flex-col overflow-hidden p-3.5 mland:p-3 sm:p-5 pc:p-5 text-center shadow-[0_20px_48px_rgba(0,0,0,0.82)]"
     >
       <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden no-scrollbar pr-0.5">
@@ -383,8 +268,8 @@ export const GameOverSummary: React.FC<GameOverSummaryProps> = ({
           } ${reducedMotion ? 'opacity-100' : 'gpu-layer animate-gameover-title'}`}
         >
           {run.isDailyChallenge && run.dailyChallenge
-            ? t.eyebrowDaily(run.dailyChallenge.dateKey)
-            : t.eyebrowNormal}
+            ? t('gameOver.eyebrowDaily', { date: run.dailyChallenge.dateKey })
+            : t('gameOver.eyebrowNormal')}
         </div>
 
         <h2
@@ -429,7 +314,7 @@ export const GameOverSummary: React.FC<GameOverSummaryProps> = ({
           </span>
           <span className="font-display font-black text-sm tabular-nums whitespace-nowrap">
             <span className="text-[#34d399]">
-              {t.youLabel} {matchState.golesUsuario}
+              {t('common.you')} {matchState.golesUsuario}
             </span>
             <span className="text-slate-400 mx-1">-</span>
             <span className="text-[#ff6b6b]">{matchState.golesRival}</span>
@@ -438,7 +323,7 @@ export const GameOverSummary: React.FC<GameOverSummaryProps> = ({
             ·
           </span>
           <span className="text-slate-300 text-[11px] sm:text-xs">
-            {divisionContextLabel} · {t.matchLabel(run.matchNumber, totalMatchesInDiv)}
+            {divisionContextLabel} · {t('gameOver.matchLabel', { match: run.matchNumber, total: totalMatchesInDiv })}
           </span>
         </div>
 
@@ -447,7 +332,7 @@ export const GameOverSummary: React.FC<GameOverSummaryProps> = ({
           className={`mt-1 text-xs pc:text-sm text-rose-100/95 leading-snug ${staggerClass}`}
         >
           <span>{causeText}</span>{' '}
-          <strong className="text-white font-bold">{t.careerEnds}</strong>
+          <strong className="text-white font-bold">{t('defeat.careerEnds')}</strong>
         </p>
       </div>
 
@@ -472,8 +357,8 @@ export const GameOverSummary: React.FC<GameOverSummaryProps> = ({
                 {isBestRelative && (
                   <span className="text-[9px] mland:text-[11px] font-mono-tabular font-black tracking-wider uppercase text-[#fde047] shrink-0">
                     {bestRelativeInfo.beatRecord
-                      ? t.surpassedRecordBadge
-                      : t.bestRelativeBadge}
+                      ? t('gameOver.surpassedRecordBadge')
+                      : t('gameOver.bestRelativeBadge')}
                   </span>
                 )}
               </div>
@@ -503,22 +388,37 @@ export const GameOverSummary: React.FC<GameOverSummaryProps> = ({
                 }`}
               >
                 <Award className="w-3.5 h-3.5 text-[#713f12] shrink-0" aria-hidden="true" />
-                {t.newRecordSeal}
+                {t('defeat.newRecordSeal')}
               </span>
               <span className="font-mono-tabular text-amber-200 font-semibold">
-                {t.newRecordDetail(run.matchesWon)}
+                {t(
+                  run.matchesWon === 1
+                    ? 'defeat.newRecordDetailOne'
+                    : 'defeat.newRecordDetailMany',
+                  { count: run.matchesWon }
+                )}
               </span>
             </>
           ) : (
             <span className="font-mono-tabular text-slate-200">
               <span className="font-bold text-[#ffd700]">
-                {t.yourRecordShort(previousBestMatchesWon, matchesNeeded).split(' · ')[0]}
+                {t(
+                  previousBestMatchesWon === 1
+                    ? 'defeat.yourRecordOne'
+                    : 'defeat.yourRecordMany',
+                  { count: previousBestMatchesWon }
+                )}
               </span>
               <span aria-hidden="true" className="text-slate-500 mx-1.5">
                 ·
               </span>
               <span className="text-rose-200">
-                {t.yourRecordShort(previousBestMatchesWon, matchesNeeded).split(' · ')[1]}
+                {t(
+                  matchesNeeded === 1
+                    ? 'gameOver.shortMissingOne'
+                    : 'gameOver.shortMissingMany',
+                  { count: matchesNeeded }
+                )}
               </span>
             </span>
           )}
@@ -529,10 +429,15 @@ export const GameOverSummary: React.FC<GameOverSummaryProps> = ({
           <div className="flex items-center gap-2 text-xs sm:text-[13px] font-mono-tabular text-emerald-200">
             <BookOpen className="w-3.5 h-3.5 text-[#34d399] shrink-0" aria-hidden="true" />
             <span>
-              {t.albumProgress(
-                newPerksInRun,
-                discoveryStats.discoveredCount,
-                discoveryStats.totalCount
+              {t(
+                newPerksInRun === 1
+                  ? 'defeat.albumProgressOne'
+                  : 'defeat.albumProgressMany',
+                {
+                  count: newPerksInRun,
+                  discovered: discoveryStats.discoveredCount,
+                  total: discoveryStats.totalCount,
+                }
               )}
             </span>
           </div>
@@ -542,7 +447,7 @@ export const GameOverSummary: React.FC<GameOverSummaryProps> = ({
         {run.isDailyChallenge && run.dailyChallenge && (() => {
           const localizedMod = getDailyModifierTexts(
             run.dailyChallenge.modifierId,
-            lang
+            activeLang
           );
           return (
             <div className="space-y-1">
@@ -550,10 +455,15 @@ export const GameOverSummary: React.FC<GameOverSummaryProps> = ({
                 <div className="flex items-center gap-2 min-w-0">
                   <Calendar className="w-3.5 h-3.5 text-[#ffd700] shrink-0" aria-hidden="true" />
                   <span className="truncate">
-                    {t.dailyResult(
-                      run.dailyChallenge.dateKey,
-                      run.matchesWon,
-                      rawTotalPeligro
+                    {t(
+                      run.matchesWon === 1
+                        ? 'gameOver.dailyResultOne'
+                        : 'gameOver.dailyResultMany',
+                      {
+                        date: run.dailyChallenge.dateKey,
+                        won: run.matchesWon,
+                        danger: formatNumber(rawTotalPeligro),
+                      }
                     )}
                   </span>
                 </div>
@@ -575,13 +485,13 @@ export const GameOverSummary: React.FC<GameOverSummaryProps> = ({
         {careerSubmitStatus === 'NEW_PERSONAL_BEST' && (
           <div className="flex items-center gap-2 text-xs sm:text-[13px] font-mono-tabular text-[#fde047] font-bold">
             <Trophy className="w-3.5 h-3.5 text-[#ffd700] shrink-0" aria-hidden="true" />
-            <span>{t.careerNewPersonalBest}</span>
+            <span>{t('gameOver.careerNewPersonalBest')}</span>
           </div>
         )}
         {careerSubmitStatus === 'NOT_PERSONAL_BEST' && (
           <div className="flex items-center gap-2 text-xs sm:text-[13px] font-mono-tabular text-slate-300">
             <Medal className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
-            <span>{t.careerNotPersonalBest}</span>
+            <span>{t('gameOver.careerNotPersonalBest')}</span>
           </div>
         )}
 
@@ -592,12 +502,12 @@ export const GameOverSummary: React.FC<GameOverSummaryProps> = ({
           >
             <span>
               {availableRank.submitErrorCode === 'DAILY_DATE_EXPIRED'
-                ? t.dailyDateExpired
+                ? t('gameOver.dailyDateExpired')
                 : availableRank.submitErrorCode === 'RULES_VERSION_MISMATCH' ||
                     availableRank.submitErrorCode === 'CATALOG_VERSION_MISMATCH' ||
                     availableRank.submitErrorCode === 'CONTENT_VERSION_MISMATCH'
-                  ? t.dailyVersionMismatch
-                  : t.dailyRejected}
+                  ? t('gameOver.dailyVersionMismatch')
+                  : t('gameOver.dailyRejected')}
             </span>
           </div>
         )}
@@ -609,7 +519,7 @@ export const GameOverSummary: React.FC<GameOverSummaryProps> = ({
               role="status"
               className="flex items-center gap-2 text-xs sm:text-[13px] font-mono-tabular text-amber-200 font-bold"
             >
-              <span>{t.dailyAlreadyPlayed}</span>
+              <span>{t('gameOver.dailyAlreadyPlayed')}</span>
             </div>
           )}
 
@@ -618,7 +528,7 @@ export const GameOverSummary: React.FC<GameOverSummaryProps> = ({
             role="alert"
             className="flex items-center gap-2 text-xs sm:text-[13px] font-mono-tabular text-amber-300 font-bold"
           >
-            <span>{t.offlineFallback}</span>
+            <span>{t('gameOver.offlineFallback')}</span>
           </div>
         )}
 
@@ -629,7 +539,17 @@ export const GameOverSummary: React.FC<GameOverSummaryProps> = ({
           availableRank.rank !== null && (
             <div className="flex items-center gap-2 text-xs sm:text-[13px] font-mono-tabular text-cyan-200">
               <Medal className="w-3.5 h-3.5 text-[#00f0ff] shrink-0" aria-hidden="true" />
-              <span>{t.rankLine(availableRank.scope, availableRank.rank)}</span>
+              <span>
+                {t('gameOver.rankLine', {
+                  scope:
+                    availableRank.scope === 'DAILY'
+                      ? t('gameOver.scopeDaily')
+                      : availableRank.scope === 'NACIONAL'
+                      ? t('gameOver.scopeNational')
+                      : t('gameOver.scopeGlobal'),
+                  rank: availableRank.rank,
+                })}
+              </span>
             </div>
           )}
       </div>
@@ -640,7 +560,7 @@ export const GameOverSummary: React.FC<GameOverSummaryProps> = ({
           loading={dailyCommunityStatsLoading}
           playerEndMatch={Math.min(Math.max(1, run.matchesWon + 1), 16)}
           personalStats={dailyPersonalStats}
-          lang={lang}
+          lang={activeLang}
         />
       )}
 
@@ -659,7 +579,7 @@ export const GameOverSummary: React.FC<GameOverSummaryProps> = ({
             className="tablet-touch-target arcade-btn-gold w-full mland:flex-[1.35] md:flex-[1.35] min-h-[48px] mland:min-h-[42px] pc:min-h-[48px] px-5 py-2 rounded-xl font-display text-base mland:text-sm sm:text-lg pc:text-xl font-black uppercase tracking-wider inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-white"
           >
             <RotateCcw className="w-5 h-5 shrink-0" aria-hidden="true" />
-            <span>{t.buttons.newRun}</span>
+            <span>{t('gameOver.btnNewRun')}</span>
           </button>
 
           {/* b) Secundario: Rankings */}
@@ -670,7 +590,7 @@ export const GameOverSummary: React.FC<GameOverSummaryProps> = ({
               className="tablet-touch-target arcade-btn-slate w-full mland:flex-1 md:flex-1 min-h-[48px] mland:min-h-[42px] pc:min-h-[48px] px-4 py-2 rounded-xl border-2 border-[#00f0ff]/85 border-b-4 border-b-[#0891b2] bg-gradient-to-b from-[#0f293a] to-[#081926] text-white font-display text-sm sm:text-base pc:text-lg font-extrabold tracking-wide inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap shadow-[0_4px_14px_rgba(0,240,255,0.18)] focus-visible:outline-2 focus-visible:outline-[#00f0ff]"
             >
               <Trophy className="w-5 h-5 text-[#00f0ff] shrink-0" aria-hidden="true" />
-              <span>{t.buttons.rankings}</span>
+              <span>{t('gameOver.btnRankings')}</span>
             </button>
           )}
 
@@ -682,7 +602,7 @@ export const GameOverSummary: React.FC<GameOverSummaryProps> = ({
               className="tablet-touch-target arcade-btn-slate w-full mland:flex-1 md:flex-1 min-h-[48px] mland:min-h-[42px] pc:min-h-[48px] px-4 py-2 rounded-xl border border-white/25 hover:border-white/45 bg-slate-900/90 hover:bg-slate-800 text-slate-100 text-sm sm:text-base mland:text-xs font-bold inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-white"
             >
               <Home className="w-4 h-4 sm:w-5 sm:h-5 text-slate-200 shrink-0" aria-hidden="true" />
-              <span>{t.buttons.backToMenu}</span>
+              <span>{t('gameOver.btnBackToMenu')}</span>
             </button>
           )}
         </div>
@@ -695,7 +615,7 @@ export const GameOverSummary: React.FC<GameOverSummaryProps> = ({
             className="tablet-touch-target arcade-btn-emerald w-full mland:w-auto mland:self-center md:w-auto md:self-center min-h-[44px] mland:min-h-[40px] px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-white"
           >
             <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>{t.buttons.dailyCertificate}</span>
+            <span>{t('gameOver.btnDailyCertificate')}</span>
           </button>
         )}
       </div>

@@ -14,12 +14,12 @@ import {
 import {
   SQUAD_SIZE,
   canChooseStarterFormation,
-  getDivisionInfo,
   getLocalizedFormationText,
   getMatchesInDivision,
   resolveRivalTheme,
 } from '../core';
-import { FormationId, PlayerCard, Position, RunState } from '../core/types';
+import { BossModifierId, FormationId, PlayerCard, Position, RunState } from '../core/types';
+import { getDivisionTierKey, TranslateFn, useI18n } from '../i18n';
 import { useMobileLandscape } from '../utils/device';
 import { DailyDispatchCard } from './DailyMutatorBanner';
 import { PerksMedalRack } from './PerksMedalRack';
@@ -171,6 +171,7 @@ interface TacticalPitchBoardProps {
  * displaying the 11 squad players arranged by the active formation.
  */
 const TacticalPitchBoard: React.FC<TacticalPitchBoardProps> = ({ squad, formation, lang }) => {
+  const { t } = useI18n();
   const nodes = buildPitchNodes(squad, formation);
   const posLabels = YOUR_XI_TEXTS[lang].positions;
 
@@ -180,7 +181,7 @@ const TacticalPitchBoard: React.FC<TacticalPitchBoardProps> = ({ squad, formatio
         <div className="flex items-center gap-1.5 min-w-0">
           <Layers className="w-3.5 h-3.5 text-[#00f0ff] shrink-0" aria-hidden="true" />
           <span className="font-display text-sm pc:text-[clamp(0.85rem,1.6dvh,1.05rem)] font-bold text-white leading-none">
-            Pizarra Táctica
+            {t('prematch.tacticalBoard')}
           </span>
         </div>
         <span className="text-[11px] font-mono-tabular text-emerald-200/85 truncate">
@@ -189,7 +190,7 @@ const TacticalPitchBoard: React.FC<TacticalPitchBoardProps> = ({ squad, formatio
       </div>
 
       <div
-        aria-label={`Pizarra táctica ${formation}`}
+        aria-label={t('prematch.tacticalBoardAria', { formation })}
         className="relative flex-1 min-h-[150px] w-full rounded-xl border border-emerald-300/30 overflow-hidden shadow-[inset_0_0_24px_rgba(0,0,0,0.45)]"
         style={{
           backgroundImage:
@@ -230,7 +231,7 @@ const TacticalPitchBoard: React.FC<TacticalPitchBoardProps> = ({ squad, formatio
         {nodes.map(({ card, xPct, yPct }) => (
           <div
             key={card.id}
-            title={`${card.name} (${posLabels[card.position].short}) · CAL ${card.attributes.calidad}`}
+            title={`${card.name} (${posLabels[card.position].short}) · ${t('common.quaShort')} ${card.attributes.calidad}`}
             style={{
               left: `${xPct}%`,
               top: `${yPct}%`,
@@ -269,34 +270,62 @@ interface PreMatchStrategyProps {
 
 const FORMATION_ORDER: FormationId[] = ['4-4-2', '5-3-2', '4-3-3', '3-5-2'];
 
-const MATCH_TYPE_SPANISH = {
-  normal: 'Partido de Liga',
-  'mini-jefe': 'Mini-Jefe',
-  jefe: 'Jefe de División',
-} as const;
-
-const parseGolesHint = (hint: string) => {
+const parseGolesHint = (hint: string, goalsUnit: string) => {
   const m = hint.match(/^([0-9]+\s*-\s*[0-9]+)\s*(.*)$/);
   if (m) {
     return {
       score: m[1],
-      label: m[2]?.trim() || 'goles',
+      label: goalsUnit,
     };
   }
   return { score: hint, label: '' };
 };
 
+function getLocalizedBossModifier(
+  t: TranslateFn,
+  mod: BossModifierId,
+  fallbackTitle: string,
+  fallbackDesc: string
+): { title: string; desc: string } {
+  switch (mod) {
+    case 'BARRO_FISICO_60':
+      return {
+        title: t('bossMod.BARRO_FISICO_60.title'),
+        desc: t('bossMod.BARRO_FISICO_60.desc'),
+      };
+    case 'PETRODOLARES_MIN_X2':
+      return {
+        title: t('bossMod.PETRODOLARES_MIN_X2.title'),
+        desc: t('bossMod.PETRODOLARES_MIN_X2.desc'),
+      };
+    case 'REGIMEN_PENALTIES_2':
+      return {
+        title: t('bossMod.REGIMEN_PENALTIES_2.title'),
+        desc: t('bossMod.REGIMEN_PENALTIES_2.desc'),
+      };
+    case 'GALACTICOS_LAST_CHANCE_25':
+      return {
+        title: t('bossMod.GALACTICOS_LAST_CHANCE_25.title'),
+        desc: t('bossMod.GALACTICOS_LAST_CHANCE_25.desc'),
+      };
+    default:
+      return { title: fallbackTitle, desc: fallbackDesc };
+  }
+}
+
 export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
   run,
-  lang = 'es',
+  lang,
   onSelectFormation,
   onStartMatch,
   onOpenAlbum,
   onReorderPerks,
   onSellPerk,
 }) => {
+  const { lang: i18nLang, t } = useI18n();
+  const activeLang = lang ?? i18nLang;
   const isMobileLandscape = useMobileLandscape();
-  const xiTexts = YOUR_XI_TEXTS[lang];
+  const xiTexts = YOUR_XI_TEXTS[activeLang];
   const { opponent, matchState, squad, formation } = run;
   const canSelectFormation = Boolean(
     onSelectFormation && canChooseStarterFormation(run)
@@ -304,16 +333,24 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
   const displayedFormations: readonly FormationId[] = canSelectFormation
     ? FORMATION_ORDER
     : [formation];
-  const formationLockNotice =
-    lang === 'en'
-      ? 'Locks for the entire run when you press "Play Match".'
-      : 'Quedará bloqueada toda la carrera al pulsar «Jugar Partido».';
-  const formationLockedBadge =
-    lang === 'en' ? 'Locked for the run' : 'Bloqueada toda la run';
-  const divisionInfo = getDivisionInfo(run.division);
+  const formationLockNotice = t('prematch.lockNotice');
+  const formationLockedBadge = t('prematch.lockedBadge');
+  const divisionTier = t(getDivisionTierKey(run.division));
   const aptosFisico = squad.filter((c) => c.attributes.fisico >= 60).length;
   const rivalTheme = resolveRivalTheme(opponent);
-  const golesData = parseGolesHint(opponent.golesRivalHint);
+  const golesData = parseGolesHint(opponent.golesRivalHint, t('prematch.goalsUnit'));
+  const matchTypeLabel =
+    opponent.matchType === 'jefe'
+      ? t('prematch.matchType.boss')
+      : opponent.matchType === 'mini-jefe'
+      ? t('prematch.matchType.miniBoss')
+      : t('prematch.matchType.normal');
+  const bossModText = getLocalizedBossModifier(
+    t,
+    opponent.bossModifier,
+    opponent.bossModifierTitle ?? '',
+    opponent.bossModifierDescription ?? ''
+  );
 
   const countByPos: Record<'POR' | 'DEF' | 'MED' | 'DEL', number> = {
     POR: squad.filter((c) => c.position === 'POR').length,
@@ -324,14 +361,18 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
   const regularChances = matchState.chancesRegularTotal;
 
   const divisionTag = run.isInfiniteMode
-    ? `ÉLITE T${run.infiniteSeason}`
-    : divisionInfo.tierLabel.toUpperCase();
-  const matchTag = `P${run.matchNumber}/${getMatchesInDivision(run.division)}`;
-  const previaHeaderLabel = `PREVIA · ${divisionTag} · ${matchTag}`;
+    ? t('prematch.eliteTag', { season: run.infiniteSeason })
+    : divisionTier.toUpperCase();
+  const totalMatchesInDiv = getMatchesInDivision(run.division);
+  const previaHeaderLabel = t('prematch.headerLabel', {
+    div: divisionTag,
+    match: run.matchNumber,
+    total: totalMatchesInDiv,
+  });
 
   return (
     <section
-      aria-label="Estrategia Pre-Partido"
+      aria-label={t('prematch.ariaLabel')}
       className={
         isMobileLandscape
           ? 'relative flex-1 min-h-0 flex flex-col justify-between rounded-2xl border-2 border-white/25 bg-[#0b3d22]/90 shadow-[0_14px_32px_rgba(0,0,0,0.5)] overflow-hidden'
@@ -368,13 +409,13 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
                   {opponent.rivalName}
                 </h2>
                 <p className="text-[11px] text-emerald-100/90 font-mono-tabular flex flex-wrap items-center gap-1 leading-tight">
-                  <span>{MATCH_TYPE_SPANISH[opponent.matchType]}</span>
+                  <span>{matchTypeLabel}</span>
                   <span aria-hidden="true">·</span>
                   <span style={{ color: rivalTheme.primaryColor }} className="font-bold">
                     {rivalTheme.elementLabel}
                   </span>
                   <span aria-hidden="true">·</span>
-                  <span>{opponent.isHomeGame ? 'Local' : 'Visitante'}</span>
+                  <span>{opponent.isHomeGame ? t('common.local') : t('common.away')}</span>
                 </p>
               </div>
             </div>
@@ -383,7 +424,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
             {run.isDailyChallenge && run.dailyChallenge && (
               <DailyDispatchCard
                 dailyMeta={run.dailyChallenge}
-                lang={lang}
+                lang={activeLang}
                 variant="compact"
                 className="shrink-0"
               />
@@ -394,26 +435,26 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
               <div className="p-2 rounded-xl bg-black/40 border border-white/15 flex flex-col justify-between gap-0.5 min-w-0">
                 <div className="text-[11px] font-semibold text-emerald-200 flex items-center gap-1 leading-tight">
                   <Swords className="w-3.5 h-3.5 text-[#ffd700] shrink-0" aria-hidden="true" />
-                  <span className="truncate">Barra</span>
+                  <span className="truncate">{t('prematch.barShort')}</span>
                 </div>
                 <div className="font-display text-xl font-black tabular-nums text-[#ffd700] leading-none my-0.5">
                   {Math.round(matchState.barraRivalBase)}
                 </div>
                 <div className="text-[11px] text-emerald-100/75 font-mono-tabular leading-tight truncate">
-                  {matchState.maletinApplied ? 'Maletín' : '±10% var.'}
+                  {matchState.maletinApplied ? t('prematch.maletinShort') : t('prematch.varianceShort')}
                 </div>
               </div>
 
               <div className="p-2 rounded-xl bg-black/40 border border-white/15 flex flex-col justify-between gap-0.5 min-w-0">
                 <div className="text-[11px] font-semibold text-emerald-200 flex items-center gap-1 leading-tight">
                   <Shield className="w-3.5 h-3.5 text-[#ff6b6b] shrink-0" aria-hidden="true" />
-                  <span className="truncate">Goles</span>
+                  <span className="truncate">{t('prematch.goalsShort')}</span>
                 </div>
                 <div className="font-display text-xl font-black tabular-nums text-[#ff6b6b] leading-none my-0.5">
                   {golesData.score}
                 </div>
                 <div className="text-[11px] text-emerald-100/75 font-mono-tabular leading-tight truncate">
-                  {golesData.label || `${regularChances} ocasiones`}
+                  {golesData.label || t('prematch.chancesShort', { count: regularChances })}
                 </div>
               </div>
 
@@ -424,20 +465,20 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
                 </div>
                 <div className="grid grid-cols-2 gap-0.5 font-mono-tabular text-[11px] font-extrabold my-0.5">
                   <span className="px-0.5 py-0.5 rounded bg-yellow-400 text-slate-950 text-center leading-none">
-                    {countByPos.POR}P
+                    {countByPos.POR}{t('prematch.pos.POR.mini')}
                   </span>
                   <span className="px-0.5 py-0.5 rounded bg-blue-500 text-white text-center leading-none">
-                    {countByPos.DEF}D
+                    {countByPos.DEF}{t('prematch.pos.DEF.mini')}
                   </span>
                   <span className="px-0.5 py-0.5 rounded bg-amber-500 text-slate-950 text-center leading-none">
-                    {countByPos.MED}M
+                    {countByPos.MED}{t('prematch.pos.MED.mini')}
                   </span>
                   <span className="px-0.5 py-0.5 rounded bg-red-500 text-white text-center leading-none">
-                    {countByPos.DEL}A
+                    {countByPos.DEL}{t('prematch.pos.DEL.mini')}
                   </span>
                 </div>
                 <div className="text-[11px] text-emerald-100/75 font-mono-tabular leading-tight truncate">
-                  11 titular
+                  {t('prematch.startingXI')}
                 </div>
               </div>
             </div>
@@ -451,11 +492,11 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-1">
                     <span className="font-display text-xs font-bold text-[#ffd700] leading-tight">
-                      {opponent.bossModifierTitle}
+                      {bossModText.title}
                     </span>
                     {opponent.bossModifier === 'BARRO_FISICO_60' && (
                       <span className="font-mono-tabular text-[11px] text-emerald-200 shrink-0">
-                        Aptos:{' '}
+                        {t('prematch.fitCount')}{' '}
                         <strong className={aptosFisico >= 9 ? 'text-[#34d399]' : 'text-[#ffd700]'}>
                           {aptosFisico}/11
                         </strong>
@@ -463,7 +504,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
                     )}
                   </div>
                   <p className="text-[11px] text-white/90 leading-snug">
-                    {opponent.bossModifierDescription}
+                    {bossModText.desc}
                   </p>
                 </div>
               </div>
@@ -473,7 +514,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
               <PerksMedalRack
                 perks={run.perks}
                 maxSlots={run.maxPerkSlots}
-                lang={lang}
+                lang={activeLang}
                 compactEmbedded
                 isHomeGame={opponent.isHomeGame}
                 bossModifier={opponent.bossModifier}
@@ -491,12 +532,12 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
                 <div className="flex items-center gap-1.5">
                   <Sparkles className="w-3.5 h-3.5 text-[#ffd700] shrink-0" aria-hidden="true" />
                   <h3 className="font-display text-sm font-bold text-white leading-none">
-                    Formación Táctica
+                    {t('prematch.tacticalFormation')}
                   </h3>
                 </div>
                 <span className="text-[11px] font-mono-tabular text-emerald-200/85 inline-flex items-center gap-1">
                   {!canSelectFormation && <Lock className="w-3 h-3 text-amber-300 shrink-0" aria-hidden="true" />}
-                  {canSelectFormation ? 'Activa:' : 'Fija:'}{' '}
+                  {canSelectFormation ? t('prematch.activePrefix') : t('prematch.lockedPrefix')}{' '}
                   <strong className="text-[#00f0ff]">{formation}</strong>
                 </span>
               </div>
@@ -510,7 +551,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
 
               <div className={`grid gap-1.5 ${canSelectFormation ? 'grid-cols-2' : 'grid-cols-1'}`}>
                 {displayedFormations.map((fId) => {
-                  const spec = getLocalizedFormationText(fId, lang);
+                  const spec = getLocalizedFormationText(fId, activeLang);
                   const isSelected = formation === fId;
                   const icon =
                     fId === '5-3-2' ? (
@@ -559,7 +600,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
                   ) : (
                     <div
                       key={fId}
-                      aria-label={`Formación inicial bloqueada ${fId}`}
+                      aria-label={t('prematch.lockedFormationAria', { formation: fId })}
                       className={cardClass}
                     >
                       {cardBody}
@@ -577,7 +618,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
                   className="min-h-[42px] px-3 py-2 rounded-xl border-2 border-[#ffd700] bg-gradient-to-b from-[#422006] via-[#2b1806] to-[#1a0f04] text-[#fde047] font-bold text-xs inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer shadow-[0_3px_10px_rgba(0,0,0,0.45)] active:scale-95 transition-transform"
                 >
                   <BookOpen className="w-4 h-4 text-[#ffd700]" aria-hidden="true" />
-                  <span>Álbum</span>
+                  <span>{t('common.album')}</span>
                 </button>
               )}
               <button
@@ -587,7 +628,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
                 className="arcade-btn-emerald flex-1 min-h-[42px] px-4 py-2 rounded-xl text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer shadow-[0_4px_16px_rgba(16,185,129,0.35)] active:scale-[0.98] transition-transform whitespace-nowrap"
               >
                 <Play className="w-4 h-4 fill-current" aria-hidden="true" />
-                <span>Jugar Partido</span>
+                <span>{t('prematch.playMatch')}</span>
               </button>
             </div>
           </div>
@@ -629,7 +670,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
                 {opponent.rivalName}
               </h2>
               <p className="text-[11px] text-emerald-100/90 font-mono-tabular flex flex-wrap items-center gap-1 mt-0.5 leading-tight">
-                <span>{MATCH_TYPE_SPANISH[opponent.matchType]}</span>
+                <span>{matchTypeLabel}</span>
                 <span aria-hidden="true">·</span>
                 <span style={{ color: rivalTheme.primaryColor }} className="font-bold inline-flex items-center gap-1">
                   <span
@@ -642,7 +683,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
                   {rivalTheme.elementLabel}
                 </span>
                 <span aria-hidden="true">·</span>
-                <span>{opponent.isHomeGame ? 'Local' : 'Visitante'}</span>
+                <span>{opponent.isHomeGame ? t('common.local') : t('common.away')}</span>
               </p>
             </div>
           </div>
@@ -651,7 +692,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
           {run.isDailyChallenge && run.dailyChallenge && (
             <DailyDispatchCard
               dailyMeta={run.dailyChallenge}
-              lang={lang}
+              lang={activeLang}
               variant="compact"
               className="shrink-0"
             />
@@ -666,16 +707,16 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-1">
                   <span className="font-display text-xs font-bold text-[#ffd700] truncate">
-                    {opponent.bossModifierTitle}
+                    {bossModText.title}
                   </span>
                   {opponent.bossModifier === 'BARRO_FISICO_60' && (
                     <span className="font-mono-tabular text-[11px] text-emerald-200 shrink-0">
-                      Aptos: <strong className={aptosFisico >= 9 ? 'text-[#34d399]' : 'text-[#ffd700]'}>{aptosFisico}/11</strong>
+                      {t('prematch.fitCount')} <strong className={aptosFisico >= 9 ? 'text-[#34d399]' : 'text-[#ffd700]'}>{aptosFisico}/11</strong>
                     </span>
                   )}
                 </div>
                 <p className="text-[11px] text-white/90 leading-tight line-clamp-2">
-                  {opponent.bossModifierDescription}
+                  {bossModText.desc}
                 </p>
               </div>
             </div>
@@ -690,7 +731,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
             <div className="p-2 rounded-xl bg-black/40 border border-white/15 flex flex-col justify-between gap-0.5 h-full min-w-0">
               <div className="text-[11px] sm:text-xs font-semibold text-emerald-200 flex items-center gap-1 leading-tight">
                 <Swords className="w-3.5 h-3.5 text-[#ffd700] shrink-0" aria-hidden="true" />
-                <span className="truncate">Barra Rival</span>
+                <span className="truncate">{t('prematch.barFull')}</span>
               </div>
               <div
                 className="font-display font-black tabular-nums text-[#ffd700] leading-tight my-auto whitespace-nowrap"
@@ -699,7 +740,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
                 {Math.round(matchState.barraRivalBase)}
               </div>
               <div className="text-[10px] sm:text-xs text-emerald-100/75 font-mono-tabular leading-tight truncate">
-                {matchState.maletinApplied ? 'Maletín aplicado' : 'Variación: ±10%'}
+                {matchState.maletinApplied ? t('prematch.maletinApplied') : t('prematch.varianceFull')}
               </div>
             </div>
 
@@ -707,7 +748,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
             <div className="p-2 rounded-xl bg-black/40 border border-white/15 flex flex-col justify-between gap-0.5 h-full min-w-0">
               <div className="text-[11px] sm:text-xs font-semibold text-emerald-200 flex items-center gap-1 leading-tight">
                 <Shield className="w-3.5 h-3.5 text-[#ff6b6b] shrink-0" aria-hidden="true" />
-                <span className="truncate">Goles Rival</span>
+                <span className="truncate">{t('prematch.goalsFull')}</span>
               </div>
               <div className="flex flex-col gap-0.5 my-auto min-w-0">
                 <div
@@ -723,7 +764,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
                 )}
               </div>
               <div className="text-[10px] sm:text-xs text-emerald-100/75 font-mono-tabular leading-tight">
-                {regularChances} ocasiones
+                {t('prematch.chancesShort', { count: regularChances })}
               </div>
             </div>
 
@@ -731,24 +772,24 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
             <div className="p-2 rounded-xl bg-black/40 border border-white/15 flex flex-col justify-between gap-0.5 h-full min-w-0">
               <div className="text-[11px] sm:text-xs font-semibold text-emerald-200 flex items-center gap-1 leading-tight">
                 <Layers className="w-3.5 h-3.5 text-[#00f0ff] shrink-0" aria-hidden="true" />
-                <span className="truncate">Tu Once</span>
+                <span className="truncate">{xiTexts.title}</span>
               </div>
               <div className="grid grid-cols-2 gap-1 my-auto font-mono-tabular text-[10px] sm:text-xs font-extrabold">
                 <span className="px-1 py-0.5 rounded bg-yellow-400 text-slate-950 text-center leading-none">
-                  {countByPos.POR} POR
+                  {countByPos.POR} {xiTexts.positions.POR.short}
                 </span>
                 <span className="px-1 py-0.5 rounded bg-blue-500 text-white text-center leading-none">
-                  {countByPos.DEF} DEF
+                  {countByPos.DEF} {xiTexts.positions.DEF.short}
                 </span>
                 <span className="px-1 py-0.5 rounded bg-amber-500 text-slate-950 text-center leading-none">
-                  {countByPos.MED} MED
+                  {countByPos.MED} {xiTexts.positions.MED.short}
                 </span>
                 <span className="px-1 py-0.5 rounded bg-red-500 text-white text-center leading-none">
-                  {countByPos.DEL} DEL
+                  {countByPos.DEL} {xiTexts.positions.DEL.short}
                 </span>
               </div>
               <div className="text-[10px] sm:text-xs text-emerald-100/75 font-mono-tabular leading-tight">
-                11 titulares
+                {t('prematch.startersCount')}
               </div>
             </div>
           </div>
@@ -759,7 +800,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
               <div className="flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5 text-[#ffd700] shrink-0" aria-hidden="true" />
                 <h3 className="font-display text-sm sm:text-base font-bold text-white leading-none">
-                  Formación Táctica
+                  {t('prematch.tacticalFormation')}
                 </h3>
               </div>
               {!canSelectFormation && (
@@ -783,7 +824,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
               }`}
             >
               {displayedFormations.map((fId) => {
-                const spec = getLocalizedFormationText(fId, lang);
+                const spec = getLocalizedFormationText(fId, activeLang);
                 const isSelected = formation === fId;
                 const icon =
                   fId === '5-3-2' ? (
@@ -832,7 +873,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
                 ) : (
                   <div
                     key={fId}
-                    aria-label={`Formación inicial bloqueada ${fId}`}
+                    aria-label={t('prematch.lockedFormationAria', { formation: fId })}
                     className={cardClass}
                   >
                     {cardBody}
@@ -849,7 +890,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
             <button
               type="button"
               onClick={onOpenAlbum}
-              aria-label="Álbum del Míster"
+              aria-label={t('common.managerAlbum')}
               className="w-12 h-12 sm:w-14 sm:h-14 min-w-[48px] min-h-[48px] rounded-xl border-2 border-[#ffd700] bg-gradient-to-b from-[#422006] via-[#2b1806] to-[#1a0f04] text-[#fde047] flex items-center justify-center shrink-0 cursor-pointer shadow-[0_3px_10px_rgba(0,0,0,0.45)] hover:opacity-95 active:scale-95 transition-transform"
             >
               <BookOpen className="w-5 h-5 sm:w-6 sm:h-6 text-[#ffd700]" aria-hidden="true" />
@@ -862,7 +903,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
             className="arcade-btn-emerald flex-1 h-12 sm:h-14 min-h-[48px] rounded-xl text-base font-bold flex items-center justify-center gap-2.5 cursor-pointer shadow-[0_4px_16px_rgba(16,185,129,0.35)] active:scale-[0.98] transition-transform whitespace-nowrap"
           >
             <Play className="w-5 h-5 fill-current" aria-hidden="true" />
-            <span>Jugar Partido</span>
+            <span>{t('prematch.playMatch')}</span>
           </button>
         </div>
       </div>
@@ -889,23 +930,19 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
             </div>
             <div className="min-w-0">
               <div className="text-xs font-mono-tabular font-bold uppercase tracking-wider text-[#ffd700] truncate">
-                Previa ·{' '}
-                {run.isInfiniteMode
-                  ? `Élite T${run.infiniteSeason}`
-                  : `${divisionInfo.tierLabel}`}{' '}
-                · P{run.matchNumber}/{getMatchesInDivision(run.division)}
+                {previaHeaderLabel}
               </div>
               <h2 className="font-display text-2xl pc:text-[clamp(1.35rem,2.4dvh,1.75rem)] font-bold text-white leading-tight truncate">
                 {opponent.rivalName}
               </h2>
               <p className="text-xs text-emerald-100/85 font-mono-tabular flex items-center gap-1.5 leading-tight truncate">
-                <span>{MATCH_TYPE_SPANISH[opponent.matchType]}</span>
+                <span>{matchTypeLabel}</span>
                 <span aria-hidden="true">·</span>
                 <span style={{ color: rivalTheme.primaryColor }} className="font-bold">
                   {rivalTheme.elementLabel}
                 </span>
                 <span aria-hidden="true">·</span>
-                <span>{opponent.isHomeGame ? 'Local' : 'Visitante'}</span>
+                <span>{opponent.isHomeGame ? t('common.local') : t('common.away')}</span>
               </p>
             </div>
           </div>
@@ -918,7 +955,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
                 className="tablet-touch-target gpu-layer relative overflow-hidden inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-sm font-extrabold rounded-xl border-2 border-[#ffd700] bg-gradient-to-b from-[#422006] via-[#2b1806] to-[#1a0f04] text-[#fde047] shadow-[0_3px_10px_rgba(0,0,0,0.45)] cursor-pointer whitespace-nowrap shrink-0 hover:opacity-95"
               >
                 <BookOpen className="w-4 h-4 text-[#ffd700]" aria-hidden="true" />
-                <span>Álbum del Míster</span>
+                <span>{t('common.managerAlbum')}</span>
               </button>
             )}
             <button
@@ -928,7 +965,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
               className="tablet-touch-target arcade-btn-emerald inline-flex items-center justify-center gap-2 px-6 py-2.5 text-base font-bold rounded-xl cursor-pointer whitespace-nowrap shrink-0"
             >
               <Play className="w-5 h-5 fill-current" aria-hidden="true" />
-              <span>Jugar Partido</span>
+              <span>{t('prematch.playMatch')}</span>
             </button>
           </div>
         </div>
@@ -938,7 +975,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
           <div className="px-4 pc:px-5 pt-2 pb-1.5 border-b border-white/15 bg-black/30 shrink-0">
             <DailyDispatchCard
               dailyMeta={run.dailyChallenge}
-              lang={lang}
+              lang={activeLang}
               variant="compact"
             />
           </div>
@@ -949,26 +986,26 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
           <div className="p-3 pc:px-3.5 pc:py-[clamp(8px,1.15dvh,14px)] rounded-xl bg-black/35 border border-white/15">
             <div className="text-xs font-semibold text-emerald-200 flex items-center gap-1 leading-tight whitespace-nowrap">
               <Swords className="w-4 h-4 text-[#ffd700] shrink-0" aria-hidden="true" />
-              <span>Barra Rival</span>
+              <span>{t('prematch.barFull')}</span>
             </div>
             <div className="font-display text-2xl pc:text-[clamp(1.45rem,2.7dvh,1.9rem)] font-bold tabular-nums text-[#ffd700] leading-tight mt-0.5">
               {Math.round(matchState.barraRivalBase)}
             </div>
             <div className="text-[11px] text-emerald-100/80 mt-0.5 font-mono-tabular">
-              {matchState.maletinApplied ? 'Maletín aplicado' : 'Variación: ±10%'}
+              {matchState.maletinApplied ? t('prematch.maletinApplied') : t('prematch.varianceFull')}
             </div>
           </div>
 
           <div className="p-3 pc:px-3.5 pc:py-[clamp(8px,1.15dvh,14px)] rounded-xl bg-black/35 border border-white/15">
             <div className="text-xs font-semibold text-emerald-200 flex items-center gap-1 leading-tight whitespace-nowrap">
               <Shield className="w-4 h-4 text-[#ff6b6b] shrink-0" aria-hidden="true" />
-              <span>Goles Rival</span>
+              <span>{t('prematch.goalsFull')}</span>
             </div>
             <div className="font-display text-2xl pc:text-[clamp(1.45rem,2.7dvh,1.9rem)] font-bold tabular-nums text-[#ff6b6b] leading-tight mt-0.5">
-              {opponent.golesRivalHint}
+              {golesData.label ? `${golesData.score} ${golesData.label}` : golesData.score}
             </div>
             <div className="text-[11px] text-emerald-100/80 mt-0.5 font-mono-tabular">
-              {regularChances} ocasiones + prórroga
+              {t('prematch.chancesWithEt', { count: regularChances })}
             </div>
           </div>
 
@@ -1013,7 +1050,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
         </div>
 
         {/* Pizarra Táctica (solo PC y tablet horizontal >= 1024px) */}
-        <TacticalPitchBoard squad={squad} formation={formation} lang={lang} />
+        <TacticalPitchBoard squad={squad} formation={formation} lang={activeLang} />
 
         {/* Formación Táctica: 4 seleccionables en Partido 1 de Carrera, bloqueada después */}
         <div data-tutorial="prematch-formation" className="p-4 pc:px-5 pc:py-[clamp(6px,1dvh,12px)] bg-black/30 space-y-2 pc:space-y-1.5 pc:shrink-0">
@@ -1021,7 +1058,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
             <div className="flex items-center gap-1.5 min-w-0">
               <Sparkles className="w-3.5 h-3.5 text-[#ffd700] shrink-0" aria-hidden="true" />
               <h3 className="font-display text-xl pc:text-[clamp(1.15rem,2.1dvh,1.45rem)] font-bold text-white leading-none">
-                Formación Táctica
+                {t('prematch.tacticalFormation')}
               </h3>
             </div>
             {canSelectFormation ? (
@@ -1034,7 +1071,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
                 <Lock className="w-3.5 h-3.5 text-amber-300 shrink-0" aria-hidden="true" />
                 <span>
                   {formationLockedBadge}:{' '}
-                  <strong className="text-[#00f0ff]">{getLocalizedFormationText(formation, lang).label}</strong>
+                  <strong className="text-[#00f0ff]">{getLocalizedFormationText(formation, activeLang).label}</strong>
                 </span>
               </span>
             )}
@@ -1046,7 +1083,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
             }`}
           >
             {displayedFormations.map((fId) => {
-              const spec = getLocalizedFormationText(fId, lang);
+              const spec = getLocalizedFormationText(fId, activeLang);
               const isSelected = formation === fId;
               const icon =
                 fId === '5-3-2' ? (
@@ -1101,7 +1138,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
               ) : (
                 <div
                   key={fId}
-                  aria-label={`Formación inicial bloqueada ${fId}`}
+                  aria-label={t('prematch.lockedFormationAria', { formation: fId })}
                   className={cardClass}
                 >
                   {cardBody}
@@ -1120,17 +1157,17 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
               </div>
               <div className="min-w-0 flex-1">
                 <div className="font-display text-xl pc:text-[clamp(1.1rem,2dvh,1.35rem)] font-bold text-[#ffd700] leading-tight truncate">
-                  {opponent.bossModifierTitle}
+                  {bossModText.title}
                 </div>
                 <p className="text-xs pc:text-[13px] font-semibold text-white leading-tight mt-0.5">
-                  {opponent.bossModifierDescription}
+                  {bossModText.desc}
                 </p>
               </div>
             </div>
 
             {opponent.bossModifier === 'BARRO_FISICO_60' && (
               <div className="px-3 py-1 rounded-xl bg-black/45 border border-white/20 font-mono-tabular text-xs shrink-0">
-                Aptos: <strong className={aptosFisico >= 9 ? 'text-[#34d399]' : 'text-[#ffd700]'}>{aptosFisico}/11</strong>
+                {t('prematch.fitCount')} <strong className={aptosFisico >= 9 ? 'text-[#34d399]' : 'text-[#ffd700]'}>{aptosFisico}/11</strong>
               </div>
             )}
           </div>

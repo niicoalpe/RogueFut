@@ -4,6 +4,7 @@ import { resolveDuel } from '../core';
 import { resolveRivalTheme } from '../core/rivalThemes';
 import { DailyModifierId, DuelOutcome, MatchOpponentMeta } from '../core/types';
 import { RivalCrest, RivalCrestVector } from './RivalCrest';
+import { useI18n } from '../i18n';
 import { useMobileLandscape } from '../utils/device';
 
 interface OpponentGoalProps {
@@ -104,6 +105,7 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
   idPrefix = '',
   sectionRef,
 }) => {
+  const { t } = useI18n();
   const isMobileLandscape = useMobileLandscape();
   const headerCrestPrefix = idPrefix ? `${idPrefix}-header-crest` : 'header-crest';
   const gaugeCrestPrefix = idPrefix ? `${idPrefix}-gauge-crest` : 'gauge-crest';
@@ -199,16 +201,16 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
   const frameStroke = isGol ? '#34d399' : theme.postStroke;
 
   const bossRoleHeading = isBoss
-    ? `${opponent.rivalName.toUpperCase()} — JEFE DE DIVISIÓN`
+    ? t('goal.bossHeading', { name: opponent.rivalName.toUpperCase() })
     : isMiniBoss
-    ? `${opponent.rivalName.toUpperCase()} — MINI-JEFE`
+    ? t('goal.miniBossHeading', { name: opponent.rivalName.toUpperCase() })
     : opponent.rivalName.toUpperCase();
 
   return (
     <section
       ref={sectionRef}
       data-tutorial="match-rivalbar"
-      aria-label="Arena del Portero Jefe y Barra de Defensa"
+      aria-label={t('goal.arenaAria')}
       style={{
         background: theme.arenaBgGradient,
         borderColor: isBoss ? '#fbbf24' : `${theme.primaryColor}88`,
@@ -302,7 +304,7 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
                   </span>
                   {isMobileLandscape && maletinApplied && kickoffBarraOriginal !== undefined && (
                     <span className="text-[11px] text-[#34d399] font-semibold shrink-0 whitespace-nowrap">
-                      · Maletín
+                      {t('goal.maletinShort')}
                     </span>
                   )}
                 </div>
@@ -323,8 +325,8 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
                   <p className="text-emerald-100/85 flex flex-wrap items-center gap-1 text-[9px] pc:text-[11px] mt-0.5">
                     <span>
                       {opponent.isHomeGame !== false
-                        ? 'En Casa'
-                        : 'Visitante'}
+                        ? t('common.home')
+                        : t('common.away')}
                     </span>
                     <span aria-hidden="true">·</span>
                     <span style={{ color: theme.primaryColor }} className="font-bold">
@@ -334,7 +336,10 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
                       <>
                         <span aria-hidden="true">·</span>
                         <span className="text-[#34d399] font-semibold">
-                          Maletín {Math.round(kickoffBarraOriginal)}→{Math.round(barraRivalBase)}
+                          {t('goal.maletinRange', {
+                            from: Math.round(kickoffBarraOriginal),
+                            to: Math.round(barraRivalBase),
+                          })}
                         </span>
                       </>
                     )}
@@ -342,7 +347,7 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
                       <>
                         <span className="hidden pc:inline" aria-hidden="true">·</span>
                         <span className="hidden pc:inline-flex items-center font-mono-tabular font-bold text-[#ff6b6b]">
-                          Goles Rival: {rivalGoals}
+                          {t('goal.rivalGoals', { count: rivalGoals })}
                         </span>
                       </>
                     )}
@@ -361,8 +366,8 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
                 <p className="text-emerald-100/85 flex flex-wrap items-center gap-1.5 text-xs mt-1">
                   <span>
                     {opponent.isHomeGame !== false
-                      ? 'En Casa'
-                      : 'Visitante'}
+                      ? t('common.home')
+                      : t('common.away')}
                   </span>
                   <span aria-hidden="true">·</span>
                   <span style={{ color: theme.primaryColor }} className="font-bold">
@@ -372,7 +377,10 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
                     <>
                       <span aria-hidden="true">·</span>
                       <span className="text-[#34d399] font-semibold">
-                        Maletín {Math.round(kickoffBarraOriginal)}→{Math.round(barraRivalBase)}
+                        {t('goal.maletinRange', {
+                          from: Math.round(kickoffBarraOriginal),
+                          to: Math.round(barraRivalBase),
+                        })}
                       </span>
                     </>
                   )}
@@ -408,12 +416,12 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
                 <XCircle className={compact ? 'w-3 h-3 pc:w-3.5 pc:h-3.5' : 'w-3.5 h-3.5'} aria-hidden="true" />
               )}
               {outcome === 'GOL'
-                ? `¡GOL! +${impactSurplus}`
+                ? t('goal.outcomeGoal', { surplus: impactSurplus })
                 : outcome === 'PALO'
                 ? isBalonDePlomoBlocked && shotPeligro >= defenseValue
-                  ? '¡PALO! (Mult < ×2.0)'
-                  : `¡PALO! (-${impactMissing})`
-                : `PARADA (-${impactMissing})`}
+                  ? t('goal.outcomePostLead')
+                  : t('goal.outcomePost', { missing: impactMissing })
+                : t('goal.outcomeSave', { missing: impactMissing })}
             </span>
           ) : preDuelZone !== null && (
             <span
@@ -439,12 +447,14 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
                 <XCircle className={compact ? 'w-3 h-3 pc:w-3.5 pc:h-3.5 shrink-0' : 'w-3.5 h-3.5 shrink-0'} aria-hidden="true" />
               )}
               {preDuelZone === 'GOL_SEGURO'
-                ? `Gol seguro${surplusSafe > 0 ? ` +${formatBarThreshold(surplusSafe)}` : ''}`
+                ? surplusSafe > 0
+                  ? t('goal.zoneSureGoalPlus', { surplus: formatBarThreshold(surplusSafe) })
+                  : t('goal.zoneSureGoal')
                 : preDuelZone === 'PALO_PLOMO'
-                ? 'Máx. PALO (Mult < ×2.0)'
+                ? t('goal.zonePostLead')
                 : preDuelZone === 'EN_EL_ALAMBRE'
-                ? 'En el alambre'
-                : `Fallo (-${formatBarThreshold(missingToMin)})`}
+                ? t('goal.zoneWire')
+                : t('goal.zoneMiss', { missing: formatBarThreshold(missingToMin) })}
             </span>
           )}
         </div>
@@ -477,23 +487,23 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
                 }`}
               >
                 {opponent.bossModifier === 'BARRO_FISICO_60'
-                  ? '⚠️ BARRIZAL EXTREMO: Solo puntúan cromos con Físico >= 60'
+                  ? t('bossMod.BARRO_FISICO_60.banner')
                   : opponent.bossModifier === 'PETRODOLARES_MIN_X2'
-                  ? '⚠️ CHEQUERA GALÁCTICA: Multiplicadores menores a x2.0 no cuentan'
+                  ? t('bossMod.PETRODOLARES_MIN_X2.banner')
                   : opponent.bossModifier === 'REGIMEN_PENALTIES_2'
-                  ? '⚠️ ARBITRAJE COMPRADO: Rival arranca con ventaja arbitral (1–2 goles)'
-                  : '⚠️ PRESIÓN GALÁCTICA: Defensa +25% en la última ocasión'}
+                  ? t('bossMod.REGIMEN_PENALTIES_2.banner')
+                  : t('bossMod.GALACTICOS_LAST_CHANCE_25.banner')}
               </span>
             </div>
             <span className="hidden xl:inline font-mono-tabular text-[11px] font-bold text-amber-300/90 whitespace-nowrap shrink-0">
               {opponent.bossModifier === 'GALACTICOS_LAST_CHANCE_25' &&
               (currentChanceNumber >= Math.max(1, chancesRegularTotal) || isExtraTime)
-                ? '¡+25% DEF ACTIVO!'
+                ? t('bossMod.GALACTICOS_LAST_CHANCE_25.badgeActive')
                 : opponent.bossModifier === 'PETRODOLARES_MIN_X2'
-                ? 'SOLO >= x2.0'
+                ? t('bossMod.PETRODOLARES_MIN_X2.badge')
                 : opponent.bossModifier === 'REGIMEN_PENALTIES_2'
-                ? 'ARBITRAJE'
-                : 'TERRENO PESADO'}
+                ? t('bossMod.REGIMEN_PENALTIES_2.badge')
+                : t('bossMod.BARRO_FISICO_60.badge')}
             </span>
           </div>
         </div>
@@ -1278,7 +1288,11 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
                 <Zap className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>
                   -{Math.round(shotPeligro)}{' '}
-                  {isGol ? '¡CRÍTICO!' : isPalo ? '¡AL PALO!' : 'BLOQUEADO'}
+                  {isGol
+                    ? t('goal.blastCritical')
+                    : isPalo
+                    ? t('goal.blastPost')
+                    : t('goal.blastBlocked')}
                 </span>
               </div>
             </div>
@@ -1375,21 +1389,21 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
                   />
                   <span className="font-extrabold uppercase tracking-wider text-slate-100 truncate">
                     {isImpactResolved
-                      ? `Barra ${opponent.rivalName} (Duelo)`
+                      ? t('goal.barDuel', { rival: opponent.rivalName })
                       : compact
-                      ? 'Barra Rival'
-                      : `Barra Rival · ${opponent.rivalName}`}
+                      ? t('goal.barShort')
+                      : t('goal.barWithRival', { rival: opponent.rivalName })}
                   </span>
                   {compact && maletinApplied && kickoffBarraOriginal !== undefined && (
                     <span className={`${isMobileLandscape ? '' : 'md:hidden '}text-[#34d399] font-bold shrink-0`}>
-                      · Maletín
+                      {t('goal.maletinShort')}
                     </span>
                   )}
                 </div>
 
                 <div className="flex items-center gap-1 pc:gap-1.5 shrink-0 whitespace-nowrap">
                   <span className="text-[#00f0ff] font-bold">
-                    <span className={compact ? 'hidden pc:inline' : ''}>Peligro est.: </span>
+                    <span className={compact ? 'hidden pc:inline' : ''}>{t('goal.estDangerPrefix')}</span>
                     {Math.round(shotPeligro)}
                   </span>
                   <span className="text-slate-500">/</span>
@@ -1488,30 +1502,30 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
                   <span className="text-white truncate">
                     {isImpactResolved
                       ? isGol
-                        ? '¡DEFENSA QUEBRADA · GOLAZO!'
+                        ? t('goal.trackGoal')
                         : isPalo
-                        ? '¡AL PALO · POR MILÍMETROS!'
-                        : '¡PARADÓN DEL PORTERO!'
+                        ? t('goal.trackPost')
+                        : t('goal.trackSave')
                       : shotPeligro <= 0
-                      ? 'ELIGE CROMOS PARA ATACAR'
+                      ? t('goal.trackEmpty')
                       : preDuelZone === 'GOL_SEGURO'
-                      ? 'GOL SEGURO'
+                      ? t('goal.trackSureGoal')
                       : preDuelZone === 'EN_EL_ALAMBRE'
-                      ? 'EN EL ALAMBRE (±10%)'
-                      : 'FALLO'}
+                      ? t('goal.trackWire')
+                      : t('goal.trackMiss')}
                   </span>
                   <span className="text-white shrink-0 whitespace-nowrap">
                     {isImpactResolved
                       ? isGol
-                        ? `+${impactSurplus} SOBRA`
-                        : `${impactMissing} REST.`
+                        ? t('goal.trackOver', { surplus: impactSurplus })
+                        : t('goal.trackLeft', { missing: impactMissing })
                       : shotPeligro <= 0
                       ? `${formatBarThreshold(minEffectiveBar)}–${formatBarThreshold(maxEffectiveBar)}`
                       : preDuelZone === 'GOL_SEGURO'
-                      ? `+${formatBarThreshold(surplusSafe)} MÁX`
+                      ? t('goal.trackMax', { surplus: formatBarThreshold(surplusSafe) })
                       : preDuelZone === 'EN_EL_ALAMBRE'
-                      ? `-${formatBarThreshold(missingToSafe)} P/ SEGURO`
-                      : `-${formatBarThreshold(missingToMin)} P/ ALAMBRE`}
+                      ? t('goal.trackToSure', { missing: formatBarThreshold(missingToSafe) })
+                      : t('goal.trackToWire', { missing: formatBarThreshold(missingToMin) })}
                   </span>
                 </div>
               </div>
@@ -1528,7 +1542,7 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
               >
                 {isImpactResolved ? (
                   <span className="text-slate-300/90 font-semibold">
-                    Barra efectiva del duelo: {Math.round(defenseValue)}
+                    {t('goal.effectiveBar', { value: Math.round(defenseValue) })}
                   </span>
                 ) : (
                   <>
@@ -1539,7 +1553,7 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
                           : 'text-rose-300/80 font-semibold'
                       }`}
                     >
-                      Fallo &lt;{formatBarThreshold(minEffectiveBar)}
+                      {t('goal.legendMiss', { value: formatBarThreshold(minEffectiveBar) })}
                     </span>
                     <span
                       className={`whitespace-nowrap ${
@@ -1548,7 +1562,7 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
                           : 'text-amber-200/85 font-semibold'
                       }`}
                     >
-                      {isMobileLandscape ? 'Alambre' : 'En el alambre'} {formatBarThreshold(minEffectiveBar)}–{formatBarThreshold(maxEffectiveBar)}
+                      {isMobileLandscape ? t('goal.legendWireShort') : t('goal.legendWire')} {formatBarThreshold(minEffectiveBar)}–{formatBarThreshold(maxEffectiveBar)}
                     </span>
                     <span
                       className={`whitespace-nowrap ${
@@ -1557,7 +1571,7 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
                           : 'text-emerald-300/85 font-semibold'
                       }`}
                     >
-                      {isMobileLandscape ? 'Gol' : 'Gol seguro'} ≥{formatBarThreshold(maxEffectiveBar)}
+                      {isMobileLandscape ? t('goal.legendGoalShort') : t('goal.legendGoal')} ≥{formatBarThreshold(maxEffectiveBar)}
                     </span>
                   </>
                 )}

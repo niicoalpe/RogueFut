@@ -175,3 +175,25 @@ export function formatRegionName(
 
   return fallback ?? normalized;
 }
+
+export type DivisionTierKey =
+  | 'divisions.tier1'
+  | 'divisions.tier2'
+  | 'divisions.tier3'
+  | 'divisions.tier4';
+
+export type DivisionNameKey =
+  | 'divisions.name1'
+  | 'divisions.name2'
+  | 'divisions.name3'
+  | 'divisions.name4';
+
+export function getDivisionTierKey(division: number): DivisionTierKey {
+  const clamped = Math.max(1, Math.min(4, Math.round(division)));
+  return `divisions.tier${clamped}` as DivisionTierKey;
+}
+
+export function getDivisionNameKey(division: number): DivisionNameKey {
+  const clamped = Math.max(1, Math.min(4, Math.round(division)));
+  return `divisions.name${clamped}` as DivisionNameKey;
+}

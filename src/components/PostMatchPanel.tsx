@@ -9,12 +9,12 @@ import {
 } from 'lucide-react';
 import {
   createMutatorRngStream,
-  getDivisionInfo,
   getMatchesInDivision,
   getMutatorById,
   resolveRivalTheme,
 } from '../core';
 import { RunState } from '../core/types';
+import { getDivisionNameKey, getDivisionTierKey, useI18n } from '../i18n';
 import { DailyCommunityStats, RankingScope } from '../services/backend';
 import { playVictoryCelebrationFx } from '../utils/audio';
 import type { DailyPersonalBestSummary } from './DailyCommunityStatsCard';
@@ -63,7 +63,7 @@ const VICTORY_CONFETTI = [
 
 export const PostMatchPanel: React.FC<PostMatchPanelProps> = ({
   run,
-  lang = 'es',
+  lang,
   soundEnabled = true,
   bestPlayPeligro = 0,
   previousBestMatchesWon = 0,
@@ -82,9 +82,13 @@ export const PostMatchPanel: React.FC<PostMatchPanelProps> = ({
   onOpenDailyVerification,
   onOpenRankings,
 }) => {
+  const { lang: i18nLang, t } = useI18n();
+  const activeLang = lang ?? i18nLang;
   const { phase, matchState, lastRewards, opponent, coins } = run;
-  const divisionInfo = getDivisionInfo(run.division);
-  const nextDivisionInfo = getDivisionInfo(run.division + 1);
+  const divisionTier = t(getDivisionTierKey(run.division));
+  const divisionName = t(getDivisionNameKey(run.division));
+  const nextDivisionTier = t(getDivisionTierKey(run.division + 1));
+  const nextDivisionName = t(getDivisionNameKey(run.division + 1));
   const totalMatchesInDiv = getMatchesInDivision(run.division);
   const rivalTheme = resolveRivalTheme(opponent);
   const isVictory = matchState.status === 'VICTORIA';
@@ -120,7 +124,7 @@ export const PostMatchPanel: React.FC<PostMatchPanelProps> = ({
     panelContent = (
       <GameOverSummary
         run={run}
-        lang={lang}
+        lang={activeLang}
         soundEnabled={soundEnabled}
         previousBestMatchesWon={previousBestMatchesWon}
         previousBestStats={previousBestStats}
@@ -147,8 +151,11 @@ export const PostMatchPanel: React.FC<PostMatchPanelProps> = ({
       <section
         aria-label={
           isContinentalTrophy
-            ? 'Trofeo Continental y Modo Infinito Desbloqueado'
-            : `Ascenso a ${nextDivisionInfo.tierLabel}: ${nextDivisionInfo.name}`
+            ? t('postMatch.promotedContinentalAria')
+            : t('postMatch.promotedDivisionAria', {
+                tier: nextDivisionTier,
+                name: nextDivisionName,
+              })
         }
         className="dugout-shelf border-2 border-[#ffd700] rounded-2xl w-full max-w-2xl mland:max-w-[720px] max-h-[90dvh] flex flex-col overflow-hidden p-3.5 [@media(max-height:700px)]:p-3 pc:p-5 shadow-[0_18px_40px_rgba(0,0,0,0.75)] animate-goal-banner"
       >
@@ -159,17 +166,23 @@ export const PostMatchPanel: React.FC<PostMatchPanelProps> = ({
           <div className="min-w-0">
             <div className="text-[10px] mland:text-[11px] pc:text-xs font-mono-tabular font-bold uppercase tracking-wider text-[#ffd700] truncate">
               {isContinentalTrophy
-                ? '¡¡CAMPEÓN DE OLIMPO CONTINENTAL!!'
+                ? t('postMatch.continentalEyebrow')
                 : isInfiniteClear
-                ? `¡Temporada Infinita ${run.infiniteSeason} Superada!`
-                : `¡Campeón de ${divisionInfo.tierLabel}: ${divisionInfo.name}!`}
+                ? t('postMatch.infiniteClearedEyebrow', { season: run.infiniteSeason })
+                : t('postMatch.divisionChampEyebrow', {
+                    tier: divisionTier,
+                    name: divisionName,
+                  })}
             </div>
             <h2 className="font-display text-xl [@media(max-height:700px)]:text-lg pc:text-3xl font-bold text-white leading-tight">
               {isContinentalTrophy
-                ? 'TROFEO CONTINENTAL CONQUISTADO'
+                ? t('postMatch.continentalTitle')
                 : isInfiniteClear
-                ? `AVANCE A TEMPORADA INFINITA ${run.infiniteSeason + 1}`
-                : `ASCENSO A ${nextDivisionInfo.tierLabel.toUpperCase()}: ${nextDivisionInfo.name.toUpperCase()}`}
+                ? t('postMatch.infiniteNextTitle', { season: run.infiniteSeason + 1 })
+                : t('postMatch.promotedTitle', {
+                    tier: nextDivisionTier.toUpperCase(),
+                    name: nextDivisionName.toUpperCase(),
+                  })}
             </h2>
           </div>
         </div>
@@ -180,11 +193,11 @@ export const PostMatchPanel: React.FC<PostMatchPanelProps> = ({
               <div className="flex items-center gap-2 min-w-0">
                 <Sparkles className="w-4 h-4 pc:w-5 pc:h-5 text-[#34d399] shrink-0" aria-hidden="true" />
                 <span className="text-xs pc:text-sm font-bold text-white">
-                  ¡Hueco 4 de Talentos Desbloqueado!
+                  {t('postMatch.slot4Unlocked')}
                 </span>
               </div>
               <span className="font-mono-tabular text-xs font-bold text-[#34d399] shrink-0">
-                3 → 4 HUECOS
+                {t('postMatch.slot4Badge')}
               </span>
             </div>
           )}
@@ -194,11 +207,11 @@ export const PostMatchPanel: React.FC<PostMatchPanelProps> = ({
               <div className="flex items-center gap-2 min-w-0">
                 <Sparkles className="w-4 h-4 pc:w-5 pc:h-5 text-[#34d399] shrink-0" aria-hidden="true" />
                 <span className="text-xs pc:text-sm font-bold text-white">
-                  ¡Hueco 5 de Talentos Desbloqueado!
+                  {t('postMatch.slot5Unlocked')}
                 </span>
               </div>
               <span className="font-mono-tabular text-xs font-bold text-[#34d399] shrink-0">
-                4 → 5 HUECOS
+                {t('postMatch.slot5Badge')}
               </span>
             </div>
           )}
@@ -209,15 +222,15 @@ export const PostMatchPanel: React.FC<PostMatchPanelProps> = ({
                 <Sparkles className="w-4 h-4 pc:w-5 pc:h-5 text-[#00f0ff] shrink-0" aria-hidden="true" />
                 <div className="min-w-0">
                   <div className="text-xs pc:text-sm font-bold text-white">
-                    ¡Modo Infinito Desbloqueado!
+                    {t('postMatch.infiniteUnlocked')}
                   </div>
                   <div className="text-[11px] [@media(max-height:700px)]:text-[11px] pc:text-xs text-cyan-100/85">
-                    Temporadas sin fin con Barra x2.5^(s-1) y Soft-Cap exponencial.
+                    {t('postMatch.infiniteUnlockedDesc')}
                   </div>
                 </div>
               </div>
               <span className="font-mono-tabular text-[11px] pc:text-xs font-bold text-[#00f0ff] shrink-0">
-                TROFEO + INFINITO
+                {t('postMatch.infiniteUnlockedBadge')}
               </span>
             </div>
           )}
@@ -227,11 +240,14 @@ export const PostMatchPanel: React.FC<PostMatchPanelProps> = ({
               <div className="flex items-center gap-2 min-w-0">
                 <Sparkles className="w-4 h-4 pc:w-5 pc:h-5 text-[#00f0ff] shrink-0" aria-hidden="true" />
                 <span className="text-xs pc:text-sm font-bold text-white">
-                  Temporada Infinita {run.infiniteSeason + 1} · Dificultad x2.5
+                  {t('postMatch.infiniteSeasonScaling', { season: run.infiniteSeason + 1 })}
                 </span>
               </div>
               <span className="font-mono-tabular text-xs font-bold text-[#00f0ff] shrink-0">
-                TEMP. {run.infiniteSeason} → {run.infiniteSeason + 1}
+                {t('postMatch.infiniteSeasonBadge', {
+                  from: run.infiniteSeason,
+                  to: run.infiniteSeason + 1,
+                })}
               </span>
             </div>
           )}
@@ -240,11 +256,11 @@ export const PostMatchPanel: React.FC<PostMatchPanelProps> = ({
             <div className="flex items-center gap-2 min-w-0">
               <Coins className="w-4 h-4 pc:w-5 pc:h-5 text-[#ffd700] shrink-0" aria-hidden="true" />
               <span className="text-xs pc:text-sm font-bold text-white">
-                Monedero tras Bono de Jefe (+{lastRewards?.bossBonus ?? 10} MON)
+                {t('postMatch.walletAfterBoss', { bonus: lastRewards?.bossBonus ?? 10 })}
               </span>
             </div>
             <span className="font-mono-tabular text-sm pc:text-base font-bold text-[#ffd700] shrink-0">
-              {coins} MON
+              {coins} {t('common.coinsShort')}
             </span>
           </div>
         </div>
@@ -256,7 +272,7 @@ export const PostMatchPanel: React.FC<PostMatchPanelProps> = ({
             className="tablet-touch-target arcade-btn-slate min-h-[40px] inline-flex items-center gap-1.5 pc:gap-2 px-3 pc:px-4 py-2 [@media(max-height:700px)]:py-2 text-xs font-semibold rounded-xl cursor-pointer"
           >
             <RotateCcw className="w-4 h-4" aria-hidden="true" />
-            Nueva Partida
+            {t('postMatch.newRun')}
           </button>
 
           <button
@@ -267,15 +283,15 @@ export const PostMatchPanel: React.FC<PostMatchPanelProps> = ({
             <span className="truncate">
               {isShopClosedByMutator
                 ? isContinentalTrophy
-                  ? '¡Entrar al Modo Infinito! (Tienda Cerrada)'
+                  ? t('postMatch.ctaInfiniteClosed')
                   : isInfiniteClear
-                  ? `Siguiente Partido · Temporada ${run.infiniteSeason + 1}`
-                  : `Subir a ${nextDivisionInfo.tierLabel} (Tienda Cerrada)`
+                  ? t('postMatch.ctaInfiniteNextClosed', { season: run.infiniteSeason + 1 })
+                  : t('postMatch.ctaPromoteClosed', { tier: nextDivisionTier })
                 : isContinentalTrophy
-                ? '¡Entrar al Modo Infinito! (La Tienda)'
+                ? t('postMatch.ctaInfiniteShop')
                 : isInfiniteClear
-                ? `Ir a La Tienda · Temporada ${run.infiniteSeason + 1}`
-                : `Ir a La Tienda y Subir a ${nextDivisionInfo.tierLabel}`}
+                ? t('postMatch.ctaInfiniteNextShop', { season: run.infiniteSeason + 1 })
+                : t('postMatch.ctaPromoteShop', { tier: nextDivisionTier })}
             </span>
             <ChevronRight className="w-4 h-4 shrink-0" aria-hidden="true" />
           </button>
@@ -308,7 +324,7 @@ export const PostMatchPanel: React.FC<PostMatchPanelProps> = ({
         </div>
 
         <section
-          aria-label="Celebración de Victoria Post-Partido"
+          aria-label={t('postMatch.victoryAria')}
           className="gpu-layer relative w-full max-h-[90dvh] overflow-y-auto mland:overflow-hidden mland:grid mland:grid-cols-[minmax(0,43fr)_minmax(0,57fr)] overflow-x-hidden rounded-2xl pc:rounded-3xl border-2 pc:border-4 border-[#fde047] border-b-[6px] pc:border-b-[8px] border-b-[#a16207] bg-gradient-to-b from-[#0b3d22] via-[#092818] to-[#061810] shadow-[0_18px_40px_rgba(0,0,0,0.75)] animate-elastic-drop"
         >
           {/* Banner Dorado de Cabecera con Rayos Solares */}
@@ -337,9 +353,9 @@ export const PostMatchPanel: React.FC<PostMatchPanelProps> = ({
                 <Trophy className="w-3 h-3 pc:w-3.5 pc:h-3.5 shrink-0" aria-hidden="true" />
                 <span className="truncate">
                   {run.isInfiniteMode
-                    ? `Élite Infinita T${run.infiniteSeason}`
-                    : `${divisionInfo.tierLabel}: ${divisionInfo.name}`}{' '}
-                  · PARTIDO {run.matchNumber}/{totalMatchesInDiv}
+                    ? t('divisions.infiniteTier', { season: run.infiniteSeason })
+                    : `${divisionTier}: ${divisionName}`}{' '}
+                  · {t('postMatch.matchBadge', { match: run.matchNumber, total: totalMatchesInDiv })}
                 </span>
               </div>
 
@@ -347,16 +363,18 @@ export const PostMatchPanel: React.FC<PostMatchPanelProps> = ({
                 className="font-display text-3xl [@media(max-height:700px)]:text-2xl mland:text-3xl pc:text-5xl font-black italic tracking-tight leading-none text-slate-950"
                 style={{ textShadow: '0 3px 0 rgba(255,255,255,0.55)' }}
               >
-                ¡¡VICTORIA!!
+                {t('postMatch.victoryTitle')}
               </h2>
 
               <p className="text-[11px] [@media(max-height:700px)]:text-[11px] leading-tight pc:text-xs font-extrabold text-slate-900 mt-0.5 pc:mt-1">
-                ¡Ovación en el estadio! La afición celebra los 3 puntos en pie.
+                {t('postMatch.victorySubtitle')}
               </p>
 
               {/* Marcador Final vs Escudo Rival */}
               <div className="mt-1.5 [@media(max-height:700px)]:mt-1 pc:mt-2 inline-flex items-center gap-1.5 pc:gap-2.5 px-2.5 pc:px-4 py-0.5 pc:py-1 rounded-2xl bg-slate-950/90 text-white border-2 border-white/80 font-display text-sm [@media(max-height:700px)]:text-xs pc:text-xl font-extrabold tabular-nums max-w-full">
-                <span className="text-[#34d399] shrink-0">TÚ {matchState.golesUsuario}</span>
+                <span className="text-[#34d399] shrink-0">
+                  {t('common.you')} {matchState.golesUsuario}
+                </span>
                 <span className="text-slate-400 text-xs pc:text-base shrink-0">-</span>
                 <span className="text-[#ff6b6b] shrink-0">{matchState.golesRival}</span>
                 <RivalCrest
@@ -376,52 +394,63 @@ export const PostMatchPanel: React.FC<PostMatchPanelProps> = ({
           <div className="p-2.5 [@media(max-height:700px)]:p-2 mland:p-3 mland:flex mland:flex-col mland:justify-between mland:min-h-0 mland:overflow-hidden pc:p-5 space-y-2 [@media(max-height:700px)]:space-y-1.5 pc:space-y-3">
             <div className="mland:flex-1 mland:min-h-0 mland:overflow-y-auto mland:no-scrollbar space-y-1.5">
               <div className="text-[10px] mland:text-[11px] pc:text-xs font-mono-tabular uppercase tracking-wider text-[#ffd700] font-bold flex items-center justify-between gap-2">
-                <span className="truncate">Liquidación de Taquilla y Primas</span>
-                <span className="text-emerald-200/80 shrink-0">Botín del Partido</span>
+                <span className="truncate">{t('postMatch.ledgerTitle')}</span>
+                <span className="text-emerald-200/80 shrink-0">{t('postMatch.ledgerLoot')}</span>
               </div>
 
               <div className="rounded-xl pc:rounded-2xl bg-black/45 border border-white/15 divide-y divide-white/10 text-[11px] pc:text-sm font-mono-tabular overflow-hidden">
                 <div className="px-2.5 py-1.5 [@media(max-height:700px)]:py-1 pc:px-4 pc:py-2 flex items-center justify-between gap-2 text-slate-200">
-                  <span className="min-w-0">Premio Base por Victoria</span>
+                  <span className="min-w-0">{t('postMatch.baseReward')}</span>
                   <span className="text-[#ffd700] font-extrabold shrink-0">
-                    +{lastRewards.baseCoins} MON
+                    +{lastRewards.baseCoins} {t('common.coinsShort')}
                   </span>
                 </div>
                 <div className="px-2.5 py-1.5 [@media(max-height:700px)]:py-1 pc:px-4 pc:py-2 flex items-center justify-between gap-2 text-slate-200">
                   <span className="min-w-0">
-                    Ventaja de Goles ({matchState.golesUsuario} - {matchState.golesRival})
+                    {t('postMatch.goalAdvantage', {
+                      user: matchState.golesUsuario,
+                      rival: matchState.golesRival,
+                    })}
                   </span>
                   <span className="text-[#ffd700] font-extrabold shrink-0">
-                    +{lastRewards.goalAdvantageBonus} MON
+                    +{lastRewards.goalAdvantageBonus} {t('common.coinsShort')}
                   </span>
                 </div>
                 <div className="px-2.5 py-1.5 [@media(max-height:700px)]:py-1 pc:px-4 pc:py-2 flex items-center justify-between gap-2 text-slate-200">
-                  <span className="min-w-0">Interés (+1 cada 5 MON, máx +5)</span>
+                  <span className="min-w-0">{t('postMatch.interest')}</span>
                   <span className="text-[#ffd700] font-extrabold shrink-0">
-                    +{lastRewards.interestBonus} MON
+                    +{lastRewards.interestBonus} {t('common.coinsShort')}
                   </span>
                 </div>
                 {lastRewards.bossBonus > 0 && (
                   <div className="px-2.5 py-1.5 [@media(max-height:700px)]:py-1 pc:px-4 pc:py-2 flex items-center justify-between gap-2 bg-emerald-950/60 text-emerald-300 font-bold">
-                    <span className="min-w-0 truncate">Prima Jefe: {opponent.rivalName}</span>
-                    <span className="shrink-0">+{lastRewards.bossBonus} MON</span>
+                    <span className="min-w-0 truncate">
+                      {t('postMatch.bossBonus', { rival: opponent.rivalName })}
+                    </span>
+                    <span className="shrink-0">
+                      +{lastRewards.bossBonus} {t('common.coinsShort')}
+                    </span>
                   </div>
                 )}
                 {(lastRewards.perkBonusCoins ?? 0) > 0 && (
                   <div className="px-2.5 py-1.5 [@media(max-height:700px)]:py-1 pc:px-4 pc:py-2 flex items-center justify-between gap-2 bg-amber-950/50 text-amber-200 font-bold">
-                    <span className="min-w-0 truncate">Prima de Talento (Caja B de la Masía)</span>
-                    <span className="shrink-0">+{lastRewards.perkBonusCoins} MON</span>
+                    <span className="min-w-0 truncate">{t('postMatch.perkBonus')}</span>
+                    <span className="shrink-0">
+                      +{lastRewards.perkBonusCoins} {t('common.coinsShort')}
+                    </span>
                   </div>
                 )}
                 <div className="px-2.5 py-2 [@media(max-height:700px)]:py-1.5 pc:px-4 pc:py-2.5 bg-[#ffd700]/12 flex flex-wrap items-center justify-between gap-1.5 pc:gap-2 text-xs pc:text-base font-black">
                   <span className="text-white inline-flex items-center gap-1.5 pc:gap-2">
                     <Coins className="w-4 h-4 pc:w-5 pc:h-5 text-[#ffd700]" aria-hidden="true" />
-                    Total Ganado
+                    {t('postMatch.totalEarned')}
                   </span>
                   <span className="text-[#ffd700] text-sm pc:text-lg text-right">
-                    +{lastRewards.totalCoinsEarned} MON{' '}
+                    +{lastRewards.totalCoinsEarned} {t('common.coinsShort')}{' '}
                     <span className="text-[10px] mland:text-[11px] pc:text-xs font-semibold text-emerald-200">
-                      (Caja: {coins + lastRewards.totalCoinsEarned} MON)
+                      {t('postMatch.walletTotal', {
+                        total: coins + lastRewards.totalCoinsEarned,
+                      })}
                     </span>
                   </span>
                 </div>
@@ -437,14 +466,16 @@ export const PostMatchPanel: React.FC<PostMatchPanelProps> = ({
               >
                 <span className="truncate">
                   {lastRewards.isContinentalTrophyWin
-                    ? '¡RECOGER TROFEO CONTINENTAL!'
+                    ? t('postMatch.ctaTrophy')
                     : lastRewards.isDivisionBossWin
                     ? run.isInfiniteMode
-                      ? `¡CELEBRAR TEMPORADA INFINITA ${run.infiniteSeason}!`
-                      : `¡CELEBRAR ASCENSO A ${nextDivisionInfo.tierLabel.toUpperCase()}!`
+                      ? t('postMatch.ctaCelebrateInfinite', { season: run.infiniteSeason })
+                      : t('postMatch.ctaCelebratePromotion', {
+                          tier: nextDivisionTier.toUpperCase(),
+                        })
                     : isShopClosedByMutator
-                    ? 'SIGUIENTE PARTIDO (TIENDA CERRADA)'
-                    : 'ENTRAR A LA TIENDA DEL MÍSTER'}
+                    ? t('postMatch.ctaNextClosed')
+                    : t('postMatch.ctaEnterShop')}
                 </span>
                 <ChevronRight className="w-4 h-4 pc:w-6 pc:h-6 shrink-0" aria-hidden="true" />
               </button>
@@ -458,7 +489,7 @@ export const PostMatchPanel: React.FC<PostMatchPanelProps> = ({
     panelContent = (
       <DefeatScreen
         run={run}
-        lang={lang}
+        lang={activeLang}
         soundEnabled={soundEnabled}
         bestPlayPeligro={bestPlayPeligro}
         previousBestMatchesWon={previousBestMatchesWon}
@@ -475,7 +506,7 @@ export const PostMatchPanel: React.FC<PostMatchPanelProps> = ({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Resultado del Partido"
+      aria-label={t('postMatch.dialogAria')}
       className="fixed inset-0 z-[45] bg-black/75 flex items-center justify-center overlay-safe-padding overflow-hidden"
     >
       {panelContent}

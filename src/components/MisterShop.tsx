@@ -41,11 +41,11 @@ import {
   ShopPerkOffer,
   SkipRewardType,
 } from '../core/types';
+import { useI18n } from '../i18n';
 import { playShopCoinFx } from '../utils/audio';
 import { useMobileLandscape } from '../utils/device';
 import {
   CardLang,
-  EDITION_META,
   EDITION_META_I18N,
   getCardDisplayMeta,
   PitchCollectibleCard,
@@ -95,225 +95,10 @@ const RARITY_BADGE: Record<PerkRarity, string> = {
   LEGENDARIA: 'text-[#ffd700] bg-[#ffd700]/20 border-[#ffd700]/60',
 };
 
-const RARITY_LABEL: Record<PerkRarity, string> = {
-  COMUN: 'Común',
-  RARA: 'Rara',
-  LEGENDARIA: 'Legendaria',
-};
-
-const RARITY_LABEL_I18N: Record<CardLang, Record<PerkRarity, string>> = {
-  es: { COMUN: 'Común', RARA: 'Rara', LEGENDARIA: 'Legendaria' },
-  en: { COMUN: 'Common', RARA: 'Rare', LEGENDARIA: 'Legendary' },
-};
-
-const SHOP_TEXTS: Record<
-  CardLang,
-  {
-    shopTitle: string;
-    interestShort: (n: number) => string;
-    tacticsShort: (f: string) => string;
-    tacticsCompact: string;
-    rerollShort: (cost: number) => string;
-    skipShort: string;
-    nextMatchBtn: string;
-    tabs: Record<ShopTab, string>;
-    rareCard: string;
-    commonCard: string;
-    tapDetail: string;
-    signShort: string;
-    signed: string;
-    noPosShort: (pos: string) => string;
-    noPosLong: (pos: string) => string;
-    signFor: (price: number) => string;
-    talentLabel: string;
-    noTalents: string;
-    buyShort: string;
-    replaceShort: string;
-    equipped: string;
-    buyFor: (price: number) => string;
-    buyAndReplaceFor: (price: number) => string;
-    packLabel: string;
-    packCardsBadge: string;
-    packTitle: string;
-    packDesc: string;
-    packShortDesc: string;
-    openShort: string;
-    opened: string;
-    openFor: (price: number) => string;
-    revulsivoLabel: string;
-    revulsivosSection: string;
-    usedBadge: string;
-    readyBadge: string;
-    restockShort: string;
-    restockFor: (cost: number) => string;
-    trainingSection: string;
-    trainingShortHint: string;
-    trainingHint: string;
-    maxed: string;
-    levelUpShort: string;
-    levelUpFor: (cost: number) => string;
-    closeAria: string;
-    closeBtn: string;
-    equippedTalentsTitle: string;
-    noEquippedTalents: string;
-    slotLabel: (idx: number) => string;
-    currentValueLabel: string;
-    shopCostLabel: string;
-    sellValueLabel: string;
-    sellFor: (price: number) => string;
-    sellBadgeLabel: (price: number) => string;
-    moveLeftAria: (name: string) => string;
-    moveRightAria: (name: string) => string;
-    inspectTalentAria: (name: string) => string;
-    mobileTabMarket: string;
-    mobileTabTraining: (count: number) => string;
-    balanceLabel: (coins: number) => string;
-  }
-> = {
-  es: {
-    shopTitle: 'La Tienda del Míster',
-    interestShort: (n) => `+${n} MON interés`,
-    tacticsShort: (f) => `Táctica (${f})`,
-    tacticsCompact: 'Táctica',
-    rerollShort: (cost) => `Refrescar (${cost})`,
-    skipShort: 'Saltar',
-    nextMatchBtn: 'Siguiente Partido',
-    tabs: {
-      cards: 'Cromos',
-      perk: 'Talentos',
-      pack: 'Sobres',
-      revulsivos: 'Revulsivos',
-      training: 'Mejoras',
-    },
-    rareCard: 'Cromo Raro',
-    commonCard: 'Cromo Común',
-    tapDetail: 'Toca para detalle',
-    signShort: 'Fichar',
-    signed: 'FICHADO',
-    noPosShort: (pos) => `Sin ${pos}`,
-    noPosLong: (pos) =>
-      `No tienes ningún jugador ${pos} en tu plantilla para intercambiar. Compra bloqueada.`,
-    signFor: (price) => `Fichar por ${price} MON`,
-    talentLabel: 'Talento Táctico',
-    noTalents: 'Sin talentos disponibles.',
-    buyShort: 'Comprar',
-    replaceShort: 'Sustituir',
-    equipped: 'EQUIPADO',
-    buyFor: (price) => `Comprar (${price} MON)`,
-    buyAndReplaceFor: (price) => `Comprar y Sustituir (${price} MON)`,
-    packLabel: 'Sobre de Cromos',
-    packCardsBadge: '3 Cromos',
-    packTitle: 'Sobre Clásico (3 Cromos)',
-    packDesc:
-      'Abre un sobre y elige 1 de entre 3 cromos generados para reforzar tu Once Titular.',
-    packShortDesc: 'Elige 1 de 3 cromos para reforzar tu Once.',
-    openShort: 'Abrir',
-    opened: 'ABIERTO',
-    openFor: (price) => `Abrir Sobre (${price} MON)`,
-    revulsivoLabel: 'Revulsivo',
-    revulsivosSection: 'Revulsivos',
-    usedBadge: 'Usado',
-    readyBadge: 'LISTO',
-    restockShort: 'Reponer',
-    restockFor: (cost) => `Reponer (${cost} MON)`,
-    trainingSection: 'Entrenamiento',
-    trainingShortHint: '+5 CAL · 5/8 MON',
-    trainingHint: '+5 Calidad · 5 MON base / 8 MON si CAL ≥ 35',
-    maxed: 'MÁX',
-    levelUpShort: '+5 CAL',
-    levelUpFor: (cost) => `+5 CAL (${cost} MON)`,
-    closeAria: 'Cerrar detalle',
-    closeBtn: 'Cerrar',
-    equippedTalentsTitle: 'Tus Talentos equipados',
-    noEquippedTalents: 'Sin talentos equipados aún.',
-    slotLabel: (idx) => `Ranura #${idx + 1}`,
-    currentValueLabel: 'Valor actual',
-    shopCostLabel: 'Coste tienda',
-    sellValueLabel: 'Venta',
-    sellFor: (price) => `Vender (+${price} MON)`,
-    sellBadgeLabel: (price) => `Vender +${price}`,
-    moveLeftAria: (name) => `Mover ${name} a la izquierda`,
-    moveRightAria: (name) => `Mover ${name} a la derecha`,
-    inspectTalentAria: (name) => `Inspeccionar talento ${name}`,
-    mobileTabMarket: 'Mercado',
-    mobileTabTraining: (count) => `Entrenar (${count})`,
-    balanceLabel: (coins) => `Saldo: ${coins} MON`,
-  },
-  en: {
-    shopTitle: "Mister's Shop",
-    interestShort: (n) => `+${n} MON interest`,
-    tacticsShort: (f) => `Tactics (${f})`,
-    tacticsCompact: 'Tactics',
-    rerollShort: (cost) => `Reroll (${cost})`,
-    skipShort: 'Skip',
-    nextMatchBtn: 'Next Match',
-    tabs: {
-      cards: 'Cards',
-      perk: 'Talents',
-      pack: 'Packs',
-      revulsivos: 'Subs',
-      training: 'Train',
-    },
-    rareCard: 'Rare Card',
-    commonCard: 'Common Card',
-    tapDetail: 'Tap for details',
-    signShort: 'Sign',
-    signed: 'SIGNED',
-    noPosShort: (pos) => `No ${pos}`,
-    noPosLong: (pos) =>
-      `You have no ${pos} player in your squad to swap. Purchase blocked.`,
-    signFor: (price) => `Sign for ${price} MON`,
-    talentLabel: 'Tactical Talent',
-    noTalents: 'No talents available.',
-    buyShort: 'Buy',
-    replaceShort: 'Replace',
-    equipped: 'EQUIPPED',
-    buyFor: (price) => `Buy (${price} MON)`,
-    buyAndReplaceFor: (price) => `Buy & Replace (${price} MON)`,
-    packLabel: 'Card Pack',
-    packCardsBadge: '3 Cards',
-    packTitle: 'Classic Pack (3 Cards)',
-    packDesc:
-      'Open a pack and pick 1 of 3 generated cards to strengthen your Starting XI.',
-    packShortDesc: 'Pick 1 of 3 cards for your Starting XI.',
-    openShort: 'Open',
-    opened: 'OPENED',
-    openFor: (price) => `Open Pack (${price} MON)`,
-    revulsivoLabel: 'Super-Sub',
-    revulsivosSection: 'Super-Subs',
-    usedBadge: 'Used',
-    readyBadge: 'READY',
-    restockShort: 'Restock',
-    restockFor: (cost) => `Restock (${cost} MON)`,
-    trainingSection: 'Training',
-    trainingShortHint: '+5 QUA · 5/8 MON',
-    trainingHint: '+5 Quality · 5 MON base / 8 MON if QUA ≥ 35',
-    maxed: 'MAX',
-    levelUpShort: '+5 QUA',
-    levelUpFor: (cost) => `+5 QUA (${cost} MON)`,
-    closeAria: 'Close details',
-    closeBtn: 'Close',
-    equippedTalentsTitle: 'Your Equipped Talents',
-    noEquippedTalents: 'No talents equipped yet.',
-    slotLabel: (idx) => `Slot #${idx + 1}`,
-    currentValueLabel: 'Current value',
-    shopCostLabel: 'Shop cost',
-    sellValueLabel: 'Sell value',
-    sellFor: (price) => `Sell (+${price} MON)`,
-    sellBadgeLabel: (price) => `Sell +${price}`,
-    moveLeftAria: (name) => `Move ${name} left`,
-    moveRightAria: (name) => `Move ${name} right`,
-    inspectTalentAria: (name) => `Inspect talent ${name}`,
-    mobileTabMarket: 'Market',
-    mobileTabTraining: (count) => `Train (${count})`,
-    balanceLabel: (coins) => `Balance: ${coins} MON`,
-  },
-};
-
 export const MisterShop: React.FC<MisterShopProps> = ({
   run,
   soundEnabled = true,
-  lang = 'es',
+  lang,
   onRerollShop,
   onBuyCardAndReplace,
   onBuyPerk,
@@ -328,6 +113,8 @@ export const MisterShop: React.FC<MisterShopProps> = ({
   onSellPerk,
   onProceedToNextMatch,
 }) => {
+  const { lang: i18nLang, t: tr } = useI18n();
+  const activeLang: CardLang = lang ?? i18nLang;
   const { shop, coins, squad, perks, maxPerkSlots, revulsivos, activePack } = run;
 
   const [pendingCardOfferId, setPendingCardOfferId] = useState<string | null>(null);
@@ -353,7 +140,80 @@ export const MisterShop: React.FC<MisterShopProps> = ({
 
   if (!shop) return null;
 
-  const t = SHOP_TEXTS[lang];
+  const rarityLabel = (rarity: PerkRarity) => tr(`shop.rarity.${rarity}`);
+  const posLabel = (position: Position) => POSITION_LABELS_I18N[activeLang][position].label;
+  const coinsShort = tr('common.coinsShort');
+  const quaShort = tr('common.quaShort');
+  const phyShort = tr('common.phyShort');
+  const menShort = tr('common.menShort');
+
+  const t = {
+    shopTitle: tr('shop.title'),
+    interestShort: (amount: number) => tr('shop.interestShort', { amount }),
+    tacticsShort: (formation: string) => tr('shop.tacticsShort', { formation }),
+    tacticsCompact: tr('shop.tacticsCompact'),
+    rerollShort: (cost: number) => tr('shop.rerollShort', { cost }),
+    skipShort: tr('shop.skipShort'),
+    nextMatchBtn: tr('shop.nextMatchBtn'),
+    tabs: {
+      cards: tr('shop.tab.cards'),
+      perk: tr('shop.tab.perk'),
+      pack: tr('shop.tab.pack'),
+      revulsivos: tr('shop.tab.revulsivos'),
+      training: tr('shop.tab.training'),
+    },
+    rareCard: tr('shop.rareCard'),
+    commonCard: tr('shop.commonCard'),
+    tapDetail: tr('shop.tapDetail'),
+    signShort: tr('shop.signShort'),
+    signed: tr('shop.signed'),
+    noPosShort: (pos: Position) => tr('shop.noPosShort', { pos: posLabel(pos) }),
+    noPosLong: (pos: Position) => tr('shop.noPosLong', { pos: posLabel(pos) }),
+    signFor: (price: number) => tr('shop.signFor', { price }),
+    talentLabel: tr('shop.talentLabel'),
+    noTalents: tr('shop.noTalents'),
+    buyShort: tr('shop.buyShort'),
+    replaceShort: tr('shop.replaceShort'),
+    equipped: tr('shop.equipped'),
+    buyFor: (price: number) => tr('shop.buyFor', { price }),
+    buyAndReplaceFor: (price: number) => tr('shop.buyAndReplaceFor', { price }),
+    packLabel: tr('shop.packLabel'),
+    packCardsBadge: tr('shop.packCardsBadge'),
+    packTitle: tr('shop.packTitle'),
+    packDesc: tr('shop.packDesc'),
+    packShortDesc: tr('shop.packShortDesc'),
+    openShort: tr('shop.openShort'),
+    opened: tr('shop.opened'),
+    openFor: (price: number) => tr('shop.openFor', { price }),
+    revulsivoLabel: tr('shop.revulsivoLabel'),
+    revulsivosSection: tr('shop.revulsivosSection'),
+    usedBadge: tr('shop.usedBadge'),
+    readyBadge: tr('shop.readyBadge'),
+    restockShort: tr('shop.restockShort'),
+    restockFor: (cost: number) => tr('shop.restockFor', { cost }),
+    trainingSection: tr('shop.trainingSection'),
+    trainingShortHint: tr('shop.trainingShortHint'),
+    trainingHint: tr('shop.trainingHint'),
+    maxed: tr('shop.maxed'),
+    levelUpShort: tr('shop.levelUpShort'),
+    levelUpFor: (cost: number) => tr('shop.levelUpFor', { cost }),
+    closeAria: tr('shop.closeDetailAria'),
+    closeBtn: tr('common.close'),
+    equippedTalentsTitle: tr('shop.equippedTalentsTitle'),
+    noEquippedTalents: tr('shop.noEquippedTalents'),
+    slotLabel: (idx: number) => tr('shop.slotLabel', { num: idx + 1 }),
+    currentValueLabel: tr('shop.currentValueLabel'),
+    shopCostLabel: tr('shop.shopCostLabel'),
+    sellValueLabel: tr('shop.sellValueLabel'),
+    sellFor: (price: number) => tr('shop.sellFor', { price }),
+    sellBadgeLabel: (price: number) => tr('shop.sellBadgeLabel', { price }),
+    moveLeftAria: (name: string) => tr('shop.moveLeftAria', { name }),
+    moveRightAria: (name: string) => tr('shop.moveRightAria', { name }),
+    inspectTalentAria: (name: string) => tr('shop.inspectTalentAria', { name }),
+    mobileTabMarket: tr('shop.mobileTabMarket'),
+    mobileTabTraining: (count: number) => tr('shop.mobileTabTraining', { count }),
+    balanceLabel: (c: number) => tr('shop.balanceLabel', { coins: c }),
+  };
 
   const activePackKey = activePack ? activePack.cards.map((c) => c.id).join('-') : null;
 
@@ -431,7 +291,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
             <button
               type="button"
               onClick={onCancel}
-              aria-label="Cerrar selector"
+              aria-label={tr('shop.closeSelectorAria')}
               className="tablet-touch-target mland:min-w-[40px] mland:min-h-[40px] p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/15 cursor-pointer shrink-0 flex items-center justify-center"
             >
               <X className="w-5 h-5" aria-hidden="true" />
@@ -441,14 +301,16 @@ export const MisterShop: React.FC<MisterShopProps> = ({
           {candidates.length === 0 ? (
             <div className="p-5 text-center space-y-3">
               <p className="text-sm text-amber-300 font-semibold">
-                No tienes ningún jugador en posición {requiredPosition} en tu plantilla para intercambiar.
+                {tr('shop.noPosSwapEmpty', {
+                  pos: requiredPosition ? posLabel(requiredPosition) : '',
+                })}
               </p>
               <button
                 type="button"
                 onClick={onCancel}
                 className="arcade-btn-slate mland:min-h-[40px] px-4 py-2 text-xs font-bold rounded-xl cursor-pointer"
               >
-                Volver a la tienda
+                {tr('shop.backToShop')}
               </button>
             </div>
           ) : (
@@ -466,18 +328,18 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                       <span
                         className={`px-1.5 py-0.5 rounded text-[10px] mland:text-[11px] font-mono-tabular font-bold ${pos.bg} ${pos.text}`}
                       >
-                        {pos.label}
+                        {posLabel(c.position)}
                       </span>
                       <span className="font-mono-tabular text-[11px] text-slate-300">
-                        {EDITION_META[c.edition].label}
+                        {EDITION_META_I18N[activeLang][c.edition].label}
                       </span>
                     </div>
                     <div className="font-display text-lg mland:text-base font-bold text-white mt-1">
                       {c.name}
                     </div>
                     <div className="text-xs font-mono-tabular text-slate-300 mt-1">
-                      CAL <strong className="text-[#00f0ff]">{c.attributes.calidad}</strong> · FIS{' '}
-                      <strong>{c.attributes.fisico}</strong> · MEN{' '}
+                      {quaShort} <strong className="text-[#00f0ff]">{c.attributes.calidad}</strong> · {phyShort}{' '}
+                      <strong>{c.attributes.fisico}</strong> · {menShort}{' '}
                       <strong>{c.attributes.mentalidad}</strong>
                     </div>
                   </button>
@@ -632,13 +494,13 @@ export const MisterShop: React.FC<MisterShopProps> = ({
               const effectivePrice = getShopCardEffectivePrice(offer, activePerks);
               const isDiscounted = effectivePrice < offer.price;
               const canBuy = !offer.sold && coins >= effectivePrice && hasMatchingPosition;
-              const { editionLabel, filteredTags } = getCardDisplayMeta(offer.card, lang);
+              const { editionLabel, filteredTags } = getCardDisplayMeta(offer.card, activeLang);
               const primaryTrait = offer.card.trait?.trim() || null;
               const primaryTag = filteredTags[0] ?? null;
               const traitOrTag =
                 primaryTrait && primaryTag
                   ? `${primaryTrait} · ${primaryTag}`
-                  : primaryTrait || primaryTag || EDITION_META_I18N[lang][offer.card.edition].effect;
+                  : primaryTrait || primaryTag || EDITION_META_I18N[activeLang][offer.card.edition].effect;
 
               return (
                 <div
@@ -667,7 +529,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                       <span
                         className={`px-1.5 py-0.5 rounded text-[10px] font-mono-tabular font-bold shrink-0 ${pos.bg} ${pos.text}`}
                       >
-                        {POSITION_LABELS_I18N[lang][offer.card.position].label}
+                        {posLabel(offer.card.position)}
                       </span>
                       <span
                         className={`px-1.5 py-0.5 rounded border text-[9px] font-mono-tabular font-bold truncate ${
@@ -677,8 +539,8 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                         {editionLabel
                           ? editionLabel
                           : offer.rarity === 'RARA'
-                          ? RARITY_LABEL_I18N[lang].RARA
-                          : RARITY_LABEL_I18N[lang].COMUN}
+                          ? rarityLabel('RARA')
+                          : rarityLabel('COMUN')}
                       </span>
                     </div>
 
@@ -688,13 +550,13 @@ export const MisterShop: React.FC<MisterShopProps> = ({
 
                     <div className="flex items-center justify-between text-[10px] font-mono-tabular text-slate-300 bg-black/35 rounded-lg px-1.5 py-0.5">
                       <span>
-                        CAL <strong className="text-[#00f0ff]">{offer.card.attributes.calidad}</strong>
+                        {quaShort} <strong className="text-[#00f0ff]">{offer.card.attributes.calidad}</strong>
                       </span>
                       <span>
-                        FIS <strong>{offer.card.attributes.fisico}</strong>
+                        {phyShort} <strong>{offer.card.attributes.fisico}</strong>
                       </span>
                       <span>
-                        MEN <strong>{offer.card.attributes.mentalidad}</strong>
+                        {menShort} <strong>{offer.card.attributes.mentalidad}</strong>
                       </span>
                     </div>
 
@@ -751,7 +613,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
           {perkOffers.length > 0 ? (
             <div className="grid grid-cols-2 gap-1.5">
               {perkOffers.map((perkOffer) => {
-                const perkText = getLocalizedPerkText(perkOffer.perk, lang);
+                const perkText = getLocalizedPerkText(perkOffer.perk, activeLang);
                 return (
                   <div
                     key={perkOffer.offerId}
@@ -782,18 +644,18 @@ export const MisterShop: React.FC<MisterShopProps> = ({
 
                       <div className="flex flex-wrap items-center justify-between gap-1 min-w-0">
                         <div className="flex flex-wrap items-center gap-1 min-w-0">
-                          <PerkArchetypeBadge perk={perkOffer.perk} lang={lang} size="xs" />
+                          <PerkArchetypeBadge perk={perkOffer.perk} lang={activeLang} size="xs" />
                           <span
                             className={`px-1.5 py-0.5 rounded border text-[9px] font-mono-tabular font-bold shrink-0 ${
                               RARITY_BADGE[perkOffer.rarity]
                             }`}
                           >
-                            {RARITY_LABEL_I18N[lang][perkOffer.rarity]}
+                            {rarityLabel(perkOffer.rarity)}
                           </span>
                         </div>
                         <span className="inline-flex items-center gap-0.5 font-mono-tabular text-[11px] font-black text-[#ffd700] whitespace-nowrap shrink-0">
                           <Coins className="w-3 h-3" aria-hidden="true" />
-                          {perkOffer.price} MON
+                          {perkOffer.price} {coinsShort}
                         </span>
                       </div>
 
@@ -804,7 +666,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                       <PerkScalingBadge
                         perk={perkOffer.perk}
                         totalRunGoals={run.totalGoalsScored}
-                        lang={lang}
+                        lang={activeLang}
                       />
                     </div>
 
@@ -1019,13 +881,13 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                         <span
                           className={`px-1.5 py-0.5 rounded text-[9.5px] font-mono-tabular font-bold shrink-0 ${pos.bg} ${pos.text}`}
                         >
-                          {POSITION_LABELS_I18N[lang][card.position].label}
+                          {posLabel(card.position)}
                         </span>
                         <span className="text-xs font-bold text-white truncate">{card.name}</span>
                       </div>
                       <div className="text-[11px] font-mono-tabular text-slate-300 mt-0.5 flex items-center gap-2">
                         <span>
-                          CAL <strong className="text-[#00f0ff]">{card.attributes.calidad}</strong> · FIS{' '}
+                          {quaShort} <strong className="text-[#00f0ff]">{card.attributes.calidad}</strong> · {phyShort}{' '}
                           <strong className={card.attributes.fisico < 60 ? 'text-amber-300' : ''}>
                             {card.attributes.fisico}
                           </strong>
@@ -1033,7 +895,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                         {!maxed && (
                           <span className="inline-flex items-center gap-0.5 text-[#ffd700] font-bold">
                             <Coins className="w-3 h-3" aria-hidden="true" />
-                            {cost} MON
+                            {cost} {coinsShort}
                           </span>
                         )}
                       </div>
@@ -1097,11 +959,11 @@ export const MisterShop: React.FC<MisterShopProps> = ({
           </div>
 
           <div
-            aria-label={`${coins} MON`}
+            aria-label={`${coins} ${coinsShort}`}
             className="px-2 py-1 rounded-lg bg-[#051d10]/90 border border-[#ffd700]/55 text-[#ffd700] font-mono-tabular text-xs font-black inline-flex items-center gap-1 shrink-0"
           >
             <Coins className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{coins} MON</span>
+            <span>{coins} {coinsShort}</span>
           </div>
         </div>
 
@@ -1149,7 +1011,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
 
       {/* Barra fija de categorías con scroll horizontal */}
       <nav
-        aria-label="Categorías de la tienda"
+        aria-label={tr('shop.categoriesAria')}
         className="shrink-0 px-2 py-1.5 border-b border-white/15 bg-black/25 flex items-center gap-1.5 overflow-x-auto no-scrollbar"
       >
         {shopTabs.map((tab) => {
@@ -1199,7 +1061,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
               const effectivePrice = getShopCardEffectivePrice(offer, activePerks);
               const isDiscounted = effectivePrice < offer.price;
               const canBuy = !offer.sold && coins >= effectivePrice && hasMatchingPosition;
-              const editionLabel = EDITION_META_I18N[lang][offer.card.edition].label;
+              const editionLabel = EDITION_META_I18N[activeLang][offer.card.edition].label;
               return (
                 <div
                   key={offer.offerId}
@@ -1227,7 +1089,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                       <span
                         className={`px-1.5 py-0.5 rounded text-[10px] font-mono-tabular font-bold ${pos.bg} ${pos.text}`}
                       >
-                        {POSITION_LABELS_I18N[lang][offer.card.position].label}
+                        {posLabel(offer.card.position)}
                       </span>
                       <span
                         className={`px-1.5 py-0.5 rounded border text-[9px] font-mono-tabular font-bold truncate ${
@@ -1239,8 +1101,8 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                         {offer.card.edition !== 'NORMAL'
                           ? editionLabel
                           : offer.rarity === 'RARA'
-                          ? RARITY_LABEL_I18N[lang].RARA
-                          : RARITY_LABEL_I18N[lang].COMUN}
+                          ? rarityLabel('RARA')
+                          : rarityLabel('COMUN')}
                       </span>
                     </div>
 
@@ -1250,13 +1112,13 @@ export const MisterShop: React.FC<MisterShopProps> = ({
 
                     <div className="flex items-center justify-between text-[10px] font-mono-tabular text-slate-300 bg-black/35 rounded-lg px-1.5 py-1">
                       <span>
-                        CAL <strong className="text-[#00f0ff]">{offer.card.attributes.calidad}</strong>
+                        {quaShort} <strong className="text-[#00f0ff]">{offer.card.attributes.calidad}</strong>
                       </span>
                       <span>
-                        FIS <strong>{offer.card.attributes.fisico}</strong>
+                        {phyShort} <strong>{offer.card.attributes.fisico}</strong>
                       </span>
                       <span>
-                        MEN <strong>{offer.card.attributes.mentalidad}</strong>
+                        {menShort} <strong>{offer.card.attributes.mentalidad}</strong>
                       </span>
                     </div>
 
@@ -1302,7 +1164,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
           <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
             {perkOffers.length > 0 ? (
               perkOffers.map((perkOffer) => {
-                const perkText = getLocalizedPerkText(perkOffer.perk, lang);
+                const perkText = getLocalizedPerkText(perkOffer.perk, activeLang);
                 return (
                   <div
                     key={perkOffer.offerId}
@@ -1331,18 +1193,18 @@ export const MisterShop: React.FC<MisterShopProps> = ({
 
                       <div className="flex flex-wrap items-center justify-between gap-1">
                         <div className="flex flex-wrap items-center gap-1">
-                          <PerkArchetypeBadge perk={perkOffer.perk} lang={lang} size="xs" />
+                          <PerkArchetypeBadge perk={perkOffer.perk} lang={activeLang} size="xs" />
                           <span
                             className={`px-1.5 py-0.5 rounded border text-[9px] font-mono-tabular font-bold shrink-0 ${
                               RARITY_BADGE[perkOffer.rarity]
                             }`}
                           >
-                            {RARITY_LABEL_I18N[lang][perkOffer.rarity]}
+                            {rarityLabel(perkOffer.rarity)}
                           </span>
                         </div>
                         <span className="inline-flex items-center gap-0.5 font-mono-tabular text-xs font-black text-[#ffd700] whitespace-nowrap shrink-0">
                           <Coins className="w-3 h-3" aria-hidden="true" />
-                          {perkOffer.price} MON
+                          {perkOffer.price} {coinsShort}
                         </span>
                       </div>
 
@@ -1353,7 +1215,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                       <PerkScalingBadge
                         perk={perkOffer.perk}
                         totalRunGoals={run.totalGoalsScored}
-                        lang={lang}
+                        lang={activeLang}
                       />
                     </div>
 
@@ -1546,10 +1408,10 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                         <span
                           className={`px-1.5 py-0.5 rounded text-[9px] font-mono-tabular font-bold ${pos.bg} ${pos.text}`}
                         >
-                          {POSITION_LABELS_I18N[lang][card.position].label}
+                          {posLabel(card.position)}
                         </span>
                         <span className="text-[10px] font-mono-tabular text-slate-300 truncate">
-                          CAL <strong className="text-[#00f0ff]">{card.attributes.calidad}</strong> · FIS{' '}
+                          {quaShort} <strong className="text-[#00f0ff]">{card.attributes.calidad}</strong> · {phyShort}{' '}
                           <strong className={card.attributes.fisico < 60 ? 'text-amber-300' : ''}>
                             {card.attributes.fisico}
                           </strong>
@@ -1573,7 +1435,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                         }}
                         className="arcade-btn-emerald px-2 py-1 text-[10px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none cursor-pointer shrink-0"
                       >
-                        {maxed ? t.maxed : '+5 CAL'}
+                        {maxed ? t.maxed : t.levelUpShort}
                       </button>
                     </div>
                   </div>
@@ -1689,13 +1551,13 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                 const effectivePrice = getShopCardEffectivePrice(offer, activePerks);
                 const isDiscounted = effectivePrice < offer.price;
                 const canBuy = !offer.sold && coins >= effectivePrice && hasMatchingPosition;
-                const { editionLabel, filteredTags } = getCardDisplayMeta(offer.card, lang);
+                const { editionLabel, filteredTags } = getCardDisplayMeta(offer.card, activeLang);
                 const primaryTrait = offer.card.trait?.trim() || null;
                 const primaryTag = filteredTags[0] ?? null;
                 const traitOrTag =
                   primaryTrait && primaryTag
                     ? `${primaryTrait} · ${primaryTag}`
-                    : primaryTrait || primaryTag || EDITION_META_I18N[lang][offer.card.edition].effect;
+                    : primaryTrait || primaryTag || EDITION_META_I18N[activeLang][offer.card.edition].effect;
 
                 return (
                   <div
@@ -1724,7 +1586,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                         <span
                           className={`px-1.5 py-0.5 rounded text-[11px] font-mono-tabular font-bold shrink-0 leading-none ${pos.bg} ${pos.text}`}
                         >
-                          {POSITION_LABELS_I18N[lang][offer.card.position].label}
+                          {posLabel(offer.card.position)}
                         </span>
                         <span
                           className={`px-1.5 py-0.5 rounded border text-[11px] font-mono-tabular font-bold truncate leading-none ${
@@ -1734,8 +1596,8 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                           {editionLabel
                             ? editionLabel
                             : offer.rarity === 'RARA'
-                            ? RARITY_LABEL_I18N[lang].RARA
-                            : RARITY_LABEL_I18N[lang].COMUN}
+                            ? rarityLabel('RARA')
+                            : rarityLabel('COMUN')}
                         </span>
                       </div>
 
@@ -1745,13 +1607,13 @@ export const MisterShop: React.FC<MisterShopProps> = ({
 
                       <div className="flex items-center justify-between text-[11px] font-mono-tabular text-slate-300 bg-black/35 rounded-lg px-1.5 py-0.5">
                         <span>
-                          C <strong className="text-[#00f0ff]">{offer.card.attributes.calidad}</strong>
+                          {tr('arena.statC')} <strong className="text-[#00f0ff]">{offer.card.attributes.calidad}</strong>
                         </span>
                         <span>
-                          F <strong>{offer.card.attributes.fisico}</strong>
+                          {tr('arena.statF')} <strong>{offer.card.attributes.fisico}</strong>
                         </span>
                         <span>
-                          M <strong>{offer.card.attributes.mentalidad}</strong>
+                          {tr('arena.statM')} <strong>{offer.card.attributes.mentalidad}</strong>
                         </span>
                       </div>
 
@@ -1803,7 +1665,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
           {/* Talentos + Sobre */}
           <div data-tutorial="shop-talents" className="grid grid-cols-1 gap-1.5">
             {perkOffers.map((perkOffer) => {
-              const perkText = getLocalizedPerkText(perkOffer.perk, lang);
+              const perkText = getLocalizedPerkText(perkOffer.perk, activeLang);
               const rarityTextClass =
                 perkOffer.rarity === 'LEGENDARIA'
                   ? 'text-[#ffd700]'
@@ -1837,18 +1699,18 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                       {perkText.name}
                     </div>
                     <div className="flex flex-wrap items-center gap-1 min-w-0">
-                      <PerkArchetypeBadge perk={perkOffer.perk} lang={lang} size="xs" />
+                      <PerkArchetypeBadge perk={perkOffer.perk} lang={activeLang} size="xs" />
                       <span className={`text-[11px] font-mono-tabular font-bold shrink-0 ${rarityTextClass}`}>
-                        {RARITY_LABEL_I18N[lang][perkOffer.rarity]}
+                        {rarityLabel(perkOffer.rarity)}
                       </span>
                       <span className="inline-flex items-center gap-0.5 text-[11px] font-mono-tabular font-bold text-[#ffd700] whitespace-nowrap shrink-0">
                         <Coins className="w-3 h-3" aria-hidden="true" />
-                        {perkOffer.price} MON
+                        {perkOffer.price} {coinsShort}
                       </span>
                       <PerkScalingBadge
                         perk={perkOffer.perk}
                         totalRunGoals={run.totalGoalsScored}
-                        lang={lang}
+                        lang={activeLang}
                         compact
                       />
                     </div>
@@ -2035,12 +1897,12 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                         <span
                           className={`px-1.5 py-0.5 rounded text-[11px] font-mono-tabular font-bold shrink-0 leading-none ${pos.bg} ${pos.text}`}
                         >
-                          {POSITION_LABELS_I18N[lang][card.position].label}
+                          {posLabel(card.position)}
                         </span>
                         <span className="text-xs font-bold text-white truncate">{card.name}</span>
                       </div>
                       <div className="text-[11px] font-mono-tabular text-slate-300 mt-0.5">
-                        CAL <strong className="text-[#00f0ff]">{card.attributes.calidad}</strong> · FIS{' '}
+                        {quaShort} <strong className="text-[#00f0ff]">{card.attributes.calidad}</strong> · {phyShort}{' '}
                         <strong className={card.attributes.fisico < 60 ? 'text-amber-300' : ''}>
                           {card.attributes.fisico}
                         </strong>
@@ -2086,7 +1948,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
           <div className="px-4 py-3 mland:py-2 border-b border-white/15 bg-black/40 flex items-center justify-between gap-2 shrink-0">
             <span className="inline-flex items-center gap-1.5 font-mono-tabular text-xs font-black text-[#ffd700]">
               <Coins className="w-4 h-4" aria-hidden="true" />
-              {coins} MON
+              {coins} {coinsShort}
             </span>
             <button
               type="button"
@@ -2117,7 +1979,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                           {inspectedCardOffer.price}
                         </span>
                       )}
-                      {effectivePrice} MON
+                      {effectivePrice} {coinsShort}
                     </span>
                   </div>
                   <div className={inspectedCardOffer.sold ? 'opacity-40 pointer-events-none' : ''}>
@@ -2125,7 +1987,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                       card={inspectedCardOffer.card}
                       orderNumber={inspectedItem.orderIndex + 1}
                       isFinisher={false}
-                      lang={lang}
+                      lang={activeLang}
                     />
                   </div>
                   {!inspectedCardOffer.sold && !hasMatchingPosition && (
@@ -2161,11 +2023,11 @@ export const MisterShop: React.FC<MisterShopProps> = ({
             })()}
 
             {inspectedItem.kind === 'perk' && inspectedPerkOffer && (() => {
-              const inspectedPerkText = getLocalizedPerkText(inspectedPerkOffer.perk, lang);
+              const inspectedPerkText = getLocalizedPerkText(inspectedPerkOffer.perk, activeLang);
               const scalingInfo = getScaledPerkDisplayInfo(
                 inspectedPerkOffer.perk,
                 run.totalGoalsScored,
-                lang
+                activeLang
               );
               return (
                 <>
@@ -2174,13 +2036,13 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                       {t.talentLabel}
                     </span>
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <PerkArchetypeBadge perk={inspectedPerkOffer.perk} lang={lang} size="sm" />
+                      <PerkArchetypeBadge perk={inspectedPerkOffer.perk} lang={activeLang} size="sm" />
                       <span
                         className={`px-2 py-0.5 rounded border text-[10px] font-mono-tabular font-bold ${
                           RARITY_BADGE[inspectedPerkOffer.rarity]
                         }`}
                       >
-                        {RARITY_LABEL_I18N[lang][inspectedPerkOffer.rarity]}
+                        {rarityLabel(inspectedPerkOffer.rarity)}
                       </span>
                     </div>
                   </div>
@@ -2198,7 +2060,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                   {scalingInfo && (
                     <div className="flex items-center justify-between gap-2 text-xs font-mono-tabular bg-black/45 px-3.5 py-2.5 rounded-xl border border-[#ffd700]/35">
                       <span className="text-slate-300">
-                        {lang === 'en' ? 'Current value' : 'Valor actual'}:{' '}
+                        {t.currentValueLabel}:{' '}
                         <strong className={scalingInfo.colorClass}>
                           {scalingInfo.currentValueLabel}
                         </strong>
@@ -2231,9 +2093,9 @@ export const MisterShop: React.FC<MisterShopProps> = ({
               const equippedPerks = perks.slice(0, maxPerkSlots);
               const perk = equippedPerks[inspectedItem.idx];
               if (!perk) return null;
-              const perkText = getLocalizedPerkText(perk, lang);
+              const perkText = getLocalizedPerkText(perk, activeLang);
               const perkRarity = perk.rarity ?? 'COMUN';
-              const scalingInfo = getScaledPerkDisplayInfo(perk, run.totalGoalsScored, lang);
+              const scalingInfo = getScaledPerkDisplayInfo(perk, run.totalGoalsScored, activeLang);
               const sellPrice = getPerkSellPrice(perk);
               const buyPrice = getPerkPurchasePrice(perk);
               return (
@@ -2245,13 +2107,13 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                       </div>
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <PerkArchetypeBadge perk={perk} lang={lang} size="sm" />
+                          <PerkArchetypeBadge perk={perk} lang={activeLang} size="sm" />
                           <span
                             className={`px-2 py-0.5 rounded border text-[10px] font-mono-tabular font-bold uppercase ${
                               RARITY_BADGE[perkRarity]
                             }`}
                           >
-                            {RARITY_LABEL_I18N[lang][perkRarity]}
+                            {rarityLabel(perkRarity)}
                           </span>
                           <span className="text-[11px] font-mono-tabular text-slate-400">
                             {t.slotLabel(inspectedItem.idx)}
@@ -2282,10 +2144,10 @@ export const MisterShop: React.FC<MisterShopProps> = ({
 
                   <div className="flex items-center justify-between gap-2 text-xs font-mono-tabular text-slate-300 bg-black/25 px-3 py-2 rounded-xl border border-white/10">
                     <span>
-                      {t.shopCostLabel}: <strong className="text-white">{buyPrice} MON</strong>
+                      {t.shopCostLabel}: <strong className="text-white">{buyPrice} {coinsShort}</strong>
                     </span>
                     <span>
-                      {t.sellValueLabel}: <strong className="text-[#ffd700]">+{sellPrice} MON</strong>
+                      {t.sellValueLabel}: <strong className="text-[#ffd700]">+{sellPrice} {coinsShort}</strong>
                     </span>
                   </div>
 
@@ -2349,7 +2211,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                   </span>
                   <span className="inline-flex items-center gap-1 font-mono-tabular text-xs font-bold text-[#ffd700]">
                     <Coins className="w-3.5 h-3.5" aria-hidden="true" />
-                    {shop.packPrice} MON
+                    {shop.packPrice} {coinsShort}
                   </span>
                 </div>
                 <div className="flex items-center gap-3">
@@ -2424,7 +2286,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                     card={currentCard}
                     orderNumber={inspectedItem.idx + 1}
                     isFinisher={false}
-                    lang={lang}
+                    lang={activeLang}
                   />
                   <button
                     type="button"
@@ -2458,7 +2320,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
 
           {/* Tienda del Míster (PC y Tablet Horizontal >= 1024px: 100dvh sin scroll de página) */}
           <section
-            aria-label="La Tienda del Míster"
+            aria-label={t.shopTitle}
             className="hidden pc:flex pc:flex-col pc:flex-1 pc:min-h-0 dugout-shelf border-2 border-[#ffd700]/45 rounded-2xl overflow-hidden pc-scroll-pane-fallback"
           >
         {/* Cabecera compacta */}
@@ -2469,10 +2331,10 @@ export const MisterShop: React.FC<MisterShopProps> = ({
             </div>
             <div className="min-w-0">
               <h2 className="font-display text-xl xl:text-2xl font-bold text-white leading-none truncate">
-                La Tienda del Míster
+                {t.shopTitle}
               </h2>
               <p className="text-[11px] xl:text-xs text-emerald-200/85 mt-0.5 font-mono-tabular truncate">
-                Monedero: <strong className="text-[#ffd700]">{coins} MON</strong> · Interés próximo partido: +{interestPreview} MON (máx +5)
+                {tr('shop.walletSummary', { coins, interest: interestPreview })}
               </p>
             </div>
           </div>
@@ -2485,7 +2347,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                 className="tablet-touch-target arcade-btn-slate inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl transition-colors cursor-pointer"
               >
                 <Users className="w-4 h-4 text-[#34d399]" aria-hidden="true" />
-                Táctica y Once ({run.formation})
+                {tr('shop.tacticsFull', { formation: run.formation })}
               </button>
             )}
 
@@ -2499,7 +2361,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
               className="tablet-touch-target arcade-btn-slate inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer"
             >
               <RefreshCw className="w-4 h-4 text-[#00f0ff]" aria-hidden="true" />
-              Refrescar ({shop.rerollCost} MON)
+              {tr('shop.rerollFull', { cost: shop.rerollCost })}
             </button>
 
             {skipAllowed && (
@@ -2512,7 +2374,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                 className="tablet-touch-target arcade-btn-slate inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl transition-colors cursor-pointer"
               >
                 <FastForward className="w-4 h-4 text-[#ffd700]" aria-hidden="true" />
-                Saltar Tienda
+                {tr('shop.skipFull')}
               </button>
             )}
 
@@ -2522,7 +2384,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
               onClick={onProceedToNextMatch}
               className="tablet-touch-target arcade-btn-emerald inline-flex items-center gap-1.5 px-4 py-1.5 text-xs xl:text-sm font-bold rounded-xl transition-colors cursor-pointer"
             >
-              Siguiente Partido
+              {t.nextMatchBtn}
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </button>
           </div>
@@ -2534,9 +2396,9 @@ export const MisterShop: React.FC<MisterShopProps> = ({
           <div className="col-span-5 flex flex-col min-h-0 gap-2.5 overflow-y-auto no-scrollbar pr-0.5 pc-scroll-pane-fallback">
             <div data-tutorial="shop-offers" className="space-y-1.5 shrink-0">
               <h3 className="text-[11px] font-bold uppercase tracking-wider text-emerald-200 flex items-center justify-between gap-2">
-                <span>Cromos en Mercado (Fichar y Sustituir)</span>
+                <span>{tr('shop.cardsMarketHeading')}</span>
                 <span className="text-[10px] font-normal text-slate-300/80 normal-case">
-                  Clic en cromo para detalle
+                  {tr('shop.clickCardDetail')}
                 </span>
               </h3>
               <div className="grid grid-cols-2 gap-2.5">
@@ -2549,7 +2411,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                     <div key={offer.offerId} className="flex flex-col gap-1.5 min-w-0">
                       <div className="flex items-center justify-between text-[11px] font-mono-tabular px-0.5">
                         <span className="text-slate-300 font-semibold truncate">
-                          {offer.rarity === 'RARA' ? 'Cromo Raro' : 'Cromo Común'}
+                          {offer.rarity === 'RARA' ? t.rareCard : t.commonCard}
                         </span>
                         <span className="inline-flex items-center gap-1 text-[#ffd700] font-bold shrink-0">
                           <Coins className="w-3 h-3" aria-hidden="true" />
@@ -2558,7 +2420,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                               {offer.price}
                             </span>
                           )}
-                          {effectivePrice} MON
+                          {effectivePrice} {coinsShort}
                         </span>
                       </div>
                       <button
@@ -2566,7 +2428,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                         onClick={() =>
                           setInspectedItem({ kind: 'card', offerId: offer.offerId, orderIndex: idx })
                         }
-                        aria-label={`Ver detalle de ${offer.card.name}`}
+                        aria-label={tr('shop.inspectCardAria', { name: offer.card.name })}
                         className={`text-left rounded-2xl cursor-pointer focus-visible:outline-2 focus-visible:outline-[#ffd700] transition-opacity ${
                           offer.sold ? 'opacity-35' : 'hover:ring-2 hover:ring-[#ffd700]/70'
                         }`}
@@ -2575,6 +2437,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                           card={offer.card}
                           orderNumber={idx + 1}
                           isFinisher={false}
+                          lang={activeLang}
                         />
                       </button>
                       {!offer.sold && !hasMatchingPosition && (
@@ -2582,7 +2445,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                           role="status"
                           className="text-[10px] text-amber-200 bg-amber-500/15 border border-amber-400/40 rounded-lg px-2 py-1 leading-tight"
                         >
-                          Sin <strong>{offer.card.position}</strong> en plantilla.
+                          {tr('shop.noPosSquad', { pos: posLabel(offer.card.position) })}
                         </p>
                       )}
                       <button
@@ -2592,10 +2455,10 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                         className="tablet-touch-target arcade-btn-gold py-1.5 px-2.5 text-xs font-bold rounded-xl disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer"
                       >
                         {offer.sold
-                          ? 'FICHADO'
+                          ? t.signed
                           : !hasMatchingPosition
-                          ? `Sin ${offer.card.position}`
-                          : `Fichar (${effectivePrice} MON)`}
+                          ? t.noPosShort(offer.card.position)
+                          : tr('shop.signWithPrice', { price: effectivePrice })}
                       </button>
                     </div>
                   );
@@ -2607,7 +2470,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
             <div className="space-y-1.5 shrink-0">
               <h3 className="text-[11px] font-bold uppercase tracking-wider text-emerald-200 flex items-center gap-1.5">
                 <Zap className="w-3.5 h-3.5 text-[#ffd700]" aria-hidden="true" />
-                Reponer Revulsivos ({revulsivoCost} MON c/u)
+                {tr('shop.restockHeading', { cost: revulsivoCost })}
               </h3>
               <div className="space-y-1.5">
                 {revulsivos.map((rev, idx) => (
@@ -2642,7 +2505,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                       }}
                       className="tablet-touch-target arcade-btn-slate px-2.5 py-1.5 text-[11px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none shrink-0 cursor-pointer"
                     >
-                      {rev.used ? `Reponer (${revulsivoCost} MON)` : 'LISTO'}
+                      {rev.used ? t.restockFor(revulsivoCost) : t.readyBadge}
                     </button>
                   </div>
                 ))}
@@ -2664,7 +2527,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
               {perks.slice(0, maxPerkSlots).length > 0 ? (
                 <div className="grid grid-cols-1 xl:grid-cols-2 gap-1.5">
                   {perks.slice(0, maxPerkSlots).map((perk, idx) => {
-                    const perkText = getLocalizedPerkText(perk, lang);
+                    const perkText = getLocalizedPerkText(perk, activeLang);
                     const sellPrice = getPerkSellPrice(perk);
                     const equippedCount = Math.min(perks.length, maxPerkSlots);
                     return (
@@ -2691,11 +2554,11 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                               {perkText.name}
                             </div>
                             <div className="flex flex-wrap items-center gap-1">
-                              <PerkArchetypeBadge perk={perk} lang={lang} size="xs" />
+                              <PerkArchetypeBadge perk={perk} lang={activeLang} size="xs" />
                               <PerkScalingBadge
                                 perk={perk}
                                 totalRunGoals={run.totalGoalsScored}
-                                lang={lang}
+                                lang={activeLang}
                               />
                             </div>
                           </div>
@@ -2742,7 +2605,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                               className="px-2 py-1 rounded-lg bg-amber-500/20 border border-[#ffd700]/60 text-[#ffd700] hover:bg-[#ffd700] hover:text-slate-950 hover:border-[#ffd700] text-[10px] font-mono-tabular font-extrabold cursor-pointer inline-flex items-center gap-1 transition-colors shadow-sm whitespace-nowrap"
                             >
                               <Coins className="w-3 h-3 shrink-0" aria-hidden="true" />
-                              <span>{t.sellBadgeLabel(sellPrice)} MON</span>
+                              <span>{t.sellBadgeLabel(sellPrice)}</span>
                             </button>
                           )}
                         </div>
@@ -2771,7 +2634,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
 
               {perkOffers.length > 0 ? (
                 perkOffers.map((perkOffer) => {
-                  const perkText = getLocalizedPerkText(perkOffer.perk, lang);
+                  const perkText = getLocalizedPerkText(perkOffer.perk, activeLang);
                   return (
                     <div
                       key={perkOffer.offerId}
@@ -2802,18 +2665,18 @@ export const MisterShop: React.FC<MisterShopProps> = ({
 
                         <div className="flex flex-wrap items-center justify-between gap-1.5">
                           <div className="flex flex-wrap items-center gap-1">
-                            <PerkArchetypeBadge perk={perkOffer.perk} lang={lang} size="xs" />
+                            <PerkArchetypeBadge perk={perkOffer.perk} lang={activeLang} size="xs" />
                             <span
                               className={`px-1.5 py-0.5 rounded border text-[9px] font-mono-tabular font-bold shrink-0 ${
                                 RARITY_BADGE[perkOffer.rarity]
                               }`}
                             >
-                              {RARITY_LABEL_I18N[lang][perkOffer.rarity]}
+                              {rarityLabel(perkOffer.rarity)}
                             </span>
                           </div>
                           <span className="inline-flex items-center gap-1 text-[11px] font-mono-tabular text-[#ffd700] font-bold whitespace-nowrap shrink-0">
                             <Coins className="w-3 h-3" aria-hidden="true" />
-                            {perkOffer.price} MON
+                            {perkOffer.price} {coinsShort}
                           </span>
                         </div>
 
@@ -2824,7 +2687,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                         <PerkScalingBadge
                           perk={perkOffer.perk}
                           totalRunGoals={run.totalGoalsScored}
-                          lang={lang}
+                          lang={activeLang}
                         />
                       </div>
 
@@ -2862,7 +2725,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                   </span>
                   <span className="inline-flex items-center gap-1 font-mono-tabular text-[11px] font-bold text-[#ffd700] shrink-0">
                     <Coins className="w-3 h-3" aria-hidden="true" />
-                    {shop.packPrice} MON
+                    {shop.packPrice} {coinsShort}
                   </span>
                 </div>
 
@@ -2889,8 +2752,8 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                 className="tablet-touch-target arcade-btn-gold mt-2 py-1.5 px-3 text-xs font-bold rounded-xl disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer shrink-0"
               >
                 {shop.packBought
-                  ? 'SOBRE ABIERTO'
-                  : `Abrir Sobre (${shop.packPrice} MON)`}
+                  ? tr('shop.packOpenedFull')
+                  : t.openFor(shop.packPrice)}
               </button>
             </div>
           </div>
@@ -2900,10 +2763,10 @@ export const MisterShop: React.FC<MisterShopProps> = ({
             <div className="shrink-0 mb-2 flex items-center justify-between gap-2">
               <h3 className="text-[11px] font-bold uppercase tracking-wider text-emerald-200 flex items-center gap-1.5 min-w-0">
                 <TrendingUp className="w-3.5 h-3.5 text-[#34d399] shrink-0" aria-hidden="true" />
-                <span className="truncate">Entrenamiento (+5 CAL)</span>
+                <span className="truncate">{tr('shop.trainingDesktopHeading')}</span>
               </h3>
               <span className="text-[10px] font-mono-tabular text-slate-300/80 shrink-0">
-                5 / 8 MON (CAL &ge; 35)
+                {tr('shop.trainingDesktopHint')}
               </span>
             </div>
 
@@ -2931,14 +2794,14 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                         <span
                           className={`px-1.5 py-0.5 rounded text-[9px] font-mono-tabular font-bold shrink-0 ${pos.bg} ${pos.text}`}
                         >
-                          {card.position}
+                          {posLabel(card.position)}
                         </span>
                         <span className="text-xs xl:text-sm font-semibold text-white truncate">
                           {card.name}
                         </span>
                       </div>
                       <div className="text-[11px] font-mono-tabular text-slate-300 mt-0.5">
-                        CAL <strong className="text-[#00f0ff]">{card.attributes.calidad}</strong> · FIS{' '}
+                        {quaShort} <strong className="text-[#00f0ff]">{card.attributes.calidad}</strong> · {phyShort}{' '}
                         <strong className={card.attributes.fisico < 60 ? 'text-amber-300' : ''}>
                           {card.attributes.fisico}
                         </strong>
@@ -2955,7 +2818,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                       }}
                       className="tablet-touch-target arcade-btn-emerald px-2.5 py-1.5 text-[11px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none shrink-0 cursor-pointer"
                     >
-                      {maxed ? 'MÁX' : `+5 CAL (${cost} MON)`}
+                      {maxed ? t.maxed : t.levelUpFor(cost)}
                     </button>
                   </div>
                 );
@@ -2974,9 +2837,10 @@ export const MisterShop: React.FC<MisterShopProps> = ({
           run.dailyChallenge?.modifierId ?? null,
           run.mutatorOverride ?? null
         ).position;
+        const draftedPosLabel = posLabel(draftedPosition);
         return renderSquadSwapList(
-          `Intercambiar por ${pendingCardOffer.card.name} (${draftedPosition})`,
-          `Solo puedes sustituirlo por un jugador de su misma posición (${draftedPosition}).`,
+          tr('shop.swapTitleBuy', { name: pendingCardOffer.card.name, pos: draftedPosLabel }),
+          tr('shop.swapSubtitlePos', { pos: draftedPosLabel }),
           (squadIdx) => {
             playShopCoinFx(soundEnabled);
             onBuyCardAndReplace(pendingCardOffer.offerId, squadIdx);
@@ -2993,12 +2857,12 @@ export const MisterShop: React.FC<MisterShopProps> = ({
           <div className="dugout-shelf border-2 border-[#ffd700]/70 rounded-2xl max-w-lg w-full max-h-[92dvh] flex flex-col overflow-hidden shadow-[0_12px_28px_rgba(0,0,0,0.75)]">
             <div className="px-4 py-3 sm:px-5 sm:py-4 border-b border-white/15 bg-black/35 flex items-center justify-between gap-2 shrink-0">
               <h3 className="font-display text-xl sm:text-2xl font-bold text-white leading-tight">
-                Banquillo Lleno · Elige Hueco a Sustituir
+                {tr('shop.perkFullTitle')}
               </h3>
               <button
                 type="button"
                 onClick={() => setPendingPerkOfferId(null)}
-                aria-label="Cerrar selector de talento"
+                aria-label={tr('shop.perkFullCloseAria')}
                 className="tablet-touch-target mland:min-w-[40px] mland:min-h-[40px] p-1 text-slate-300 hover:text-white cursor-pointer shrink-0 flex items-center justify-center"
               >
                 <X className="w-5 h-5" aria-hidden="true" />
@@ -3006,14 +2870,14 @@ export const MisterShop: React.FC<MisterShopProps> = ({
             </div>
             <div className="p-3.5 sm:p-5 space-y-3 overflow-y-auto">
               <p className="text-xs text-slate-300">
-                Sustituye uno de tus {maxPerkSlots} talentos actuales por{' '}
+                {tr('shop.perkFullDesc', { max: maxPerkSlots })}{' '}
                 <strong className="text-[#ffd700]">
-                  {getLocalizedPerkText(pendingPerkOffer.perk, lang).name}
+                  {getLocalizedPerkText(pendingPerkOffer.perk, activeLang).name}
                 </strong>.
               </p>
               <div className="space-y-2">
                 {perks.slice(0, maxPerkSlots).map((p, idx) => {
-                  const pText = getLocalizedPerkText(p, lang);
+                  const pText = getLocalizedPerkText(p, activeLang);
                   return (
                     <button
                       key={`${p.id}-${idx}`}
@@ -3030,7 +2894,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                       </div>
                       <div className="min-w-0">
                         <div className="font-display text-base sm:text-lg font-bold text-white truncate">
-                          Hueco #{idx + 1}: {pText.name}
+                          {tr('shop.slotHeading', { num: idx + 1, name: pText.name })}
                         </div>
                         <div className="text-xs text-slate-300">{pText.description}</div>
                       </div>
@@ -3072,9 +2936,10 @@ export const MisterShop: React.FC<MisterShopProps> = ({
             run.dailyChallenge?.modifierId ?? null,
             run.mutatorOverride ?? null
           ).position;
+          const draftedPosLabel = posLabel(draftedPosition);
           return renderSquadSwapList(
-            `Sustituir por ${pendingPackCard.name} (${draftedPosition})`,
-            `Solo puedes sustituirlo por un jugador de su misma posición (${draftedPosition}).`,
+            tr('shop.swapTitlePack', { name: pendingPackCard.name, pos: draftedPosLabel }),
+            tr('shop.swapSubtitlePos', { pos: draftedPosLabel }),
             (squadIdx) => {
               onPickPackCard(pendingPackCardIdx, squadIdx);
               setPendingPackCardIdx(null);
@@ -3092,16 +2957,16 @@ export const MisterShop: React.FC<MisterShopProps> = ({
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <h3 className="font-display text-2xl mland:text-xl sm:text-3xl font-bold text-white leading-tight">
-                  Saltar Tienda · Elige 1 Recompensa
+                  {tr('shop.skipModalTitle')}
                 </h3>
                 <p className="text-xs mland:text-[11px] text-slate-300 mt-1">
-                  Renuncia a comprar en la tienda a cambio de una ventaja instantánea antes del siguiente partido.
+                  {tr('shop.skipModalDesc')}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowSkipModal(false)}
-                aria-label="Volver a la tienda"
+                aria-label={tr('shop.backToShop')}
                 className="tablet-touch-target mland:min-w-[40px] mland:min-h-[40px] p-1.5 text-slate-300 hover:text-white cursor-pointer shrink-0 flex items-center justify-center"
               >
                 <X className="w-5 h-5" aria-hidden="true" />
@@ -3143,7 +3008,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                     </p>
                   </div>
                   <span className="text-xs font-mono-tabular font-bold text-[#ffd700]">
-                    ELEGIR →
+                    {tr('shop.skipChooseCta')}
                   </span>
                 </button>
               ))}
@@ -3157,8 +3022,8 @@ export const MisterShop: React.FC<MisterShopProps> = ({
         skipAllowed &&
         pickingFoilTarget &&
         renderSquadSwapList(
-          'Mejora Foil / Brillante (+20 PEGADA)',
-          'Elige el cromo de tu Once Titular que pasará a edición FOIL.',
+          tr('shop.foilModalTitle'),
+          tr('shop.foilModalDesc'),
           (squadIdx) => {
             playShopCoinFx(soundEnabled);
             setPickingFoilTarget(false);
@@ -3175,10 +3040,10 @@ export const MisterShop: React.FC<MisterShopProps> = ({
             <div className="px-3.5 py-3 mland:py-2 sm:px-5 sm:py-4 border-b border-white/15 flex items-center justify-between gap-3 bg-black/35 shrink-0">
               <div className="min-w-0">
                 <h3 className="font-display text-xl mland:text-lg sm:text-2xl font-bold text-white leading-tight">
-                  Pizarra Táctica del Míster
+                  {tr('shop.tacticsModalTitle')}
                 </h3>
                 <p className="text-xs mland:text-[11px] text-emerald-200/85 mt-0.5">
-                  Tu formación inicial queda fija toda la run. Ajusta el orden de salida antes del siguiente partido.
+                  {tr('shop.tacticsModalDesc')}
                 </p>
               </div>
               <button
@@ -3199,10 +3064,10 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                 </div>
                 <div className="px-3 py-2 rounded-xl bg-black/40 border border-[#ffd700]/50 flex items-center justify-between gap-2">
                   <span className="font-display text-base font-bold text-white">
-                    {getLocalizedFormationText(run.formation, lang).label}
+                    {getLocalizedFormationText(run.formation, activeLang).label}
                   </span>
                   <span className="text-[11px] font-mono-tabular text-amber-200/90 shrink-0">
-                    {lang === 'en' ? 'Locked for the whole run' : 'Bloqueada toda la run'}
+                    {tr('shop.tacticsLocked')}
                   </span>
                 </div>              </div>
 
@@ -3210,11 +3075,11 @@ export const MisterShop: React.FC<MisterShopProps> = ({
               {onMovePerk && perks.length > 1 && (
                 <div>
                   <div className="text-xs font-bold uppercase tracking-wider text-emerald-200 mb-2">
-                    Orden de Medallas (Izquierda a Derecha)
+                    {tr('shop.tacticsPerksOrder')}
                   </div>
                   <div className="grid grid-cols-1 mland:grid-cols-2 sm:grid-cols-2 gap-2">
                     {perks.slice(0, maxPerkSlots).map((perk, idx) => {
-                      const perkText = getLocalizedPerkText(perk, lang);
+                      const perkText = getLocalizedPerkText(perk, activeLang);
                       return (
                         <div
                           key={`${perk.id}-${idx}`}
@@ -3228,7 +3093,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                               type="button"
                               disabled={idx === 0}
                               onClick={() => onMovePerk(idx, idx - 1)}
-                              aria-label={`Mover ${perkText.name} a la izquierda`}
+                              aria-label={t.moveLeftAria(perkText.name)}
                               className="tablet-touch-target mland:min-w-[40px] mland:min-h-[40px] p-1 rounded bg-slate-800 text-slate-200 disabled:opacity-30 cursor-pointer flex items-center justify-center"
                             >
                               <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
@@ -3237,7 +3102,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                               type="button"
                               disabled={idx === perks.length - 1}
                               onClick={() => onMovePerk(idx, idx + 1)}
-                              aria-label={`Mover ${perkText.name} a la derecha`}
+                              aria-label={t.moveRightAria(perkText.name)}
                               className="tablet-touch-target mland:min-w-[40px] mland:min-h-[40px] p-1 rounded bg-slate-800 text-slate-200 disabled:opacity-30 cursor-pointer flex items-center justify-center"
                             >
                               <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -3253,7 +3118,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
               {/* Orden de los 11 Cromos */}
               <div>
                 <div className="text-xs font-bold uppercase tracking-wider text-emerald-200 mb-2">
-                  Orden del Once Titular (11 Cromos)
+                  {tr('shop.tacticsSquadOrder')}
                 </div>
                 <div className="space-y-1.5">
                   {squad.map((card, idx) => {
@@ -3270,13 +3135,13 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                           <span
                             className={`px-1.5 py-0.5 rounded text-[10px] mland:text-[11px] font-mono-tabular font-bold shrink-0 ${pos.bg} ${pos.text}`}
                           >
-                            {pos.label}
+                            {posLabel(card.position)}
                           </span>
                           <span className="text-xs sm:text-sm font-semibold text-white truncate">
                             {card.name}
                           </span>
                           <span className="font-mono-tabular text-[11px] sm:text-xs text-[#00f0ff] shrink-0">
-                            CAL {card.attributes.calidad} · FIS {card.attributes.fisico}
+                            {quaShort} {card.attributes.calidad} · {phyShort} {card.attributes.fisico}
                           </span>
                         </div>
                         <div className="flex items-center gap-1 shrink-0">
@@ -3284,7 +3149,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                             type="button"
                             disabled={idx === 0}
                             onClick={() => onMoveSquadCard(idx, idx - 1)}
-                            aria-label={`Subir a ${card.name}`}
+                            aria-label={tr('shop.moveUpAria', { name: card.name })}
                             className="tablet-touch-target mland:min-w-[40px] mland:min-h-[40px] p-1 rounded bg-slate-800 text-slate-200 disabled:opacity-30 cursor-pointer flex items-center justify-center"
                           >
                             <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" />
@@ -3293,7 +3158,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                             type="button"
                             disabled={idx === squad.length - 1}
                             onClick={() => onMoveSquadCard(idx, idx + 1)}
-                            aria-label={`Bajar a ${card.name}`}
+                            aria-label={tr('shop.moveDownAria', { name: card.name })}
                             className="tablet-touch-target mland:min-w-[40px] mland:min-h-[40px] p-1 rounded bg-slate-800 text-slate-200 disabled:opacity-30 cursor-pointer flex items-center justify-center"
                           >
                             <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />

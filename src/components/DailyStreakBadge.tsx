@@ -1,9 +1,9 @@
 import React from 'react';
 import {
-  DAILY_STREAK_I18N,
   DailyUiLang,
   getNextDailyStreakMilestone,
 } from '../core/daily';
+import { translate, useI18n } from '../i18n';
 
 export interface DailyStreakBadgeProps {
   variant: 'menu' | 'summary';
@@ -21,12 +21,29 @@ export const DailyStreakBadge: React.FC<DailyStreakBadgeProps> = React.memo(
     bestStreak,
     didGrow = false,
     newlyReachedMilestone = null,
-    lang = 'es',
+    lang,
   }) => {
-    const t = DAILY_STREAK_I18N[lang];
+    const { lang: i18nLang, formatNumber } = useI18n();
+    const activeLang = lang ?? i18nLang;
+    const tr = (key: Parameters<typeof translate>[1], params?: Parameters<typeof translate>[2]) =>
+      translate(activeLang, key, params);
+
     const nextMilestone = getNextDailyStreakMilestone(currentStreak);
-    const tooltip = t.menuTooltip(currentStreak, bestStreak, nextMilestone);
-    const unit = currentStreak === 1 ? t.daySingular : t.dayPlural;
+    const unit =
+      currentStreak === 1
+        ? tr('dailyStreak.daySingular')
+        : tr('dailyStreak.dayPlural');
+    const tooltipBase = tr('dailyStreak.tooltipBase', {
+      streak: formatNumber(currentStreak),
+      unit,
+      best: formatNumber(bestStreak),
+    });
+    const tooltip =
+      nextMilestone !== null
+        ? `${tooltipBase}${tr('dailyStreak.tooltipNextMilestone', {
+            days: formatNumber(nextMilestone),
+          })}`
+        : tooltipBase;
 
     if (variant === 'menu') {
       const isActive = currentStreak > 0;
@@ -43,16 +60,16 @@ export const DailyStreakBadge: React.FC<DailyStreakBadgeProps> = React.memo(
           <span aria-hidden="true" className="leading-none">
             🔥
           </span>
-          <span className="leading-none">{t.menuLabel(currentStreak)}</span>
+          <span className="leading-none">{formatNumber(currentStreak)}</span>
         </span>
       );
     }
 
     const statusMessage = didGrow
       ? currentStreak <= 1
-        ? t.summaryGrewFirst
-        : t.summaryGrewNext
-      : t.summaryKept;
+        ? tr('dailyStreak.summaryGrewFirst')
+        : tr('dailyStreak.summaryGrewNext')
+      : tr('dailyStreak.summaryKept');
 
     return (
       <div
@@ -69,7 +86,7 @@ export const DailyStreakBadge: React.FC<DailyStreakBadgeProps> = React.memo(
         >
           <span aria-hidden="true">🔥</span>
           <span>
-            {currentStreak} {unit}
+            {formatNumber(currentStreak)} {unit}
           </span>
         </span>
         <span
@@ -82,7 +99,11 @@ export const DailyStreakBadge: React.FC<DailyStreakBadgeProps> = React.memo(
         {newlyReachedMilestone !== null && (
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-[#ffd700]/65 bg-[#ffd700]/15 text-[#ffd700] font-bold">
             <span aria-hidden="true">🏅</span>
-            <span>{t.milestoneBadge(newlyReachedMilestone)}</span>
+            <span>
+              {tr('dailyStreak.milestoneBadge', {
+                days: formatNumber(newlyReachedMilestone),
+              })}
+            </span>
           </span>
         )}
       </div>

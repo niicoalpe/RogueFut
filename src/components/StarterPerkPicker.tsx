@@ -2,6 +2,7 @@ import React from 'react';
 import { Calendar, Flame } from 'lucide-react';
 import { getLocalizedPerkText, getPerkArchetype } from '../core';
 import { Perk, PerkRarity } from '../core/types';
+import { useI18n } from '../i18n';
 import { useMobileLandscape } from '../utils/device';
 import {
   ARCHETYPE_BADGE_STYLE,
@@ -19,45 +20,20 @@ interface StarterPerkPickerProps {
   onChoosePerk: (perkId: string) => void;
 }
 
-const STARTER_PICKER_I18N: Record<
-  TalentsLang,
-  {
-    title: string;
-    subtitle: string;
-    dailyBadge: string;
-    chooseCta: string;
-    chooseAria: (name: string, archetype: string) => string;
-  }
-> = {
-  es: {
-    title: 'Elige tu estilo de inicio',
-    subtitle: 'Selecciona 1 de estos 3 Talentos para arrancar tu temporada.',
-    dailyBadge: 'Mismas 3 opciones para todos hoy',
-    chooseCta: 'Elegir Talento',
-    chooseAria: (name, archetype) => `Elegir talento inicial ${name} (${archetype})`,
-  },
-  en: {
-    title: 'Choose your starting style',
-    subtitle: 'Select 1 of these 3 Talents to kick off your season.',
-    dailyBadge: 'Same 3 choices for everyone today',
-    chooseCta: 'Choose Talent',
-    chooseAria: (name, archetype) => `Choose starting talent ${name} (${archetype})`,
-  },
-};
-
 export const StarterPerkPicker: React.FC<StarterPerkPickerProps> = ({
   offers,
   isDailyChallenge = false,
-  lang = 'es',
+  lang,
   onChoosePerk,
 }) => {
+  const { lang: i18nLang, t } = useI18n();
+  const activeLang = lang ?? i18nLang;
   const isMobileLandscape = useMobileLandscape();
-  const texts = STARTER_PICKER_I18N[lang];
-  const talentTexts = TALENTS_I18N[lang];
+  const talentTexts = TALENTS_I18N[activeLang];
 
   return (
     <section
-      aria-label={texts.title}
+      aria-label={t('starter.title')}
       className={`pc-screen-lock flex-1 min-h-0 flex flex-col justify-center ${
         isMobileLandscape
           ? 'overflow-hidden gap-2 py-0.5'
@@ -71,19 +47,19 @@ export const StarterPerkPicker: React.FC<StarterPerkPickerProps> = ({
             <TalentPowerIcon className="w-4 h-4 pc:w-5 pc:h-5 text-[#ffd700]" />
           </span>
           <h1 className="font-display text-xl sm:text-2xl pc:text-3xl font-black tracking-wide uppercase text-white leading-tight">
-            {texts.title}
+            {t('starter.title')}
           </h1>
         </div>
 
         <p className="text-[11px] sm:text-xs pc:text-sm text-emerald-100/85 max-w-xl mx-auto leading-snug">
-          {texts.subtitle}
+          {t('starter.subtitle')}
         </p>
 
         {isDailyChallenge && (
           <div className="pt-0.5">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-cyan-950/90 border border-[#00f0ff]/55 text-[#00f0ff] text-[11px] font-bold">
               <Calendar className="w-3 h-3 shrink-0" aria-hidden="true" />
-              <span>{texts.dailyBadge}</span>
+              <span>{t('starter.dailyBadge')}</span>
             </span>
           </div>
         )}
@@ -102,9 +78,9 @@ export const StarterPerkPicker: React.FC<StarterPerkPickerProps> = ({
           const rarityStyle = RARITY_SLOT_STYLE[rarity];
           const archetype = getPerkArchetype(perk);
           const archStyle = ARCHETYPE_BADGE_STYLE[archetype];
-          const archLabel = ARCHETYPE_LABELS[lang][archetype];
+          const archLabel = ARCHETYPE_LABELS[activeLang][archetype];
           const rarityLabel = talentTexts.rarity[rarity];
-          const perkText = getLocalizedPerkText(perk, lang);
+          const perkText = getLocalizedPerkText(perk, activeLang);
 
           return (
             <div
@@ -145,7 +121,7 @@ export const StarterPerkPicker: React.FC<StarterPerkPickerProps> = ({
                       isMobileLandscape ? 'justify-center' : 'pc:justify-center'
                     }`}
                   >
-                    <PerkArchetypeBadge perk={perk} lang={lang} size="md" />
+                    <PerkArchetypeBadge perk={perk} lang={activeLang} size="md" />
                     <span
                       className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-bold uppercase whitespace-nowrap ${rarityStyle.badgeClass}`}
                     >
@@ -185,7 +161,10 @@ export const StarterPerkPicker: React.FC<StarterPerkPickerProps> = ({
               <button
                 type="button"
                 onClick={() => onChoosePerk(perk.id)}
-                aria-label={texts.chooseAria(perkText.name, archLabel)}
+                aria-label={t('starter.chooseAria', {
+                  name: perkText.name,
+                  archetype: archLabel,
+                })}
                 className={`w-full rounded-xl arcade-btn-gold tablet-touch-target font-display font-black tracking-wide uppercase flex items-center justify-center gap-1.5 cursor-pointer transition-transform active:scale-[0.98] shrink-0 ${
                   isMobileLandscape
                     ? 'min-h-[40px] py-1.5 px-2 text-xs'
@@ -193,7 +172,7 @@ export const StarterPerkPicker: React.FC<StarterPerkPickerProps> = ({
                 }`}
               >
                 <Flame className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>{texts.chooseCta}</span>
+                <span>{t('starter.chooseCta')}</span>
               </button>
             </div>
           );

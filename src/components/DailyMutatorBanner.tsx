@@ -1,44 +1,8 @@
 import React from 'react';
 import { Newspaper, Skull } from 'lucide-react';
-import {
-  DailyUiLang,
-  getDailyModifierTexts,
-  pickLocalizedText,
-} from '../core/daily';
-import {
-  DailyChallengeMeta,
-  DailyModifierId,
-  LocalizedText,
-} from '../core/types';
-
-export const DAILY_DISPATCH_TEXTS: {
-  masthead: LocalizedText;
-  editionLabel: LocalizedText;
-  activeMutatorAria: LocalizedText;
-  rulePrefix: LocalizedText;
-  utcSuffix: LocalizedText;
-} = {
-  masthead: {
-    es: 'EL DESPACHO DEL DÍA',
-    en: 'THE DAILY DISPATCH',
-  },
-  editionLabel: {
-    es: 'PRENSA CANALLA · REGLA ACTIVA',
-    en: 'BACK-PAGE PRESS · ACTIVE RULE',
-  },
-  activeMutatorAria: {
-    es: 'Mutador activo',
-    en: 'Active mutator',
-  },
-  rulePrefix: {
-    es: 'Regla',
-    en: 'Rule',
-  },
-  utcSuffix: {
-    es: 'UTC',
-    en: 'UTC',
-  },
-};
+import { DailyUiLang, getDailyModifierTexts } from '../core/daily';
+import { DailyChallengeMeta, DailyModifierId } from '../core/types';
+import { translate, useI18n } from '../i18n';
 
 interface DailyMutatorBadgeProps {
   modifierId: DailyModifierId;
@@ -51,12 +15,11 @@ interface DailyMutatorBadgeProps {
  * Insignia ominosa para destacar el mutador diario activo.
  */
 export const DailyMutatorBadge: React.FC<DailyMutatorBadgeProps> = React.memo(
-  ({ modifierId, lang = 'es', size = 'sm', className = '' }) => {
-    const localized = getDailyModifierTexts(modifierId, lang);
-    const ariaPrefix = pickLocalizedText(
-      DAILY_DISPATCH_TEXTS.activeMutatorAria,
-      lang
-    );
+  ({ modifierId, lang, size = 'sm', className = '' }) => {
+    const { lang: i18nLang } = useI18n();
+    const activeLang = lang ?? i18nLang;
+    const localized = getDailyModifierTexts(modifierId, activeLang);
+    const ariaPrefix = translate(activeLang, 'dailyDispatch.activeMutatorAria');
 
     const sizeClasses =
       size === 'md'
@@ -96,15 +59,15 @@ interface DailyDispatchCardProps {
  * del Reto Diario, reutilizable en el modal del reto y en el prepartido.
  */
 export const DailyDispatchCard: React.FC<DailyDispatchCardProps> = React.memo(
-  ({ dailyMeta, lang = 'es', variant = 'full', className = '' }) => {
-    const localized = getDailyModifierTexts(dailyMeta.modifierId, lang);
+  ({ dailyMeta, lang, variant = 'full', className = '' }) => {
+    const { lang: i18nLang } = useI18n();
+    const activeLang = lang ?? i18nLang;
+    const localized = getDailyModifierTexts(dailyMeta.modifierId, activeLang);
     const headline = localized.headline ?? localized.title;
-    const masthead = pickLocalizedText(DAILY_DISPATCH_TEXTS.masthead, lang);
-    const editionLabel = pickLocalizedText(
-      DAILY_DISPATCH_TEXTS.editionLabel,
-      lang
-    );
-    const quotedHeadline = lang === 'en' ? `"${headline}"` : `«${headline}»`;
+    const masthead = translate(activeLang, 'dailyDispatch.masthead');
+    const editionLabel = translate(activeLang, 'dailyDispatch.editionLabel');
+    const utcSuffix = translate(activeLang, 'dailyDispatch.utcSuffix');
+    const quotedHeadline = activeLang === 'en' ? `"${headline}"` : `«${headline}»`;
 
     if (variant === 'compact') {
       return (
@@ -120,7 +83,7 @@ export const DailyDispatchCard: React.FC<DailyDispatchCardProps> = React.memo(
             </div>
             <DailyMutatorBadge
               modifierId={dailyMeta.modifierId}
-              lang={lang}
+              lang={activeLang}
               size="sm"
             />
           </div>
@@ -149,14 +112,14 @@ export const DailyDispatchCard: React.FC<DailyDispatchCardProps> = React.memo(
                 {masthead}
               </div>
               <div className="text-[11px] font-mono-tabular font-bold uppercase tracking-wider text-rose-200/80 leading-tight truncate mt-0.5">
-                {editionLabel} · {dailyMeta.dateKey} {pickLocalizedText(DAILY_DISPATCH_TEXTS.utcSuffix, lang)}
+                {editionLabel} · {dailyMeta.dateKey} {utcSuffix}
               </div>
             </div>
           </div>
 
           <DailyMutatorBadge
             modifierId={dailyMeta.modifierId}
-            lang={lang}
+            lang={activeLang}
             size="md"
           />
         </div>

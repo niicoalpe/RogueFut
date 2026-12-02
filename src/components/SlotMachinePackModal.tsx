@@ -2,9 +2,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import { applyDailyModifierToCard } from '../core/daily';
 import { BoosterPackState, DailyModifierId, Mutator, PlayerCard } from '../core/types';
+import { useI18n } from '../i18n';
 import { playSlotLockFx, playSlotTickFx } from '../utils/audio';
 import { useMobileLandscape } from '../utils/device';
-import { PitchCollectibleCard } from './CollectibleCard';
+import { PitchCollectibleCard, POSITION_LABELS_I18N } from './CollectibleCard';
 
 interface SlotMachinePackModalProps {
   activePack: BoosterPackState;
@@ -39,6 +40,7 @@ export const SlotMachinePackModal: React.FC<SlotMachinePackModalProps> =
       onSelectCard,
       onDismiss,
     }) => {
+      const { lang, t } = useI18n();
       const isMobileLandscape = useMobileLandscape();
       const [lockedReels, setLockedReels] = useState<[boolean, boolean, boolean]>(
         alreadyRevealed ? [true, true, true] : [false, false, false]
@@ -154,8 +156,8 @@ export const SlotMachinePackModal: React.FC<SlotMachinePackModalProps> =
                   <Sparkles className="w-3.5 h-3.5 text-[#ffd700] shrink-0" aria-hidden="true" />
                   <span className="truncate">
                     {activePack.source === 'SKIP_REWARD'
-                      ? 'Sobre Gratis · Ruleta de Cromos'
-                      : 'Sobre Clásico · Ruleta de Cromos'}
+                      ? t('pack.eyebrowFree')
+                      : t('pack.eyebrowClassic')}
                   </span>
                 </div>
                 <h3
@@ -165,8 +167,8 @@ export const SlotMachinePackModal: React.FC<SlotMachinePackModalProps> =
                   }`}
                 >
                   {allLocked
-                    ? 'Elige 1 Cromo para tu Once Titular'
-                    : '¡Girando Rodillos del Míster...!'}
+                    ? t('pack.titleReady')
+                    : t('pack.titleSpinning')}
                 </h3>
               </div>
 
@@ -177,7 +179,7 @@ export const SlotMachinePackModal: React.FC<SlotMachinePackModalProps> =
                     onClick={handleSkipSpin}
                     className="tablet-touch-target min-h-[40px] arcade-btn-gold px-3 sm:px-3.5 py-2 text-xs font-bold rounded-xl cursor-pointer"
                   >
-                    Revelar Ya
+                    {t('pack.revealNow')}
                   </button>
                 )}
                 <button
@@ -186,7 +188,7 @@ export const SlotMachinePackModal: React.FC<SlotMachinePackModalProps> =
                   onClick={onDismiss}
                   className="tablet-touch-target min-h-[40px] arcade-btn-slate px-3.5 sm:px-4 py-2 text-xs font-bold rounded-xl disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
                 >
-                  Descartar Sobre
+                  {t('pack.dismissPack')}
                 </button>
               </div>
             </div>
@@ -216,8 +218,8 @@ export const SlotMachinePackModal: React.FC<SlotMachinePackModalProps> =
                       >
                         {/* Indicador superior de rodillo */}
                         <div className="relative z-10 px-3 py-1.5 bg-black/80 border-b border-[#ffd700]/40 flex items-center justify-between text-[11px] font-mono-tabular font-black text-[#ffd700]">
-                          <span>RODILLO #{idx + 1}</span>
-                          <span className="text-[#00f0ff]">BUSCANDO...</span>
+                          <span>{t('pack.reelNum', { num: idx + 1 })}</span>
+                          <span className="text-[#00f0ff]">{t('pack.searching')}</span>
                         </div>
 
                         {/* Tira de siluetas girando a 60 FPS (compositor translate3d) */}
@@ -245,7 +247,7 @@ export const SlotMachinePackModal: React.FC<SlotMachinePackModalProps> =
                                   <div className="h-3 w-3/4 rounded bg-white/15" />
                                   <div className="flex items-center justify-between text-[11px] font-mono-tabular text-slate-400">
                                     <span>{sil.tag}</span>
-                                    <span className="text-[#00f0ff]">CAL ??</span>
+                                    <span className="text-[#00f0ff]">{t('common.quaShort')} ??</span>
                                   </div>
                                 </div>
                               </div>
@@ -270,6 +272,7 @@ export const SlotMachinePackModal: React.FC<SlotMachinePackModalProps> =
                             card={effectiveCard}
                             orderNumber={idx + 1}
                             isFinisher={false}
+                            lang={lang}
                           />
                         </div>
                         {isFlashing && (
@@ -286,7 +289,9 @@ export const SlotMachinePackModal: React.FC<SlotMachinePackModalProps> =
                         role="status"
                         className="text-[11px] text-amber-200 bg-amber-500/15 border border-amber-400/40 rounded-lg px-2.5 py-1.5 leading-snug"
                       >
-                        No tienes ningún <strong>{draftedPosition}</strong> en tu plantilla para intercambiar.
+                        {t('pack.noPosInSquad', {
+                          pos: POSITION_LABELS_I18N[lang][draftedPosition].label,
+                        })}
                       </p>
                     )}
 
@@ -297,10 +302,12 @@ export const SlotMachinePackModal: React.FC<SlotMachinePackModalProps> =
                       className="tablet-touch-target min-h-[40px] arcade-btn-gold py-2 px-4 text-xs font-bold rounded-xl disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
                     >
                       {!isLocked
-                        ? `Rodillo ${idx + 1}...`
+                        ? t('pack.reelSpinning', { num: idx + 1 })
                         : !hasMatchingPosition
-                        ? `Sin ${draftedPosition} en tu plantilla`
-                        : 'Fichar este Cromo'}
+                        ? t('pack.noPosBtn', {
+                            pos: POSITION_LABELS_I18N[lang][draftedPosition].label,
+                          })
+                        : t('pack.signCardBtn')}
                     </button>
                   </div>
                 );
