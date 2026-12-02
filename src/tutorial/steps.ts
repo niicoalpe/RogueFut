@@ -4,6 +4,35 @@ export type TutorialPreferredPosition = 'top' | 'bottom' | 'left' | 'right';
 
 export type TutorialPhase = 'prematch' | 'match' | 'shop';
 
+export type TutorialSectionId =
+  | 'menu'
+  | 'prematch'
+  | 'match'
+  | 'shop'
+  | 'talents'
+  | 'album'
+  | 'rankings'
+  | 'daily'
+  | 'settings';
+
+export const ALL_TUTORIAL_SECTIONS: readonly TutorialSectionId[] = [
+  'menu',
+  'prematch',
+  'match',
+  'shop',
+  'talents',
+  'album',
+  'rankings',
+  'daily',
+  'settings',
+] as const;
+
+export const CAREER_TUTORIAL_SECTIONS: readonly TutorialPhase[] = [
+  'prematch',
+  'match',
+  'shop',
+] as const;
+
 export interface TutorialStep {
   /** Identificador único del paso */
   id: string;
@@ -17,8 +46,38 @@ export interface TutorialStep {
   preferredPosition: TutorialPreferredPosition;
 }
 
-export const TUTORIAL_STORAGE_KEY = 'roguefut_tutorial_state_v1';
+export const TUTORIAL_STORAGE_VERSION = 2;
+export const TUTORIAL_STORAGE_KEY = 'roguefut_tutorial_state_v2';
+export const LEGACY_TUTORIAL_STORAGE_KEY = 'roguefut_tutorial_state_v1';
 export const PRE_MATCH_TUTORIAL_STORAGE_KEY = 'roguefut_tutorial_prematch_v1';
+
+/**
+ * Menú principal (MainMenu):
+ * Carrera, Reto Diario y Barra inferior.
+ */
+export const MENU_TUTORIAL_STEPS: readonly TutorialStep[] = [
+  {
+    id: 'menu-career',
+    target: 'menu-career',
+    titleKey: 'tutorial.menu.career.title',
+    bodyKey: 'tutorial.menu.career.body',
+    preferredPosition: 'left',
+  },
+  {
+    id: 'menu-daily',
+    target: 'menu-daily',
+    titleKey: 'tutorial.menu.daily.title',
+    bodyKey: 'tutorial.menu.daily.body',
+    preferredPosition: 'left',
+  },
+  {
+    id: 'menu-footer',
+    target: 'menu-footer',
+    titleKey: 'tutorial.menu.footer.title',
+    bodyKey: 'tutorial.menu.footer.body',
+    preferredPosition: 'top',
+  },
+] as const;
 
 /**
  * Fase A — Prepartido (PreMatchStrategy):
@@ -117,6 +176,132 @@ export const SHOP_TUTORIAL_STEPS: readonly TutorialStep[] = [
     preferredPosition: 'bottom',
   },
 ] as const;
+
+/**
+ * Talentos (equipar, reordenar, inspeccionar/vender):
+ */
+export const TALENTS_TUTORIAL_STEPS: readonly TutorialStep[] = [
+  {
+    id: 'talents-equip',
+    target: 'talents-rack',
+    titleKey: 'tutorial.talents.equip.title',
+    bodyKey: 'tutorial.talents.equip.body',
+    preferredPosition: 'bottom',
+  },
+  {
+    id: 'talents-order',
+    target: 'talents-rack',
+    titleKey: 'tutorial.talents.order.title',
+    bodyKey: 'tutorial.talents.order.body',
+    preferredPosition: 'bottom',
+  },
+  {
+    id: 'talents-sell',
+    target: 'talents-rack',
+    titleKey: 'tutorial.talents.sell.title',
+    bodyKey: 'tutorial.talents.sell.body',
+    preferredPosition: 'bottom',
+  },
+] as const;
+
+/**
+ * Álbum del Míster (AlbumModal):
+ */
+export const ALBUM_TUTORIAL_STEPS: readonly TutorialStep[] = [
+  {
+    id: 'album-progress',
+    target: 'album-progress',
+    titleKey: 'tutorial.album.progress.title',
+    bodyKey: 'tutorial.album.progress.body',
+    preferredPosition: 'bottom',
+  },
+  {
+    id: 'album-tabs',
+    target: 'album-tabs',
+    titleKey: 'tutorial.album.tabs.title',
+    bodyKey: 'tutorial.album.tabs.body',
+    preferredPosition: 'bottom',
+  },
+] as const;
+
+/**
+ * Rankings (LeaderboardsModal):
+ */
+export const RANKINGS_TUTORIAL_STEPS: readonly TutorialStep[] = [
+  {
+    id: 'rankings-tabs',
+    target: 'rankings-tabs',
+    titleKey: 'tutorial.rankings.tabs.title',
+    bodyKey: 'tutorial.rankings.tabs.body',
+    preferredPosition: 'bottom',
+  },
+  {
+    id: 'rankings-footer',
+    target: 'rankings-footer',
+    titleKey: 'tutorial.rankings.footer.title',
+    bodyKey: 'tutorial.rankings.footer.body',
+    preferredPosition: 'top',
+  },
+] as const;
+
+/**
+ * Reto Diario (DailyChallengeModal):
+ */
+export const DAILY_TUTORIAL_STEPS: readonly TutorialStep[] = [
+  {
+    id: 'daily-mutator',
+    target: 'daily-mutator',
+    titleKey: 'tutorial.daily.mutator.title',
+    bodyKey: 'tutorial.daily.mutator.body',
+    preferredPosition: 'bottom',
+  },
+  {
+    id: 'daily-rules',
+    target: 'daily-rules',
+    titleKey: 'tutorial.daily.rules.title',
+    bodyKey: 'tutorial.daily.rules.body',
+    preferredPosition: 'top',
+  },
+  {
+    id: 'daily-start',
+    target: 'daily-start',
+    titleKey: 'tutorial.daily.start.title',
+    bodyKey: 'tutorial.daily.start.body',
+    preferredPosition: 'top',
+  },
+] as const;
+
+/**
+ * Ajustes (SettingsModal):
+ */
+export const SETTINGS_TUTORIAL_STEPS: readonly TutorialStep[] = [
+  {
+    id: 'settings-profile',
+    target: 'settings-profile',
+    titleKey: 'tutorial.settings.profile.title',
+    bodyKey: 'tutorial.settings.profile.body',
+    preferredPosition: 'right',
+  },
+  {
+    id: 'settings-controls',
+    target: 'settings-controls',
+    titleKey: 'tutorial.settings.controls.title',
+    bodyKey: 'tutorial.settings.controls.body',
+    preferredPosition: 'left',
+  },
+] as const;
+
+export const TUTORIAL_STEPS_BY_SECTION: Record<TutorialSectionId, readonly TutorialStep[]> = {
+  menu: MENU_TUTORIAL_STEPS,
+  prematch: PRE_MATCH_TUTORIAL_STEPS,
+  match: MATCH_TUTORIAL_STEPS,
+  shop: SHOP_TUTORIAL_STEPS,
+  talents: TALENTS_TUTORIAL_STEPS,
+  album: ALBUM_TUTORIAL_STEPS,
+  rankings: RANKINGS_TUTORIAL_STEPS,
+  daily: DAILY_TUTORIAL_STEPS,
+  settings: SETTINGS_TUTORIAL_STEPS,
+};
 
 export const TUTORIAL_STEPS_BY_PHASE: Record<TutorialPhase, readonly TutorialStep[]> = {
   prematch: PRE_MATCH_TUTORIAL_STEPS,

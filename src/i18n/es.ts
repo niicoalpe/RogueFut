@@ -72,9 +72,20 @@ export const es = {
   'settings.testsConsoleAria': 'Consola de Tests Unitarios',
   'settings.tutorial.title': 'Tutorial guiado',
   'settings.tutorial.description':
-    'Vuelve a ver la guía paso a paso en la previa, el partido y la Tienda del Míster.',
-  'settings.tutorial.cta': 'Repetir tutorial',
-  'settings.tutorial.queued': '¡Listo! Se activará al entrar en una Carrera.',
+    'Repite el tutorial completo o repasa una pantalla concreta cuando quieras.',
+  'settings.tutorial.cta': 'Ver tutorial',
+  'settings.tutorial.choosePrompt': 'Elige qué quieres repasar:',
+  'settings.tutorial.full': 'Tutorial completo (todas las pantallas)',
+  'settings.tutorial.section.menu': 'Menú principal',
+  'settings.tutorial.section.prematch': 'Prepartido',
+  'settings.tutorial.section.match': 'Partido',
+  'settings.tutorial.section.shop': 'Tienda del Míster',
+  'settings.tutorial.section.talents': 'Talentos (equipar, vender, orden)',
+  'settings.tutorial.section.album': 'Álbum del Míster',
+  'settings.tutorial.section.rankings': 'Rankings',
+  'settings.tutorial.section.daily': 'Reto Diario',
+  'settings.tutorial.section.settings': 'Ajustes',
+  'settings.tutorial.queued': '¡Listo! Se activará en cuanto entres en esa pantalla.',
 
   'menu.asideLeftAria': 'Resumen de carrera y colección',
   'menu.asideRightAria': 'Clasificación diaria y abanico de cromos',
@@ -177,6 +188,57 @@ export const es = {
   'tutorial.shop.next.title': 'Siguiente partido',
   'tutorial.shop.next.body':
     'Cuando acabes tus fichajes, pulsa aquí para pasar al siguiente partido de tu división.',
+
+  'tutorial.menu.career.title': 'Modo Carrera',
+  'tutorial.menu.career.body':
+    'Arranca desde 3ª División y conquista las 4 categorías hasta el Olimpo. Tu progreso se guarda automáticamente tras cada partido.',
+  'tutorial.menu.daily.title': 'Reto Diario',
+  'tutorial.menu.daily.body':
+    'Un partido único cada día UTC con mutador especial y tabla mundial. ¡Solo tienes un intento diario, míster!',
+  'tutorial.menu.footer.title': 'Tu Sala de Trofeos',
+  'tutorial.menu.footer.body':
+    'Consulta el Álbum de cromos y talentos, revisa tu Perfil o ajusta el audio. Todo a un toque desde aquí abajo.',
+
+  'tutorial.talents.equip.title': 'Equipar Talentos',
+  'tutorial.talents.equip.body':
+    'Los Talentos son pasivas que multiplican tu Peligro en cada jugada. Puedes equipar hasta 3 (o más) desde la Tienda del Míster.',
+  'tutorial.talents.order.title': 'Orden de Activación',
+  'tutorial.talents.order.body':
+    'Se activan de izquierda a derecha al disparar. Toca un Talento o arrástralo para reordenarlo y exprimir tus combos.',
+  'tutorial.talents.sell.title': 'Inspeccionar y Vender',
+  'tutorial.talents.sell.body':
+    'Pulsa cualquier Talento equipado para ver su bonificación real o venderlo por monedas extra. ¡Úsalas para fichar uno mejor!',
+
+  'tutorial.album.progress.title': 'Colección Permanente',
+  'tutorial.album.progress.body':
+    'Cada Talento que descubras en tus carreras queda guardado para siempre en tu Álbum. ¡A ver si los fichas todos!',
+  'tutorial.album.tabs.title': 'Talentos, Ediciones y Sistemas',
+  'tutorial.album.tabs.body':
+    'Explora todos los Talentos con filtros de rareza, las 5 ediciones de cromos y las 4 formaciones tácticas.',
+
+  'tutorial.rankings.tabs.title': 'Clasificaciones Oficiales',
+  'tutorial.rankings.tabs.body':
+    'Compite en el Reto Diario de hoy o en el ranking histórico Mundial y Nacional. ¡Toca cualquier mánager para ver su perfil!',
+  'tutorial.rankings.footer.title': 'Tu Posición',
+  'tutorial.rankings.footer.body':
+    'Aquí ves al instante tu puesto actual y tu mejor marca en la tabla activa. ¡Supera tus récords para subir puestos!',
+
+  'tutorial.daily.mutator.title': 'Mutador del Día',
+  'tutorial.daily.mutator.body':
+    'Cada jornada trae una regla especial que cambia la estrategia del partido. Todos los mánagers jugáis con la misma semilla.',
+  'tutorial.daily.rules.title': 'Un Intento por Fecha UTC',
+  'tutorial.daily.rules.body':
+    'Solo cuentas con un intento cada día UTC (se reinicia a medianoche UTC). ¡Cuida tu racha diaria para presumir de perfil!',
+  'tutorial.daily.start.title': '¡A por la Marca del Día!',
+  'tutorial.daily.start.body':
+    'Tu resultado se verifica y sube al Top Diario al terminar. Pulsa aquí cuando estés listo para saltar al campo.',
+
+  'tutorial.settings.profile.title': 'Tu Licencia de Míster',
+  'tutorial.settings.profile.body':
+    'Personaliza tu apodo y bandera para aparecer en los rankings. También puedes vincular tu cuenta de Google si está disponible.',
+  'tutorial.settings.controls.title': 'Idioma, Audio y Tutoriales',
+  'tutorial.settings.controls.body':
+    'Cambia entre español e inglés, ajusta el volumen o repite cualquier tutorial desde aquí abajo cuando quieras.',
 } as const;
 
 export type TranslationKey = keyof typeof es;

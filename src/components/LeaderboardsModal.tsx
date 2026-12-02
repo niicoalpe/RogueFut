@@ -654,6 +654,7 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
 
         {/* Pestañas de Clasificación (3 tabs) */}
         <nav
+          data-tutorial="rankings-tabs"
           aria-label={t.tabsAria}
           className="px-2.5 sm:px-4 py-2 mland:py-1.5 bg-black/35 border-b border-white/10 grid grid-cols-3 gap-1.5 sm:gap-2 shrink-0"
         >
@@ -823,7 +824,10 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
         </div>
 
         {/* Pie fijo siempre visible: Apartado «Tu posición» + botón Cerrar */}
-        <footer className="shrink-0 border-t-2 border-[#00f0ff]/35 bg-[#04180d]/95 backdrop-blur-sm pt-2.5 mland:pt-1.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] mland:pb-2 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:px-4 sm:pb-3 space-y-2 mland:space-y-1.5">
+        <footer
+          data-tutorial="rankings-footer"
+          className="shrink-0 border-t-2 border-[#00f0ff]/35 bg-[#04180d]/95 backdrop-blur-sm pt-2.5 mland:pt-1.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] mland:pb-2 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:px-4 sm:pb-3 space-y-2 mland:space-y-1.5"
+        >
           {loading ? (
             <div
               aria-hidden="true"

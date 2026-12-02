@@ -1,9 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ALL_TUTORIAL_SECTIONS,
+  CAREER_TUTORIAL_SECTIONS,
+  LEGACY_TUTORIAL_STORAGE_KEY,
   PRE_MATCH_TUTORIAL_STORAGE_KEY,
-  TUTORIAL_STEPS_BY_PHASE,
+  TUTORIAL_STEPS_BY_SECTION,
   TUTORIAL_STORAGE_KEY,
+  TUTORIAL_STORAGE_VERSION,
   type TutorialPhase,
+  type TutorialSectionId,
   type TutorialStep,
 } from './steps';
 
@@ -41,23 +46,39 @@ export interface UseTutorialReturn {
   handleStepUnavailable: () => void;
 }
 
-export type TutorialLifecycleStatus = 'unseen' | 'active' | 'completed' | 'skipped';
+export type TutorialWelcomeStatus = 'unseen' | 'accepted' | 'skipped';
 
 export interface TutorialProgressState {
-  status: TutorialLifecycleStatus;
-  completedPhases: Record<TutorialPhase, boolean>;
+  version: number;
+  welcomeStatus: TutorialWelcomeStatus;
+  seenSections: Record<TutorialSectionId, boolean>;
+}
+
+function createEmptySeenSections(value = false): Record<TutorialSectionId, boolean> {
+  return {
+    menu: value,
+    prematch: value,
+    match: value,
+    shop: value,
+    talents: value,
+    album: value,
+    rankings: value,
+    daily: value,
+    settings: value,
+  };
 }
 
 const DEFAULT_PROGRESS: TutorialProgressState = {
-  status: 'unseen',
-  completedPhases: {
-    prematch: false,
-    match: false,
-    shop: false,
-  },
+  version: TUTORIAL_STORAGE_VERSION,
+  welcomeStatus: 'unseen',
+  seenSections: createEmptySeenSections(false),
 };
 
 const EMPTY_STEPS: readonly TutorialStep[] = [];
+
+function isCareerSection(section: TutorialSectionId): section is TutorialPhase {
+  return section === 'prematch' || section === 'match' || section === 'shop';
+}
 
 function escapeAttrValue(value: string): string {
   if (typeof CSS !== 'undefined' && typeof CSS.escape === 'function') {
@@ -169,27 +190,63 @@ export function loadTutorialProgress(): TutorialProgressState {
   if (typeof window === 'undefined') return DEFAULT_PROGRESS;
   try {
     const raw = window.localStorage.getItem(TUTORIAL_STORAGE_KEY);
-    if (!raw) return DEFAULT_PROGRESS;
-    const parsed = JSON.parse(raw) as Partial<TutorialProgressState> | null;
-    if (!parsed || typeof parsed !== 'object') return DEFAULT_PROGRESS;
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<TutorialProgressState> | null;
+      if (parsed && typeof parsed === 'object' && parsed.version === TUTORIAL_STORAGE_VERSION) {
+        const welcomeStatus: TutorialWelcomeStatus =
+          parsed.welcomeStatus === 'accepted' ||
+          parsed.welcomeStatus === 'skipped' ||
+          parsed.welcomeStatus === 'unseen'
+            ? parsed.welcomeStatus
+            : 'unseen';
 
-    const status: TutorialLifecycleStatus =
-      parsed.status === 'active' ||
-      parsed.status === 'completed' ||
-      parsed.status === 'skipped' ||
-      parsed.status === 'unseen'
-        ? parsed.status
-        : 'unseen';
+        const seen = createEmptySeenSections(false);
+        if (parsed.seenSections && typeof parsed.seenSections === 'object') {
+          for (const key of ALL_TUTORIAL_SECTIONS) {
+            seen[key] = Boolean(parsed.seenSections[key]);
+          }
+        }
+        return {
+          version: TUTORIAL_STORAGE_VERSION,
+          welcomeStatus,
+          seenSections: seen,
+        };
+      }
+    }
 
-    const phases = parsed.completedPhases;
-    return {
-      status,
-      completedPhases: {
-        prematch: Boolean(phases?.prematch),
-        match: Boolean(phases?.match),
-        shop: Boolean(phases?.shop),
-      },
-    };
+    // Migración suave desde v1 si existía
+    const legacyRaw = window.localStorage.getItem(LEGACY_TUTORIAL_STORAGE_KEY);
+    if (legacyRaw) {
+      const legacy = JSON.parse(legacyRaw) as {
+        status?: string;
+        completedPhases?: Partial<Record<TutorialPhase, boolean>>;
+      } | null;
+      if (legacy && typeof legacy === 'object') {
+        const seen = createEmptySeenSections(false);
+        if (legacy.status === 'skipped') {
+          seen.prematch = true;
+          seen.match = true;
+          seen.shop = true;
+        } else if (legacy.completedPhases) {
+          seen.prematch = Boolean(legacy.completedPhases.prematch);
+          seen.match = Boolean(legacy.completedPhases.match);
+          seen.shop = Boolean(legacy.completedPhases.shop);
+        }
+        const welcomeStatus: TutorialWelcomeStatus =
+          legacy.status === 'skipped'
+            ? 'skipped'
+            : legacy.status === 'active' || legacy.status === 'completed'
+              ? 'accepted'
+              : 'unseen';
+        return {
+          version: TUTORIAL_STORAGE_VERSION,
+          welcomeStatus,
+          seenSections: seen,
+        };
+      }
+    }
+
+    return DEFAULT_PROGRESS;
   } catch {
     return DEFAULT_PROGRESS;
   }
@@ -208,6 +265,7 @@ export function clearTutorialProgressStorage(): void {
   if (typeof window === 'undefined') return;
   try {
     window.localStorage.removeItem(TUTORIAL_STORAGE_KEY);
+    window.localStorage.removeItem(LEGACY_TUTORIAL_STORAGE_KEY);
     window.localStorage.removeItem(PRE_MATCH_TUTORIAL_STORAGE_KEY);
   } catch {
     // Ignorar errores de almacenamiento
@@ -234,7 +292,7 @@ export function useTutorial({
   const onSkipRef = useRef(onSkip);
   onSkipRef.current = onSkip;
 
-  // Reinicia el cursor cuando cambia la lista de pasos (cambio de fase)
+  // Reinicia el cursor cuando cambia la lista de pasos (cambio de sección)
   useEffect(() => {
     setIsActive(false);
     setCurrentStepIndex(0);
@@ -340,18 +398,15 @@ export function useTutorial({
       setCurrentStepIndex(fallback);
       return;
     }
-    // Ningún paso es visible ahora mismo: cerramos sin romper el flujo
     setIsActive(false);
   }, [isActive, steps, currentStepIndex]);
 
-  // Cierra el overlay si se deshabilita el contexto (cambio de pantalla o modal abierto)
   useEffect(() => {
     if (!enabled && isActive) {
       setIsActive(false);
     }
   }, [enabled, isActive]);
 
-  // Auto-arranque tras el primer frame de pintura cuando la pantalla está lista
   useEffect(() => {
     if (!enabled || !autoStart || isCompleted || isActive || steps.length === 0) {
       return;
@@ -396,131 +451,202 @@ export function useTutorial({
 }
 
 export interface UseGuidedTutorialOptions {
-  /** Fase actual de tutorial elegible ('prematch' | 'match' | 'shop' | null) */
-  activePhase: TutorialPhase | null;
-  /** Si el overlay puede mostrarse ahora (carrera normal, sin modales encima, sin bloqueo tablet) */
-  enabled: boolean;
+  /** Lista ordenada de secciones visibles actualmente (se elegirá la primera pendiente) */
+  visibleSections: readonly TutorialSectionId[];
+  /** Bloqueo global (ej. TabletPortraitOverlay) */
+  globalBlocked: boolean;
   /** Si el modal de bienvenida puede mostrarse (en menú, sin run guardada, sin otros modales) */
   canShowWelcome: boolean;
 }
 
 export interface UseGuidedTutorialReturn extends UseTutorialReturn {
   progress: TutorialProgressState;
+  activeSection: TutorialSectionId | null;
   shouldShowWelcome: boolean;
   acceptWelcome: () => void;
   dismissWelcome: () => void;
-  replayTutorial: () => void;
+  replayTutorial: (section?: TutorialSectionId) => void;
   resetToUnseen: () => void;
 }
 
 export function useGuidedTutorial({
-  activePhase,
-  enabled,
+  visibleSections,
+  globalBlocked,
   canShowWelcome,
 }: UseGuidedTutorialOptions): UseGuidedTutorialReturn {
   const [progress, setProgress] = useState<TutorialProgressState>(() =>
     loadTutorialProgress()
   );
+  const [forcedSection, setForcedSection] = useState<TutorialSectionId | null>(null);
 
-  const steps = useMemo(
-    () => (activePhase ? TUTORIAL_STEPS_BY_PHASE[activePhase] : EMPTY_STEPS),
-    [activePhase]
+  const isSectionEligible = useCallback(
+    (section: TutorialSectionId): boolean => {
+      if (forcedSection === section) return true;
+      if (progress.seenSections[section]) return false;
+      if (isCareerSection(section)) {
+        return progress.welcomeStatus === 'accepted';
+      }
+      if (section === 'menu') {
+        return progress.welcomeStatus !== 'unseen';
+      }
+      return true;
+    },
+    [forcedSection, progress.seenSections, progress.welcomeStatus]
   );
 
-  const phasePending =
-    activePhase !== null &&
-    progress.status === 'active' &&
-    !progress.completedPhases[activePhase];
+  const activeSection = useMemo<TutorialSectionId | null>(() => {
+    if (globalBlocked) return null;
+    for (const section of visibleSections) {
+      if (isSectionEligible(section)) {
+        return section;
+      }
+    }
+    return null;
+  }, [globalBlocked, visibleSections, isSectionEligible]);
 
-  const handlePhaseComplete = useCallback(() => {
-    if (!activePhase) return;
-    setProgress((prev) => {
-      const nextPhases: Record<TutorialPhase, boolean> = {
-        ...prev.completedPhases,
-        [activePhase]: true,
-      };
-      const allDone = nextPhases.prematch && nextPhases.match && nextPhases.shop;
-      const nextState: TutorialProgressState = {
-        status: allDone ? 'completed' : prev.status,
-        completedPhases: nextPhases,
-      };
-      saveTutorialProgress(nextState);
-      return nextState;
-    });
-  }, [activePhase]);
+  const steps = useMemo(
+    () => (activeSection ? TUTORIAL_STEPS_BY_SECTION[activeSection] : EMPTY_STEPS),
+    [activeSection]
+  );
 
-  const handleSkipAll = useCallback(() => {
+  const handleSectionComplete = useCallback(() => {
+    if (!activeSection) return;
+    if (forcedSection === activeSection) {
+      setForcedSection(null);
+    }
     setProgress((prev) => {
       const nextState: TutorialProgressState = {
         ...prev,
-        status: 'skipped',
+        seenSections: {
+          ...prev.seenSections,
+          [activeSection]: true,
+        },
       };
       saveTutorialProgress(nextState);
       return nextState;
     });
-  }, []);
+  }, [activeSection, forcedSection]);
+
+  const handleSectionSkip = useCallback(() => {
+    if (!activeSection) return;
+    if (forcedSection === activeSection) {
+      setForcedSection(null);
+    }
+    setProgress((prev) => {
+      const nextSeen = {
+        ...prev.seenSections,
+        [activeSection]: true,
+      };
+      // Si salta durante una fase de Carrera, cancela el resto de fases de Carrera
+      if (isCareerSection(activeSection)) {
+        for (const phase of CAREER_TUTORIAL_SECTIONS) {
+          nextSeen[phase] = true;
+        }
+      }
+      const nextState: TutorialProgressState = {
+        ...prev,
+        welcomeStatus: isCareerSection(activeSection) ? 'skipped' : prev.welcomeStatus,
+        seenSections: nextSeen,
+      };
+      saveTutorialProgress(nextState);
+      return nextState;
+    });
+  }, [activeSection, forcedSection]);
 
   const tutorial = useTutorial({
     steps,
-    enabled: enabled && phasePending,
+    enabled: activeSection !== null && !globalBlocked,
     autoStart: true,
-    onComplete: handlePhaseComplete,
-    onSkip: handleSkipAll,
+    onComplete: handleSectionComplete,
+    onSkip: handleSectionSkip,
   });
 
   const acceptWelcome = useCallback(() => {
-    const nextState: TutorialProgressState = {
-      status: 'active',
-      completedPhases: {
-        prematch: false,
-        match: false,
-        shop: false,
-      },
-    };
-    saveTutorialProgress(nextState);
-    setProgress(nextState);
+    setForcedSection(null);
+    setProgress((prev) => {
+      const nextState: TutorialProgressState = {
+        ...prev,
+        version: TUTORIAL_STORAGE_VERSION,
+        welcomeStatus: 'accepted',
+        seenSections: {
+          ...prev.seenSections,
+          prematch: false,
+          match: false,
+          shop: false,
+        },
+      };
+      saveTutorialProgress(nextState);
+      return nextState;
+    });
     tutorial.reset();
   }, [tutorial]);
 
   const dismissWelcome = useCallback(() => {
-    const nextState: TutorialProgressState = {
-      status: 'skipped',
-      completedPhases: {
-        prematch: false,
-        match: false,
-        shop: false,
-      },
-    };
-    saveTutorialProgress(nextState);
-    setProgress(nextState);
+    setForcedSection(null);
+    setProgress((prev) => {
+      const nextState: TutorialProgressState = {
+        ...prev,
+        version: TUTORIAL_STORAGE_VERSION,
+        welcomeStatus: 'skipped',
+        seenSections: {
+          ...prev.seenSections,
+          prematch: true,
+          match: true,
+          shop: true,
+        },
+      };
+      saveTutorialProgress(nextState);
+      return nextState;
+    });
     tutorial.reset();
   }, [tutorial]);
 
-  const replayTutorial = useCallback(() => {
-    const nextState: TutorialProgressState = {
-      status: 'active',
-      completedPhases: {
-        prematch: false,
-        match: false,
-        shop: false,
-      },
-    };
-    saveTutorialProgress(nextState);
-    setProgress(nextState);
-    tutorial.reset();
-  }, [tutorial]);
+  const replayTutorial = useCallback(
+    (section?: TutorialSectionId) => {
+      if (!section) {
+        setForcedSection(null);
+        const nextState: TutorialProgressState = {
+          version: TUTORIAL_STORAGE_VERSION,
+          welcomeStatus: 'accepted',
+          seenSections: createEmptySeenSections(false),
+        };
+        saveTutorialProgress(nextState);
+        setProgress(nextState);
+        tutorial.reset();
+        return;
+      }
+
+      setForcedSection(section);
+      setProgress((prev) => {
+        const nextState: TutorialProgressState = {
+          ...prev,
+          version: TUTORIAL_STORAGE_VERSION,
+          seenSections: {
+            ...prev.seenSections,
+            [section]: false,
+          },
+        };
+        saveTutorialProgress(nextState);
+        return nextState;
+      });
+      tutorial.reset();
+    },
+    [tutorial]
+  );
 
   const resetToUnseen = useCallback(() => {
     clearTutorialProgressStorage();
+    setForcedSection(null);
     setProgress(DEFAULT_PROGRESS);
     tutorial.reset();
   }, [tutorial]);
 
-  const shouldShowWelcome = progress.status === 'unseen' && canShowWelcome;
+  const shouldShowWelcome = progress.welcomeStatus === 'unseen' && canShowWelcome;
 
   return {
     ...tutorial,
     progress,
+    activeSection,
     shouldShowWelcome,
     acceptWelcome,
     dismissWelcome,

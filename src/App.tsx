@@ -109,7 +109,7 @@ import { StarterPerkPicker } from './components/StarterPerkPicker';
 import { TabletPortraitOverlay } from './components/TabletPortraitOverlay';
 import { TutorialOverlay } from './components/TutorialOverlay';
 import { TutorialWelcomeModal } from './components/TutorialWelcomeModal';
-import { useGuidedTutorial, type TutorialPhase } from './tutorial';
+import { useGuidedTutorial, type TutorialSectionId } from './tutorial';
 import {
   backend,
   buildSubmittedRunFromState,
@@ -648,20 +648,45 @@ export default function App() {
     acknowledgedExtraTimeSeed !== runState.matchState.config.seed &&
     (runState.matchState.selectedCardIds?.length ?? 0) === 0;
 
-  const activeTutorialPhase: TutorialPhase | null =
-    appView !== 'game' || runState.isDailyChallenge
-      ? null
-      : runState.phase === 'PRE_MATCH'
-        ? 'prematch'
-        : runState.phase === 'IN_MATCH' && !showingArenaImpact && !isGoldenGoalIntroActive
-          ? 'match'
-          : runState.phase === 'SHOP' && !runState.activePack
-            ? 'shop'
-            : null;
+  const visibleTutorialSections = useMemo<readonly TutorialSectionId[]>(() => {
+    if (settingsOpen) return ['settings'];
+    if (dailyModalOpen) return ['daily'];
+    if (rankingsOpen && !managerProfileTarget) return ['rankings'];
+    if (albumOpen) return ['album'];
+    if (anyModalOpen) return [];
+    if (appView === 'menu') return ['menu'];
+    if (appView === 'game' && !runState.isDailyChallenge) {
+      const hasPerks = runState.perks.length > 0;
+      if (runState.phase === 'PRE_MATCH') {
+        return hasPerks ? ['prematch', 'talents'] : ['prematch'];
+      }
+      if (runState.phase === 'IN_MATCH' && !showingArenaImpact && !isGoldenGoalIntroActive) {
+        return hasPerks ? ['match', 'talents'] : ['match'];
+      }
+      if (runState.phase === 'SHOP' && !runState.activePack) {
+        return hasPerks ? ['shop', 'talents'] : ['shop'];
+      }
+    }
+    return [];
+  }, [
+    settingsOpen,
+    dailyModalOpen,
+    rankingsOpen,
+    managerProfileTarget,
+    albumOpen,
+    anyModalOpen,
+    appView,
+    runState.isDailyChallenge,
+    runState.phase,
+    runState.perks.length,
+    runState.activePack,
+    showingArenaImpact,
+    isGoldenGoalIntroActive,
+  ]);
 
   const guidedTutorial = useGuidedTutorial({
-    activePhase: activeTutorialPhase,
-    enabled: !anyModalOpen && !isTabletPortrait,
+    visibleSections: visibleTutorialSections,
+    globalBlocked: isTabletPortrait,
     canShowWelcome:
       appView === 'menu' &&
       !hasSavedRun &&
@@ -669,6 +694,81 @@ export default function App() {
       !anyModalOpen &&
       !isTabletPortrait,
   });
+
+  const handleReplayTutorial = useCallback(
+    (section?: TutorialSectionId): boolean => {
+      guidedTutorial.replayTutorial(section);
+      if (section === 'settings') {
+        return true;
+      }
+      if (section === 'album') {
+        setSettingsOpen(false);
+        setAlbumOpen(true);
+        return true;
+      }
+      if (section === 'rankings') {
+        setSettingsOpen(false);
+        setRankingsOpen(true);
+        return true;
+      }
+      if (section === 'daily') {
+        setSettingsOpen(false);
+        setDailyModalOpen(true);
+        return true;
+      }
+      if (section === 'menu') {
+        setSettingsOpen(false);
+        setAppView('menu');
+        return true;
+      }
+
+      const inEligibleCareerPhase =
+        appView === 'game' &&
+        !runState.isDailyChallenge &&
+        (runState.phase === 'PRE_MATCH' ||
+          (runState.phase === 'IN_MATCH' && !showingArenaImpact && !isGoldenGoalIntroActive) ||
+          (runState.phase === 'SHOP' && !runState.activePack));
+
+      if (!section) {
+        if (appView === 'menu' || inEligibleCareerPhase) {
+          setSettingsOpen(false);
+          return true;
+        }
+        return false;
+      }
+
+      if (
+        (section === 'prematch' && appView === 'game' && !runState.isDailyChallenge && runState.phase === 'PRE_MATCH') ||
+        (section === 'match' &&
+          appView === 'game' &&
+          !runState.isDailyChallenge &&
+          runState.phase === 'IN_MATCH' &&
+          !showingArenaImpact &&
+          !isGoldenGoalIntroActive) ||
+        (section === 'shop' &&
+          appView === 'game' &&
+          !runState.isDailyChallenge &&
+          runState.phase === 'SHOP' &&
+          !runState.activePack) ||
+        (section === 'talents' && inEligibleCareerPhase && runState.perks.length > 0)
+      ) {
+        setSettingsOpen(false);
+        return true;
+      }
+
+      return false;
+    },
+    [
+      guidedTutorial,
+      appView,
+      runState.isDailyChallenge,
+      runState.phase,
+      runState.activePack,
+      runState.perks.length,
+      showingArenaImpact,
+      isGoldenGoalIntroActive,
+    ]
+  );
 
   const prevLivesRef = useRef<number>(initialSetup.readyRun.lives);
   const prevCoinsRef = useRef<number>(initialSetup.readyRun.coins);
@@ -1723,7 +1823,7 @@ export default function App() {
           musicVolume={musicVolume}
           onChangeMusicVolume={setMusicVolumeState}
           onResetAllData={handleResetAllData}
-          onReplayTutorial={guidedTutorial.replayTutorial}
+          onReplayTutorial={handleReplayTutorial}
           hasActiveRun={hasSavedRun}
           onAbandonRun={handleAbandonRun}
           onLaunchMutatorTest={handleLaunchMutatorTest}
@@ -1736,6 +1836,19 @@ export default function App() {
             handleNewCareer();
           }}
           onSkip={guidedTutorial.dismissWelcome}
+        />
+
+        <TutorialOverlay
+          isActive={guidedTutorial.isActive}
+          steps={guidedTutorial.steps}
+          currentStepIndex={guidedTutorial.currentStepIndex}
+          currentStep={guidedTutorial.currentStep}
+          canGoBack={guidedTutorial.canGoBack}
+          isLastStep={guidedTutorial.isLastStep}
+          onNext={guidedTutorial.next}
+          onBack={guidedTutorial.back}
+          onSkip={guidedTutorial.skip}
+          onStepUnavailable={guidedTutorial.handleStepUnavailable}
         />
 
         <TabletPortraitOverlay visible={isTabletPortrait} lang={lang} />
@@ -2501,12 +2614,7 @@ export default function App() {
         musicVolume={musicVolume}
         onChangeMusicVolume={setMusicVolumeState}
         onResetAllData={handleResetAllData}
-        onReplayTutorial={() => {
-          guidedTutorial.replayTutorial();
-          if (!runState.isDailyChallenge && activeTutorialPhase !== null) {
-            setSettingsOpen(false);
-          }
-        }}
+        onReplayTutorial={handleReplayTutorial}
         hasActiveRun={hasSavedRun || (!runState.isDailyChallenge && runState.phase !== 'GAME_OVER')}
         onAbandonRun={handleAbandonRun}
         onLaunchMutatorTest={handleLaunchMutatorTest}

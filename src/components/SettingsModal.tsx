@@ -29,6 +29,7 @@ import {
 import { RULES_VERSION } from '../core';
 import { DailyModifierId } from '../core/types';
 import { TranslationKey, useI18n } from '../i18n';
+import { ALL_TUTORIAL_SECTIONS, type TutorialSectionId } from '../tutorial';
 import { UnitTestsConsole } from './UnitTestsConsole';
 
 interface SettingsModalProps {
@@ -43,7 +44,7 @@ interface SettingsModalProps {
   musicVolume: number;
   onChangeMusicVolume: (volume: number) => void;
   onResetAllData: () => void;
-  onReplayTutorial?: () => void;
+  onReplayTutorial?: (section?: TutorialSectionId) => boolean | void;
   hasActiveRun?: boolean;
   onAbandonRun?: () => void;
   onLaunchMutatorTest?: (modifierId: DailyModifierId) => void;
@@ -71,6 +72,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const { lang, setLang, t, formatNumber, formatRegionName } = useI18n();
   const [confirmingReset, setConfirmingReset] = useState(false);
   const [confirmingAbandon, setConfirmingAbandon] = useState(false);
+  const [tutorialPickerOpen, setTutorialPickerOpen] = useState(false);
   const [tutorialQueued, setTutorialQueued] = useState(false);
 
   const [profile, setProfile] = useState<PlayerProfile | null>(null);
@@ -98,6 +100,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     if (!isOpen) {
       setConfirmingReset(false);
       setConfirmingAbandon(false);
+      setTutorialPickerOpen(false);
       setTutorialQueued(false);
       setProfileFeedback(null);
       setFeedbackSuccess(false);
@@ -293,7 +296,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             ) : (
               <>
                 {/* Apodo y País */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 min-w-0">
+                <div data-tutorial="settings-profile" className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 min-w-0">
                   <div className="space-y-1 min-w-0">
                     <label
                       htmlFor="settings-nickname"
@@ -466,7 +469,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           {/* Columna derecha en horizontal: Idioma, Audio, Info, Abandonar y Reset */}
           <div className="space-y-3 min-w-0">
           {/* Selector de Idioma */}
-          <div className="p-3 sm:p-3.5 rounded-2xl bg-black/40 border border-white/10 space-y-2.5 min-w-0">
+          <div data-tutorial="settings-controls" className="p-3 sm:p-3.5 rounded-2xl bg-black/40 border border-white/10 space-y-2.5 min-w-0">
             <div className="flex items-center gap-2.5 min-w-0">
               <Globe className="w-5 h-5 text-[#00f0ff] shrink-0" aria-hidden="true" />
               <div className="min-w-0">
@@ -648,15 +651,57 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
               <button
                 type="button"
+                aria-expanded={tutorialPickerOpen}
                 onClick={() => {
-                  onReplayTutorial();
-                  setTutorialQueued(true);
+                  setTutorialPickerOpen((prev) => !prev);
+                  setTutorialQueued(false);
                 }}
                 className="tablet-touch-target arcade-btn-gold w-full min-h-[42px] py-2 px-3 text-xs font-extrabold rounded-xl cursor-pointer flex items-center justify-center gap-1.5"
               >
                 <GraduationCap className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>{t('settings.tutorial.cta')}</span>
               </button>
+
+              {tutorialPickerOpen && (
+                <div className="pt-2 border-t border-white/10 space-y-2">
+                  <div className="text-[11px] font-semibold text-emerald-200/90">
+                    {t('settings.tutorial.choosePrompt')}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const startedNow = onReplayTutorial();
+                      setTutorialPickerOpen(false);
+                      if (!startedNow) {
+                        setTutorialQueued(true);
+                      }
+                    }}
+                    className="tablet-touch-target arcade-btn-emerald w-full min-h-[40px] py-2 px-3 text-xs font-extrabold rounded-xl cursor-pointer flex items-center justify-center gap-1.5"
+                  >
+                    <GraduationCap className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>{t('settings.tutorial.full')}</span>
+                  </button>
+
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {ALL_TUTORIAL_SECTIONS.map((sectionId) => (
+                      <button
+                        key={sectionId}
+                        type="button"
+                        onClick={() => {
+                          const startedNow = onReplayTutorial(sectionId);
+                          setTutorialPickerOpen(false);
+                          if (!startedNow) {
+                            setTutorialQueued(true);
+                          }
+                        }}
+                        className="tablet-touch-target min-h-[38px] px-2.5 py-1.5 rounded-xl bg-white/8 hover:bg-white/15 border border-white/15 text-[11px] font-bold text-slate-100 text-left truncate cursor-pointer transition-colors"
+                      >
+                        {t(`settings.tutorial.section.${sectionId}` as TranslationKey)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {tutorialQueued && (
                 <p

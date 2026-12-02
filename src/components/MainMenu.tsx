@@ -749,6 +749,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
               <div className={`flex flex-col ${isMobileLandscape ? 'gap-1.5' : 'gap-1.5 [@media(min-height:740px)]:gap-2'}`}>
                 <button
                   type="button"
+                  data-tutorial="menu-career"
                   onClick={onContinueRun}
                   className={`arcade-btn-emerald w-full ${
                     isMobileLandscape
@@ -806,6 +807,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
             ) : (
               <button
                 type="button"
+                data-tutorial="menu-career"
                 onClick={onNewRun}
                 className={`arcade-btn-emerald w-full ${
                   isMobileLandscape
@@ -844,6 +846,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
             {/* BOTÓN 2: RETO DIARIO (3 filas compactas ~90-100px en móvil, proporcional en tablet/PC) */}
             <button
               type="button"
+              data-tutorial="menu-daily"
               onClick={onDailyChallenge}
               className={`gpu-layer relative w-full text-left ${
                 isMobileLandscape ? 'px-3 py-1.5 gap-1' : 'px-3.5 py-2 sm:px-4 sm:py-2.5 gap-1 sm:gap-1.5'
@@ -989,6 +992,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
             }`}
           >
             <div
+              data-tutorial="menu-footer"
               className={`${
                 isMobileLandscape ? 'p-1' : 'p-1.5'
               } rounded-2xl bg-black/65 border border-white/20 backdrop-blur-md flex items-center justify-between gap-1.5`}

@@ -465,7 +465,10 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
           </div>
 
           {/* Barra de Progreso de Colección */}
-          <div className="rounded-xl bg-black/45 border border-[#ffd700]/30 px-2.5 sm:px-3.5 py-2 mland:py-1.5 space-y-1.5 mland:space-y-1 min-w-0">
+          <div
+            data-tutorial="album-progress"
+            className="rounded-xl bg-black/45 border border-[#ffd700]/30 px-2.5 sm:px-3.5 py-2 mland:py-1.5 space-y-1.5 mland:space-y-1 min-w-0"
+          >
             <div className="flex flex-wrap items-center justify-between gap-1.5 min-w-0">
               <span className="text-[11px] sm:text-xs font-mono-tabular font-bold text-[#ffd700] leading-snug">
                 🏆 Colección del Míster: {discoveryStats.discoveredCount}/{totalPerksCount} Desbloqueados ({discoveryStats.percentage}%)
@@ -509,7 +512,10 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
         </header>
 
         {/* Pestañas de Navegación */}
-        <div className="px-3 sm:px-6 py-2 mland:py-1.5 bg-black/45 border-b border-white/15 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2 mland:gap-1.5 shrink-0 overflow-x-hidden">
+        <div
+          data-tutorial="album-tabs"
+          className="px-3 sm:px-6 py-2 mland:py-1.5 bg-black/45 border-b border-white/15 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2 mland:gap-1.5 shrink-0 overflow-x-hidden"
+        >
           <div className="flex items-center gap-1 bg-slate-950/90 p-1 rounded-xl border border-white/15 w-full sm:w-auto overflow-x-auto no-scrollbar">
             <button
               type="button"

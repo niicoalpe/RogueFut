@@ -322,10 +322,15 @@ export const DailyChallengeModal: React.FC<DailyChallengeModalProps> = React.mem
 
           <div className="flex-1 min-h-0 p-3.5 sm:p-6 mland:p-3 space-y-3 sm:space-y-4 mland:space-y-2.5 overflow-y-auto">
             {/* El Despacho del Día + Insignia Ominosa */}
-            <DailyDispatchCard dailyMeta={dailyMeta} lang={lang} variant="full" />
+            <div data-tutorial="daily-mutator">
+              <DailyDispatchCard dailyMeta={dailyMeta} lang={lang} variant="full" />
+            </div>
 
             {/* Reglas Oficiales del Reto */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3 mland:gap-2">
+            <div
+              data-tutorial="daily-rules"
+              className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3 mland:gap-2"
+            >
               <div className="rounded-xl bg-black/45 border border-indigo-400/45 p-3 sm:p-3.5 mland:p-2.5 flex items-start gap-2.5">
                 <Lock
                   className="w-4 h-4 sm:w-5 sm:h-5 text-[#a5b4fc] shrink-0 mt-0.5"
@@ -445,7 +450,10 @@ export const DailyChallengeModal: React.FC<DailyChallengeModalProps> = React.mem
           </div>
 
           {/* Pie fijo con acción principal siempre visible */}
-          <footer className="px-3.5 py-2.5 sm:px-6 sm:py-3.5 mland:px-4 mland:py-2 bg-black/45 border-t border-white/15 shrink-0">
+          <footer
+            data-tutorial="daily-start"
+            className="px-3.5 py-2.5 sm:px-6 sm:py-3.5 mland:px-4 mland:py-2 bg-black/45 border-t border-white/15 shrink-0"
+          >
             {locked && lockoutRecord ? (
               <div className="flex justify-end">
                 <button

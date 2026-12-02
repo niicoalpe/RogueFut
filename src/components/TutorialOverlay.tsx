@@ -77,6 +77,18 @@ function clamp(val: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, val));
 }
 
+function overlapArea(
+  ax: number,
+  ay: number,
+  aw: number,
+  ah: number,
+  b: SpotlightRect
+): number {
+  const ox = Math.max(0, Math.min(ax + aw, b.left + b.width) - Math.max(ax, b.left));
+  const oy = Math.max(0, Math.min(ay + ah, b.top + b.height) - Math.max(ay, b.top));
+  return ox * oy;
+}
+
 function rectsOverlap(
   ax: number,
   ay: number,
@@ -230,11 +242,26 @@ function computeTooltipLayout(
 
   let chosen = tryPlace(candidates[0]);
   if (!chosen.fits) {
+    let foundFit = false;
     for (let i = 1; i < candidates.length; i += 1) {
       const attempt = tryPlace(candidates[i]);
       if (attempt.fits) {
         chosen = attempt;
+        foundFit = true;
         break;
+      }
+    }
+    if (!foundFit) {
+      let bestOverlap = Infinity;
+      for (const pos of candidates) {
+        const attempt = tryPlace(pos);
+        const cx = clamp(attempt.x, VIEWPORT_MARGIN, vw - width - VIEWPORT_MARGIN);
+        const cy = clamp(attempt.y, VIEWPORT_MARGIN, vh - cardHeight - VIEWPORT_MARGIN);
+        const area = overlapArea(cx, cy, width, cardHeight, spotlight);
+        if (area < bestOverlap) {
+          bestOverlap = area;
+          chosen = { ...attempt, x: cx, y: cy };
+        }
       }
     }
   }

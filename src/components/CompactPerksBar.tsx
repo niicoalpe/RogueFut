@@ -361,6 +361,7 @@ export const CompactPerksBar: React.FC<CompactPerksBarProps> = React.memo(
       <>
         {/* Fila compacta de iconos redondos de talento */}
         <div
+          data-tutorial="talents-rack"
           className={
             isChip
               ? `w-full h-8 px-1.5 rounded-xl bg-[#051d10]/85 border border-white/15 flex items-center justify-center ${slotGapClass} min-w-0`

@@ -809,6 +809,7 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
     return (
       <>
         <section
+          data-tutorial="talents-rack"
           aria-label={t.sectionAria}
           className={`w-full min-w-0 ${
             compactEmbedded
