@@ -117,13 +117,20 @@ import {
 import {
   canReplaceSquadCardWithPosition,
   canSkipShop,
+  CARD_POSITION_WEIGHTS,
+  CARD_RARITY_PRICE,
   computePostMatchRewards,
   generateBoosterPack,
   generateShopState,
   getEligibleSquadIndicesForPosition,
   getShopCardEffectivePrice,
+  rollBoosterPackBonusRarity,
   rollCardEdition,
+  rollCardPosition,
+  rollShopCardRarity,
   rollShopPerkRarity,
+  SHOP_CARD_SLOT1_RARITY_WEIGHTS_BY_DIVISION,
+  SHOP_CARD_SLOT2_RARITY_WEIGHTS_BY_DIVISION,
   SHOP_PERK_RARITY_WEIGHTS_D1,
   SHOP_PERK_RARITY_WEIGHTS_D2_PLUS,
 } from './shop';
@@ -2732,8 +2739,8 @@ export function getUnitTestCases(): UnitTestCase[] {
           resumenCliente,
         });
         assert(
-          RULES_VERSION === '2.8.0',
-          `RULES_VERSION actual debe ser 2.8.0 (fue ${RULES_VERSION})`
+          RULES_VERSION === '2.9.0',
+          `RULES_VERSION actual debe ser 2.9.0 (fue ${RULES_VERSION})`
         );
 
         const outdatedRules = verifyRun({
@@ -3015,7 +3022,7 @@ export function getUnitTestCases(): UnitTestCase[] {
       'verifyDailyRunServer: rechaza fecha distinta (DAILY_DATE_EXPIRED), versionCatalogo, mutador falsificado y RULES_VERSION incorrectos',
       'RNG',
       () => {
-        assert(RULES_VERSION === '2.8.0', `RULES_VERSION debe ser 2.8.0 (fue ${RULES_VERSION})`);
+        assert(RULES_VERSION === '2.9.0', `RULES_VERSION debe ser 2.9.0 (fue ${RULES_VERSION})`);
         assert(CATALOG_VERSION === 2, `CATALOG_VERSION debe ser 2 (fue ${CATALOG_VERSION})`);
 
         const dateKey = '2026-11-30';
@@ -6139,6 +6146,173 @@ export function getUnitTestCases(): UnitTestCase[] {
         );
 
         return `Calendario v${CATALOG_VERSION} desde ${DAILY_EPOCH_UTC} · Corte sin retroactividad · Bloqueo UTC · Countdown ${formatCountdownHms(msUntil)} OK`;
+      }
+    )
+  );
+
+  cases.push(
+    defineTest(
+      'shop-card-generation-v29',
+      'Cromos en tienda/sobres: reparto 12/30/30/28 por posición, rarezas D1-D4 (Legendaria en D2+, Slot 1 Raro en D2+) y sin duplicados',
+      'Cola',
+      () => {
+        // 1. Pesos y umbrales de posición (12% POR, 30% DEF, 30% MED, 28% DEL)
+        assertClose(CARD_POSITION_WEIGHTS.POR, 0.12, 0.0001, 'Peso POR');
+        assertClose(CARD_POSITION_WEIGHTS.DEF, 0.3, 0.0001, 'Peso DEF');
+        assertClose(CARD_POSITION_WEIGHTS.MED, 0.3, 0.0001, 'Peso MED');
+        assertClose(CARD_POSITION_WEIGHTS.DEL, 0.28, 0.0001, 'Peso DEL');
+        assert(
+          rollCardPosition(0.0) === 'POR' &&
+            rollCardPosition(0.119) === 'POR' &&
+            rollCardPosition(0.12) === 'DEF' &&
+            rollCardPosition(0.419) === 'DEF' &&
+            rollCardPosition(0.42) === 'MED' &&
+            rollCardPosition(0.719) === 'MED' &&
+            rollCardPosition(0.72) === 'DEL' &&
+            rollCardPosition(0.999) === 'DEL',
+          'rollCardPosition debe respetar los tramos exactos 12/30/30/28'
+        );
+
+        // 2. Reglas de rareza por división (D1 sin Legendaria y Slot 1 100% Común; D2-D4 progresivo)
+        assert(
+          SHOP_CARD_SLOT1_RARITY_WEIGHTS_BY_DIVISION[1].COMUN === 1 &&
+            SHOP_CARD_SLOT1_RARITY_WEIGHTS_BY_DIVISION[2].RARA > 0 &&
+            SHOP_CARD_SLOT1_RARITY_WEIGHTS_BY_DIVISION[3].RARA >
+              SHOP_CARD_SLOT1_RARITY_WEIGHTS_BY_DIVISION[2].RARA &&
+            SHOP_CARD_SLOT1_RARITY_WEIGHTS_BY_DIVISION[4].RARA >
+              SHOP_CARD_SLOT1_RARITY_WEIGHTS_BY_DIVISION[3].RARA,
+          'Slot 1 debe ser 100% Común en D1 y escalar probabilidad de Rara en D2-D4'
+        );
+        assert(
+          SHOP_CARD_SLOT2_RARITY_WEIGHTS_BY_DIVISION[1].LEGENDARIA === 0 &&
+            SHOP_CARD_SLOT2_RARITY_WEIGHTS_BY_DIVISION[2].LEGENDARIA > 0 &&
+            SHOP_CARD_SLOT2_RARITY_WEIGHTS_BY_DIVISION[3].LEGENDARIA >
+              SHOP_CARD_SLOT2_RARITY_WEIGHTS_BY_DIVISION[2].LEGENDARIA &&
+            SHOP_CARD_SLOT2_RARITY_WEIGHTS_BY_DIVISION[4].LEGENDARIA >
+              SHOP_CARD_SLOT2_RARITY_WEIGHTS_BY_DIVISION[3].LEGENDARIA,
+          'Slot 2 debe tener 0% Legendaria en D1 y escalar suavemente en D2-D4'
+        );
+        assert(
+          rollShopCardRarity(0.99, 1, 1) === 'COMUN' &&
+            rollShopCardRarity(0.99, 1, 2) === 'RARA' &&
+            rollBoosterPackBonusRarity(0.99, 1) === 'RARA' &&
+            rollShopCardRarity(0.99, 2, 1) === 'RARA' &&
+            rollShopCardRarity(0.99, 2, 2) === 'LEGENDARIA' &&
+            rollBoosterPackBonusRarity(0.99, 2) === 'LEGENDARIA',
+          'rollShopCardRarity / rollBoosterPackBonusRarity deben activar Rara en Slot 1 y Legendaria a partir de D2'
+        );
+
+        // 3. Muestreo estadístico en tienda y sobres por división + sin duplicados
+        const posCounts = { POR: 0, DEF: 0, MED: 0, DEL: 0 };
+        let posTotal = 0;
+
+        const shopStatsByDiv: Record<
+          1 | 2 | 3 | 4,
+          { slot1Rare: number; legendaries: number; offers: number }
+        > = {
+          1: { slot1Rare: 0, legendaries: 0, offers: 0 },
+          2: { slot1Rare: 0, legendaries: 0, offers: 0 },
+          3: { slot1Rare: 0, legendaries: 0, offers: 0 },
+          4: { slot1Rare: 0, legendaries: 0, offers: 0 },
+        };
+        const packStatsByDiv: Record<
+          1 | 2 | 3 | 4,
+          { slot1Rare: number; legendaries: number; packs: number }
+        > = {
+          1: { slot1Rare: 0, legendaries: 0, packs: 0 },
+          2: { slot1Rare: 0, legendaries: 0, packs: 0 },
+          3: { slot1Rare: 0, legendaries: 0, packs: 0 },
+          4: { slot1Rare: 0, legendaries: 0, packs: 0 },
+        };
+
+        const divisions: readonly (1 | 2 | 3 | 4)[] = [1, 2, 3, 4];
+        for (const div of divisions) {
+          for (let i = 0; i < 150; i++) {
+            const rng = new RogueFutRng(`CARD-GEN-V29-D${div}-${i}`);
+            for (let rr = 0; rr < 2; rr++) {
+              const shop = generateShopState(rng, [], rr, div);
+              assert(shop.cards.length === 2, 'Tienda debe ofrecer 2 cromos');
+              const [c1, c2] = shop.cards;
+              assert(
+                c1.card.id !== c2.card.id && c1.card.name !== c2.card.name,
+                `No debe haber cromos duplicados en la misma tienda (D${div}, seed ${i}, rr ${rr}: ${c1.card.name})`
+              );
+              for (const offer of shop.cards) {
+                assert(
+                  offer.price === CARD_RARITY_PRICE[offer.rarity],
+                  `Precio de cromo ${offer.rarity} debe ser ${CARD_RARITY_PRICE[offer.rarity]} (fue ${offer.price})`
+                );
+                if (offer.rarity === 'LEGENDARIA') {
+                  assert(
+                    offer.card.attributes.calidad >= 51,
+                    `Cromo LEGENDARIO debe tener calidad >= 51 (fue ${offer.card.attributes.calidad})`
+                  );
+                  shopStatsByDiv[div].legendaries++;
+                }
+                posCounts[offer.card.position]++;
+                posTotal++;
+              }
+              if (c1.rarity === 'RARA') shopStatsByDiv[div].slot1Rare++;
+              shopStatsByDiv[div].offers++;
+            }
+
+            const pack = generateBoosterPack(rng, 'SHOP', `p-${div}-${i}`, div);
+            assert(pack.cards.length === 3, 'El sobre debe contener 3 cromos');
+            const names = new Set(pack.cards.map((c) => c.name));
+            const ids = new Set(pack.cards.map((c) => c.id));
+            assert(
+              names.size === 3 && ids.size === 3,
+              `No debe haber cromos duplicados dentro del mismo sobre (D${div}, seed ${i})`
+            );
+            for (const card of pack.cards) {
+              if (card.rarity === 'LEGENDARIA') {
+                assert(
+                  card.attributes.calidad >= 51,
+                  `Cromo LEGENDARIO de sobre debe tener calidad >= 51 (fue ${card.attributes.calidad})`
+                );
+                packStatsByDiv[div].legendaries++;
+              }
+              posCounts[card.position]++;
+              posTotal++;
+            }
+            if (pack.cards[0].rarity === 'RARA') packStatsByDiv[div].slot1Rare++;
+            packStatsByDiv[div].packs++;
+          }
+        }
+
+        // Comprobar reparto por posición (~12% POR, 30% DEF, 30% MED, 28% DEL)
+        const porPct = posCounts.POR / posTotal;
+        const defPct = posCounts.DEF / posTotal;
+        const medPct = posCounts.MED / posTotal;
+        const delPct = posCounts.DEL / posTotal;
+        assertClose(porPct, 0.12, 0.03, 'Distribución POR');
+        assertClose(defPct, 0.3, 0.035, 'Distribución DEF');
+        assertClose(medPct, 0.3, 0.035, 'Distribución MED');
+        assertClose(delPct, 0.28, 0.035, 'Distribución DEL');
+
+        // Comprobar escalado por división en tienda y sobres
+        assert(
+          shopStatsByDiv[1].slot1Rare === 0 &&
+            shopStatsByDiv[1].legendaries === 0 &&
+            packStatsByDiv[1].slot1Rare === 0 &&
+            packStatsByDiv[1].legendaries === 0,
+          'En D1 no deben salir Raros en Slot 1 ni Legendarios en tienda o sobres'
+        );
+        assert(
+          shopStatsByDiv[2].slot1Rare > 0 &&
+            shopStatsByDiv[2].legendaries > 0 &&
+            shopStatsByDiv[4].slot1Rare > shopStatsByDiv[2].slot1Rare &&
+            shopStatsByDiv[4].legendaries > shopStatsByDiv[2].legendaries,
+          'En D2-D4 deben aparecer Raros en Slot 1 y Legendarios de forma progresiva en tienda'
+        );
+        assert(
+          packStatsByDiv[2].slot1Rare > 0 &&
+            packStatsByDiv[2].legendaries > 0 &&
+            packStatsByDiv[4].legendaries > packStatsByDiv[2].legendaries,
+          'En D2-D4 los sobres deben activar Slot 1 Raro y Legendarios progresivos'
+        );
+
+        return `N=${posTotal} cromos sin duplicados · Pos ${(porPct * 100).toFixed(1)}%/${(defPct * 100).toFixed(1)}%/${(medPct * 100).toFixed(1)}%/${(delPct * 100).toFixed(1)}% · D2/D4 Leg tienda ${shopStatsByDiv[2].legendaries}/${shopStatsByDiv[4].legendaries}`;
       }
     )
   );

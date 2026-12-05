@@ -140,7 +140,109 @@ const LAST_NAMES = [
   'Fuentes',
 ] as const;
 
-const POSITIONS: readonly Position[] = ['POR', 'DEF', 'MED', 'DEL'] as const;
+export const CARD_POSITION_WEIGHTS: Record<Position, number> = {
+  POR: 0.12,
+  DEF: 0.3,
+  MED: 0.3,
+  DEL: 0.28,
+};
+
+export function rollCardPosition(roll: number): Position {
+  if (roll < CARD_POSITION_WEIGHTS.POR) return 'POR';
+  if (roll < CARD_POSITION_WEIGHTS.POR + CARD_POSITION_WEIGHTS.DEF) return 'DEF';
+  if (
+    roll <
+    CARD_POSITION_WEIGHTS.POR +
+      CARD_POSITION_WEIGHTS.DEF +
+      CARD_POSITION_WEIGHTS.MED
+  ) {
+    return 'MED';
+  }
+  return 'DEL';
+}
+
+export const SHOP_CARD_SLOT1_RARITY_WEIGHTS_BY_DIVISION: Record<
+  1 | 2 | 3 | 4,
+  Record<CardRarity, number>
+> = {
+  1: { COMUN: 1, RARA: 0, LEGENDARIA: 0 },
+  2: { COMUN: 0.75, RARA: 0.25, LEGENDARIA: 0 },
+  3: { COMUN: 0.6, RARA: 0.4, LEGENDARIA: 0 },
+  4: { COMUN: 0.45, RARA: 0.55, LEGENDARIA: 0 },
+};
+
+export const SHOP_CARD_SLOT2_RARITY_WEIGHTS_BY_DIVISION: Record<
+  1 | 2 | 3 | 4,
+  Record<CardRarity, number>
+> = {
+  1: { COMUN: 0, RARA: 1, LEGENDARIA: 0 },
+  2: { COMUN: 0, RARA: 0.92, LEGENDARIA: 0.08 },
+  3: { COMUN: 0, RARA: 0.85, LEGENDARIA: 0.15 },
+  4: { COMUN: 0, RARA: 0.78, LEGENDARIA: 0.22 },
+};
+
+export const BOOSTER_PACK_BONUS_RARITY_WEIGHTS_BY_DIVISION: Record<
+  1 | 2 | 3 | 4,
+  Record<CardRarity, number>
+> = {
+  1: { COMUN: 0.45, RARA: 0.55, LEGENDARIA: 0 },
+  2: { COMUN: 0.35, RARA: 0.59, LEGENDARIA: 0.06 },
+  3: { COMUN: 0.25, RARA: 0.63, LEGENDARIA: 0.12 },
+  4: { COMUN: 0.18, RARA: 0.64, LEGENDARIA: 0.18 },
+};
+
+function clampDivisionTier(division: number): 1 | 2 | 3 | 4 {
+  if (division <= 1) return 1;
+  if (division === 2) return 2;
+  if (division === 3) return 3;
+  return 4;
+}
+
+export function getShopCardRarityWeights(
+  division: number,
+  slot: 1 | 2
+): Record<CardRarity, number> {
+  const tier = clampDivisionTier(division);
+  return slot === 1
+    ? SHOP_CARD_SLOT1_RARITY_WEIGHTS_BY_DIVISION[tier]
+    : SHOP_CARD_SLOT2_RARITY_WEIGHTS_BY_DIVISION[tier];
+}
+
+export function getBoosterPackBonusRarityWeights(
+  division: number
+): Record<CardRarity, number> {
+  return BOOSTER_PACK_BONUS_RARITY_WEIGHTS_BY_DIVISION[
+    clampDivisionTier(division)
+  ];
+}
+
+function rollCardRarityFromWeights(
+  roll: number,
+  weights: Record<CardRarity, number>
+): CardRarity {
+  if (roll < weights.COMUN) return 'COMUN';
+  if (roll < weights.COMUN + weights.RARA) return 'RARA';
+  if (weights.LEGENDARIA > 0) return 'LEGENDARIA';
+  return weights.RARA > 0 ? 'RARA' : 'COMUN';
+}
+
+export function rollShopCardRarity(
+  roll: number,
+  division: number,
+  slot: 1 | 2
+): CardRarity {
+  return rollCardRarityFromWeights(roll, getShopCardRarityWeights(division, slot));
+}
+
+export function rollBoosterPackBonusRarity(
+  roll: number,
+  division: number
+): CardRarity {
+  return rollCardRarityFromWeights(
+    roll,
+    getBoosterPackBonusRarityWeights(division)
+  );
+}
 
 const SYNERGY_TAGS: readonly SynergyTag[] = [
   'Canterano',
@@ -217,14 +319,26 @@ export function generateProceduralCard(
   const intlPool = s.pick(INTERNATIONAL_PLAYER_POOLS);
   const first = useIntlPool ? s.pick(intlPool.firstNames) : s.pick(FIRST_NAMES);
   const last = useIntlPool ? s.pick(intlPool.lastNames) : s.pick(LAST_NAMES);
-  const position = s.pick(POSITIONS);
+  const position = rollCardPosition(s.next());
 
   const calidad =
-    rarity === 'RARA' ? s.nextInt(36, 50) : s.nextInt(25, 35);
+    rarity === 'LEGENDARIA'
+      ? s.nextInt(51, 65)
+      : rarity === 'RARA'
+      ? s.nextInt(36, 50)
+      : s.nextInt(25, 35);
   const fisico =
-    rarity === 'RARA' ? s.nextInt(62, 88) : s.nextInt(54, 78);
+    rarity === 'LEGENDARIA'
+      ? s.nextInt(74, 95)
+      : rarity === 'RARA'
+      ? s.nextInt(62, 88)
+      : s.nextInt(54, 78);
   const mentalidad =
-    rarity === 'RARA' ? s.nextInt(65, 90) : s.nextInt(56, 78);
+    rarity === 'LEGENDARIA'
+      ? s.nextInt(76, 96)
+      : rarity === 'RARA'
+      ? s.nextInt(65, 90)
+      : s.nextInt(56, 78);
 
   const edition: CardEdition = rollCardEdition(s.next());
 
@@ -255,20 +369,66 @@ export function generateProceduralCard(
   };
 }
 
+const MAX_DISTINCT_CARD_ATTEMPTS = 24;
+
+function generateDistinctProceduralCard(
+  rng: RogueFutRng,
+  streamName: RngStreamName,
+  rarity: CardRarity,
+  idSuffix: string,
+  excludedNames: Set<string>,
+  excludedIds: Set<string>
+): PlayerCard {
+  let candidate = generateProceduralCard(rng, streamName, rarity, idSuffix);
+  let attempts = 1;
+  while (
+    (excludedNames.has(candidate.name) || excludedIds.has(candidate.id)) &&
+    attempts < MAX_DISTINCT_CARD_ATTEMPTS
+  ) {
+    candidate = generateProceduralCard(rng, streamName, rarity, idSuffix);
+    attempts++;
+  }
+  excludedNames.add(candidate.name);
+  excludedIds.add(candidate.id);
+  return candidate;
+}
+
 export function generateBoosterPack(
   rng: RogueFutRng,
   source: BoosterPackState['source'],
-  idPrefix: string
+  idPrefix: string,
+  division = 1
 ): BoosterPackState {
   const s = rng.stream('sobres');
+  const slot1Rarity = rollShopCardRarity(s.next(), division, 1);
+  const slot2Rarity = rollShopCardRarity(s.next(), division, 2);
+  const slot3Rarity = rollBoosterPackBonusRarity(s.next(), division);
+  const usedNames = new Set<string>();
+  const usedIds = new Set<string>();
   const cards: PlayerCard[] = [
-    generateProceduralCard(rng, 'sobres', 'COMUN', `${idPrefix}-1`),
-    generateProceduralCard(rng, 'sobres', 'RARA', `${idPrefix}-2`),
-    generateProceduralCard(
+    generateDistinctProceduralCard(
       rng,
       'sobres',
-      s.next() < 0.55 ? 'RARA' : 'COMUN',
-      `${idPrefix}-3`
+      slot1Rarity,
+      `${idPrefix}-1`,
+      usedNames,
+      usedIds
+    ),
+    generateDistinctProceduralCard(
+      rng,
+      'sobres',
+      slot2Rarity,
+      `${idPrefix}-2`,
+      usedNames,
+      usedIds
+    ),
+    generateDistinctProceduralCard(
+      rng,
+      'sobres',
+      slot3Rarity,
+      `${idPrefix}-3`,
+      usedNames,
+      usedIds
     ),
   ];
   return { source, cards };
@@ -408,22 +568,41 @@ export function generateShopState(
   const s = rng.stream('tienda');
   const tag = `r${rerollCount}`;
 
-  const commonCard = generateProceduralCard(rng, 'tienda', 'COMUN', `${tag}-c1`);
-  const rareCard = generateProceduralCard(rng, 'tienda', 'RARA', `${tag}-c2`);
+  const slot1Rarity = rollShopCardRarity(s.next(), division, 1);
+  const slot2Rarity = rollShopCardRarity(s.next(), division, 2);
+  const usedCardNames = new Set<string>();
+  const usedCardIds = new Set<string>();
+
+  const slot1Card = generateDistinctProceduralCard(
+    rng,
+    'tienda',
+    slot1Rarity,
+    `${tag}-c1`,
+    usedCardNames,
+    usedCardIds
+  );
+  const slot2Card = generateDistinctProceduralCard(
+    rng,
+    'tienda',
+    slot2Rarity,
+    `${tag}-c2`,
+    usedCardNames,
+    usedCardIds
+  );
 
   let cards: ShopCardOffer[] = [
     {
       offerId: `offer-card-1-${tag}`,
-      card: commonCard,
-      rarity: 'COMUN',
-      price: CARD_RARITY_PRICE.COMUN,
+      card: slot1Card,
+      rarity: slot1Rarity,
+      price: CARD_RARITY_PRICE[slot1Rarity],
       sold: false,
     },
     {
       offerId: `offer-card-2-${tag}`,
-      card: rareCard,
-      rarity: 'RARA',
-      price: CARD_RARITY_PRICE.RARA,
+      card: slot2Card,
+      rarity: slot2Rarity,
+      price: CARD_RARITY_PRICE[slot2Rarity],
       sold: false,
     },
   ];

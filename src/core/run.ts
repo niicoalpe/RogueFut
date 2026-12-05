@@ -1276,7 +1276,8 @@ export function buyBoosterPackInRun(
   const pack = generateBoosterPack(
     runRng,
     'SHOP',
-    `d${run.division}-p${run.matchNumber}-r${run.shop.rerollCount}`
+    `d${run.division}-p${run.matchNumber}-r${run.shop.rerollCount}`,
+    run.division
   );
   return {
     ...run,
@@ -1429,7 +1430,8 @@ export function applySkipShopReward(
     const pack = generateBoosterPack(
       runRng,
       'SKIP_REWARD',
-      `skip-d${run.division}-p${run.matchNumber}`
+      `skip-d${run.division}-p${run.matchNumber}`,
+      run.division
     );
     return {
       ...run,
