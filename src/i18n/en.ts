@@ -793,6 +793,22 @@ export const en: Record<TranslationKey, string> = {
   'dailyModal.backBtn': 'Back',
   'dailyModal.startBtn': 'START DAILY CHALLENGE (1 ATTEMPT)',
 
+  // Daily Challenge share summary
+  'dailyShare.btnShare': 'Share result',
+  'dailyShare.btnCopied': 'Copied!',
+  'dailyShare.btnShared': 'Shared!',
+  'dailyShare.btnShareAria': 'Share Daily Challenge result',
+  'dailyShare.title': 'RogueFut · Daily Challenge {date}',
+  'dailyShare.header': '⚽ RogueFut · Daily Challenge {date} (UTC)',
+  'dailyShare.mutatorLine': '⚡ Mutator: {mutator}',
+  'dailyShare.resultDivisionOne': '🏆 Result: {tier} · {wins} win',
+  'dailyShare.resultDivisionMany': '🏆 Result: {tier} · {wins} wins',
+  'dailyShare.resultVictoryOne': '🏆 Result: Victory! · {tier} ({wins} win)',
+  'dailyShare.resultVictoryMany': '🏆 Result: Victory! · {tier} ({wins} wins)',
+  'dailyShare.dangerLine': '💥 Total Danger: {danger}',
+  'dailyShare.streakOne': '🔥 Daily streak: {streak} day',
+  'dailyShare.streakMany': '🔥 Daily streak: {streak} days',
+
   // DailyCommunityStatsCard
   'dailyCommunity.loading': 'Loading community stats...',
   'dailyCommunity.communityTitle': 'Community · Daily Challenge',

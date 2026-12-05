@@ -790,6 +790,22 @@ export const es = {
   'dailyModal.backBtn': 'Volver',
   'dailyModal.startBtn': 'INICIAR RETO DIARIO (1 INTENTO)',
 
+  // Daily Challenge share summary
+  'dailyShare.btnShare': 'Compartir resultado',
+  'dailyShare.btnCopied': '¡Copiado!',
+  'dailyShare.btnShared': '¡Compartido!',
+  'dailyShare.btnShareAria': 'Compartir resultado del Reto Diario',
+  'dailyShare.title': 'RogueFut · Reto Diario {date}',
+  'dailyShare.header': '⚽ RogueFut · Reto Diario {date} (UTC)',
+  'dailyShare.mutatorLine': '⚡ Mutador: {mutator}',
+  'dailyShare.resultDivisionOne': '🏆 Resultado: {tier} · {wins} victoria',
+  'dailyShare.resultDivisionMany': '🏆 Resultado: {tier} · {wins} victorias',
+  'dailyShare.resultVictoryOne': '🏆 Resultado: ¡Victoria! · {tier} ({wins} victoria)',
+  'dailyShare.resultVictoryMany': '🏆 Resultado: ¡Victoria! · {tier} ({wins} victorias)',
+  'dailyShare.dangerLine': '💥 Peligro total: {danger}',
+  'dailyShare.streakOne': '🔥 Racha diaria: {streak} día',
+  'dailyShare.streakMany': '🔥 Racha diaria: {streak} días',
+
   // DailyCommunityStatsCard
   'dailyCommunity.loading': 'Cargando estadísticas de la comunidad...',
   'dailyCommunity.communityTitle': 'Comunidad · Reto Diario',

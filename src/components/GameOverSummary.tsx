@@ -1,12 +1,14 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
   BookOpen,
   Calendar,
+  Check,
   HeartCrack,
   Home,
   Medal,
   RotateCcw,
+  Share2,
   ShieldCheck,
   Trophy,
 } from 'lucide-react';
@@ -16,6 +18,7 @@ import {
   getPerkDiscoveryStats,
   resolveRivalTheme,
 } from '../core';
+import { resolveEffectiveDailyStreak } from '../core/daily';
 import { RunState } from '../core/types';
 import { getDivisionNameKey, getDivisionTierKey, useI18n } from '../i18n';
 import {
@@ -24,7 +27,9 @@ import {
   RankingScope,
   SubmitRunStatus,
 } from '../services/backend';
+import { loadDailyStreakState } from '../services/dailyStreak';
 import { playGameOverSummaryFx } from '../utils/audio';
+import { buildDailySharePayload, shareDailyResult } from '../utils/dailyShare';
 import {
   DailyCommunityStatsCard,
   DailyPersonalBestSummary,
@@ -244,6 +249,50 @@ export const GameOverSummary: React.FC<GameOverSummaryProps> = ({
     availableRank && typeof availableRank.rank === 'number' && availableRank.rank >= 1
   );
   const careerSubmitStatus = !run.isDailyChallenge ? availableRank?.submitStatus : undefined;
+
+  const [shareFeedback, setShareFeedback] = useState<'idle' | 'copied' | 'shared'>('idle');
+  const shareTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (shareTimerRef.current !== null) {
+        window.clearTimeout(shareTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleShareDaily = async () => {
+    if (!run.isDailyChallenge || !run.dailyChallenge) return;
+    const currentStreak =
+      dailyPersonalStats?.currentStreak ??
+      resolveEffectiveDailyStreak(loadDailyStreakState(), run.dailyChallenge.dateKey)
+        .currentStreak;
+
+    const payload = buildDailySharePayload({
+      dateKey: run.dailyChallenge.dateKey,
+      modifierId: run.dailyChallenge.modifierId,
+      matchesWon: run.matchesWon,
+      divisionsCleared: rawDivisionsCleared,
+      division: run.division,
+      isInfiniteMode: run.isInfiniteMode,
+      infiniteSeason: run.infiniteSeason,
+      formattedTotalPeligro: formatNumber(rawTotalPeligro),
+      currentStreak,
+      lang: activeLang,
+    });
+
+    const outcome = await shareDailyResult(payload);
+    if (outcome === 'copied' || outcome === 'shared') {
+      setShareFeedback(outcome);
+      if (shareTimerRef.current !== null) {
+        window.clearTimeout(shareTimerRef.current);
+      }
+      shareTimerRef.current = window.setTimeout(() => {
+        setShareFeedback('idle');
+        shareTimerRef.current = null;
+      }, 2200);
+    }
+  };
 
   return (
     <section
@@ -607,16 +656,44 @@ export const GameOverSummary: React.FC<GameOverSummaryProps> = ({
           )}
         </div>
 
-        {/* Certificado verificado del Reto Diario (cuando aplica) */}
-        {run.isDailyChallenge && onOpenDailyVerification && (
-          <button
-            type="button"
-            onClick={onOpenDailyVerification}
-            className="tablet-touch-target arcade-btn-emerald w-full mland:w-auto mland:self-center md:w-auto md:self-center min-h-[44px] mland:min-h-[40px] px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-white"
-          >
-            <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>{t('gameOver.btnDailyCertificate')}</span>
-          </button>
+        {/* Acciones del Reto Diario: Compartir resultado + Certificado verificado */}
+        {run.isDailyChallenge && run.dailyChallenge && (
+          <div className="flex flex-col sm:flex-row mland:flex-row items-stretch sm:justify-center mland:justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => void handleShareDaily()}
+              aria-label={t('dailyShare.btnShareAria')}
+              className={`tablet-touch-target w-full sm:w-auto mland:w-auto min-h-[42px] sm:min-h-[44px] mland:min-h-[40px] px-4 py-2 rounded-xl border-2 border-b-4 text-xs sm:text-sm font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-[#ffd700] ${
+                shareFeedback !== 'idle'
+                  ? 'border-[#34d399] border-b-[#059669] bg-gradient-to-b from-[#065f46] to-[#064e3b] text-emerald-100'
+                  : 'border-[#ffd700]/80 border-b-[#ca8a04] bg-gradient-to-b from-[#312e81] to-[#1e1b4b] hover:from-[#3730a3] hover:to-[#1e1b4b] text-white shadow-[0_4px_14px_rgba(255,215,0,0.18)]'
+              }`}
+            >
+              {shareFeedback !== 'idle' ? (
+                <Check className="w-4 h-4 text-[#34d399] shrink-0" aria-hidden="true" />
+              ) : (
+                <Share2 className="w-4 h-4 text-[#ffd700] shrink-0" aria-hidden="true" />
+              )}
+              <span>
+                {shareFeedback === 'copied'
+                  ? t('dailyShare.btnCopied')
+                  : shareFeedback === 'shared'
+                  ? t('dailyShare.btnShared')
+                  : t('dailyShare.btnShare')}
+              </span>
+            </button>
+
+            {onOpenDailyVerification && (
+              <button
+                type="button"
+                onClick={onOpenDailyVerification}
+                className="tablet-touch-target arcade-btn-emerald w-full sm:w-auto mland:w-auto min-h-[42px] sm:min-h-[44px] mland:min-h-[40px] px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-white"
+              >
+                <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{t('gameOver.btnDailyCertificate')}</span>
+              </button>
+            )}
+          </div>
         )}
       </div>
     </section>

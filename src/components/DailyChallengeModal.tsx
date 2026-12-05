@@ -1,9 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Calendar,
+  Check,
   Clock,
   Lock,
   Play,
+  Share2,
   ShieldCheck,
   Sparkles,
   Trophy,
@@ -22,6 +24,7 @@ import { DailyAttemptRecord, DailyChallengeMeta } from '../core/types';
 import { translate, useI18n } from '../i18n';
 import { backend, DailyCommunityStats } from '../services/backend';
 import { loadDailyStreakState } from '../services/dailyStreak';
+import { buildDailySharePayload, shareDailyResult } from '../utils/dailyShare';
 import {
   DailyCommunityStatsCard,
   DailyPersonalBestSummary,
@@ -62,6 +65,24 @@ export const DailyChallengeModal: React.FC<DailyChallengeModalProps> = React.mem
       useState<DailyCommunityStats | null>(null);
     const [communityStatsLoading, setCommunityStatsLoading] =
       useState<boolean>(false);
+    const [shareFeedback, setShareFeedback] = useState<'idle' | 'copied' | 'shared'>('idle');
+    const shareTimerRef = useRef<number | null>(null);
+
+    useEffect(() => {
+      if (!isOpen) {
+        setShareFeedback('idle');
+        if (shareTimerRef.current !== null) {
+          window.clearTimeout(shareTimerRef.current);
+          shareTimerRef.current = null;
+        }
+      }
+      return () => {
+        if (shareTimerRef.current !== null) {
+          window.clearTimeout(shareTimerRef.current);
+          shareTimerRef.current = null;
+        }
+      };
+    }, [isOpen]);
 
     useEffect(() => {
       if (!isOpen || !lockoutRecord) return;
@@ -155,6 +176,31 @@ export const DailyChallengeModal: React.FC<DailyChallengeModalProps> = React.mem
     const msLeft = getMsUntilNextUtcMidnight(adjustedNowMs);
     const countdownStr = formatCountdownHms(msLeft);
     const localResetStr = formatNextUtcMidnightInLocalTime(adjustedNowMs, activeLang);
+
+    const handleShareDaily = async () => {
+      if (!lockoutRecord) return;
+      const payload = buildDailySharePayload({
+        dateKey: lockoutRecord.dateKey || dailyMeta.dateKey,
+        modifierId: dailyMeta.modifierId,
+        matchesWon: lockoutRecord.partidosGanados,
+        divisionsCleared: lockoutRecord.divisionesSuperadas,
+        formattedTotalPeligro: formatNumber(Math.round(lockoutRecord.peligroAcumulado)),
+        currentStreak: effectivePersonalStats.currentStreak,
+        lang: activeLang,
+      });
+
+      const outcome = await shareDailyResult(payload);
+      if (outcome === 'copied' || outcome === 'shared') {
+        setShareFeedback(outcome);
+        if (shareTimerRef.current !== null) {
+          window.clearTimeout(shareTimerRef.current);
+        }
+        shareTimerRef.current = window.setTimeout(() => {
+          setShareFeedback('idle');
+          shareTimerRef.current = null;
+        }, 2200);
+      }
+    };
 
     return (
       <div
@@ -333,11 +379,34 @@ export const DailyChallengeModal: React.FC<DailyChallengeModalProps> = React.mem
             className="px-3.5 py-2.5 sm:px-6 sm:py-3.5 mland:px-4 mland:py-2 bg-black/45 border-t border-white/15 shrink-0"
           >
             {locked && lockoutRecord ? (
-              <div className="flex justify-end">
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => void handleShareDaily()}
+                  aria-label={tr('dailyShare.btnShareAria')}
+                  className={`tablet-touch-target min-h-[42px] flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2 text-xs sm:text-sm font-extrabold rounded-xl border-2 border-b-4 cursor-pointer whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-[#ffd700] ${
+                    shareFeedback !== 'idle'
+                      ? 'border-[#34d399] border-b-[#059669] bg-gradient-to-b from-[#065f46] to-[#064e3b] text-emerald-100'
+                      : 'border-[#ffd700]/80 border-b-[#ca8a04] bg-gradient-to-b from-[#312e81] to-[#1e1b4b] hover:from-[#3730a3] hover:to-[#1e1b4b] text-white shadow-[0_4px_14px_rgba(255,215,0,0.18)]'
+                  }`}
+                >
+                  {shareFeedback !== 'idle' ? (
+                    <Check className="w-4 h-4 text-[#34d399] shrink-0" aria-hidden="true" />
+                  ) : (
+                    <Share2 className="w-4 h-4 text-[#ffd700] shrink-0" aria-hidden="true" />
+                  )}
+                  <span>
+                    {shareFeedback === 'copied'
+                      ? tr('dailyShare.btnCopied')
+                      : shareFeedback === 'shared'
+                      ? tr('dailyShare.btnShared')
+                      : tr('dailyShare.btnShare')}
+                  </span>
+                </button>
                 <button
                   type="button"
                   onClick={onClose}
-                  className="tablet-touch-target min-h-[40px] arcade-btn-slate px-4 py-2 text-xs font-bold rounded-xl cursor-pointer"
+                  className="tablet-touch-target min-h-[42px] arcade-btn-slate px-4 py-2 text-xs font-bold rounded-xl cursor-pointer shrink-0"
                 >
                   {tr('dailyModal.closeBtn')}
                 </button>
