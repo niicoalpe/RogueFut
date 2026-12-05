@@ -496,9 +496,10 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
               </span>
             </div>
             <span className="hidden xl:inline font-mono-tabular text-[11px] font-bold text-amber-300/90 whitespace-nowrap shrink-0">
-              {opponent.bossModifier === 'GALACTICOS_LAST_CHANCE_25' &&
-              (currentChanceNumber >= Math.max(1, chancesRegularTotal) || isExtraTime)
-                ? t('bossMod.GALACTICOS_LAST_CHANCE_25.badgeActive')
+              {opponent.bossModifier === 'GALACTICOS_LAST_CHANCE_25'
+                ? currentChanceNumber >= Math.max(1, chancesRegularTotal) || isExtraTime
+                  ? t('bossMod.GALACTICOS_LAST_CHANCE_25.badgeActive')
+                  : t('bossMod.GALACTICOS_LAST_CHANCE_25.badgeStandby')
                 : opponent.bossModifier === 'PETRODOLARES_MIN_X2'
                 ? t('bossMod.PETRODOLARES_MIN_X2.badge')
                 : opponent.bossModifier === 'REGIMEN_PENALTIES_2'
@@ -1474,7 +1475,7 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
                           : 'bg-gradient-to-r from-rose-600 via-sky-500 to-[#00f0ff]'
                         : preDuelZone === 'GOL_SEGURO'
                         ? 'bg-gradient-to-r from-[#00f0ff] via-[#34d399] to-[#fde047]'
-                        : preDuelZone === 'EN_EL_ALAMBRE'
+                        : preDuelZone === 'EN_EL_ALAMBRE' || preDuelZone === 'PALO_PLOMO'
                         ? 'bg-gradient-to-r from-sky-500 via-[#00f0ff] to-[#fbbf24] animate-ghost-pulse'
                         : 'bg-gradient-to-r from-rose-600/85 via-sky-500 to-[#00f0ff] animate-ghost-pulse'
                     }`}
@@ -1510,6 +1511,8 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
                       ? t('goal.trackEmpty')
                       : preDuelZone === 'GOL_SEGURO'
                       ? t('goal.trackSureGoal')
+                      : preDuelZone === 'PALO_PLOMO'
+                      ? t('goal.trackPostLead')
                       : preDuelZone === 'EN_EL_ALAMBRE'
                       ? t('goal.trackWire')
                       : t('goal.trackMiss')}
@@ -1523,6 +1526,8 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
                       ? `${formatBarThreshold(minEffectiveBar)}–${formatBarThreshold(maxEffectiveBar)}`
                       : preDuelZone === 'GOL_SEGURO'
                       ? t('goal.trackMax', { surplus: formatBarThreshold(surplusSafe) })
+                      : preDuelZone === 'PALO_PLOMO'
+                      ? t('goal.trackNeedMult')
                       : preDuelZone === 'EN_EL_ALAMBRE'
                       ? t('goal.trackToSure', { missing: formatBarThreshold(missingToSafe) })
                       : t('goal.trackToWire', { missing: formatBarThreshold(missingToMin) })}

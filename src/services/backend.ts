@@ -259,6 +259,7 @@ export interface GoogleLinkResult {
   ok: boolean;
   message: string;
   alreadyLinked?: boolean;
+  requiresOAuthSwitchConfirmation?: boolean;
 }
 
 export interface CountryPreset {
@@ -1750,17 +1751,23 @@ export class LocalStorageBackend implements RogueFutBackend {
     };
   }
 
-  async getPublicManagerProfile(userId: string): Promise<PublicManagerProfile | null> {
+  async getPublicManagerProfile(
+    userId: string,
+    options?: { isCurrentUserOverride?: boolean }
+  ): Promise<PublicManagerProfile | null> {
     const trimmedId = userId.trim();
     if (!trimmedId) return null;
 
     const profile = await this.getProfile();
     const todayUtc = getDailyDateKeyUtc();
-    const isCurrentUser = trimmedId === profile.guestId;
+    const isCurrentUser =
+      trimmedId === profile.guestId || Boolean(options?.isCurrentUserOverride);
     const storedRuns = this.readUserRuns(profile.guestId);
 
     if (isCurrentUser) {
-      const userRuns = storedRuns.filter((r) => r.userId === profile.guestId);
+      const userRuns = storedRuns.filter(
+        (r) => r.userId === profile.guestId || r.userId === trimmedId
+      );
       const careerRuns = userRuns.filter((r) => r.mode === 'CAREER');
       const verifiedDailyRuns = userRuns.filter(
         (r) => r.mode === 'DAILY' && Boolean(r.verifiedHash)
@@ -1822,7 +1829,7 @@ export class LocalStorageBackend implements RogueFutBackend {
         }));
 
       return {
-        userId: profile.guestId,
+        userId: trimmedId,
         managerName: profile.nickname,
         country: profile.countryCode,
         countryFlag: profile.countryFlag,
@@ -2903,19 +2910,29 @@ export class SupabaseBackend implements RogueFutBackend {
       currentUserId = null;
     }
 
-    const { data, error } = await this.client.rpc('get_public_manager_profile', {
-      p_user_id: trimmedId,
-    });
+    let data: unknown = null;
+    let rpcError: unknown = null;
+    try {
+      const result = await this.client.rpc('get_public_manager_profile', {
+        p_user_id: trimmedId,
+      });
+      data = result.data;
+      rpcError = result.error;
+    } catch (err) {
+      rpcError = err;
+    }
 
-    if (error) {
+    if (rpcError) {
       const localProfile = await this.fallback.getProfile();
-      if (
-        (currentUserId && trimmedId === currentUserId) ||
-        trimmedId === localProfile.guestId
-      ) {
-        return this.fallback.getPublicManagerProfile(trimmedId);
+      const isSelf =
+        (currentUserId !== null && trimmedId === currentUserId) ||
+        trimmedId === localProfile.guestId;
+      if (isSelf) {
+        return this.fallback.getPublicManagerProfile(trimmedId, {
+          isCurrentUserOverride: true,
+        });
       }
-      throw error;
+      throw rpcError;
     }
 
     if (!data || typeof data !== 'object' || Array.isArray(data)) {
@@ -3056,7 +3073,9 @@ export class SupabaseBackend implements RogueFutBackend {
     }
   }
 
-  async linkWithGoogle(): Promise<GoogleLinkResult> {
+  async linkWithGoogle(options?: {
+    allowOAuthAccountSwitch?: boolean;
+  }): Promise<GoogleLinkResult> {
     if (!this.client) {
       return {
         ok: false,
@@ -3079,7 +3098,9 @@ export class SupabaseBackend implements RogueFutBackend {
 
       // Si existe sesión anónima, priorizamos linkIdentity para conservar el mismo
       // auth.uid() y mantener todas las runs y el perfil del invitado.
-      if (user) {
+      // Nunca hacemos fallback silencioso a signInWithOAuth sin confirmación explícita
+      // del jugador, ya que cambiaría de cuenta y sus runs de invitado no se fusionarían.
+      if (user && !options?.allowOAuthAccountSwitch) {
         const { error: linkError } = await this.client.auth.linkIdentity({
           provider: 'google',
           options: redirectTo ? { redirectTo } : undefined,
@@ -3092,23 +3113,11 @@ export class SupabaseBackend implements RogueFutBackend {
           };
         }
 
-        // Si linkIdentity no está habilitado o la identidad ya existe en otra cuenta,
-        // recurrimos a signInWithOAuth para completar el acceso con Google.
-        const { error: oauthError } = await this.client.auth.signInWithOAuth({
-          provider: 'google',
-          options: redirectTo ? { redirectTo } : undefined,
-        });
-
-        if (oauthError) {
-          return {
-            ok: false,
-            message: 'No se pudo iniciar la vinculación con Google.',
-          };
-        }
-
         return {
-          ok: true,
-          message: 'Redirigiendo a Google...',
+          ok: false,
+          requiresOAuthSwitchConfirmation: true,
+          message:
+            'No se pudo vincular tu sesión de invitado actual con Google. Confirma si deseas iniciar sesión con otra cuenta de Google (tus runs de invitado no se fusionarán).',
         };
       }
 
@@ -3160,14 +3169,16 @@ export async function getAuthStatus(): Promise<AuthAccountStatus> {
   return supabaseBackendInstance.getAuthStatus();
 }
 
-export async function linkAccountWithGoogle(): Promise<GoogleLinkResult> {
+export async function linkAccountWithGoogle(options?: {
+  allowOAuthAccountSwitch?: boolean;
+}): Promise<GoogleLinkResult> {
   if (!supabaseBackendInstance) {
     return {
       ok: false,
       message: 'Disponible al configurar la cuenta con las claves de Supabase.',
     };
   }
-  return supabaseBackendInstance.linkWithGoogle();
+  return supabaseBackendInstance.linkWithGoogle(options);
 }
 
 export function getLocalRankingsSnapshot(

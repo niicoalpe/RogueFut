@@ -12,11 +12,11 @@ import {
   X,
 } from 'lucide-react';
 import {
-  computeDailyCompositeScore,
   DailyUiLang,
   getDailyModifierTexts,
 } from '../core/daily';
 import { DailyChallengeMeta, VerificationResult } from '../core/types';
+import { formatNumber } from '../i18n';
 import { DailySubmitErrorCode } from '../services/backend';
 
 export interface DailyServerSyncState {
@@ -60,9 +60,10 @@ const VERIFY_TEXTS = {
     rulesLabel: 'reglas',
     modifierLabel: 'Modificador',
     officialScoreTitle: 'Puntuación Oficial de Clasificación',
+    dangerUnit: 'Peligro',
     matchesWon: 'Partidos Ganados',
     divisions: 'Divisiones',
-    dangerTiebreak: 'Peligro (Desempate)',
+    dangerTiebreak: 'Peligro Total',
     goalsScored: 'Goles Marcados',
     shaTitle: 'Certificado SHA-256 Anti-Trampas',
     copied: '¡Copiado!',
@@ -94,9 +95,10 @@ const VERIFY_TEXTS = {
     rulesLabel: 'rules',
     modifierLabel: 'Modifier',
     officialScoreTitle: 'Official Leaderboard Score',
+    dangerUnit: 'Danger',
     matchesWon: 'Matches Won',
     divisions: 'Divisions',
-    dangerTiebreak: 'Danger (Tie-breaker)',
+    dangerTiebreak: 'Total Danger',
     goalsScored: 'Goals Scored',
     shaTitle: 'Anti-Cheat SHA-256 Certificate',
     copied: 'Copied!',
@@ -130,11 +132,8 @@ export const DailyVerificationModal: React.FC<DailyVerificationModalProps> =
       ? getDailyModifierTexts(dailyMeta.modifierId, lang)
       : null;
     const { resumenVerificado } = verification;
-    const compositeScore = computeDailyCompositeScore({
-      matchesWon: resumenVerificado.partidosGanados,
-      divisionsCleared: resumenVerificado.divisionesSuperadas,
-      totalPeligro: resumenVerificado.peligroAcumulado,
-    });
+    const officialDanger = Math.round(Math.max(0, resumenVerificado.peligroAcumulado));
+    const formattedOfficialDanger = formatNumber(officialDanger, lang);
 
     const handleCopyHash = () => {
       try {
@@ -278,7 +277,7 @@ export const DailyVerificationModal: React.FC<DailyVerificationModalProps> =
                   {t.officialScoreTitle}
                 </span>
                 <span className="font-display text-2xl sm:text-3xl [@media(max-height:700px)]:text-xl font-black text-[#ffd700] tabular-nums">
-                  {compositeScore} PTS
+                  {formattedOfficialDanger} {t.dangerUnit}
                 </span>
               </div>
 
@@ -298,7 +297,7 @@ export const DailyVerificationModal: React.FC<DailyVerificationModalProps> =
                 <div className="p-2 sm:p-2.5 [@media(max-height:700px)]:p-1.5 rounded-xl bg-slate-950/90 border border-white/10">
                   <div className="text-[11px] text-slate-400">{t.dangerTiebreak}</div>
                   <div className="font-display text-xl sm:text-2xl [@media(max-height:700px)]:text-lg font-bold text-[#00f0ff] tabular-nums">
-                    {Math.round(resumenVerificado.peligroAcumulado)}
+                    {formattedOfficialDanger}
                   </div>
                 </div>
                 <div className="p-2 sm:p-2.5 [@media(max-height:700px)]:p-1.5 rounded-xl bg-slate-950/90 border border-white/10">

@@ -59,6 +59,10 @@ export const es = {
     'Disponible al configurar la cuenta con las claves de Supabase.',
   'settings.profile.googleGuestHint':
     'Sesión de invitado activa: vincula Google para hacer permanente tu cuenta y conservar tus runs.',
+  'settings.profile.googleSwitchConfirmTitle': 'No se pudo vincular tu sesión de invitado',
+  'settings.profile.googleSwitchConfirmDesc':
+    'Si inicias sesión con Google igualmente, cambiarás a tu cuenta de Google y tus runs actuales de invitado no se fusionarán. ¿Quieres continuar?',
+  'settings.profile.googleSwitchConfirmCta': 'Cambiar a cuenta Google',
   'settings.language.title': 'Idioma',
   'settings.language.subtitle': 'Idioma de la interfaz, números y fechas',
   'settings.language.es': 'Español',
@@ -301,6 +305,7 @@ export const es = {
   'bossMod.GALACTICOS_LAST_CHANCE_25.desc': 'Defensa +25% en la última ocasión.',
   'bossMod.GALACTICOS_LAST_CHANCE_25.banner': '⚠️ PRESIÓN GALÁCTICA: Defensa +25% en la última ocasión',
   'bossMod.GALACTICOS_LAST_CHANCE_25.badgeActive': '¡+25% DEF ACTIVO!',
+  'bossMod.GALACTICOS_LAST_CHANCE_25.badgeStandby': '+25% DEF ÚLTIMA OCASIÓN',
 
   // OpponentGoal
   'goal.arenaAria': 'Arena del Portero Jefe y Barra de Defensa',
@@ -330,11 +335,13 @@ export const es = {
   'goal.trackSave': '¡PARADÓN DEL PORTERO!',
   'goal.trackEmpty': 'ELIGE CROMOS PARA ATACAR',
   'goal.trackSureGoal': 'GOL SEGURO',
+  'goal.trackPostLead': 'MÁX. PALO (MULT < ×2.0)',
   'goal.trackWire': 'EN EL ALAMBRE (±10%)',
   'goal.trackMiss': 'FALLO',
   'goal.trackOver': '+{surplus} SOBRA',
   'goal.trackLeft': '{missing} REST.',
   'goal.trackMax': '+{surplus} MÁX',
+  'goal.trackNeedMult': 'SUBE A ×2.0',
   'goal.trackToSure': '-{missing} P/ SEGURO',
   'goal.trackToWire': '-{missing} P/ ALAMBRE',
   'goal.effectiveBar': 'Barra efectiva del duelo: {value}',
@@ -660,6 +667,7 @@ export const es = {
   'shop.rarity.COMUN': 'Común',
   'shop.rarity.RARA': 'Rara',
   'shop.rarity.LEGENDARIA': 'Legendaria',
+  'shop.legendaryCard': 'Cromo Legendario',
   'shop.rareCard': 'Cromo Raro',
   'shop.commonCard': 'Cromo Común',
   'shop.cardsMarketHeading': 'Cromos en Mercado (Fichar y Sustituir)',
@@ -734,12 +742,23 @@ export const es = {
   'shop.perkFullTitle': 'Banquillo Lleno · Elige Hueco a Sustituir',
   'shop.perkFullCloseAria': 'Cerrar selector de talento',
   'shop.perkFullDesc': 'Sustituye uno de tus {max} talentos actuales por',
+  'shop.perkFullNoRefundWarning':
+    'Sustituir directamente no devuelve monedas. Si lo vendes primero, recuperas su valor de venta y liberas el hueco.',
+  'shop.perkFullSellFirstBtn': 'Vender primero (+{price} MON)',
+  'shop.perkFullReplaceNoRefundBtn': 'Sustituir (0 MON)',
   'shop.skipModalTitle': 'Saltar Tienda · Elige 1 Recompensa',
   'shop.skipModalDesc':
     'Renuncia a comprar en la tienda a cambio de una ventaja instantánea antes del siguiente partido.',
   'shop.skipChooseCta': 'ELEGIR →',
   'shop.foilModalTitle': 'Mejora Foil / Brillante (+20 PEGADA)',
   'shop.foilModalDesc': 'Elige el cromo de tu Once Titular que pasará a edición FOIL.',
+  'shop.foilAlreadyBadge': 'Ya es FOIL',
+  'shop.foilOverwriteBadge': 'Sobrescribe {edition}',
+  'shop.foilOverwriteTitle': '¿Sobrescribir edición {edition}?',
+  'shop.foilOverwriteWarning':
+    '{name} tiene edición especial {edition}. Aplicarle FOIL reemplazará su edición actual de forma irreversible.',
+  'shop.foilOverwriteConfirmBtn': 'Sí, aplicar FOIL',
+  'shop.foilAllAlreadyMsg': 'Todos los cromos de tu Once Titular ya son FOIL.',
   'shop.tacticsModalTitle': 'Pizarra Táctica del Míster',
   'shop.tacticsModalDesc':
     'Tu formación inicial queda fija toda la run. Ajusta el orden de salida antes del siguiente partido.',
@@ -780,6 +799,7 @@ export const es = {
   'dailyModal.winsDivLabel': 'Victorias / Div.',
   'dailyModal.winsDivValue': '{wins}V · {divs}D',
   'dailyModal.totalDangerLabel': 'Peligro Total',
+  'dailyModal.goalsLabel': 'Goles',
   'dailyModal.pointsLabel': 'Puntos',
   'dailyModal.lockedHint':
     'Solo se permite 1 intento oficial por fecha UTC (se reinicia a las 00:00 UTC).',
@@ -906,6 +926,9 @@ export const es = {
     'Sin conexión · No hay marca local guardada para este ámbito',
   'leaderboards.playBtn': 'Jugar',
   'leaderboards.startFreshBtn': 'Empezar de cero',
+  'leaderboards.startFreshConfirmPrompt':
+    'Tienes una Carrera guardada. Si empiezas de cero perderás el progreso actual.',
+  'leaderboards.startFreshConfirmCta': 'Sí, empezar de cero',
   'leaderboards.viewProfileAria': 'Ver perfil público de {name}',
 
   // ManagerProfileModal

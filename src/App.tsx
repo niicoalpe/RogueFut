@@ -1952,10 +1952,10 @@ export default function App() {
 
   return (
     <div
-      className={`pc-viewport-lock h-[100dvh] max-h-[100dvh] overflow-hidden pc:h-[100dvh] pc:max-h-[100dvh] pc:overflow-hidden ${
+      className={`pc-viewport-lock h-[100dvh] max-h-[100dvh] overflow-hidden pc:h-[100dvh] pc:max-h-[100dvh] pc:overflow-hidden pb-[env(safe-area-inset-bottom)] ${
         isMobileLandscape
-          ? 'pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)]'
-          : 'pc:pl-[env(safe-area-inset-left)] pc:pr-[env(safe-area-inset-right)] pc:pb-[env(safe-area-inset-bottom)]'
+          ? 'pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]'
+          : 'pc:pl-[env(safe-area-inset-left)] pc:pr-[env(safe-area-inset-right)]'
       } stadium-felt-bg text-slate-100 flex flex-col relative overflow-x-hidden`}
     >
       {/* Viñeta de peligro carmesí al perder la vida única */}
@@ -1973,9 +1973,9 @@ export default function App() {
       {isMobileLandscape ? (
         !inGameArena ? (
           <header
-            className="relative z-10 h-[44px] shrink-0 border-b border-[#ffd700]/30 bg-black/85 pt-[env(safe-area-inset-top)]"
+            className="relative z-10 min-h-[44px] shrink-0 border-b border-[#ffd700]/30 bg-black/85 pt-[env(safe-area-inset-top)]"
           >
-            <div className="h-full px-2 flex items-center justify-between gap-2 min-w-0">
+            <div className="min-h-[44px] px-2 flex items-center justify-between gap-2 min-w-0">
               <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
@@ -2569,7 +2569,11 @@ export default function App() {
         onClose={() => setRankingsOpen(false)}
         initialTab={rankingsInitialTab}
         lang={lang}
-        hasSavedCareerRun={hasSavedRun || hasObsoleteSavedRun}
+        hasSavedCareerRun={
+          hasSavedRun ||
+          hasObsoleteSavedRun ||
+          (!runState.isDailyChallenge && runState.phase !== 'GAME_OVER')
+        }
         onPlayCareer={() => {
           setRankingsOpen(false);
           handleNewCareer();

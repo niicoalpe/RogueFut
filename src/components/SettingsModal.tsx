@@ -33,7 +33,14 @@ import { DailyModifierId } from '../core/types';
 import { TranslationKey, useI18n } from '../i18n';
 import { ALL_TUTORIAL_SECTIONS, type TutorialSectionId } from '../tutorial';
 import { usePwaInstall } from '../utils/pwa';
-import { UnitTestsConsole } from './UnitTestsConsole';
+
+const LazyUnitTestsConsole = import.meta.env.DEV
+  ? React.lazy(() =>
+      import('./UnitTestsConsole').then((m) => ({
+        default: m.UnitTestsConsole,
+      }))
+    )
+  : null;
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -92,6 +99,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [copiedGuestId, setCopiedGuestId] = useState(false);
   const [authStatus, setAuthStatus] = useState<AuthAccountStatus | null>(null);
   const [linkingGoogle, setLinkingGoogle] = useState(false);
+  const [confirmingGoogleSwitch, setConfirmingGoogleSwitch] = useState(false);
   const [testsConsoleOpen, setTestsConsoleOpen] = useState(false);
   const secretTapRef = useRef<{ count: number; lastAt: number }>({
     count: 0,
@@ -110,6 +118,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       setFeedbackSuccess(false);
       setCopiedGuestId(false);
       setLinkingGoogle(false);
+      setConfirmingGoogleSwitch(false);
       setTestsConsoleOpen(false);
       secretTapRef.current = { count: 0, lastAt: 0 };
       return;
@@ -183,12 +192,22 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     }
   };
 
-  const handleLinkWithGoogle = async () => {
+  const handleLinkWithGoogle = async (allowOAuthAccountSwitch = false) => {
     if (!supabaseReady || linkingGoogle || authStatus?.isGoogleLinked) return;
     setLinkingGoogle(true);
     setProfileFeedback(null);
+    if (allowOAuthAccountSwitch) {
+      setConfirmingGoogleSwitch(false);
+    }
     try {
-      const result = await linkAccountWithGoogle();
+      const result = await linkAccountWithGoogle({ allowOAuthAccountSwitch });
+      if (result.requiresOAuthSwitchConfirmation) {
+        setConfirmingGoogleSwitch(true);
+        setFeedbackSuccess(false);
+        setProfileFeedback({ raw: result.message });
+        return;
+      }
+      setConfirmingGoogleSwitch(false);
       setFeedbackSuccess(result.ok);
       setProfileFeedback({ raw: result.message });
       if (result.alreadyLinked) {
@@ -221,6 +240,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   };
 
   const handleSecretTap = () => {
+    if (!import.meta.env.DEV) return;
     const now = Date.now();
     const prev = secretTapRef.current;
     const nextCount = now - prev.lastAt <= 2000 ? prev.count + 1 : 1;
@@ -252,7 +272,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
               <h2
                 id="settings-title"
-                onClick={handleSecretTap}
+                onClick={import.meta.env.DEV ? handleSecretTap : undefined}
                 className="font-display text-xl mland:text-lg sm:text-2xl font-bold text-white leading-tight truncate select-none"
               >
                 {t('settings.title')}
@@ -437,31 +457,68 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     </div>
                   ) : (
                     <>
-                      <button
-                        type="button"
-                        disabled={!supabaseReady || linkingGoogle}
-                        onClick={() => void handleLinkWithGoogle()}
-                        className={`w-full min-h-[42px] px-4 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-2 whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff] ${
-                          supabaseReady && !linkingGoogle
-                            ? 'arcade-btn-slate border border-white/20 cursor-pointer'
-                            : 'bg-white/5 text-slate-400 border border-white/15 opacity-65 cursor-not-allowed'
-                        }`}
-                      >
-                        <Link2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-                        <span>
-                          {linkingGoogle
-                            ? t('settings.profile.googleLinking')
-                            : t('settings.profile.googleLink')}
-                        </span>
-                      </button>
-                      {!supabaseReady ? (
-                        <p className="text-[11px] text-slate-400 leading-snug">
-                          {t('settings.profile.googleUnavailableHint')}
-                        </p>
+                      {confirmingGoogleSwitch ? (
+                        <div
+                          role="alert"
+                          className="rounded-xl bg-amber-950/65 border border-amber-400/55 p-2.5 space-y-2"
+                        >
+                          <div className="flex items-start gap-2 text-[11px] text-amber-100 leading-snug">
+                            <AlertTriangle className="w-4 h-4 text-[#ffd700] shrink-0 mt-0.5" aria-hidden="true" />
+                            <div className="space-y-0.5">
+                              <div className="font-bold text-[#ffd700]">
+                                {t('settings.profile.googleSwitchConfirmTitle')}
+                              </div>
+                              <p>{t('settings.profile.googleSwitchConfirmDesc')}</p>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              disabled={linkingGoogle}
+                              onClick={() => setConfirmingGoogleSwitch(false)}
+                              className="tablet-touch-target arcade-btn-slate flex-1 min-h-[38px] px-2.5 py-1.5 text-[11px] font-bold rounded-lg cursor-pointer"
+                            >
+                              {t('common.cancel')}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={linkingGoogle}
+                              onClick={() => void handleLinkWithGoogle(true)}
+                              className="tablet-touch-target flex-1 min-h-[38px] px-2.5 py-1.5 text-[11px] font-bold rounded-lg cursor-pointer bg-amber-500 hover:bg-amber-400 text-slate-950 transition-colors"
+                            >
+                              {t('settings.profile.googleSwitchConfirmCta')}
+                            </button>
+                          </div>
+                        </div>
                       ) : (
-                        <p className="text-[11px] text-slate-400 leading-snug">
-                          {t('settings.profile.googleGuestHint')}
-                        </p>
+                        <>
+                          <button
+                            type="button"
+                            disabled={!supabaseReady || linkingGoogle}
+                            onClick={() => void handleLinkWithGoogle(false)}
+                            className={`w-full min-h-[42px] px-4 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-2 whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff] ${
+                              supabaseReady && !linkingGoogle
+                                ? 'arcade-btn-slate border border-white/20 cursor-pointer'
+                                : 'bg-white/5 text-slate-400 border border-white/15 opacity-65 cursor-not-allowed'
+                            }`}
+                          >
+                            <Link2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                            <span>
+                              {linkingGoogle
+                                ? t('settings.profile.googleLinking')
+                                : t('settings.profile.googleLink')}
+                            </span>
+                          </button>
+                          {!supabaseReady ? (
+                            <p className="text-[11px] text-slate-400 leading-snug">
+                              {t('settings.profile.googleUnavailableHint')}
+                            </p>
+                          ) : (
+                            <p className="text-[11px] text-slate-400 leading-snug">
+                              {t('settings.profile.googleGuestHint')}
+                            </p>
+                          )}
+                        </>
                       )}
                     </>
                   )}
@@ -870,7 +927,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         {/* Pie */}
         <div className="p-3 mland:py-2 sm:p-4 border-t border-white/10 bg-black/40 flex items-center justify-between gap-2 shrink-0">
           <span
-            onClick={handleSecretTap}
+            onClick={import.meta.env.DEV ? handleSecretTap : undefined}
             className="text-[11px] font-mono-tabular text-slate-500/80 select-none"
           >
             v{RULES_VERSION}
@@ -885,7 +942,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         </div>
       </div>
 
-      {testsConsoleOpen && (
+      {import.meta.env.DEV && testsConsoleOpen && LazyUnitTestsConsole && (
         <div
           role="dialog"
           aria-modal="true"
@@ -893,18 +950,20 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           className="fixed inset-0 z-[60] flex items-center justify-center p-2 sm:p-5 overlay-safe-padding bg-black/90 backdrop-blur-md"
         >
           <div className="w-full max-w-3xl h-[92dvh] max-h-[92dvh] flex flex-col min-h-0">
-            <UnitTestsConsole
-              onClose={() => setTestsConsoleOpen(false)}
-              onLaunchMutatorTest={
-                onLaunchMutatorTest
-                  ? (modifierId) => {
-                      setTestsConsoleOpen(false);
-                      onClose();
-                      onLaunchMutatorTest(modifierId);
-                    }
-                  : undefined
-              }
-            />
+            <React.Suspense fallback={null}>
+              <LazyUnitTestsConsole
+                onClose={() => setTestsConsoleOpen(false)}
+                onLaunchMutatorTest={
+                  onLaunchMutatorTest
+                    ? (modifierId) => {
+                        setTestsConsoleOpen(false);
+                        onClose();
+                        onLaunchMutatorTest(modifierId);
+                      }
+                    : undefined
+                }
+              />
+            </React.Suspense>
           </div>
         </div>
       )}

@@ -321,9 +321,11 @@ export const DefeatScreen: React.FC<DefeatScreenProps> = ({
   const reducedMotion = usePrefersReducedMotion();
   const [skipped, setSkipped] = useState(false);
   const [sequenceFinished, setSequenceFinished] = useState(false);
+  const [actionsAnimatedIn, setActionsAnimatedIn] = useState(false);
 
   const skipReveal = reducedMotion || skipped;
   const isRevealComplete = skipReveal || sequenceFinished;
+  const actionsInteractive = isRevealComplete || actionsAnimatedIn;
 
   const soundEnabledRef = useRef(soundEnabled);
   soundEnabledRef.current = soundEnabled;
@@ -657,48 +659,111 @@ export const DefeatScreen: React.FC<DefeatScreenProps> = ({
 
         {/* 5. Botones de acción siempre visibles abajo en horizontal */}
         <div
-          style={staggerStyle(2140)}
-          className={`shrink-0 mt-2.5 mland:mt-2 mland:pt-2 mland:border-t mland:border-white/10 [@media(min-height:740px)]:mt-3.5 pc:mt-3.5 flex flex-col mland:flex-row gap-1.5 [@media(min-height:740px)]:gap-2 ${staggerClass}`}
+          style={actionsInteractive ? undefined : staggerStyle(2140)}
+          onAnimationEnd={() => setActionsAnimatedIn(true)}
+          className={`shrink-0 mt-2.5 mland:mt-2 mland:pt-2 mland:border-t mland:border-white/10 [@media(min-height:740px)]:mt-3.5 pc:mt-3.5 flex flex-col mland:flex-row gap-1.5 [@media(min-height:740px)]:gap-2 ${
+            actionsInteractive
+              ? 'opacity-100 pointer-events-auto'
+              : `${staggerClass} pointer-events-none`
+          }`}
         >
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onRestartRun();
-            }}
-            className="tablet-touch-target arcade-btn-gold w-full mland:w-auto mland:flex-[1.2] min-h-[44px] mland:min-h-[42px] [@media(min-height:740px)]:min-h-[48px] pc:min-h-[48px] px-5 py-2 rounded-xl font-display text-lg mland:text-base [@media(min-height:740px)]:text-xl pc:text-xl font-black tracking-wider inline-flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-white"
-          >
-            <RotateCcw className="w-5 h-5 shrink-0" aria-hidden="true" />
-            <span>{t('defeat.anotherRunBtn')}</span>
-          </button>
-
-          <div className="flex items-center gap-2 mland:flex-1">
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onProceedPostMatch();
-              }}
-              className="tablet-touch-target arcade-btn-slate border border-white/15 flex-1 min-h-[40px] mland:min-h-[42px] [@media(min-height:740px)]:min-h-[44px] px-3.5 py-2 rounded-xl text-xs [@media(min-height:740px)]:text-sm font-bold text-slate-100 inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-white"
-            >
-              <span>{t('defeat.finalSummaryBtn')}</span>
-              <ChevronRight className="w-4 h-4 shrink-0" aria-hidden="true" />
-            </button>
-
-            {onBackToMenu && (
+          {run.isDailyChallenge ? (
+            <>
               <button
                 type="button"
+                disabled={!actionsInteractive}
                 onClick={(e) => {
                   e.stopPropagation();
-                  onBackToMenu();
+                  if (!actionsInteractive) return;
+                  onProceedPostMatch();
                 }}
-                className="tablet-touch-target arcade-btn-slate border border-white/15 min-h-[40px] mland:min-h-[42px] [@media(min-height:740px)]:min-h-[44px] px-3.5 py-2 rounded-xl text-xs [@media(min-height:740px)]:text-sm font-bold text-[#ffd700] inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-white"
+                className="tablet-touch-target arcade-btn-gold w-full mland:w-auto mland:flex-[1.2] min-h-[44px] mland:min-h-[42px] [@media(min-height:740px)]:min-h-[48px] pc:min-h-[48px] px-5 py-2 rounded-xl font-display text-lg mland:text-base [@media(min-height:740px)]:text-xl pc:text-xl font-black tracking-wider inline-flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-white"
               >
-                <Home className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>{t('common.menu')}</span>
+                <span>{t('defeat.finalSummaryBtn')}</span>
+                <ChevronRight className="w-5 h-5 shrink-0" aria-hidden="true" />
               </button>
-            )}
-          </div>
+
+              <div className="flex items-center gap-2 mland:flex-1">
+                <button
+                  type="button"
+                  disabled={!actionsInteractive}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (!actionsInteractive) return;
+                    onRestartRun();
+                  }}
+                  className="tablet-touch-target arcade-btn-slate border border-white/15 flex-1 min-h-[40px] mland:min-h-[42px] [@media(min-height:740px)]:min-h-[44px] px-3.5 py-2 rounded-xl text-xs [@media(min-height:740px)]:text-sm font-bold text-slate-100 inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-white"
+                >
+                  <RotateCcw className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>{t('defeat.anotherRunBtn')}</span>
+                </button>
+
+                {onBackToMenu && (
+                  <button
+                    type="button"
+                    disabled={!actionsInteractive}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (!actionsInteractive) return;
+                      onBackToMenu();
+                    }}
+                    className="tablet-touch-target arcade-btn-slate border border-white/15 min-h-[40px] mland:min-h-[42px] [@media(min-height:740px)]:min-h-[44px] px-3.5 py-2 rounded-xl text-xs [@media(min-height:740px)]:text-sm font-bold text-[#ffd700] inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-white"
+                  >
+                    <Home className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>{t('common.menu')}</span>
+                  </button>
+                )}
+              </div>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                disabled={!actionsInteractive}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (!actionsInteractive) return;
+                  onRestartRun();
+                }}
+                className="tablet-touch-target arcade-btn-gold w-full mland:w-auto mland:flex-[1.2] min-h-[44px] mland:min-h-[42px] [@media(min-height:740px)]:min-h-[48px] pc:min-h-[48px] px-5 py-2 rounded-xl font-display text-lg mland:text-base [@media(min-height:740px)]:text-xl pc:text-xl font-black tracking-wider inline-flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-white"
+              >
+                <RotateCcw className="w-5 h-5 shrink-0" aria-hidden="true" />
+                <span>{t('defeat.anotherRunBtn')}</span>
+              </button>
+
+              <div className="flex items-center gap-2 mland:flex-1">
+                <button
+                  type="button"
+                  disabled={!actionsInteractive}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (!actionsInteractive) return;
+                    onProceedPostMatch();
+                  }}
+                  className="tablet-touch-target arcade-btn-slate border border-white/15 flex-1 min-h-[40px] mland:min-h-[42px] [@media(min-height:740px)]:min-h-[44px] px-3.5 py-2 rounded-xl text-xs [@media(min-height:740px)]:text-sm font-bold text-slate-100 inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-white"
+                >
+                  <span>{t('defeat.finalSummaryBtn')}</span>
+                  <ChevronRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+                </button>
+
+                {onBackToMenu && (
+                  <button
+                    type="button"
+                    disabled={!actionsInteractive}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (!actionsInteractive) return;
+                      onBackToMenu();
+                    }}
+                    className="tablet-touch-target arcade-btn-slate border border-white/15 min-h-[40px] mland:min-h-[42px] [@media(min-height:740px)]:min-h-[44px] px-3.5 py-2 rounded-xl text-xs [@media(min-height:740px)]:text-sm font-bold text-[#ffd700] inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-white"
+                  >
+                    <Home className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>{t('common.menu')}</span>
+                  </button>
+                )}
+              </div>
+            </>
+          )}
         </div>
       </section>
     </div>

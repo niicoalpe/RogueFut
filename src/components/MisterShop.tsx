@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  AlertTriangle,
   ArrowDown,
   ArrowLeft,
   ArrowRight,
@@ -33,6 +34,7 @@ import {
   REVULSIVO_RESTOCK_COST,
 } from '../core/shop';
 import {
+  CardRarity,
   PerkRarity,
   PlayerCard,
   Position,
@@ -123,6 +125,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
   const [pendingPerkOfferId, setPendingPerkOfferId] = useState<string | null>(null);
   const [showSkipModal, setShowSkipModal] = useState(false);
   const [pickingFoilTarget, setPickingFoilTarget] = useState(false);
+  const [pendingFoilOverwriteIdx, setPendingFoilOverwriteIdx] = useState<number | null>(null);
   const [showTacticsModal, setShowTacticsModal] = useState(false);
   const [activeTab, setActiveTab] = useState<ShopTab>('cards');
   const [mobilePortraitTab, setMobilePortraitTab] = useState<'market' | 'training'>('market');
@@ -141,6 +144,24 @@ export const MisterShop: React.FC<MisterShopProps> = ({
   if (!shop) return null;
 
   const rarityLabel = (rarity: PerkRarity) => tr(`shop.rarity.${rarity}`);
+  const cardRarityLabel = (rarity: CardRarity) =>
+    rarity === 'LEGENDARIA'
+      ? tr('shop.legendaryCard')
+      : rarity === 'RARA'
+      ? tr('shop.rareCard')
+      : tr('shop.commonCard');
+  const cardRarityBorderClass = (rarity: CardRarity) =>
+    rarity === 'LEGENDARIA'
+      ? 'border-[#ffd700]/65 hover:border-[#ffd700]'
+      : rarity === 'RARA'
+      ? 'border-[#00f0ff]/45 hover:border-[#00f0ff]'
+      : 'border-white/15 hover:border-[#ffd700]/60';
+  const cardRarityTextClass = (rarity: CardRarity) =>
+    rarity === 'LEGENDARIA'
+      ? 'text-[#ffd700]'
+      : rarity === 'RARA'
+      ? 'text-[#00f0ff]'
+      : 'text-slate-300';
   const posLabel = (position: Position) => POSITION_LABELS_I18N[activeLang][position].label;
   const coinsShort = tr('common.coinsShort');
   const quaShort = tr('common.quaShort');
@@ -162,6 +183,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
       revulsivos: tr('shop.tab.revulsivos'),
       training: tr('shop.tab.training'),
     },
+    legendaryCard: tr('shop.legendaryCard'),
     rareCard: tr('shop.rareCard'),
     commonCard: tr('shop.commonCard'),
     tapDetail: tr('shop.tapDetail'),
@@ -382,15 +404,15 @@ export const MisterShop: React.FC<MisterShopProps> = ({
     >
       {/* Cabecera compacta en una fila (sin píldora duplicada de monedas) */}
       <div className="shrink-0 bg-black/40 border-b border-white/15 px-2 py-1.5 flex items-center justify-between gap-1.5 min-w-0">
-        <div className="flex items-center gap-1.5 min-w-0">
+        <div className="flex-1 flex items-center gap-1.5 min-w-0">
           <div className="w-7 h-7 rounded-lg bg-gradient-to-b from-[#fde047] to-[#eab308] text-slate-950 flex items-center justify-center shadow-[0_2px_8px_rgba(250,204,21,0.35)] shrink-0">
             <ShoppingBag className="w-4 h-4" aria-hidden="true" />
           </div>
-          <div className="min-w-0">
-            <h2 className="font-display text-[15px] font-bold text-white leading-none whitespace-nowrap">
+          <div className="min-w-0 flex-1">
+            <h2 className="font-display text-sm min-[380px]:text-[15px] font-bold text-white leading-none truncate">
               {t.shopTitle}
             </h2>
-            <p className="text-[10.5px] text-emerald-200/85 font-mono-tabular leading-tight mt-0.5 whitespace-nowrap">
+            <p className="text-[10px] min-[380px]:text-[10.5px] text-emerald-200/85 font-mono-tabular leading-tight mt-0.5 truncate">
               {t.interestShort(interestPreview)}
             </p>
           </div>
@@ -403,7 +425,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
               onClick={() => setShowTacticsModal(true)}
               aria-label={t.tacticsShort(run.formation)}
               title={t.tacticsShort(run.formation)}
-              className="arcade-btn-slate inline-flex flex-col items-center justify-center gap-0.5 px-1.5 py-1 min-w-[44px] min-h-[38px] text-[10px] font-bold leading-none rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
+              className="arcade-btn-slate inline-flex flex-col items-center justify-center gap-0.5 px-1 min-[380px]:px-1.5 py-1 min-w-[40px] min-[380px]:min-w-[44px] min-h-[38px] text-[9.5px] min-[380px]:text-[10px] font-bold leading-none rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Users className="w-3.5 h-3.5 text-[#34d399]" aria-hidden="true" />
               <span>{t.tacticsCompact}</span>
@@ -417,7 +439,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
               playShopCoinFx(soundEnabled);
               onRerollShop();
             }}
-            className="arcade-btn-slate inline-flex flex-col items-center justify-center gap-0.5 px-1.5 py-1 min-w-[44px] min-h-[38px] text-[10px] font-bold leading-none rounded-lg disabled:opacity-40 disabled:pointer-events-none whitespace-nowrap shrink-0 cursor-pointer"
+            className="arcade-btn-slate inline-flex flex-col items-center justify-center gap-0.5 px-1 min-[380px]:px-1.5 py-1 min-w-[40px] min-[380px]:min-w-[44px] min-h-[38px] text-[9.5px] min-[380px]:text-[10px] font-bold leading-none rounded-lg disabled:opacity-40 disabled:pointer-events-none whitespace-nowrap shrink-0 cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5 text-[#00f0ff]" aria-hidden="true" />
             <span className="font-mono-tabular">{t.rerollShort(shop.rerollCost)}</span>
@@ -428,9 +450,10 @@ export const MisterShop: React.FC<MisterShopProps> = ({
               type="button"
               onClick={() => {
                 setPickingFoilTarget(false);
+                setPendingFoilOverwriteIdx(null);
                 setShowSkipModal(true);
               }}
-              className="arcade-btn-slate inline-flex flex-col items-center justify-center gap-0.5 px-1.5 py-1 min-w-[44px] min-h-[38px] text-[10px] font-bold leading-none rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
+              className="arcade-btn-slate inline-flex flex-col items-center justify-center gap-0.5 px-1 min-[380px]:px-1.5 py-1 min-w-[40px] min-[380px]:min-w-[44px] min-h-[38px] text-[9.5px] min-[380px]:text-[10px] font-bold leading-none rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
             >
               <FastForward className="w-3.5 h-3.5 text-[#ffd700]" aria-hidden="true" />
               <span>{t.skipShort}</span>
@@ -519,9 +542,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                   className={`p-2 rounded-xl bg-black/40 border text-left flex flex-col justify-between gap-1.5 transition-colors cursor-pointer min-w-0 ${
                     offer.sold
                       ? 'opacity-50 border-white/10'
-                      : offer.rarity === 'RARA'
-                      ? 'border-[#00f0ff]/45 hover:border-[#00f0ff]'
-                      : 'border-white/15 hover:border-[#ffd700]/60'
+                      : cardRarityBorderClass(offer.rarity)
                   }`}
                 >
                   <div className="space-y-1 min-w-0">
@@ -533,14 +554,10 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                       </span>
                       <span
                         className={`px-1.5 py-0.5 rounded border text-[9px] font-mono-tabular font-bold truncate ${
-                          offer.rarity === 'RARA' ? RARITY_BADGE.RARA : RARITY_BADGE.COMUN
+                          RARITY_BADGE[offer.rarity]
                         }`}
                       >
-                        {editionLabel
-                          ? editionLabel
-                          : offer.rarity === 'RARA'
-                          ? rarityLabel('RARA')
-                          : rarityLabel('COMUN')}
+                        {editionLabel ? editionLabel : rarityLabel(offer.rarity)}
                       </span>
                     </div>
 
@@ -1079,9 +1096,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                   className={`p-2 rounded-xl bg-black/40 border text-left flex flex-col justify-between gap-2 transition-colors cursor-pointer ${
                     offer.sold
                       ? 'opacity-45 border-white/10'
-                      : offer.rarity === 'RARA'
-                      ? 'border-[#00f0ff]/45 hover:border-[#00f0ff]'
-                      : 'border-white/15 hover:border-[#ffd700]/60'
+                      : cardRarityBorderClass(offer.rarity)
                   }`}
                 >
                   <div className="space-y-1.5">
@@ -1093,16 +1108,12 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                       </span>
                       <span
                         className={`px-1.5 py-0.5 rounded border text-[9px] font-mono-tabular font-bold truncate ${
-                          offer.rarity === 'RARA'
-                            ? RARITY_BADGE.RARA
-                            : RARITY_BADGE.COMUN
+                          RARITY_BADGE[offer.rarity]
                         }`}
                       >
                         {offer.card.edition !== 'NORMAL'
                           ? editionLabel
-                          : offer.rarity === 'RARA'
-                          ? rarityLabel('RARA')
-                          : rarityLabel('COMUN')}
+                          : rarityLabel(offer.rarity)}
                       </span>
                     </div>
 
@@ -1467,31 +1478,33 @@ export const MisterShop: React.FC<MisterShopProps> = ({
       className="flex-1 min-h-0 flex flex-col dugout-shelf border-2 border-[#ffd700]/45 rounded-2xl overflow-hidden"
     >
       {/* Cabecera compacta en una fila con utilidades y CTA principal siempre visible */}
-      <div className="shrink-0 bg-black/45 border-b border-white/15 px-2.5 py-1.5 flex items-center justify-between gap-2 min-w-0">
-        <div className="flex items-center gap-2 min-w-0">
+      <div className="shrink-0 bg-black/45 border-b border-white/15 px-2 py-1 flex items-center justify-between gap-1.5 min-w-0">
+        <div className="flex-1 flex items-center gap-1.5 min-w-0">
           <div className="w-7 h-7 rounded-lg bg-gradient-to-b from-[#fde047] to-[#eab308] text-slate-950 flex items-center justify-center shadow-[0_2px_8px_rgba(250,204,21,0.35)] shrink-0">
             <ShoppingBag className="w-4 h-4" aria-hidden="true" />
           </div>
-          <div className="min-w-0">
-            <h2 className="font-display text-sm sm:text-base font-bold text-white leading-none truncate">
+          <div className="min-w-0 flex-1">
+            <h2 className="font-display text-sm min-[740px]:text-base font-bold text-white leading-none truncate">
               {t.shopTitle}
             </h2>
-            <p className="text-[11px] text-emerald-200/85 font-mono-tabular leading-tight truncate">
+            <p className="text-[10.5px] min-[740px]:text-[11px] text-emerald-200/85 font-mono-tabular leading-tight truncate">
               {t.interestShort(interestPreview)}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1 min-[740px]:gap-1.5 shrink-0">
           {onMoveSquadCard && (
             <button
               type="button"
               onClick={() => setShowTacticsModal(true)}
-              className="arcade-btn-slate min-h-[40px] inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-xl whitespace-nowrap shrink-0 cursor-pointer"
+              aria-label={t.tacticsShort(run.formation)}
+              title={t.tacticsShort(run.formation)}
+              className="arcade-btn-slate min-h-[38px] inline-flex items-center gap-1 px-2 min-[740px]:px-2.5 py-1 text-[11px] font-bold rounded-xl whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Users className="w-3.5 h-3.5 text-[#34d399]" aria-hidden="true" />
               <span>{t.tacticsCompact}</span>
-              <span className="hidden sm:inline font-mono-tabular text-[#00f0ff]">({run.formation})</span>
+              <span className="hidden min-[780px]:inline font-mono-tabular text-[#00f0ff]">({run.formation})</span>
             </button>
           )}
 
@@ -1502,7 +1515,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
               playShopCoinFx(soundEnabled);
               onRerollShop();
             }}
-            className="arcade-btn-slate min-h-[40px] inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-xl disabled:opacity-40 disabled:pointer-events-none whitespace-nowrap shrink-0 cursor-pointer"
+            className="arcade-btn-slate min-h-[38px] inline-flex items-center gap-1 px-2 min-[740px]:px-2.5 py-1 text-[11px] font-bold rounded-xl disabled:opacity-40 disabled:pointer-events-none whitespace-nowrap shrink-0 cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5 text-[#00f0ff]" aria-hidden="true" />
             <span className="font-mono-tabular">{t.rerollShort(shop.rerollCost)}</span>
@@ -1513,9 +1526,10 @@ export const MisterShop: React.FC<MisterShopProps> = ({
               type="button"
               onClick={() => {
                 setPickingFoilTarget(false);
+                setPendingFoilOverwriteIdx(null);
                 setShowSkipModal(true);
               }}
-              className="arcade-btn-slate min-h-[40px] inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-xl whitespace-nowrap shrink-0 cursor-pointer"
+              className="arcade-btn-slate min-h-[38px] inline-flex items-center gap-1 px-2 min-[740px]:px-2.5 py-1 text-[11px] font-bold rounded-xl whitespace-nowrap shrink-0 cursor-pointer"
             >
               <FastForward className="w-3.5 h-3.5 text-[#ffd700]" aria-hidden="true" />
               <span>{t.skipShort}</span>
@@ -1526,10 +1540,10 @@ export const MisterShop: React.FC<MisterShopProps> = ({
             type="button"
             data-tutorial="shop-next"
             onClick={onProceedToNextMatch}
-            className="arcade-btn-emerald min-h-[40px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl whitespace-nowrap shrink-0 cursor-pointer"
+            className="arcade-btn-emerald min-h-[38px] inline-flex items-center gap-1 px-2.5 min-[740px]:px-3 py-1 text-[11px] min-[740px]:text-xs font-bold rounded-xl whitespace-nowrap shrink-0 cursor-pointer"
           >
             <span>{t.nextMatchBtn}</span>
-            <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <ArrowRight className="w-3.5 h-3.5 min-[740px]:w-4 min-[740px]:h-4 shrink-0" aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -1576,9 +1590,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                     className={`p-2 rounded-xl bg-black/40 border text-left flex flex-col justify-between gap-1.5 transition-colors cursor-pointer min-w-0 ${
                       offer.sold
                         ? 'opacity-50 border-white/10'
-                        : offer.rarity === 'RARA'
-                        ? 'border-[#00f0ff]/45 hover:border-[#00f0ff]'
-                        : 'border-white/15 hover:border-[#ffd700]/60'
+                        : cardRarityBorderClass(offer.rarity)
                     }`}
                   >
                     <div className="space-y-1 min-w-0">
@@ -1590,14 +1602,10 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                         </span>
                         <span
                           className={`px-1.5 py-0.5 rounded border text-[11px] font-mono-tabular font-bold truncate leading-none ${
-                            offer.rarity === 'RARA' ? RARITY_BADGE.RARA : RARITY_BADGE.COMUN
+                            RARITY_BADGE[offer.rarity]
                           }`}
                         >
-                          {editionLabel
-                            ? editionLabel
-                            : offer.rarity === 'RARA'
-                            ? rarityLabel('RARA')
-                            : rarityLabel('COMUN')}
+                          {editionLabel ? editionLabel : rarityLabel(offer.rarity)}
                         </span>
                       </div>
 
@@ -1969,8 +1977,8 @@ export const MisterShop: React.FC<MisterShopProps> = ({
               return (
                 <>
                   <div className="flex items-center justify-between text-xs font-mono-tabular">
-                    <span className="text-slate-300 font-semibold">
-                      {inspectedCardOffer.rarity === 'RARA' ? t.rareCard : t.commonCard}
+                    <span className={`font-semibold ${cardRarityTextClass(inspectedCardOffer.rarity)}`}>
+                      {cardRarityLabel(inspectedCardOffer.rarity)}
                     </span>
                     <span className="inline-flex items-center gap-1 text-[#ffd700] font-bold">
                       <Coins className="w-3.5 h-3.5" aria-hidden="true" />
@@ -2410,8 +2418,8 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                   return (
                     <div key={offer.offerId} className="flex flex-col gap-1.5 min-w-0">
                       <div className="flex items-center justify-between text-[11px] font-mono-tabular px-0.5">
-                        <span className="text-slate-300 font-semibold truncate">
-                          {offer.rarity === 'RARA' ? t.rareCard : t.commonCard}
+                        <span className={`font-semibold truncate ${cardRarityTextClass(offer.rarity)}`}>
+                          {cardRarityLabel(offer.rarity)}
                         </span>
                         <span className="inline-flex items-center gap-1 text-[#ffd700] font-bold shrink-0">
                           <Coins className="w-3 h-3" aria-hidden="true" />
@@ -2875,30 +2883,60 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                   {getLocalizedPerkText(pendingPerkOffer.perk, activeLang).name}
                 </strong>.
               </p>
+              <div
+                role="note"
+                className="rounded-xl bg-amber-950/60 border border-amber-400/45 px-3 py-2 flex items-start gap-2 text-[11px] sm:text-xs text-amber-100 leading-snug"
+              >
+                <AlertTriangle className="w-4 h-4 text-[#ffd700] shrink-0 mt-0.5" aria-hidden="true" />
+                <span>{tr('shop.perkFullNoRefundWarning')}</span>
+              </div>
               <div className="space-y-2">
                 {perks.slice(0, maxPerkSlots).map((p, idx) => {
                   const pText = getLocalizedPerkText(p, activeLang);
+                  const sellPrice = getPerkSellPrice(p);
                   return (
-                    <button
+                    <div
                       key={`${p.id}-${idx}`}
-                      type="button"
-                      onClick={() => {
-                        playShopCoinFx(soundEnabled);
-                        onBuyPerk(pendingPerkOffer.offerId, idx);
-                        setPendingPerkOfferId(null);
-                      }}
-                      className="w-full p-2.5 sm:p-3 rounded-xl bg-black/40 hover:bg-emerald-500/20 border border-white/15 hover:border-[#ffd700] text-left flex items-center gap-3 cursor-pointer"
+                      className="w-full p-2.5 sm:p-3 rounded-xl bg-black/40 border border-white/15 space-y-2"
                     >
-                      <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-slate-950/90 border border-white/15 flex items-center justify-center p-1.5 shrink-0">
-                        <PerkIllustration perk={p} className="w-full h-full" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="font-display text-base sm:text-lg font-bold text-white truncate">
-                          {tr('shop.slotHeading', { num: idx + 1, name: pText.name })}
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-slate-950/90 border border-white/15 flex items-center justify-center p-1.5 shrink-0">
+                          <PerkIllustration perk={p} className="w-full h-full" />
                         </div>
-                        <div className="text-xs text-slate-300">{pText.description}</div>
+                        <div className="min-w-0 flex-1">
+                          <div className="font-display text-base sm:text-lg font-bold text-white truncate">
+                            {tr('shop.slotHeading', { num: idx + 1, name: pText.name })}
+                          </div>
+                          <div className="text-xs text-slate-300 leading-snug">{pText.description}</div>
+                        </div>
                       </div>
-                    </button>
+                      <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-white/10">
+                        {onSellPerk && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onSellPerk(idx);
+                              setPendingPerkOfferId(null);
+                            }}
+                            className="tablet-touch-target arcade-btn-gold flex-1 min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                          >
+                            <Coins className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                            <span>{tr('shop.perkFullSellFirstBtn', { price: sellPrice })}</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playShopCoinFx(soundEnabled);
+                            onBuyPerk(pendingPerkOffer.offerId, idx);
+                            setPendingPerkOfferId(null);
+                          }}
+                          className="tablet-touch-target arcade-btn-slate border border-white/20 flex-1 min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-bold text-slate-200 inline-flex items-center justify-center cursor-pointer whitespace-nowrap"
+                        >
+                          <span>{tr('shop.perkFullReplaceNoRefundBtn')}</span>
+                        </button>
+                      </div>
+                    </div>
                   );
                 })}
               </div>
@@ -3020,18 +3058,162 @@ export const MisterShop: React.FC<MisterShopProps> = ({
       {/* Modal: Elegir Cromo para Mejora Foil / Brillante */}
       {showSkipModal &&
         skipAllowed &&
-        pickingFoilTarget &&
-        renderSquadSwapList(
-          tr('shop.foilModalTitle'),
-          tr('shop.foilModalDesc'),
-          (squadIdx) => {
+        pickingFoilTarget && (() => {
+          const specialEditions = new Set(['HOLOGRAFICO', 'CANTERANO', 'MALDITO']);
+          const hasEligibleFoilTarget = squad.some((c) => c.edition !== 'FOIL');
+          const pendingOverwriteCard =
+            pendingFoilOverwriteIdx !== null ? squad[pendingFoilOverwriteIdx] ?? null : null;
+
+          const confirmApplyFoil = (squadIdx: number) => {
             playShopCoinFx(soundEnabled);
+            setPendingFoilOverwriteIdx(null);
             setPickingFoilTarget(false);
             setShowSkipModal(false);
             onApplySkipReward('FOIL_UPGRADE', squadIdx);
-          },
-          () => setPickingFoilTarget(false)
-        )}
+          };
+
+          return (
+            <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-2.5 sm:p-4 overlay-safe-padding">
+              <div className="dugout-shelf border-2 border-[#ffd700]/70 rounded-2xl max-w-2xl w-full max-h-[92dvh] flex flex-col overflow-hidden shadow-[0_12px_28px_rgba(0,0,0,0.75)]">
+                <div className="px-3.5 py-3 sm:px-5 sm:py-4 border-b border-white/15 flex items-center justify-between gap-3 bg-black/35 shrink-0">
+                  <div className="min-w-0">
+                    <h3 className="font-display text-xl mland:text-lg sm:text-2xl font-bold text-white leading-tight">
+                      {tr('shop.foilModalTitle')}
+                    </h3>
+                    <p className="text-xs mland:text-[11px] text-emerald-200/85 mt-0.5">
+                      {tr('shop.foilModalDesc')}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPendingFoilOverwriteIdx(null);
+                      setPickingFoilTarget(false);
+                    }}
+                    aria-label={tr('shop.closeSelectorAria')}
+                    className="tablet-touch-target mland:min-w-[40px] mland:min-h-[40px] p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/15 cursor-pointer shrink-0 flex items-center justify-center"
+                  >
+                    <X className="w-5 h-5" aria-hidden="true" />
+                  </button>
+                </div>
+
+                {pendingOverwriteCard && pendingFoilOverwriteIdx !== null ? (
+                  <div className="p-4 sm:p-5 space-y-4">
+                    <div
+                      role="alert"
+                      className="rounded-xl bg-amber-950/65 border-2 border-amber-400/60 p-3.5 flex items-start gap-2.5 text-xs sm:text-sm text-amber-100 leading-snug"
+                    >
+                      <AlertTriangle className="w-5 h-5 text-[#ffd700] shrink-0 mt-0.5" aria-hidden="true" />
+                      <div className="space-y-1">
+                        <div className="font-display text-base sm:text-lg font-bold text-[#ffd700]">
+                          {tr('shop.foilOverwriteTitle', {
+                            edition: EDITION_META_I18N[activeLang][pendingOverwriteCard.edition].label,
+                          })}
+                        </div>
+                        <p>
+                          {tr('shop.foilOverwriteWarning', {
+                            name: pendingOverwriteCard.name,
+                            edition: EDITION_META_I18N[activeLang][pendingOverwriteCard.edition].label,
+                          })}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setPendingFoilOverwriteIdx(null)}
+                        className="tablet-touch-target arcade-btn-slate flex-1 min-h-[42px] px-4 py-2 text-xs font-bold rounded-xl cursor-pointer"
+                      >
+                        {tr('common.cancel')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => confirmApplyFoil(pendingFoilOverwriteIdx)}
+                        className="tablet-touch-target arcade-btn-gold flex-1 min-h-[42px] px-4 py-2 text-xs font-extrabold rounded-xl cursor-pointer"
+                      >
+                        {tr('shop.foilOverwriteConfirmBtn')}
+                      </button>
+                    </div>
+                  </div>
+                ) : !hasEligibleFoilTarget ? (
+                  <div className="p-5 text-center space-y-3">
+                    <p className="text-sm text-amber-300 font-semibold">
+                      {tr('shop.foilAllAlreadyMsg')}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setPickingFoilTarget(false)}
+                      className="arcade-btn-slate mland:min-h-[40px] px-4 py-2 text-xs font-bold rounded-xl cursor-pointer"
+                    >
+                      {tr('shop.backToShop')}
+                    </button>
+                  </div>
+                ) : (
+                  <div className="p-3 sm:p-4 overflow-y-auto grid grid-cols-1 mland:grid-cols-2 sm:grid-cols-2 gap-2.5">
+                    {squad.map((c, idx) => {
+                      const pos = POSITION_BANNER[c.position];
+                      const isAlreadyFoil = c.edition === 'FOIL';
+                      const willOverwriteSpecial = specialEditions.has(c.edition);
+                      const editionLabel = EDITION_META_I18N[activeLang][c.edition].label;
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          disabled={isAlreadyFoil}
+                          onClick={() => {
+                            if (isAlreadyFoil) return;
+                            if (willOverwriteSpecial) {
+                              setPendingFoilOverwriteIdx(idx);
+                            } else {
+                              confirmApplyFoil(idx);
+                            }
+                          }}
+                          className={`p-3 mland:p-2.5 mland:min-h-[44px] rounded-xl text-left transition-colors border ${
+                            isAlreadyFoil
+                              ? 'bg-black/25 border-white/10 opacity-45 cursor-not-allowed'
+                              : willOverwriteSpecial
+                              ? 'bg-black/40 hover:bg-amber-950/40 border-amber-400/50 hover:border-[#ffd700] cursor-pointer'
+                              : 'bg-black/40 hover:bg-emerald-500/20 border-white/15 hover:border-[#ffd700] cursor-pointer'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span
+                              className={`px-1.5 py-0.5 rounded text-[10px] mland:text-[11px] font-mono-tabular font-bold ${pos.bg} ${pos.text}`}
+                            >
+                              {posLabel(c.position)}
+                            </span>
+                            {isAlreadyFoil ? (
+                              <span className="px-1.5 py-0.5 rounded bg-cyan-950/80 border border-[#00f0ff]/45 font-mono-tabular text-[10px] font-bold text-[#00f0ff]">
+                                {tr('shop.foilAlreadyBadge')}
+                              </span>
+                            ) : willOverwriteSpecial ? (
+                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-950/80 border border-amber-400/55 font-mono-tabular text-[10px] font-bold text-[#ffd700]">
+                                <AlertTriangle className="w-3 h-3 shrink-0" aria-hidden="true" />
+                                <span>{tr('shop.foilOverwriteBadge', { edition: editionLabel })}</span>
+                              </span>
+                            ) : (
+                              <span className="font-mono-tabular text-[11px] text-slate-300">
+                                {editionLabel}
+                              </span>
+                            )}
+                          </div>
+                          <div className="font-display text-lg mland:text-base font-bold text-white mt-1">
+                            {c.name}
+                          </div>
+                          <div className="text-xs font-mono-tabular text-slate-300 mt-1">
+                            {quaShort} <strong className="text-[#00f0ff]">{c.attributes.calidad}</strong> · {phyShort}{' '}
+                            <strong>{c.attributes.fisico}</strong> · {menShort}{' '}
+                            <strong>{c.attributes.mentalidad}</strong>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })()}
 
       {/* Modal: Táctica, Formación y Orden del Once / Medallas */}
       {showTacticsModal && onMoveSquadCard && (

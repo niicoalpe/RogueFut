@@ -21,13 +21,18 @@ export function isTabletViewport(): boolean {
 }
 
 /**
- * Devuelve true cuando un teléfono (lado corto < 600 px) está en orientación horizontal.
+ * Devuelve true cuando un teléfono (lado corto < 600 px, ancho <= 1023 px) está en orientación horizontal.
+ * Coincide con la variante @custom-variant mland de index.css.
  * No requiere pointer: coarse para que los viewports estrechos/emulados se comporten igual.
  */
 export function isMobileLandscapeViewport(): boolean {
   if (typeof window === 'undefined') return false;
   const shortSide = Math.min(window.innerWidth, window.innerHeight);
-  return shortSide < 600 && window.innerWidth > window.innerHeight;
+  return (
+    shortSide < 600 &&
+    window.innerWidth > window.innerHeight &&
+    window.innerWidth <= 1023
+  );
 }
 
 /**

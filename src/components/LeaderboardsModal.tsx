@@ -374,6 +374,7 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
   const [response, setResponse] = useState<RankingsResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [confirmingStartFresh, setConfirmingStartFresh] = useState(false);
   const [internalProfileTarget, setInternalProfileTarget] =
     useState<ManagerProfilePreview | null>(null);
 
@@ -383,8 +384,15 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
   useEffect(() => {
     if (isOpen) {
       setActiveTab(initialTab);
+      setConfirmingStartFresh(false);
+    } else {
+      setConfirmingStartFresh(false);
     }
   }, [isOpen, initialTab]);
+
+  useEffect(() => {
+    setConfirmingStartFresh(false);
+  }, [activeTab]);
 
   const loadRankings = useCallback(
     async (scope: RankingScope) => {
@@ -507,6 +515,11 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
       }
       return;
     }
+    if (hasSavedCareerRun && !confirmingStartFresh) {
+      setConfirmingStartFresh(true);
+      return;
+    }
+    setConfirmingStartFresh(false);
     if (onPlayCareer) {
       onPlayCareer();
     } else {
@@ -896,18 +909,45 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
                 )}
               </div>
 
-              <button
-                type="button"
-                onClick={handleEmptyAction}
-                className="tablet-touch-target arcade-btn-gold min-h-[40px] px-3.5 py-1.5 rounded-xl font-display text-xs sm:text-sm font-black uppercase tracking-wide inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-              >
-                {activeTab !== 'DAILY' && hasSavedCareerRun ? (
-                  <RotateCcw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                ) : (
-                  <Play className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                )}
-                <span>{emptyActionLabel}</span>
-              </button>
+              {confirmingStartFresh && activeTab !== 'DAILY' && hasSavedCareerRun ? (
+                <div
+                  role="alert"
+                  className="w-full sm:w-auto flex flex-col gap-1.5 rounded-xl bg-rose-950/60 border border-rose-400/50 p-2 shrink-0"
+                >
+                  <p className="text-[11px] font-semibold text-rose-100 leading-snug">
+                    {tr('leaderboards.startFreshConfirmPrompt')}
+                  </p>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setConfirmingStartFresh(false)}
+                      className="tablet-touch-target arcade-btn-slate flex-1 min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer whitespace-nowrap"
+                    >
+                      {tr('common.cancel')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleEmptyAction}
+                      className="tablet-touch-target arcade-btn-crimson flex-1 min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-extrabold cursor-pointer whitespace-nowrap"
+                    >
+                      {tr('leaderboards.startFreshConfirmCta')}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleEmptyAction}
+                  className="tablet-touch-target arcade-btn-gold min-h-[40px] px-3.5 py-1.5 rounded-xl font-display text-xs sm:text-sm font-black uppercase tracking-wide inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                >
+                  {activeTab !== 'DAILY' && hasSavedCareerRun ? (
+                    <RotateCcw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <Play className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>{emptyActionLabel}</span>
+                </button>
+              )}
             </div>
           )}
 

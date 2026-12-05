@@ -251,7 +251,20 @@ export const GameOverSummary: React.FC<GameOverSummaryProps> = ({
   const careerSubmitStatus = !run.isDailyChallenge ? availableRank?.submitStatus : undefined;
 
   const [shareFeedback, setShareFeedback] = useState<'idle' | 'copied' | 'shared'>('idle');
+  const [actionsReady, setActionsReady] = useState<boolean>(() => reducedMotion);
   const shareTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (reducedMotion) {
+      setActionsReady(true);
+      return;
+    }
+    setActionsReady(false);
+    const timer = window.setTimeout(() => {
+      setActionsReady(true);
+    }, 860);
+    return () => window.clearTimeout(timer);
+  }, [reducedMotion, run.runSeed, run.matchNumber]);
 
   useEffect(() => {
     return () => {
@@ -617,8 +630,13 @@ export const GameOverSummary: React.FC<GameOverSummaryProps> = ({
 
       {/* Botones de acción siempre visibles abajo */}
       <div
-        style={staggerStyle(560)}
-        className={`shrink-0 mt-3.5 mland:mt-2 mland:pt-2 mland:border-t mland:border-white/10 sm:mt-4 pc:mt-3.5 flex flex-col gap-2 ${staggerClass}`}
+        style={actionsReady ? undefined : staggerStyle(560)}
+        onAnimationEnd={() => setActionsReady(true)}
+        className={`shrink-0 mt-3.5 mland:mt-2 mland:pt-2 mland:border-t mland:border-white/10 sm:mt-4 pc:mt-3.5 flex flex-col gap-2 ${
+          actionsReady
+            ? 'opacity-100 pointer-events-auto'
+            : `${staggerClass} pointer-events-none`
+        }`}
       >
         <div className="flex flex-col mland:flex-row md:flex-row items-stretch gap-2 sm:gap-2.5 pc:gap-2.5">
           {/* a) Principal: NUEVA PARTIDA */}

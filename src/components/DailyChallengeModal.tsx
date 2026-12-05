@@ -12,7 +12,6 @@ import {
   X,
 } from 'lucide-react';
 import {
-  computeDailyCompositeScore,
   DailyUiLang,
   formatCountdownHms,
   formatNextUtcMidnightInLocalTime,
@@ -164,13 +163,6 @@ export const DailyChallengeModal: React.FC<DailyChallengeModalProps> = React.mem
     if (!isOpen) return null;
 
     const locked = Boolean(lockoutRecord);
-    const lockedScore = lockoutRecord
-      ? computeDailyCompositeScore({
-          matchesWon: lockoutRecord.partidosGanados,
-          divisionsCleared: lockoutRecord.divisionesSuperadas,
-          totalPeligro: lockoutRecord.peligroAcumulado,
-        })
-      : 0;
 
     const adjustedNowMs = nowMs + serverClockOffsetMs;
     const msLeft = getMsUntilNextUtcMidnight(adjustedNowMs);
@@ -329,16 +321,16 @@ export const DailyChallengeModal: React.FC<DailyChallengeModalProps> = React.mem
                     <div className="text-[11px] text-slate-400">
                       {tr('dailyModal.totalDangerLabel')}
                     </div>
-                    <div className="font-display text-lg sm:text-xl font-bold text-[#00f0ff] tabular-nums">
+                    <div className="font-display text-lg sm:text-xl font-bold text-[#ffd700] tabular-nums">
                       {formatNumber(Math.round(lockoutRecord.peligroAcumulado))}
                     </div>
                   </div>
                   <div className="p-2 rounded-lg bg-black/50 border border-white/10">
                     <div className="text-[11px] text-slate-400">
-                      {tr('dailyModal.pointsLabel')}
+                      {tr('dailyModal.goalsLabel')}
                     </div>
-                    <div className="font-display text-lg sm:text-xl font-bold text-[#ffd700] tabular-nums">
-                      {formatNumber(lockedScore)}
+                    <div className="font-display text-lg sm:text-xl font-bold text-[#00f0ff] tabular-nums">
+                      {formatNumber(lockoutRecord.golesTotales ?? 0)}
                     </div>
                   </div>
                 </div>

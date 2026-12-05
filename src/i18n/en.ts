@@ -61,6 +61,10 @@ export const en: Record<TranslationKey, string> = {
     'Available once the account is configured with Supabase keys.',
   'settings.profile.googleGuestHint':
     'Guest session active: link Google to make your account permanent and keep your runs.',
+  'settings.profile.googleSwitchConfirmTitle': 'Could not link your guest session',
+  'settings.profile.googleSwitchConfirmDesc':
+    'Signing in with Google anyway will switch to your Google account and your current guest runs will not be merged. Continue?',
+  'settings.profile.googleSwitchConfirmCta': 'Switch to Google account',
   'settings.language.title': 'Language',
   'settings.language.subtitle': 'Interface, numbers, and dates language',
   'settings.language.es': 'Español',
@@ -304,6 +308,7 @@ export const en: Record<TranslationKey, string> = {
   'bossMod.GALACTICOS_LAST_CHANCE_25.desc': '+25% Defense on the final chance.',
   'bossMod.GALACTICOS_LAST_CHANCE_25.banner': '⚠️ GALACTIC PRESSURE: +25% Defense on the final chance',
   'bossMod.GALACTICOS_LAST_CHANCE_25.badgeActive': '+25% DEF ACTIVE!',
+  'bossMod.GALACTICOS_LAST_CHANCE_25.badgeStandby': '+25% DEF FINAL CHANCE',
 
   // OpponentGoal
   'goal.arenaAria': 'Boss Keeper Arena and Defense Bar',
@@ -333,11 +338,13 @@ export const en: Record<TranslationKey, string> = {
   'goal.trackSave': 'GREAT KEEPER SAVE!',
   'goal.trackEmpty': 'PICK CARDS TO ATTACK',
   'goal.trackSureGoal': 'SURE GOAL',
+  'goal.trackPostLead': 'MAX POST (MULT < ×2.0)',
   'goal.trackWire': 'ON THE WIRE (±10%)',
   'goal.trackMiss': 'MISS',
   'goal.trackOver': '+{surplus} OVER',
   'goal.trackLeft': '{missing} LEFT',
   'goal.trackMax': '+{surplus} MAX',
+  'goal.trackNeedMult': 'NEED ×2.0',
   'goal.trackToSure': '-{missing} TO SURE',
   'goal.trackToWire': '-{missing} TO WIRE',
   'goal.effectiveBar': 'Effective duel bar: {value}',
@@ -663,6 +670,7 @@ export const en: Record<TranslationKey, string> = {
   'shop.rarity.COMUN': 'Common',
   'shop.rarity.RARA': 'Rare',
   'shop.rarity.LEGENDARIA': 'Legendary',
+  'shop.legendaryCard': 'Legendary Card',
   'shop.rareCard': 'Rare Card',
   'shop.commonCard': 'Common Card',
   'shop.cardsMarketHeading': 'Market Cards (Sign & Replace)',
@@ -737,12 +745,23 @@ export const en: Record<TranslationKey, string> = {
   'shop.perkFullTitle': 'Bench Full · Choose Slot to Replace',
   'shop.perkFullCloseAria': 'Close talent selector',
   'shop.perkFullDesc': 'Replace one of your {max} current talents with',
+  'shop.perkFullNoRefundWarning':
+    'Replacing directly gives no coin refund. Sell it first to recover its sell value and free the slot.',
+  'shop.perkFullSellFirstBtn': 'Sell first (+{price} COINS)',
+  'shop.perkFullReplaceNoRefundBtn': 'Replace (0 COINS)',
   'shop.skipModalTitle': 'Skip Shop · Pick 1 Reward',
   'shop.skipModalDesc':
     'Pass on buying in the shop for an instant boost before the next match.',
   'shop.skipChooseCta': 'CHOOSE →',
   'shop.foilModalTitle': 'Foil Upgrade (+20 POWER)',
   'shop.foilModalDesc': 'Pick a card from your Starting XI to upgrade to FOIL edition.',
+  'shop.foilAlreadyBadge': 'Already FOIL',
+  'shop.foilOverwriteBadge': 'Overwrites {edition}',
+  'shop.foilOverwriteTitle': 'Overwrite {edition} edition?',
+  'shop.foilOverwriteWarning':
+    '{name} has special {edition} edition. Applying FOIL will permanently overwrite its current edition.',
+  'shop.foilOverwriteConfirmBtn': 'Yes, apply FOIL',
+  'shop.foilAllAlreadyMsg': 'All cards in your Starting XI are already FOIL.',
   'shop.tacticsModalTitle': "Manager's Tactical Board",
   'shop.tacticsModalDesc':
     'Your starting formation stays locked all run. Adjust your lineup order before the next match.',
@@ -783,6 +802,7 @@ export const en: Record<TranslationKey, string> = {
   'dailyModal.winsDivLabel': 'Wins / Div.',
   'dailyModal.winsDivValue': '{wins}W · {divs}D',
   'dailyModal.totalDangerLabel': 'Total Danger',
+  'dailyModal.goalsLabel': 'Goals',
   'dailyModal.pointsLabel': 'Points',
   'dailyModal.lockedHint':
     'Only 1 official attempt per UTC date is allowed (resets at 00:00 UTC).',
@@ -907,6 +927,9 @@ export const en: Record<TranslationKey, string> = {
   'leaderboards.noMarkOfflineHint': 'Offline · No local score saved for this ranking',
   'leaderboards.playBtn': 'Play',
   'leaderboards.startFreshBtn': 'Start fresh',
+  'leaderboards.startFreshConfirmPrompt':
+    'You have a saved Career run. Starting fresh will erase your current progress.',
+  'leaderboards.startFreshConfirmCta': 'Yes, start fresh',
   'leaderboards.viewProfileAria': 'View public profile of {name}',
 
   // ManagerProfileModal

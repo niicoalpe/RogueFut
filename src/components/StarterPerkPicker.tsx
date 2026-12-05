@@ -34,12 +34,19 @@ export const StarterPerkPicker: React.FC<StarterPerkPickerProps> = ({
   return (
     <section
       aria-label={t('starter.title')}
-      className={`pc-screen-lock flex-1 min-h-0 flex flex-col justify-center ${
+      className={`pc-screen-lock flex-1 min-h-0 flex flex-col justify-start ${
         isMobileLandscape
-          ? 'overflow-hidden gap-2 py-0.5'
-          : 'overflow-y-auto no-scrollbar gap-3 sm:gap-4 pc:gap-5 py-2 pc:overflow-hidden'
+          ? 'overflow-hidden py-0.5'
+          : 'overflow-y-auto overscroll-contain no-scrollbar py-2 pc:overflow-hidden'
       }`}
     >
+      <div
+        className={`w-full my-auto flex flex-col ${
+          isMobileLandscape
+            ? 'flex-1 min-h-0 gap-2'
+            : 'gap-3 sm:gap-4 pc:gap-5'
+        }`}
+      >
       {/* Cabecera de selección */}
       <div className="shrink-0 text-center space-y-1 px-1">
         <div className="inline-flex items-center justify-center gap-2">
@@ -177,6 +184,7 @@ export const StarterPerkPicker: React.FC<StarterPerkPickerProps> = ({
             </div>
           );
         })}
+      </div>
       </div>
     </section>
   );

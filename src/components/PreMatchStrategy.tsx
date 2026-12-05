@@ -723,8 +723,9 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
           )}
         </div>
 
-        {/* ZONA 2: CENTRO (Datos y Formación 2x2 sin scroll en móvil vertical) */}
-        <div className="flex-1 min-h-0 flex flex-col justify-evenly py-1.5 px-2.5 gap-2 overflow-hidden">
+        {/* ZONA 2: CENTRO (Datos y Formación 2x2 con scroll vertical en móvil vertical) */}
+        <div className="flex-1 min-h-0 flex flex-col overflow-y-auto overscroll-contain no-scrollbar py-1.5 px-2.5">
+          <div className="my-auto flex flex-col gap-2">
           {/* DATOS: 3 tarjetas compactas con números grandes */}
           <div data-tutorial="prematch-rival" className="grid grid-cols-3 gap-1.5 sm:gap-2 shrink-0 items-stretch">
             {/* Barra Rival */}
@@ -881,6 +882,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
                 );
               })}
             </div>
+          </div>
           </div>
         </div>
 

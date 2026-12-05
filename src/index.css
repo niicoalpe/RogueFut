@@ -850,15 +850,21 @@
   0% {
     opacity: 0;
     transform: translate3d(0, 8px, 0);
+    pointer-events: none;
+  }
+  99% {
+    pointer-events: none;
   }
   100% {
     opacity: 1;
     transform: translate3d(0, 0, 0);
+    pointer-events: auto;
   }
 }
 
 .animate-defeat-stagger {
   opacity: 0;
+  pointer-events: none;
   animation: defeat-stagger-fade 280ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
   will-change: transform, opacity;
 }
