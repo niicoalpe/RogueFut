@@ -1,3 +1,6 @@
+import { PLAYBOOK_COMBO_RULES } from '../core/rulesMetadata';
+import type { RivalElementalArchetype } from '../core/rivalThemes';
+import type { SkipRewardType } from '../core/types';
 import { en } from './en';
 import { es, type TranslationKey } from './es';
 
@@ -196,4 +199,110 @@ export function getDivisionTierKey(division: number): DivisionTierKey {
 export function getDivisionNameKey(division: number): DivisionNameKey {
   const clamped = Math.max(1, Math.min(4, Math.round(division)));
   return `divisions.name${clamped}` as DivisionNameKey;
+}
+
+export function formatOrdinal(n: number, lang: Language): string {
+  const safe = Math.max(0, Math.round(n));
+  if (lang === 'es') {
+    return `${safe}º`;
+  }
+  const mod100 = safe % 100;
+  if (mod100 >= 11 && mod100 <= 13) return `${safe}th`;
+  switch (safe % 10) {
+    case 1:
+      return `${safe}st`;
+    case 2:
+      return `${safe}nd`;
+    case 3:
+      return `${safe}rd`;
+    default:
+      return `${safe}th`;
+  }
+}
+
+export function localizeElementLabel(
+  archetype: RivalElementalArchetype,
+  lang: Language
+): string {
+  const key = `rival.element.${archetype}` as TranslationKey;
+  return translate(lang, key);
+}
+
+const BOSS_NAME_KEY_MAP: Readonly<Record<string, TranslationKey>> = {
+  'Barro F.C.': 'rival.boss.barro',
+  'Club de los Petrodólares': 'rival.boss.petrodolares',
+  'Equipo del Régimen': 'rival.boss.regimen',
+  'Galácticos Continentales': 'rival.boss.galacticos',
+};
+
+export function localizeRivalName(name: string, lang: Language): string {
+  const key = BOSS_NAME_KEY_MAP[name];
+  return key ? translate(lang, key) : name;
+}
+
+const REVULSIVO_KEY_MAP: Readonly<
+  Record<string, { nameKey: TranslationKey; descKey: TranslationKey }>
+> = {
+  'rev-sprint-final': {
+    nameKey: 'revulsivo.sprintFinal.name',
+    descKey: 'revulsivo.sprintFinal.desc',
+  },
+  'rev-chilena': {
+    nameKey: 'revulsivo.chilena.name',
+    descKey: 'revulsivo.chilena.desc',
+  },
+  'rev-marcaje': {
+    nameKey: 'revulsivo.marcaje.name',
+    descKey: 'revulsivo.marcaje.desc',
+  },
+};
+
+export function localizeRevulsivo(
+  rev: { id: string; name: string; description: string },
+  lang: Language
+): { name: string; description: string } {
+  const keys = REVULSIVO_KEY_MAP[rev.id];
+  if (!keys) return { name: rev.name, description: rev.description };
+  return {
+    name: translate(lang, keys.nameKey),
+    description: translate(lang, keys.descKey),
+  };
+}
+
+export function localizeSkipReward(
+  choice: { type: SkipRewardType; title: string; description: string },
+  lang: Language
+): { title: string; description: string } {
+  const titleKey = `shop.skip.${choice.type}.title` as TranslationKey;
+  const descKey = `shop.skip.${choice.type}.desc` as TranslationKey;
+  return {
+    title: translate(lang, titleKey),
+    description: translate(lang, descKey),
+  };
+}
+
+const COMBO_ID_TO_PLAYBOOK_ID: Readonly<Record<string, string>> = {
+  CONTRAGOLPE_DIRECTO: 'contragolpe-directo',
+  PARED_CORTA: 'pared-corta',
+  DOBLE_DELANTERO: 'doble-delantero',
+  JUGADA_DE_PIZARRA: 'jugada-pizarra',
+  TIKI_TAKA_TOTAL: 'tiki-taka-total',
+  ASEDIO_DESESPERADA: 'asedio-masivo',
+  CONTRAGOLPE_LETAL: 'contragolpe-letal',
+  TRANSICION_PERFECTA: 'transicion-perfecta',
+  TRIDENTE_OFENSIVO: 'tridente-ofensivo',
+  CONTROL_TOTAL: 'control-total',
+  QUIMICA_CANTERA: 'quimica-cantera',
+  SOCIEDAD_GALACTICA: 'sociedad-galactica',
+  MURO_INFRANQUEABLE: 'muro-infranqueable',
+  TANQUE_ROMPEDOR: 'tanque-rompedor',
+};
+
+export function localizeComboName(
+  combo: { id: string; name: string },
+  lang: Language
+): string {
+  const playbookId = COMBO_ID_TO_PLAYBOOK_ID[combo.id];
+  const rule = playbookId ? PLAYBOOK_COMBO_RULES[playbookId] : undefined;
+  return rule ? rule.title[lang] : combo.name;
 }

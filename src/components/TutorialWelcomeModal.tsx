@@ -21,11 +21,13 @@ export const TutorialWelcomeModal: React.FC<TutorialWelcomeModalProps> = ({
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
+        event.stopPropagation();
+        event.stopImmediatePropagation();
         onSkip();
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', handleKeyDown, { capture: true });
+    return () => window.removeEventListener('keydown', handleKeyDown, { capture: true });
   }, [isOpen, onSkip]);
 
   if (!isOpen || typeof document === 'undefined') {
@@ -63,8 +65,8 @@ export const TutorialWelcomeModal: React.FC<TutorialWelcomeModalProps> = ({
           <button
             type="button"
             onClick={onSkip}
-            aria-label={t('tutorial.welcome.skip')}
-            className="tablet-touch-target w-9 h-9 rounded-xl bg-slate-900/75 border border-white/15 text-slate-300 hover:text-white flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+            aria-label={t('tutorial.skipAria')}
+            className="tablet-touch-target w-10 h-10 min-w-[40px] min-h-[40px] rounded-xl bg-slate-900/75 border border-white/15 text-slate-300 hover:text-white flex items-center justify-center shrink-0 cursor-pointer transition-colors"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -77,6 +79,9 @@ export const TutorialWelcomeModal: React.FC<TutorialWelcomeModalProps> = ({
             className="text-sm mland:text-xs text-emerald-50/95 leading-relaxed"
           >
             {t('tutorial.welcome.body')}
+          </p>
+          <p className="mt-2 text-[11px] text-emerald-200/75 leading-snug">
+            {t('tutorial.skipNote')}
           </p>
         </div>
 

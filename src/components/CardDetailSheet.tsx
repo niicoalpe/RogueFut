@@ -6,7 +6,8 @@ import {
   POSITION_ROLE_RULES,
   SYNERGY_TAG_RULES,
 } from '../core/rulesMetadata';
-import { PlayerCard, Position, SynergyTag } from '../core/types';
+import { PlayerCard, SynergyTag } from '../core/types';
+import { formatNumber, translate, TranslationKey, useI18n } from '../i18n';
 import {
   CardLang,
   EDITION_META_I18N,
@@ -30,119 +31,6 @@ interface CardDetailSheetProps {
   onClose: () => void;
 }
 
-const SHEET_TEXTS: Record<
-  CardLang,
-  {
-    sheetLabel: string;
-    closeAria: string;
-    closeBtn: string;
-    removeBtn: string;
-    inPlayBadge: (order: number) => string;
-    exhaustedBadge: string;
-    finisherBadge: string;
-    false9Badge: string;
-    blockedWarning: string;
-    matchesPlayed: (n: number) => string;
-    statsHeading: string;
-    calName: string;
-    calHint: string;
-    fisName: string;
-    fisHint: (fis: number) => string;
-    menName: string;
-    menHint: string;
-    editionHeading: string;
-    traitHeading: string;
-    noTrait: string;
-    roleHeading: string;
-    tagsHeading: string;
-    noTags: string;
-    canteranoNativeNote: string;
-    roleHints: Record<Position, string>;
-    tagEffects: Record<SynergyTag, string>;
-  }
-> = {
-  es: {
-    sheetLabel: 'Detalle del cromo',
-    closeAria: 'Cerrar detalle del cromo',
-    closeBtn: 'Cerrar',
-    removeBtn: 'Quitar de la jugada',
-    inPlayBadge: (order) => `En jugada · #${order}`,
-    exhaustedBadge: 'Agotado este partido',
-    finisherBadge: 'Remate +50%',
-    false9Badge: 'Falso 9',
-    blockedWarning: 'SIN PEGADA: Barro extremo bloquea cromos con Físico < 60',
-    matchesPlayed: (n) => `${n} ${n === 1 ? 'partido' : 'partidos'}`,
-    statsHeading: 'Estadísticas',
-    calName: ATTRIBUTE_RULES.calidad.label.es,
-    calHint: ATTRIBUTE_RULES.calidad.hint.es,
-    fisName: ATTRIBUTE_RULES.fisico.label.es,
-    fisHint: () => ATTRIBUTE_RULES.fisico.hint.es,
-    menName: ATTRIBUTE_RULES.mentalidad.label.es,
-    menHint: ATTRIBUTE_RULES.mentalidad.hint.es,
-    editionHeading: 'Edición y habilidad',
-    traitHeading: 'Rasgo del jugador',
-    noTrait: 'Sin rasgo especial',
-    roleHeading: 'Rol táctico por posición',
-    tagsHeading: 'Etiquetas de sinergia y combos',
-    noTags: 'Sin etiquetas de sinergia',
-    canteranoNativeNote: 'Incluida por edición Canterano (sinergia + combo acumulables).',
-    roleHints: {
-      POR: POSITION_ROLE_RULES.POR.detailHint.es,
-      DEF: POSITION_ROLE_RULES.DEF.detailHint.es,
-      MED: POSITION_ROLE_RULES.MED.detailHint.es,
-      DEL: POSITION_ROLE_RULES.DEL.detailHint.es,
-    },
-    tagEffects: {
-      Canterano: SYNERGY_TAG_RULES.Canterano.synergyEffect.es,
-      Veterano: SYNERGY_TAG_RULES.Veterano.synergyEffect.es,
-      Crack: SYNERGY_TAG_RULES.Crack.synergyEffect.es,
-      Bocazas: SYNERGY_TAG_RULES.Bocazas.synergyEffect.es,
-      Muro: SYNERGY_TAG_RULES.Muro.synergyEffect.es,
-      Tanque: SYNERGY_TAG_RULES.Tanque.synergyEffect.es,
-    },
-  },
-  en: {
-    sheetLabel: 'Card details',
-    closeAria: 'Close card details',
-    closeBtn: 'Close',
-    removeBtn: 'Remove from play',
-    inPlayBadge: (order) => `In play · #${order}`,
-    exhaustedBadge: 'Exhausted this match',
-    finisherBadge: 'Finish +50%',
-    false9Badge: 'False 9',
-    blockedWarning: 'NO POWER: Extreme mud blocks cards with Physical < 60',
-    matchesPlayed: (n) => `${n} ${n === 1 ? 'match' : 'matches'}`,
-    statsHeading: 'Stats',
-    calName: ATTRIBUTE_RULES.calidad.label.en,
-    calHint: ATTRIBUTE_RULES.calidad.hint.en,
-    fisName: ATTRIBUTE_RULES.fisico.label.en,
-    fisHint: () => ATTRIBUTE_RULES.fisico.hint.en,
-    menName: ATTRIBUTE_RULES.mentalidad.label.en,
-    menHint: ATTRIBUTE_RULES.mentalidad.hint.en,
-    editionHeading: 'Edition & ability',
-    traitHeading: 'Player trait',
-    noTrait: 'No special trait',
-    roleHeading: 'Positional tactical role',
-    tagsHeading: 'Synergy tags & combos',
-    noTags: 'No synergy tags',
-    canteranoNativeNote: 'Included by Academy edition (synergy + combo stack).',
-    roleHints: {
-      POR: POSITION_ROLE_RULES.POR.detailHint.en,
-      DEF: POSITION_ROLE_RULES.DEF.detailHint.en,
-      MED: POSITION_ROLE_RULES.MED.detailHint.en,
-      DEL: POSITION_ROLE_RULES.DEL.detailHint.en,
-    },
-    tagEffects: {
-      Canterano: SYNERGY_TAG_RULES.Canterano.synergyEffect.en,
-      Veterano: SYNERGY_TAG_RULES.Veterano.synergyEffect.en,
-      Crack: SYNERGY_TAG_RULES.Crack.synergyEffect.en,
-      Bocazas: SYNERGY_TAG_RULES.Bocazas.synergyEffect.en,
-      Muro: SYNERGY_TAG_RULES.Muro.synergyEffect.en,
-      Tanque: SYNERGY_TAG_RULES.Tanque.synergyEffect.en,
-    },
-  },
-};
-
 function prefersReducedMotion(): boolean {
   return (
     typeof window !== 'undefined' &&
@@ -153,7 +41,7 @@ function prefersReducedMotion(): boolean {
 
 export const CardDetailSheet: React.FC<CardDetailSheetProps> = ({
   card,
-  lang = 'es',
+  lang,
   isSelected = false,
   selectionOrder = 0,
   isExhausted = false,
@@ -165,6 +53,8 @@ export const CardDetailSheet: React.FC<CardDetailSheetProps> = ({
   onRemove,
   onClose,
 }) => {
+  const { lang: ctxLang } = useI18n();
+  const activeLang: CardLang = lang ?? ctxLang;
   const sheetRef = useRef<HTMLDivElement | null>(null);
   const bodyScrollRef = useRef<HTMLDivElement | null>(null);
   const swipeStateRef = useRef<{
@@ -252,11 +142,44 @@ export const CardDetailSheet: React.FC<CardDetailSheetProps> = ({
 
   if (!card || typeof document === 'undefined') return null;
 
-  const t = SHEET_TEXTS[lang];
+  const tr = (key: TranslationKey, vars?: Record<string, string | number>) =>
+    translate(activeLang, key, vars);
+  const t = {
+    sheetLabel: tr('cardDetail.sheetLabel'),
+    closeAria: tr('cardDetail.closeAria'),
+    closeBtn: tr('common.close'),
+    removeBtn: tr('cardDetail.removeBtn'),
+    inPlayBadge: (order: number) => tr('cardDetail.inPlayBadge', { order }),
+    exhaustedBadge: tr('cardDetail.exhaustedBadge'),
+    finisherBadge: tr('cardDetail.finisherBadge'),
+    false9Badge: tr('cardDetail.false9Badge'),
+    blockedWarning: tr('cardDetail.blockedWarning'),
+    matchesPlayed: (n: number) =>
+      tr(n === 1 ? 'cardDetail.matchSingular' : 'cardDetail.matchPlural', {
+        count: formatNumber(n, activeLang),
+      }),
+    statsHeading: tr('cardDetail.statsHeading'),
+    calName: ATTRIBUTE_RULES.calidad.label[activeLang],
+    calHint: ATTRIBUTE_RULES.calidad.hint[activeLang],
+    fisName: ATTRIBUTE_RULES.fisico.label[activeLang],
+    fisHint: ATTRIBUTE_RULES.fisico.hint[activeLang],
+    menName: ATTRIBUTE_RULES.mentalidad.label[activeLang],
+    menHint: ATTRIBUTE_RULES.mentalidad.hint[activeLang],
+    editionHeading: tr('cardDetail.editionHeading'),
+    traitHeading: tr('cardDetail.traitHeading'),
+    noTrait: tr('cardDetail.noTrait'),
+    roleHeading: tr('cardDetail.roleHeading'),
+    tagsHeading: tr('cardDetail.tagsHeading'),
+    noTags: tr('cardDetail.noTags'),
+    canteranoNativeNote: tr('cardDetail.canteranoNativeNote'),
+    stackableCombo: tr('cardDetail.stackableCombo'),
+    powerAbbr: tr('common.powerAbbr'),
+    powerShort: tr('common.powerShort'),
+  };
   const pos = POSITION_BANNER[card.position];
-  const posLabels = POSITION_LABELS_I18N[lang][card.position];
-  const editionInfo = EDITION_META_I18N[lang][card.edition];
-  const { editionLabel } = getCardDisplayMeta(card, lang);
+  const posLabels = POSITION_LABELS_I18N[activeLang][card.position];
+  const editionInfo = EDITION_META_I18N[activeLang][card.edition];
+  const { editionLabel } = getCardDisplayMeta(card, activeLang);
   const effectiveTags: SynergyTag[] =
     card.edition === 'CANTERANO' && !card.tags.includes('Canterano')
       ? [...card.tags, 'Canterano']
@@ -337,7 +260,9 @@ export const CardDetailSheet: React.FC<CardDetailSheetProps> = ({
                 <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#ffd700] text-slate-950 font-mono-tabular text-[11px] font-extrabold">
                   <Crown className="w-3 h-3" aria-hidden="true" />
                   {t.finisherBadge}
-                  {finisherBonusChips > 0 ? ` (+${finisherBonusChips} PG)` : ''}
+                  {finisherBonusChips > 0
+                    ? ` (+${formatNumber(finisherBonusChips, activeLang)} ${t.powerAbbr})`
+                    : ''}
                 </span>
               )}
               {isFalso9 && !isFinisher && !blockedByBossModifier && (
@@ -424,7 +349,7 @@ export const CardDetailSheet: React.FC<CardDetailSheetProps> = ({
                   isMaldito ? 'text-purple-200/75' : 'text-slate-500'
                 }`}
               >
-                {t.fisHint(card.attributes.fisico)}
+                {t.fisHint}
               </div>
             </div>
 
@@ -498,7 +423,7 @@ export const CardDetailSheet: React.FC<CardDetailSheetProps> = ({
               }`}
             >
               {card.edition === 'NORMAL'
-                ? `+${card.attributes.calidad} ${lang === 'en' ? 'POWER' : 'PEGADA'}`
+                ? `+${formatNumber(card.attributes.calidad, activeLang)} ${t.powerShort}`
                 : editionInfo.effect}
             </span>
           </div>
@@ -542,7 +467,7 @@ export const CardDetailSheet: React.FC<CardDetailSheetProps> = ({
                 isMaldito ? 'text-purple-100/90' : 'text-slate-700'
               }`}
             >
-              {t.roleHints[card.position]}
+              {POSITION_ROLE_RULES[card.position].detailHint[activeLang]}
             </p>
           </div>
         </div>
@@ -577,11 +502,11 @@ export const CardDetailSheet: React.FC<CardDetailSheetProps> = ({
                           : 'bg-emerald-950/10 text-emerald-900 border border-emerald-800/25'
                       }`}
                     >
-                      {rule ? rule.label[lang] : tag}
+                      {rule ? rule.label[activeLang] : tag}
                     </span>
                     <div className="min-w-0 space-y-0.5">
                       <div className={isMaldito ? 'text-purple-100/90' : 'text-slate-700'}>
-                        {t.tagEffects[tag]}
+                        {rule ? rule.synergyEffect[activeLang] : ''}
                       </div>
                       {combo && (
                         <div
@@ -589,8 +514,8 @@ export const CardDetailSheet: React.FC<CardDetailSheetProps> = ({
                             isMaldito ? 'text-[#fde047]' : 'text-emerald-900'
                           }`}
                         >
-                          {lang === 'en' ? 'Stackable combo' : 'Combo acumulable'}:{' '}
-                          {combo.name[lang]} ({combo.requirement[lang]} → {combo.effect[lang]})
+                          {t.stackableCombo}:{' '}
+                          {combo.name[activeLang]} ({combo.requirement[activeLang]} → {combo.effect[activeLang]})
                         </div>
                       )}
                     </div>

@@ -39,7 +39,7 @@ import {
   DailyChallengeMeta,
   RunState,
 } from '../core/types';
-import { useI18n } from '../i18n';
+import { localizeRivalName, useI18n } from '../i18n';
 import { usePwaInstall } from '../utils/pwa';
 import { backend, LeaderboardEntry } from '../services/backend';
 import { DailyMutatorBadge } from './DailyMutatorBanner';
@@ -481,7 +481,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                       )}
                       <span className="font-mono-tabular text-[12px] lg:text-[13px] font-medium text-slate-200 truncate">
                         {t('menu.career.vsRival', {
-                          rival: savedRun.opponent.rivalName,
+                          rival: localizeRivalName(savedRun.opponent.rivalName, activeLang),
                         })}
                       </span>
                     </div>

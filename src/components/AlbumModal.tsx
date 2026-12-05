@@ -29,7 +29,7 @@ import {
   PerkRarity,
   PlayerCard,
 } from '../core/types';
-import { useI18n } from '../i18n';
+import { formatNumber, formatRegionName, translate, useI18n } from '../i18n';
 import type { TranslationKey } from '../i18n/es';
 import { PitchCollectibleCard } from './CollectibleCard';
 import { PerkArchetypeBadge, PerkUiLang } from './PerkBadges';
@@ -242,6 +242,8 @@ function getPerkSynergyTip(
 interface EditionShowcaseItem {
   edition: Exclude<CardEdition, 'NORMAL'>;
   accentClass: string;
+  countryIso: string;
+  traitKey: TranslationKey;
   sampleCard: PlayerCard;
 }
 
@@ -249,6 +251,8 @@ const EDITION_SHOWCASE: EditionShowcaseItem[] = [
   {
     edition: 'FOIL',
     accentClass: 'border-[#00f0ff]/75 bg-gradient-to-b from-cyan-950/60 to-slate-950/90',
+    countryIso: 'ES',
+    traitKey: 'album.showcase.foilTrait',
     sampleCard: {
       id: 'showcase-foil',
       name: 'Álvaro Merino',
@@ -264,6 +268,8 @@ const EDITION_SHOWCASE: EditionShowcaseItem[] = [
   {
     edition: 'HOLOGRAFICO',
     accentClass: 'border-fuchsia-400/75 bg-gradient-to-b from-fuchsia-950/55 to-slate-950/90',
+    countryIso: 'AR',
+    traitKey: 'album.showcase.holoTrait',
     sampleCard: {
       id: 'showcase-holo',
       name: 'Enzo Navarro',
@@ -279,6 +285,8 @@ const EDITION_SHOWCASE: EditionShowcaseItem[] = [
   {
     edition: 'CANTERANO',
     accentClass: 'border-emerald-400/75 bg-gradient-to-b from-emerald-950/60 to-slate-950/90',
+    countryIso: 'ES',
+    traitKey: 'album.showcase.canteranoTrait',
     sampleCard: {
       id: 'showcase-canterano',
       name: 'Hugo Serrano',
@@ -294,6 +302,8 @@ const EDITION_SHOWCASE: EditionShowcaseItem[] = [
   {
     edition: 'MALDITO',
     accentClass: 'border-purple-400/80 bg-gradient-to-b from-purple-950/75 to-slate-950/95',
+    countryIso: 'BR',
+    traitKey: 'album.showcase.malditoTrait',
     sampleCard: {
       id: 'showcase-maldito',
       name: 'Víctor Sangre',
@@ -453,7 +463,7 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label={t('album.closeAria')}
-              className="tablet-touch-target arcade-btn-slate mland:min-h-[40px] mland:min-w-[40px] inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-bold cursor-pointer whitespace-nowrap shrink-0"
+              className="tablet-touch-target arcade-btn-slate min-h-[40px] min-w-[40px] inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-bold cursor-pointer whitespace-nowrap shrink-0"
             >
               <X className="w-3.5 h-3.5 sm:w-4 sm:h-4" aria-hidden="true" />
               <span className="hidden xs:inline sm:inline">{t('common.close')}</span>
@@ -469,9 +479,9 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-1.5 min-w-0">
               <span className="text-[11px] sm:text-xs font-mono-tabular font-bold text-[#ffd700] leading-snug">
                 {t('album.progressSummary', {
-                  discovered: discoveryStats.discoveredCount,
-                  total: totalPerksCount,
-                  pct: discoveryStats.percentage,
+                  discovered: formatNumber(discoveryStats.discoveredCount, activeLang),
+                  total: formatNumber(totalPerksCount, activeLang),
+                  pct: formatNumber(discoveryStats.percentage, activeLang),
                 })}
               </span>
               <span className="text-[10px] mland:text-[11px] font-mono-tabular text-emerald-200/75 hidden sm:inline">
@@ -521,7 +531,7 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab('PERKS')}
-              className={`tablet-touch-target mland:min-h-[40px] flex-1 sm:flex-none px-2 sm:px-3 py-1.5 rounded-lg text-[10.5px] mland:text-[11px] sm:text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`tablet-touch-target min-h-[40px] flex-1 sm:flex-none px-2 sm:px-3 py-1.5 rounded-lg text-[10.5px] mland:text-[11px] sm:text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 activeTab === 'PERKS'
                   ? 'bg-[#ffd700] text-slate-950'
                   : 'text-slate-300 hover:text-white'
@@ -532,7 +542,7 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab('EDITIONS')}
-              className={`tablet-touch-target mland:min-h-[40px] flex-1 sm:flex-none px-2 sm:px-3 py-1.5 rounded-lg text-[10.5px] mland:text-[11px] sm:text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`tablet-touch-target min-h-[40px] flex-1 sm:flex-none px-2 sm:px-3 py-1.5 rounded-lg text-[10.5px] mland:text-[11px] sm:text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 activeTab === 'EDITIONS'
                   ? 'bg-[#00f0ff] text-slate-950'
                   : 'text-slate-300 hover:text-white'
@@ -543,7 +553,7 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab('FORMATIONS')}
-              className={`tablet-touch-target mland:min-h-[40px] flex-1 sm:flex-none px-2 sm:px-3 py-1.5 rounded-lg text-[10.5px] mland:text-[11px] sm:text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`tablet-touch-target min-h-[40px] flex-1 sm:flex-none px-2 sm:px-3 py-1.5 rounded-lg text-[10.5px] mland:text-[11px] sm:text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 activeTab === 'FORMATIONS'
                   ? 'bg-[#34d399] text-slate-950'
                   : 'text-slate-300 hover:text-white'
@@ -592,7 +602,7 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
                   type="button"
                   aria-pressed={rarityFilter === f.id}
                   onClick={() => setRarityFilter(f.id)}
-                  className={`tablet-touch-target mland:min-h-[40px] px-2 sm:px-2.5 py-1 rounded-lg text-[10.5px] mland:text-[11px] sm:text-[11px] font-mono-tabular font-bold border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  className={`tablet-touch-target min-h-[40px] px-2.5 sm:px-2.5 py-1.5 rounded-lg text-[10.5px] mland:text-[11px] sm:text-[11px] font-mono-tabular font-bold border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     rarityFilter === f.id
                       ? 'bg-emerald-800 border-[#34d399] text-white'
                       : 'bg-slate-950/70 border-white/15 text-slate-300 hover:border-white/40'
@@ -607,7 +617,7 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
                 role="switch"
                 aria-checked={onlyUnlocked}
                 onClick={() => setOnlyUnlocked((prev) => !prev)}
-                className={`tablet-touch-target mland:min-h-[40px] inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10.5px] mland:text-[11px] sm:text-[11px] font-mono-tabular font-bold border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`tablet-touch-target min-h-[40px] inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[10.5px] mland:text-[11px] sm:text-[11px] font-mono-tabular font-bold border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   onlyUnlocked
                     ? 'bg-[#ffd700]/20 border-[#ffd700] text-[#ffd700]'
                     : 'bg-slate-950/70 border-white/15 text-slate-300 hover:border-white/40'
@@ -799,7 +809,7 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
                   setRarityFilter('ALL');
                   setOnlyUnlocked(false);
                 }}
-                className="tablet-touch-target arcade-btn-slate mland:min-h-[40px] inline-flex items-center px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer"
+                className="tablet-touch-target arcade-btn-slate min-h-[40px] inline-flex items-center px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer"
               >
                 {t('album.showAllBtn')}
               </button>
@@ -823,6 +833,15 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
                   const editionTitle = t('album.editions.cardTitle', {
                     label: rule.label[activeLang].toUpperCase(),
                   });
+                  const localizedSampleCard: PlayerCard = {
+                    ...item.sampleCard,
+                    nationality: formatRegionName(
+                      item.countryIso,
+                      activeLang,
+                      item.sampleCard.nationality
+                    ),
+                    trait: translate(activeLang, item.traitKey),
+                  };
                   return (
                     <article
                       key={item.edition}
@@ -845,14 +864,14 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
                           <span className="truncate">{editionTitle}</span>
                         </span>
                         <span className="px-1.5 py-0.5 rounded bg-black/55 border border-white/15 text-[#ffd700] shrink-0">
-                          {rule.shopRatePct}%
+                          {formatNumber(rule.shopRatePct, activeLang)}%
                         </span>
                       </div>
 
                       {/* Mockup visual real del cromo */}
                       <div className="pointer-events-none select-none">
                         <PitchCollectibleCard
-                          card={item.sampleCard}
+                          card={localizedSampleCard}
                           orderNumber={idx + 1}
                           isFinisher={false}
                           lang={activeLang}
@@ -880,7 +899,7 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
                     {t('album.editions.normalTitle')}
                   </span>
                   <span className="px-1.5 py-0.5 rounded bg-slate-800 border border-white/15 text-[#ffd700]">
-                    {CARD_EDITION_RULES.NORMAL.shopRatePct}%
+                    {formatNumber(CARD_EDITION_RULES.NORMAL.shopRatePct, activeLang)}%
                   </span>
                 </div>
                 <p className="text-xs text-slate-300">
@@ -991,7 +1010,7 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="tablet-touch-target arcade-btn-gold mland:min-h-[40px] inline-flex items-center gap-2 px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-black cursor-pointer whitespace-nowrap shrink-0"
+            className="tablet-touch-target arcade-btn-gold min-h-[40px] inline-flex items-center gap-2 px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-black cursor-pointer whitespace-nowrap shrink-0"
           >
             {t('album.closeBtn')}
           </button>

@@ -171,6 +171,9 @@ export const es = {
   'tutorial.next': 'Siguiente',
   'tutorial.finish': 'Finalizar',
   'tutorial.skip': 'Saltar tutorial',
+  'tutorial.skipAria': 'Saltar y desactivar el resto del tutorial',
+  'tutorial.skipNote':
+    'Saltar desactiva el resto del tutorial (puedes reactivarlo en Ajustes).',
   'tutorial.welcome.badge': '¡Bienvenido, Míster!',
   'tutorial.welcome.title': '¿Quieres hacer el tutorial guiado?',
   'tutorial.welcome.body':
@@ -179,7 +182,7 @@ export const es = {
   'tutorial.welcome.skip': 'Saltar, ya sé jugar',
   'tutorial.prematch.formation.title': 'Formación inicial',
   'tutorial.prematch.formation.body':
-    'Elige tu dibujo en D1-P1: define tu 11 real (POR, DEF, MED y DEL) y queda fijo toda la carrera.',
+    'Elige tu dibujo antes del primer partido de 3ª División: define tu 11 real (POR, DEF, MED y DEL) y queda fijo toda la carrera.',
   'tutorial.prematch.rival.title': 'Rival y objetivo',
   'tutorial.prematch.rival.body':
     'Revisa la Barra Rival (defensa a superar en cada ocasión) y los goles rivales que debes vencer para ganar.',
@@ -194,7 +197,7 @@ export const es = {
     'El orden importa: Salida → Pases → Rematador (último cromo). Pulsa «Combos» para ver sinergias extra.',
   'tutorial.match.rivalbar.title': 'Barra Rival en vivo',
   'tutorial.match.rivalbar.body':
-    'Compara tu Peligro estimado frente a la Defensa rival: rojo es Fallo, ámbar es Palo (50%) y verde es Gol seguro.',
+    'Compara tu Peligro estimado frente a la Defensa rival: rojo es Fallo, ámbar es En el alambre (zona ±10% donde decide el azar del portero) y verde es Gol seguro.',
   'tutorial.match.shoot.title': 'Disparo y Revulsivos',
   'tutorial.match.shoot.body':
     'Pulsa «¡Disparar a puerta!» para resolver la ocasión. Activa un Revulsivo antes de tirar para un impulso extra.',
@@ -216,7 +219,7 @@ export const es = {
     'Arranca desde 3ª División y conquista las 4 categorías hasta el Olimpo. Tu progreso se guarda automáticamente tras cada partido.',
   'tutorial.menu.daily.title': 'Reto Diario',
   'tutorial.menu.daily.body':
-    'Un partido único cada día UTC con mutador especial y tabla mundial. ¡Solo tienes un intento diario, míster!',
+    'Una carrera completa cada día UTC con mutador especial, misma semilla y tabla mundial. ¡Solo tienes un intento diario, míster!',
   'tutorial.menu.footer.title': 'Tu Sala de Trofeos',
   'tutorial.menu.footer.body':
     'Consulta el Álbum de cromos y talentos, revisa tu Perfil o ajusta el audio. Todo a un toque desde aquí abajo.',
@@ -226,7 +229,7 @@ export const es = {
     'Los Talentos son pasivas que multiplican tu Peligro en cada jugada. Puedes equipar hasta 3 (o más) desde la Tienda del Míster.',
   'tutorial.talents.order.title': 'Orden de Activación',
   'tutorial.talents.order.body':
-    'Se activan de izquierda a derecha al disparar. Toca un Talento o arrástralo para reordenarlo y exprimir tus combos.',
+    'Se activan de izquierda a derecha al disparar. Toca cualquier Talento equipado para abrir su ficha y reordenarlo con las flechas.',
   'tutorial.talents.sell.title': 'Inspeccionar y Vender',
   'tutorial.talents.sell.body':
     'Pulsa cualquier Talento equipado para ver su bonificación real o venderlo por monedas extra. ¡Úsalas para fichar uno mejor!',
@@ -247,7 +250,7 @@ export const es = {
 
   'tutorial.daily.mutator.title': 'Mutador del Día',
   'tutorial.daily.mutator.body':
-    'Cada jornada trae una regla especial que cambia la estrategia del partido. Todos los mánagers jugáis con la misma semilla.',
+    'Cada jornada trae una regla especial que cambia la estrategia de la carrera. Todos los mánagers jugáis con la misma semilla.',
   'tutorial.daily.rules.title': 'Un Intento por Fecha UTC',
   'tutorial.daily.rules.body':
     'Solo cuentas con un intento cada día UTC (se reinicia a medianoche UTC). ¡Cuida tu racha diaria para presumir de perfil!',
@@ -1202,6 +1205,156 @@ export const es = {
     'Se produjo un error inesperado en la interfaz. Tu progreso guardado sigue a salvo; recarga la app para continuar.',
   'errorBoundary.reloadCta': 'Recargar',
   'errorBoundary.detailsLabel': 'Detalles técnicos',
+
+  // Backend / Google Auth feedback codes
+  'settings.google.code.SUPABASE_NOT_CONFIGURED':
+    'Disponible al configurar la cuenta con las claves de Supabase.',
+  'settings.google.code.ALREADY_LINKED': 'Tu cuenta ya está vinculada con Google.',
+  'settings.google.code.REDIRECTING_LINK':
+    'Redirigiendo a Google para vincular tu cuenta...',
+  'settings.google.code.REQUIRES_OAUTH_SWITCH_CONFIRMATION':
+    'No se pudo vincular tu sesión de invitado actual con Google. Confirma si deseas iniciar sesión con otra cuenta de Google (tus runs de invitado no se fusionarán).',
+  'settings.google.code.OAUTH_CONNECT_ERROR': 'No se pudo conectar con Google Auth.',
+  'settings.google.code.REDIRECTING_OAUTH': 'Redirigiendo a Google...',
+  'settings.google.code.NETWORK_ERROR':
+    'Error de red al intentar vincular con Google.',
+
+  // GoldenGoalOverlay & GoldenGoalCelebration
+  'goldenGoal.title': 'EMPATE',
+  'goldenGoal.seal': 'GOL DE ORO',
+  'goldenGoal.subtitle': 'Un disparo decisivo: marca o cae.',
+  'goldenGoal.careerRisk': 'Si fallas, tu carrera termina.',
+  'goldenGoal.continueBtn': 'CONTINUAR',
+  'goldenGoal.celebrationTitle': '¡GOL DE ORO!',
+  'goldenGoal.celebrationSubtitle': '¡Victoria en la prórroga!',
+
+  // Rival elemental archetypes & Boss names
+  'rival.element.FIRE': 'Fuego Volcánico',
+  'rival.element.LIGHTNING': 'Rayo Eléctrico',
+  'rival.element.MUD': 'Barrizal Extremo',
+  'rival.element.GOLD': 'Oro Imperial',
+  'rival.element.OCEAN': 'Marea Azul',
+  'rival.element.WALL': 'Muralla de Acero',
+  'rival.boss.barro': 'Barro F.C.',
+  'rival.boss.petrodolares': 'Club de los Petrodólares',
+  'rival.boss.regimen': 'Equipo del Régimen',
+  'rival.boss.galacticos': 'Galácticos Continentales',
+
+  // Revulsivos (Super-Subs)
+  'revulsivo.sprintFinal.name': 'Sprint Final',
+  'revulsivo.sprintFinal.desc': 'Un solo uso: +35 PEGADA para este duelo.',
+  'revulsivo.chilena.name': 'Remate de Chilena',
+  'revulsivo.chilena.desc': 'Un solo uso: x1.50 mult para este duelo.',
+  'revulsivo.marcaje.name': 'Marcaje Férreo',
+  'revulsivo.marcaje.desc': 'Un solo uso: -15% Barra Rival para este duelo.',
+
+  // Skip Shop rewards
+  'shop.skip.FREE_PACK.title': 'Sobre Gratis',
+  'shop.skip.FREE_PACK.desc': 'Abre un sobre de 3 cromos sin coste y ficha a 1.',
+  'shop.skip.BONUS_COINS.title': '+8 MON',
+  'shop.skip.BONUS_COINS.desc': 'Inyección directa de +8 MON para tu hucha.',
+  'shop.skip.FOIL_UPGRADE.title': 'Mejora Foil / Brillante',
+  'shop.skip.FOIL_UPGRADE.desc':
+    'Convierte un cromo de tu once a edición FOIL (+20 PEGADA).',
+
+  // CollectibleCard & CardDetailSheet
+  'card.finisherShort': 'REM',
+  'card.false9Short': 'F9',
+  'card.false9Full': 'FALSO 9',
+  'card.false9Title': 'Falso 9: actúa como DEL (+25% PEGADA base)',
+  'card.finisher50Title': 'Bonus de Definición: rematador DEL (+50% Calidad)',
+  'card.finisher25Title': 'Rematador (+25% PEGADA base)',
+  'card.canteranoTitle': 'Sello de Lacre de la Cantera (+5 CAL al ganar)',
+  'card.blockedBadge': 'SIN PEGADA (FÍS < 60)',
+  'card.blockedZero': '0 PEGADA',
+  'card.finisherBonusTitle': 'Bonus de Definición / Rematador',
+  'card.calTitle': 'Calidad (PEGADA base)',
+  'card.fisTitle': 'Físico',
+  'card.menTitle': 'Mentalidad',
+  'cardDetail.sheetLabel': 'Detalle del cromo',
+  'cardDetail.closeAria': 'Cerrar detalle del cromo',
+  'cardDetail.removeBtn': 'Quitar de la jugada',
+  'cardDetail.inPlayBadge': 'En jugada · #{order}',
+  'cardDetail.exhaustedBadge': 'Agotado este partido',
+  'cardDetail.finisherBadge': 'Remate +50%',
+  'cardDetail.false9Badge': 'Falso 9',
+  'cardDetail.blockedWarning':
+    'SIN PEGADA: Barro extremo bloquea cromos con Físico < 60',
+  'cardDetail.matchSingular': '{count} partido',
+  'cardDetail.matchPlural': '{count} partidos',
+  'cardDetail.statsHeading': 'Estadísticas',
+  'cardDetail.editionHeading': 'Edición y habilidad',
+  'cardDetail.traitHeading': 'Rasgo del jugador',
+  'cardDetail.noTrait': 'Sin rasgo especial',
+  'cardDetail.roleHeading': 'Rol táctico por posición',
+  'cardDetail.tagsHeading': 'Etiquetas de sinergia y combos',
+  'cardDetail.noTags': 'Sin etiquetas de sinergia',
+  'cardDetail.canteranoNativeNote':
+    'Incluida por edición Canterano (sinergia + combo acumulables).',
+  'cardDetail.stackableCombo': 'Combo acumulable',
+
+  // Album Editions Showcase
+  'album.showcase.foilTrait': 'Metrónomo',
+  'album.showcase.holoTrait': 'Frío en el Área',
+  'album.showcase.canteranoTrait': 'Central Pulcro',
+  'album.showcase.malditoTrait': 'Ariete Tanque',
+
+  // DailyVerificationModal
+  'verify.eyebrowPrefix': 'Auditoría Determinista Mulberry32',
+  'verify.titleInvalidLocal': 'Partida Marcada como Inválida ⚠️',
+  'verify.titleRejectedServer': 'Marca Rechazada por el Servidor ⚠️',
+  'verify.titlePendingServer': 'Verificando en el Servidor...',
+  'verify.titleOfflineServer': 'Verificación Local (Sin Conexión)',
+  'verify.titleAlreadyPlayed': 'Marca Diaria ya Registrada',
+  'verify.titleVerified': 'Partida Verificada con Éxito ✅',
+  'verify.closeAria': 'Cerrar verificación',
+  'verify.reasonPrefix': 'Motivo',
+  'verify.defaultInvalidReason': 'Discrepancia en el replay.',
+  'verify.serverRejectedPrefix':
+    'El replay local pasó, pero el servidor rechazó el envío:',
+  'verify.defaultServerError': 'Error de validación del servidor.',
+  'verify.pendingBanner':
+    'Replay local válido ({count} decisiones). Esperando confirmación oficial del servidor...',
+  'verify.offlineBanner':
+    'Replay local válido ({count} decisiones), pero no se pudo contactar con el servidor para registrar la marca oficial.',
+  'verify.alreadyPlayedBanner':
+    'Ya existía una marca oficial registrada hoy en el servidor; se conserva tu primer intento del día.',
+  'verify.verifiedPrefix':
+    'Partida Verificada con Éxito ✅ (Hash criptográfico generado). Se han re-simulado',
+  'verify.verifiedMiddle': 'decisiones del jugador sin discrepancias',
+  'verify.rulesLabel': 'reglas',
+  'verify.modifierLabel': 'Modificador',
+  'verify.officialScoreTitle': 'Puntuación Oficial de Clasificación',
+  'verify.dangerUnit': 'Peligro',
+  'verify.matchesWon': 'Partidos Ganados',
+  'verify.divisions': 'Divisiones',
+  'verify.dangerTiebreak': 'Peligro Total',
+  'verify.goalsScored': 'Goles Marcados',
+  'verify.shaTitle': 'Certificado SHA-256 Anti-Trampas',
+  'verify.copied': '¡Copiado!',
+  'verify.copyHash': 'Copiar Hash',
+  'verify.closeBtn': 'Cerrar',
+  'verify.playNormalBtn': 'Jugar Modo Normal',
+  'verify.error.DAILY_DATE_EXPIRED':
+    'El reto diario caducó al pasar la medianoche UTC.',
+  'verify.error.DAILY_DATE_INVALID':
+    'La fecha del reto diario no coincide con el reloj del servidor.',
+  'verify.error.DAILY_SEED_INVALID': 'Semilla de reto diario inválida.',
+  'verify.error.RULES_VERSION_MISMATCH':
+    'Versión de reglas desactualizada respecto al servidor.',
+  'verify.error.CONTENT_VERSION_MISMATCH':
+    'Versión de contenido desactualizada respecto al servidor.',
+  'verify.error.CATALOG_VERSION_MISMATCH':
+    'Versión del catálogo diario desactualizada respecto al servidor.',
+  'verify.error.MUTATOR_MISMATCH':
+    'El mutador declarado no coincide con el del día en el servidor.',
+  'verify.error.DECISIONS_MISSING':
+    'Falta el registro de decisiones de la run diaria.',
+  'verify.error.DECISIONS_TOO_MANY':
+    'La run supera el límite máximo de decisiones permitido.',
+  'verify.error.REPLAY_MISSING':
+    'Falta el registro de decisiones de la run diaria.',
+  'verify.error.REPLAY_INVALID': 'El replay no pasó la verificación del servidor.',
 } as const;
 
 export type TranslationKey = keyof typeof es;

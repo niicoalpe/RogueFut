@@ -201,15 +201,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     }
     try {
       const result = await linkAccountWithGoogle({ allowOAuthAccountSwitch });
+      const feedbackKey = `settings.google.code.${result.code}` as TranslationKey;
       if (result.requiresOAuthSwitchConfirmation) {
         setConfirmingGoogleSwitch(true);
         setFeedbackSuccess(false);
-        setProfileFeedback({ raw: result.message });
+        setProfileFeedback({ key: feedbackKey });
         return;
       }
       setConfirmingGoogleSwitch(false);
       setFeedbackSuccess(result.ok);
-      setProfileFeedback({ raw: result.message });
+      setProfileFeedback({ key: feedbackKey });
       if (result.alreadyLinked) {
         const [loaded, status] = await Promise.all([
           backend.getProfile(),

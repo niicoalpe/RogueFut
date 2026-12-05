@@ -87,13 +87,13 @@ export const DailyDispatchCard: React.FC<DailyDispatchCardProps> = React.memo(
               size="sm"
             />
           </div>
-          <div className="flex items-baseline justify-between gap-2 min-w-0">
+          <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-0.5 sm:gap-2 min-w-0">
             <p className="font-display text-xs sm:text-sm font-black uppercase tracking-wide text-amber-50 leading-tight truncate">
               {quotedHeadline}
             </p>
-            <span className="hidden sm:inline font-mono-tabular text-[11px] text-amber-200/80 truncate max-w-[46%] shrink-0">
+            <p className="font-mono-tabular text-[11px] text-amber-200/90 leading-snug line-clamp-2 sm:line-clamp-none sm:truncate sm:max-w-[46%] sm:shrink-0">
               {localized.description}
-            </span>
+            </p>
           </div>
         </section>
       );

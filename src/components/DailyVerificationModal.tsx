@@ -16,7 +16,7 @@ import {
   getDailyModifierTexts,
 } from '../core/daily';
 import { DailyChallengeMeta, VerificationResult } from '../core/types';
-import { formatNumber } from '../i18n';
+import { formatNumber, translate, TranslationKey, useI18n } from '../i18n';
 import { DailySubmitErrorCode } from '../services/backend';
 
 export interface DailyServerSyncState {
@@ -35,86 +35,32 @@ interface DailyVerificationModalProps {
   onClose: () => void;
 }
 
-const VERIFY_TEXTS = {
-  es: {
-    eyebrowPrefix: 'Auditoría Determinista Mulberry32',
-    titleInvalidLocal: 'Partida Marcada como Inválida ⚠️',
-    titleRejectedServer: 'Marca Rechazada por el Servidor ⚠️',
-    titlePendingServer: 'Verificando en el Servidor...',
-    titleOfflineServer: 'Verificación Local (Sin Conexión)',
-    titleAlreadyPlayed: 'Marca Diaria ya Registrada',
-    titleVerified: 'Partida Verificada con Éxito ✅',
-    closeAria: 'Cerrar verificación',
-    reasonPrefix: 'Motivo',
-    defaultInvalidReason: 'Discrepancia en el replay.',
-    serverRejectedPrefix: 'El replay local pasó, pero el servidor rechazó el envío:',
-    defaultServerError: 'Error de validación del servidor.',
-    pendingBanner: (count: number) =>
-      `Replay local válido (${count} decisiones). Esperando confirmación oficial del servidor...`,
-    offlineBanner: (count: number) =>
-      `Replay local válido (${count} decisiones), pero no se pudo contactar con el servidor para registrar la marca oficial.`,
-    alreadyPlayedBanner:
-      'Ya existía una marca oficial registrada hoy en el servidor; se conserva tu primer intento del día.',
-    verifiedPrefix: 'Partida Verificada con Éxito ✅ (Hash criptográfico generado). Se han re-simulado',
-    verifiedMiddle: 'decisiones del jugador sin discrepancias',
-    rulesLabel: 'reglas',
-    modifierLabel: 'Modificador',
-    officialScoreTitle: 'Puntuación Oficial de Clasificación',
-    dangerUnit: 'Peligro',
-    matchesWon: 'Partidos Ganados',
-    divisions: 'Divisiones',
-    dangerTiebreak: 'Peligro Total',
-    goalsScored: 'Goles Marcados',
-    shaTitle: 'Certificado SHA-256 Anti-Trampas',
-    copied: '¡Copiado!',
-    copyHash: 'Copiar Hash',
-    closeBtn: 'Cerrar',
-    playNormalBtn: 'Jugar Modo Normal',
-  },
-  en: {
-    eyebrowPrefix: 'Deterministic Audit Mulberry32',
-    titleInvalidLocal: 'Run Marked as Invalid ⚠️',
-    titleRejectedServer: 'Score Rejected by Server ⚠️',
-    titlePendingServer: 'Verifying on Server...',
-    titleOfflineServer: 'Local Verification (Offline)',
-    titleAlreadyPlayed: 'Daily Entry Already Recorded',
-    titleVerified: 'Run Verified Successfully ✅',
-    closeAria: 'Close verification',
-    reasonPrefix: 'Reason',
-    defaultInvalidReason: 'Replay mismatch detected.',
-    serverRejectedPrefix: 'Local replay passed, but the server rejected submission:',
-    defaultServerError: 'Server validation error.',
-    pendingBanner: (count: number) =>
-      `Local replay valid (${count} decisions). Waiting for official server confirmation...`,
-    offlineBanner: (count: number) =>
-      `Local replay valid (${count} decisions), but could not reach the server to record the official entry.`,
-    alreadyPlayedBanner:
-      'An official entry was already recorded today on the server; your first attempt of the day is kept.',
-    verifiedPrefix: 'Run Verified Successfully ✅ (Cryptographic hash generated). Re-simulated',
-    verifiedMiddle: 'player decisions with zero discrepancies',
-    rulesLabel: 'rules',
-    modifierLabel: 'Modifier',
-    officialScoreTitle: 'Official Leaderboard Score',
-    dangerUnit: 'Danger',
-    matchesWon: 'Matches Won',
-    divisions: 'Divisions',
-    dangerTiebreak: 'Total Danger',
-    goalsScored: 'Goals Scored',
-    shaTitle: 'Anti-Cheat SHA-256 Certificate',
-    copied: 'Copied!',
-    copyHash: 'Copy Hash',
-    closeBtn: 'Close',
-    playNormalBtn: 'Play Normal Mode',
-  },
-} as const;
+const DAILY_ERROR_KEY_MAP: Readonly<Record<DailySubmitErrorCode, TranslationKey>> = {
+  DAILY_DATE_EXPIRED: 'verify.error.DAILY_DATE_EXPIRED',
+  DAILY_DATE_INVALID: 'verify.error.DAILY_DATE_INVALID',
+  DAILY_SEED_INVALID: 'verify.error.DAILY_SEED_INVALID',
+  RULES_VERSION_MISMATCH: 'verify.error.RULES_VERSION_MISMATCH',
+  CONTENT_VERSION_MISMATCH: 'verify.error.CONTENT_VERSION_MISMATCH',
+  CATALOG_VERSION_MISMATCH: 'verify.error.CATALOG_VERSION_MISMATCH',
+  MUTATOR_MISMATCH: 'verify.error.MUTATOR_MISMATCH',
+  DECISIONS_MISSING: 'verify.error.DECISIONS_MISSING',
+  DECISIONS_TOO_MANY: 'verify.error.DECISIONS_TOO_MANY',
+  REPLAY_MISSING: 'verify.error.REPLAY_MISSING',
+  REPLAY_INVALID: 'verify.error.REPLAY_INVALID',
+};
 
 export const DailyVerificationModal: React.FC<DailyVerificationModalProps> =
-  React.memo(({ isOpen, verification, dailyMeta, serverSync = null, lang = 'es', onStartNormalMode, onClose }) => {
+  React.memo(({ isOpen, verification, dailyMeta, serverSync = null, lang, onStartNormalMode, onClose }) => {
+    const { lang: i18nLang } = useI18n();
+    const activeLang = lang ?? i18nLang;
     const [copied, setCopied] = useState(false);
 
     if (!isOpen || !verification) return null;
 
-    const t = VERIFY_TEXTS[lang];
+    const tr = (
+      key: TranslationKey,
+      vars?: Record<string, string | number>
+    ) => translate(activeLang, key, vars);
 
     const effectiveValid =
       verification.valida &&
@@ -129,11 +75,27 @@ export const DailyVerificationModal: React.FC<DailyVerificationModalProps> =
       verification.valida && serverSync?.state === 'rejected';
 
     const localizedMod = dailyMeta
-      ? getDailyModifierTexts(dailyMeta.modifierId, lang)
+      ? getDailyModifierTexts(dailyMeta.modifierId, activeLang)
       : null;
     const { resumenVerificado } = verification;
     const officialDanger = Math.round(Math.max(0, resumenVerificado.peligroAcumulado));
-    const formattedOfficialDanger = formatNumber(officialDanger, lang);
+    const formattedOfficialDanger = formatNumber(officialDanger, activeLang);
+    const formattedDecisions = formatNumber(verification.decisionesValidadas, activeLang);
+    const formattedWins = formatNumber(resumenVerificado.partidosGanados, activeLang);
+    const formattedDivisions = formatNumber(resumenVerificado.divisionesSuperadas, activeLang);
+    const formattedGoals = formatNumber(resumenVerificado.golesTotales, activeLang);
+
+    const serverRejectionReason =
+      serverSync?.errorCode && DAILY_ERROR_KEY_MAP[serverSync.errorCode]
+        ? tr(DAILY_ERROR_KEY_MAP[serverSync.errorCode])
+        : activeLang === 'es' && serverSync?.message
+          ? serverSync.message
+          : tr('verify.defaultServerError');
+
+    const localInvalidReason =
+      activeLang === 'es' && verification.motivoInvalidez
+        ? verification.motivoInvalidez
+        : tr('verify.defaultInvalidReason');
 
     const handleCopyHash = () => {
       try {
@@ -197,23 +159,23 @@ export const DailyVerificationModal: React.FC<DailyVerificationModalProps> =
               </div>
               <div className="min-w-0">
                 <div className="text-[11px] font-mono-tabular font-black uppercase tracking-wider text-[#ffd700] truncate">
-                  {t.eyebrowPrefix} · {verification.semilla}
+                  {tr('verify.eyebrowPrefix')} · {verification.semilla}
                 </div>
                 <h2
                   id="daily-verify-title"
                   className="font-display text-lg sm:text-2xl mland:text-xl font-black text-white leading-tight"
                 >
                   {!verification.valida
-                    ? t.titleInvalidLocal
+                    ? tr('verify.titleInvalidLocal')
                     : isServerRejected
-                      ? t.titleRejectedServer
+                      ? tr('verify.titleRejectedServer')
                       : isPendingServer
-                        ? t.titlePendingServer
+                        ? tr('verify.titlePendingServer')
                         : isOfflineServer
-                          ? t.titleOfflineServer
+                          ? tr('verify.titleOfflineServer')
                           : isAlreadyPlayed
-                            ? t.titleAlreadyPlayed
-                            : t.titleVerified}
+                            ? tr('verify.titleAlreadyPlayed')
+                            : tr('verify.titleVerified')}
                 </h2>
               </div>
             </div>
@@ -221,7 +183,7 @@ export const DailyVerificationModal: React.FC<DailyVerificationModalProps> =
             <button
               type="button"
               onClick={onClose}
-              aria-label={t.closeAria}
+              aria-label={tr('verify.closeAria')}
               className="tablet-touch-target min-w-[40px] min-h-[40px] p-1.5 rounded-lg text-slate-200 hover:text-white hover:bg-white/15 cursor-pointer shrink-0 flex items-center justify-center"
             >
               <X className="w-5 h-5" aria-hidden="true" />
@@ -231,39 +193,37 @@ export const DailyVerificationModal: React.FC<DailyVerificationModalProps> =
           <div className="flex-1 min-h-0 p-3 sm:p-5 [@media(max-height:700px)]:p-2.5 space-y-2.5 sm:space-y-3.5 [@media(max-height:700px)]:space-y-2 overflow-y-auto overflow-x-hidden">
             {!verification.valida ? (
               <div className="rounded-xl bg-rose-500/20 border border-[#ef4444]/60 px-3.5 py-2.5 sm:px-4 sm:py-3 [@media(max-height:700px)]:py-1.5 text-xs sm:text-sm [@media(max-height:700px)]:text-[11px] font-semibold text-rose-100">
-                {t.reasonPrefix}: {verification.motivoInvalidez ?? t.defaultInvalidReason}
+                {tr('verify.reasonPrefix')}: {localInvalidReason}
               </div>
             ) : isServerRejected ? (
               <div className="rounded-xl bg-rose-500/20 border border-[#ef4444]/60 px-3.5 py-2.5 sm:px-4 sm:py-3 [@media(max-height:700px)]:py-1.5 text-xs sm:text-sm [@media(max-height:700px)]:text-[11px] font-semibold text-rose-100">
-                {t.serverRejectedPrefix}{' '}
-                <strong className="text-white">
-                  {serverSync?.message ?? serverSync?.errorCode ?? t.defaultServerError}
-                </strong>
+                {tr('verify.serverRejectedPrefix')}{' '}
+                <strong className="text-white">{serverRejectionReason}</strong>
               </div>
             ) : isPendingServer ? (
               <div className="rounded-xl bg-amber-500/15 border border-[#f59e0b]/50 px-3 py-2 sm:px-4 sm:py-2.5 [@media(max-height:700px)]:py-1.5 text-xs sm:text-sm [@media(max-height:700px)]:text-[11px] font-semibold text-amber-100">
-                {t.pendingBanner(verification.decisionesValidadas)}
+                {tr('verify.pendingBanner', { count: formattedDecisions })}
               </div>
             ) : isOfflineServer ? (
               <div className="rounded-xl bg-amber-500/15 border border-[#f59e0b]/50 px-3 py-2 sm:px-4 sm:py-2.5 [@media(max-height:700px)]:py-1.5 text-xs sm:text-sm [@media(max-height:700px)]:text-[11px] font-semibold text-amber-100">
-                {t.offlineBanner(verification.decisionesValidadas)}
+                {tr('verify.offlineBanner', { count: formattedDecisions })}
               </div>
             ) : isAlreadyPlayed ? (
               <div className="rounded-xl bg-amber-500/15 border border-[#f59e0b]/50 px-3 py-2 sm:px-4 sm:py-2.5 [@media(max-height:700px)]:py-1.5 text-xs sm:text-sm [@media(max-height:700px)]:text-[11px] font-semibold text-amber-100">
-                {t.alreadyPlayedBanner}
+                {tr('verify.alreadyPlayedBanner')}
               </div>
             ) : (
               <div className="rounded-xl bg-emerald-500/15 border border-[#34d399]/50 px-3 py-2 sm:px-4 sm:py-2.5 [@media(max-height:700px)]:py-1.5 text-xs sm:text-sm [@media(max-height:700px)]:text-[11px] font-semibold text-emerald-100">
-                {t.verifiedPrefix}{' '}
-                <strong className="text-white">{verification.decisionesValidadas}</strong>{' '}
-                {t.verifiedMiddle} (v{verification.versionContenido} · {t.rulesLabel} v{verification.versionReglas}).
+                {tr('verify.verifiedPrefix')}{' '}
+                <strong className="text-white">{formattedDecisions}</strong>{' '}
+                {tr('verify.verifiedMiddle')} (v{verification.versionContenido} · {tr('verify.rulesLabel')} v{verification.versionReglas}).
               </div>
             )}
 
             {localizedMod && (
               <div className="rounded-xl bg-black/40 border border-white/15 px-3 sm:px-3.5 py-2 sm:py-2.5 [@media(max-height:700px)]:py-1.5 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 text-xs [@media(max-height:700px)]:text-[11px]">
                 <span className="font-bold text-[#ffd700]">
-                  {t.modifierLabel}: {localizedMod.title}
+                  {tr('verify.modifierLabel')}: {localizedMod.title}
                 </span>
                 <span className="text-slate-300">{localizedMod.description}</span>
               </div>
@@ -274,36 +234,36 @@ export const DailyVerificationModal: React.FC<DailyVerificationModalProps> =
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-mono-tabular font-black uppercase tracking-wider text-[#ffd700]">
                   <Trophy className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  {t.officialScoreTitle}
+                  {tr('verify.officialScoreTitle')}
                 </span>
                 <span className="font-display text-2xl sm:text-3xl [@media(max-height:700px)]:text-xl font-black text-[#ffd700] tabular-nums">
-                  {formattedOfficialDanger} {t.dangerUnit}
+                  {formattedOfficialDanger} {tr('verify.dangerUnit')}
                 </span>
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5 [@media(max-height:700px)]:gap-1.5">
                 <div className="p-2 sm:p-2.5 [@media(max-height:700px)]:p-1.5 rounded-xl bg-slate-950/90 border border-white/10">
-                  <div className="text-[11px] text-slate-400">{t.matchesWon}</div>
+                  <div className="text-[11px] text-slate-400">{tr('verify.matchesWon')}</div>
                   <div className="font-display text-xl sm:text-2xl [@media(max-height:700px)]:text-lg font-bold text-[#34d399] tabular-nums">
-                    {resumenVerificado.partidosGanados}
+                    {formattedWins}
                   </div>
                 </div>
                 <div className="p-2 sm:p-2.5 [@media(max-height:700px)]:p-1.5 rounded-xl bg-slate-950/90 border border-white/10">
-                  <div className="text-[11px] text-slate-400">{t.divisions}</div>
+                  <div className="text-[11px] text-slate-400">{tr('verify.divisions')}</div>
                   <div className="font-display text-xl sm:text-2xl [@media(max-height:700px)]:text-lg font-bold text-[#ffd700] tabular-nums">
-                    {resumenVerificado.divisionesSuperadas}
+                    {formattedDivisions}
                   </div>
                 </div>
                 <div className="p-2 sm:p-2.5 [@media(max-height:700px)]:p-1.5 rounded-xl bg-slate-950/90 border border-white/10">
-                  <div className="text-[11px] text-slate-400">{t.dangerTiebreak}</div>
+                  <div className="text-[11px] text-slate-400">{tr('verify.dangerTiebreak')}</div>
                   <div className="font-display text-xl sm:text-2xl [@media(max-height:700px)]:text-lg font-bold text-[#00f0ff] tabular-nums">
                     {formattedOfficialDanger}
                   </div>
                 </div>
                 <div className="p-2 sm:p-2.5 [@media(max-height:700px)]:p-1.5 rounded-xl bg-slate-950/90 border border-white/10">
-                  <div className="text-[11px] text-slate-400">{t.goalsScored}</div>
+                  <div className="text-[11px] text-slate-400">{tr('verify.goalsScored')}</div>
                   <div className="font-display text-xl sm:text-2xl [@media(max-height:700px)]:text-lg font-bold text-white tabular-nums">
-                    {resumenVerificado.golesTotales}
+                    {formattedGoals}
                   </div>
                 </div>
               </div>
@@ -313,7 +273,7 @@ export const DailyVerificationModal: React.FC<DailyVerificationModalProps> =
             <div className="rounded-xl bg-slate-950 border border-white/20 p-2.5 sm:p-3 [@media(max-height:700px)]:p-2 space-y-1">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-mono-tabular font-bold uppercase tracking-wider text-slate-400">
-                  {t.shaTitle}
+                  {tr('verify.shaTitle')}
                 </span>
                 <button
                   type="button"
@@ -323,12 +283,12 @@ export const DailyVerificationModal: React.FC<DailyVerificationModalProps> =
                   {copied ? (
                     <>
                       <Check className="w-3.5 h-3.5 text-[#34d399]" aria-hidden="true" />
-                      <span>{t.copied}</span>
+                      <span>{tr('verify.copied')}</span>
                     </>
                   ) : (
                     <>
                       <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>{t.copyHash}</span>
+                      <span>{tr('verify.copyHash')}</span>
                     </>
                   )}
                 </button>
@@ -345,7 +305,7 @@ export const DailyVerificationModal: React.FC<DailyVerificationModalProps> =
               onClick={onClose}
               className="tablet-touch-target min-h-[40px] arcade-btn-slate px-4 py-2 text-xs font-bold rounded-xl cursor-pointer"
             >
-              {t.closeBtn}
+              {tr('verify.closeBtn')}
             </button>
             <button
               type="button"
@@ -353,7 +313,7 @@ export const DailyVerificationModal: React.FC<DailyVerificationModalProps> =
               className="tablet-touch-target min-h-[42px] arcade-btn-gold inline-flex items-center gap-2 px-4 sm:px-5 py-2 text-xs sm:text-sm font-black rounded-xl cursor-pointer"
             >
               <RotateCcw className="w-4 h-4" aria-hidden="true" />
-              {t.playNormalBtn}
+              {tr('verify.playNormalBtn')}
             </button>
           </footer>
         </div>

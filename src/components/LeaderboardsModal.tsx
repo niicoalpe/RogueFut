@@ -411,7 +411,11 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
         setProfile(loadedProfile);
         setResponse(rankings);
         if (rankings.isOfflineFallback) {
-          setErrorMsg(rankings.errorMessage ?? tr('leaderboards.offlineBanner'));
+          setErrorMsg(
+            rankings.errorCode === 'LOAD_ERROR'
+              ? tr('leaderboards.errorLoad')
+              : tr('leaderboards.offlineBanner')
+          );
         }
       } catch {
         // Respaldo defensivo adicional si el servicio remoto falla antes de devolver snapshot local

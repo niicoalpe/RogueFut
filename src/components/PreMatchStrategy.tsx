@@ -19,7 +19,13 @@ import {
   resolveRivalTheme,
 } from '../core';
 import { BossModifierId, FormationId, PlayerCard, Position, RunState } from '../core/types';
-import { getDivisionTierKey, TranslateFn, useI18n } from '../i18n';
+import {
+  getDivisionTierKey,
+  localizeElementLabel,
+  localizeRivalName,
+  TranslateFn,
+  useI18n,
+} from '../i18n';
 import { useMobileLandscape } from '../utils/device';
 import { DailyDispatchCard } from './DailyMutatorBanner';
 import { PerksMedalRack } from './PerksMedalRack';
@@ -338,6 +344,8 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
   const divisionTier = t(getDivisionTierKey(run.division));
   const aptosFisico = squad.filter((c) => c.attributes.fisico >= 60).length;
   const rivalTheme = resolveRivalTheme(opponent);
+  const localizedElementLabel = localizeElementLabel(rivalTheme.archetype, activeLang);
+  const displayRivalName = localizeRivalName(opponent.rivalName, activeLang);
   const golesData = parseGolesHint(opponent.golesRivalHint, t('prematch.goalsUnit'));
   const matchTypeLabel =
     opponent.matchType === 'jefe'
@@ -406,13 +414,13 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
                   {previaHeaderLabel}
                 </div>
                 <h2 className="font-display text-lg font-black text-white leading-tight truncate">
-                  {opponent.rivalName}
+                  {displayRivalName}
                 </h2>
                 <p className="text-[11px] text-emerald-100/90 font-mono-tabular flex flex-wrap items-center gap-1 leading-tight">
                   <span>{matchTypeLabel}</span>
                   <span aria-hidden="true">·</span>
                   <span style={{ color: rivalTheme.primaryColor }} className="font-bold">
-                    {rivalTheme.elementLabel}
+                    {localizedElementLabel}
                   </span>
                   <span aria-hidden="true">·</span>
                   <span>{opponent.isHomeGame ? t('common.local') : t('common.away')}</span>
@@ -667,7 +675,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
                 {previaHeaderLabel}
               </div>
               <h2 className="font-display text-lg sm:text-xl font-black text-white leading-tight truncate mt-0.5">
-                {opponent.rivalName}
+                {displayRivalName}
               </h2>
               <p className="text-[11px] text-emerald-100/90 font-mono-tabular flex flex-wrap items-center gap-1 mt-0.5 leading-tight">
                 <span>{matchTypeLabel}</span>
@@ -680,7 +688,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
                       boxShadow: `0 0 6px ${rivalTheme.primaryColor}`,
                     }}
                   />
-                  {rivalTheme.elementLabel}
+                  {localizedElementLabel}
                 </span>
                 <span aria-hidden="true">·</span>
                 <span>{opponent.isHomeGame ? t('common.local') : t('common.away')}</span>
@@ -935,13 +943,13 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
                 {previaHeaderLabel}
               </div>
               <h2 className="font-display text-2xl pc:text-[clamp(1.35rem,2.4dvh,1.75rem)] font-bold text-white leading-tight truncate">
-                {opponent.rivalName}
+                {displayRivalName}
               </h2>
               <p className="text-xs text-emerald-100/85 font-mono-tabular flex items-center gap-1.5 leading-tight truncate">
                 <span>{matchTypeLabel}</span>
                 <span aria-hidden="true">·</span>
                 <span style={{ color: rivalTheme.primaryColor }} className="font-bold">
-                  {rivalTheme.elementLabel}
+                  {localizedElementLabel}
                 </span>
                 <span aria-hidden="true">·</span>
                 <span>{opponent.isHomeGame ? t('common.local') : t('common.away')}</span>

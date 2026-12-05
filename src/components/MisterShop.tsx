@@ -23,6 +23,7 @@ import {
   getLocalizedPerkText,
   getPerkPurchasePrice,
   getPerkSellPrice,
+  SYNERGY_TAG_RULES,
 } from '../core';
 import { applyDailyModifierToCard } from '../core/daily';
 import {
@@ -43,7 +44,7 @@ import {
   ShopPerkOffer,
   SkipRewardType,
 } from '../core/types';
-import { useI18n } from '../i18n';
+import { localizeRevulsivo, localizeSkipReward, useI18n } from '../i18n';
 import { playShopCoinFx } from '../utils/audio';
 import { useMobileLandscape } from '../utils/device';
 import {
@@ -314,7 +315,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
               type="button"
               onClick={onCancel}
               aria-label={tr('shop.closeSelectorAria')}
-              className="tablet-touch-target mland:min-w-[40px] mland:min-h-[40px] p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/15 cursor-pointer shrink-0 flex items-center justify-center"
+              className="tablet-touch-target min-w-[40px] min-h-[40px] p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/15 cursor-pointer shrink-0 flex items-center justify-center"
             >
               <X className="w-5 h-5" aria-hidden="true" />
             </button>
@@ -330,7 +331,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
               <button
                 type="button"
                 onClick={onCancel}
-                className="arcade-btn-slate mland:min-h-[40px] px-4 py-2 text-xs font-bold rounded-xl cursor-pointer"
+                className="arcade-btn-slate min-h-[40px] px-4 py-2 text-xs font-bold rounded-xl cursor-pointer"
               >
                 {tr('shop.backToShop')}
               </button>
@@ -425,7 +426,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
               onClick={() => setShowTacticsModal(true)}
               aria-label={t.tacticsShort(run.formation)}
               title={t.tacticsShort(run.formation)}
-              className="arcade-btn-slate inline-flex flex-col items-center justify-center gap-0.5 px-1 min-[380px]:px-1.5 py-1 min-w-[40px] min-[380px]:min-w-[44px] min-h-[38px] text-[9.5px] min-[380px]:text-[10px] font-bold leading-none rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
+              className="arcade-btn-slate inline-flex flex-col items-center justify-center gap-0.5 px-1 min-[380px]:px-1.5 py-1 min-w-[40px] min-[380px]:min-w-[44px] min-h-[40px] text-[9.5px] min-[380px]:text-[10px] font-bold leading-none rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Users className="w-3.5 h-3.5 text-[#34d399]" aria-hidden="true" />
               <span>{t.tacticsCompact}</span>
@@ -439,7 +440,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
               playShopCoinFx(soundEnabled);
               onRerollShop();
             }}
-            className="arcade-btn-slate inline-flex flex-col items-center justify-center gap-0.5 px-1 min-[380px]:px-1.5 py-1 min-w-[40px] min-[380px]:min-w-[44px] min-h-[38px] text-[9.5px] min-[380px]:text-[10px] font-bold leading-none rounded-lg disabled:opacity-40 disabled:pointer-events-none whitespace-nowrap shrink-0 cursor-pointer"
+            className="arcade-btn-slate inline-flex flex-col items-center justify-center gap-0.5 px-1 min-[380px]:px-1.5 py-1 min-w-[40px] min-[380px]:min-w-[44px] min-h-[40px] text-[9.5px] min-[380px]:text-[10px] font-bold leading-none rounded-lg disabled:opacity-40 disabled:pointer-events-none whitespace-nowrap shrink-0 cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5 text-[#00f0ff]" aria-hidden="true" />
             <span className="font-mono-tabular">{t.rerollShort(shop.rerollCost)}</span>
@@ -453,7 +454,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                 setPendingFoilOverwriteIdx(null);
                 setShowSkipModal(true);
               }}
-              className="arcade-btn-slate inline-flex flex-col items-center justify-center gap-0.5 px-1 min-[380px]:px-1.5 py-1 min-w-[40px] min-[380px]:min-w-[44px] min-h-[38px] text-[9.5px] min-[380px]:text-[10px] font-bold leading-none rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
+              className="arcade-btn-slate inline-flex flex-col items-center justify-center gap-0.5 px-1 min-[380px]:px-1.5 py-1 min-w-[40px] min-[380px]:min-w-[44px] min-h-[40px] text-[9.5px] min-[380px]:text-[10px] font-bold leading-none rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
             >
               <FastForward className="w-3.5 h-3.5 text-[#ffd700]" aria-hidden="true" />
               <span>{t.skipShort}</span>
@@ -473,7 +474,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
           role="tab"
           aria-selected={mobilePortraitTab === 'market'}
           onClick={() => setMobilePortraitTab('market')}
-          className={`min-h-[38px] px-2.5 py-1.5 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+          className={`min-h-[40px] px-2.5 py-1.5 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
             mobilePortraitTab === 'market'
               ? 'arcade-btn-gold'
               : 'bg-black/40 text-slate-300 border border-white/15 hover:text-white'
@@ -489,7 +490,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
           data-tutorial="shop-training"
           aria-selected={mobilePortraitTab === 'training'}
           onClick={() => setMobilePortraitTab('training')}
-          className={`min-h-[38px] px-2.5 py-1.5 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+          className={`min-h-[40px] px-2.5 py-1.5 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
             mobilePortraitTab === 'training'
               ? 'arcade-btn-emerald'
               : 'bg-black/40 text-slate-300 border border-white/15 hover:text-white'
@@ -519,7 +520,9 @@ export const MisterShop: React.FC<MisterShopProps> = ({
               const canBuy = !offer.sold && coins >= effectivePrice && hasMatchingPosition;
               const { editionLabel, filteredTags } = getCardDisplayMeta(offer.card, activeLang);
               const primaryTrait = offer.card.trait?.trim() || null;
-              const primaryTag = filteredTags[0] ?? null;
+              const primaryTag = filteredTags[0]
+                ? SYNERGY_TAG_RULES[filteredTags[0]]?.label[activeLang] ?? filteredTags[0]
+                : null;
               const traitOrTag =
                 primaryTrait && primaryTag
                   ? `${primaryTrait} · ${primaryTag}`
@@ -609,7 +612,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                             e.stopPropagation();
                             setPendingCardOfferId(offer.offerId);
                           }}
-                          className="arcade-btn-gold px-2.5 py-1 min-h-[28px] text-[11px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none cursor-pointer truncate"
+                          className="arcade-btn-gold px-2.5 py-1 min-h-[40px] text-[11px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none cursor-pointer truncate"
                         >
                           {!hasMatchingPosition ? t.noPosShort(offer.card.position) : t.signShort}
                         </button>
@@ -705,7 +708,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                               e.stopPropagation();
                               handlePerkBuyClick(perkOffer);
                             }}
-                            className="arcade-btn-emerald px-2 py-1 min-h-[28px] text-[10.5px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none cursor-pointer whitespace-nowrap truncate"
+                            className="arcade-btn-emerald px-2 py-1 min-h-[40px] text-[10.5px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none cursor-pointer whitespace-nowrap truncate"
                           >
                             {perks.length < maxPerkSlots ? t.buyShort : t.replaceShort}
                           </button>
@@ -772,7 +775,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                       playShopCoinFx(soundEnabled);
                       onBuyBoosterPack();
                     }}
-                    className="arcade-btn-gold px-2.5 py-1 min-h-[28px] text-[11px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none cursor-pointer whitespace-nowrap"
+                    className="arcade-btn-gold px-2.5 py-1 min-h-[40px] text-[11px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none cursor-pointer whitespace-nowrap"
                   >
                     {t.openShort}
                   </button>
@@ -788,7 +791,9 @@ export const MisterShop: React.FC<MisterShopProps> = ({
             {t.revulsivosSection}
           </h3>
           <div className="space-y-1.5">
-            {revulsivos.map((rev, idx) => (
+            {revulsivos.map((rev, idx) => {
+              const revText = localizeRevulsivo(rev, activeLang);
+              return (
               <div
                 key={rev.id}
                 role="button"
@@ -809,7 +814,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-1 min-w-0">
                     <span className="font-display text-[14.5px] font-bold text-white leading-tight truncate">
-                      {rev.name}
+                      {revText.name}
                     </span>
                     <span
                       className={`text-[10px] font-mono-tabular font-bold shrink-0 ${
@@ -820,7 +825,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-300 leading-snug line-clamp-2 mt-0.5">
-                    {rev.description}
+                    {revText.description}
                   </p>
                 </div>
 
@@ -839,7 +844,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                           playShopCoinFx(soundEnabled);
                           onRestockRevulsivo(idx);
                         }}
-                        className="arcade-btn-slate px-2.5 py-1 min-h-[28px] text-[11px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none cursor-pointer whitespace-nowrap"
+                        className="arcade-btn-slate px-2.5 py-1 min-h-[40px] text-[11px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none cursor-pointer whitespace-nowrap"
                       >
                         {t.restockShort}
                       </button>
@@ -851,7 +856,8 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                   )}
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
           </>
@@ -926,7 +932,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                         playShopCoinFx(soundEnabled);
                         onLevelUpCard(idx);
                       }}
-                      className="arcade-btn-emerald px-2.5 py-1.5 min-h-[36px] text-[11px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none cursor-pointer shrink-0 whitespace-nowrap"
+                      className="arcade-btn-emerald px-2.5 py-1.5 min-h-[40px] text-[11px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none cursor-pointer shrink-0 whitespace-nowrap"
                     >
                       {maxed ? t.maxed : t.levelUpFor(cost)}
                     </button>
@@ -990,7 +996,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
             <button
               type="button"
               onClick={() => setShowTacticsModal(true)}
-              className="arcade-btn-slate inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg shrink-0 cursor-pointer"
+              className="arcade-btn-slate min-h-[40px] inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg shrink-0 cursor-pointer"
             >
               <Users className="w-3.5 h-3.5 text-[#34d399]" aria-hidden="true" />
               {t.tacticsShort(run.formation)}
@@ -1004,7 +1010,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
               playShopCoinFx(soundEnabled);
               onRerollShop();
             }}
-            className="arcade-btn-slate inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none shrink-0 cursor-pointer"
+            className="arcade-btn-slate min-h-[40px] inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none shrink-0 cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5 text-[#00f0ff]" aria-hidden="true" />
             {t.rerollShort(shop.rerollCost)}
@@ -1017,7 +1023,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                 setPickingFoilTarget(false);
                 setShowSkipModal(true);
               }}
-              className="arcade-btn-slate inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg shrink-0 cursor-pointer"
+              className="arcade-btn-slate min-h-[40px] inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg shrink-0 cursor-pointer"
             >
               <FastForward className="w-3.5 h-3.5 text-[#ffd700]" aria-hidden="true" />
               {t.skipShort}
@@ -1046,7 +1052,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
               }
               onClick={() => setActiveTab(tab.id)}
               aria-pressed={isActive}
-              className={`px-2.5 py-1.5 rounded-lg border text-xs font-bold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+              className={`min-h-[40px] px-2.5 py-1.5 rounded-lg border text-xs font-bold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                 isActive
                   ? 'bg-[#ffd700] text-slate-950 border-[#ffd700] shadow-[0_2px_8px_rgba(255,215,0,0.3)]'
                   : 'bg-black/40 text-slate-200 border-white/15 hover:border-white/35'
@@ -1156,7 +1162,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                         e.stopPropagation();
                         setPendingCardOfferId(offer.offerId);
                       }}
-                      className="arcade-btn-gold px-2.5 py-1 text-[11px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none cursor-pointer truncate"
+                      className="arcade-btn-gold px-2.5 py-1 min-h-[40px] text-[11px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none cursor-pointer truncate"
                     >
                       {offer.sold
                         ? t.signed
@@ -1242,7 +1248,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                           e.stopPropagation();
                           handlePerkBuyClick(perkOffer);
                         }}
-                        className="arcade-btn-emerald px-2.5 py-1 text-[11px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none cursor-pointer truncate"
+                        className="arcade-btn-emerald px-2.5 py-1 min-h-[40px] text-[11px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none cursor-pointer truncate"
                       >
                         {perkOffer.sold
                           ? t.equipped
@@ -1314,7 +1320,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                     playShopCoinFx(soundEnabled);
                     onBuyBoosterPack();
                   }}
-                  className="arcade-btn-gold px-2.5 py-1 text-[11px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none cursor-pointer truncate"
+                  className="arcade-btn-gold px-2.5 py-1 min-h-[40px] text-[11px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none cursor-pointer truncate"
                 >
                   {shop.packBought ? t.opened : t.openShort}
                 </button>
@@ -1325,7 +1331,9 @@ export const MisterShop: React.FC<MisterShopProps> = ({
 
         {activeTab === 'revulsivos' && (
           <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
-            {revulsivos.map((rev, idx) => (
+            {revulsivos.map((rev, idx) => {
+              const revText = localizeRevulsivo(rev, activeLang);
+              return (
               <div
                 key={rev.id}
                 role="button"
@@ -1357,7 +1365,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                   </div>
 
                   <div className="font-display text-base font-bold text-white leading-tight line-clamp-2 min-h-[2.25rem]">
-                    {rev.name}
+                    {revText.name}
                   </div>
 
                   <div className="flex items-center gap-1 text-[10px] text-slate-400">
@@ -1379,13 +1387,14 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                       playShopCoinFx(soundEnabled);
                       onRestockRevulsivo(idx);
                     }}
-                    className="arcade-btn-slate px-2 py-1 text-[11px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none cursor-pointer truncate"
+                    className="arcade-btn-slate px-2 py-1 min-h-[40px] text-[11px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none cursor-pointer truncate"
                   >
                     {rev.used ? t.restockShort : t.readyBadge}
                   </button>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
 
@@ -1444,7 +1453,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                           playShopCoinFx(soundEnabled);
                           onLevelUpCard(idx);
                         }}
-                        className="arcade-btn-emerald px-2 py-1 text-[10px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none cursor-pointer shrink-0"
+                        className="arcade-btn-emerald px-2 py-1 min-h-[40px] text-[10px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none cursor-pointer shrink-0"
                       >
                         {maxed ? t.maxed : t.levelUpShort}
                       </button>
@@ -1500,7 +1509,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
               onClick={() => setShowTacticsModal(true)}
               aria-label={t.tacticsShort(run.formation)}
               title={t.tacticsShort(run.formation)}
-              className="arcade-btn-slate min-h-[38px] inline-flex items-center gap-1 px-2 min-[740px]:px-2.5 py-1 text-[11px] font-bold rounded-xl whitespace-nowrap shrink-0 cursor-pointer"
+              className="arcade-btn-slate min-h-[40px] inline-flex items-center gap-1 px-2 min-[740px]:px-2.5 py-1 text-[11px] font-bold rounded-xl whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Users className="w-3.5 h-3.5 text-[#34d399]" aria-hidden="true" />
               <span>{t.tacticsCompact}</span>
@@ -1515,7 +1524,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
               playShopCoinFx(soundEnabled);
               onRerollShop();
             }}
-            className="arcade-btn-slate min-h-[38px] inline-flex items-center gap-1 px-2 min-[740px]:px-2.5 py-1 text-[11px] font-bold rounded-xl disabled:opacity-40 disabled:pointer-events-none whitespace-nowrap shrink-0 cursor-pointer"
+            className="arcade-btn-slate min-h-[40px] inline-flex items-center gap-1 px-2 min-[740px]:px-2.5 py-1 text-[11px] font-bold rounded-xl disabled:opacity-40 disabled:pointer-events-none whitespace-nowrap shrink-0 cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5 text-[#00f0ff]" aria-hidden="true" />
             <span className="font-mono-tabular">{t.rerollShort(shop.rerollCost)}</span>
@@ -1529,7 +1538,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                 setPendingFoilOverwriteIdx(null);
                 setShowSkipModal(true);
               }}
-              className="arcade-btn-slate min-h-[38px] inline-flex items-center gap-1 px-2 min-[740px]:px-2.5 py-1 text-[11px] font-bold rounded-xl whitespace-nowrap shrink-0 cursor-pointer"
+              className="arcade-btn-slate min-h-[40px] inline-flex items-center gap-1 px-2 min-[740px]:px-2.5 py-1 text-[11px] font-bold rounded-xl whitespace-nowrap shrink-0 cursor-pointer"
             >
               <FastForward className="w-3.5 h-3.5 text-[#ffd700]" aria-hidden="true" />
               <span>{t.skipShort}</span>
@@ -1540,7 +1549,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
             type="button"
             data-tutorial="shop-next"
             onClick={onProceedToNextMatch}
-            className="arcade-btn-emerald min-h-[38px] inline-flex items-center gap-1 px-2.5 min-[740px]:px-3 py-1 text-[11px] min-[740px]:text-xs font-bold rounded-xl whitespace-nowrap shrink-0 cursor-pointer"
+            className="arcade-btn-emerald min-h-[40px] inline-flex items-center gap-1 px-2.5 min-[740px]:px-3 py-1 text-[11px] min-[740px]:text-xs font-bold rounded-xl whitespace-nowrap shrink-0 cursor-pointer"
           >
             <span>{t.nextMatchBtn}</span>
             <ArrowRight className="w-3.5 h-3.5 min-[740px]:w-4 min-[740px]:h-4 shrink-0" aria-hidden="true" />
@@ -1567,7 +1576,9 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                 const canBuy = !offer.sold && coins >= effectivePrice && hasMatchingPosition;
                 const { editionLabel, filteredTags } = getCardDisplayMeta(offer.card, activeLang);
                 const primaryTrait = offer.card.trait?.trim() || null;
-                const primaryTag = filteredTags[0] ?? null;
+                const primaryTag = filteredTags[0]
+                  ? SYNERGY_TAG_RULES[filteredTags[0]]?.label[activeLang] ?? filteredTags[0]
+                  : null;
                 const traitOrTag =
                   primaryTrait && primaryTag
                     ? `${primaryTrait} · ${primaryTag}`
@@ -1813,7 +1824,9 @@ export const MisterShop: React.FC<MisterShopProps> = ({
               <span>{t.revulsivosSection}</span>
             </h3>
             <div className="space-y-1.5">
-              {revulsivos.map((rev, idx) => (
+              {revulsivos.map((rev, idx) => {
+                const revText = localizeRevulsivo(rev, activeLang);
+                return (
                 <div
                   key={rev.id}
                   role="button"
@@ -1830,7 +1843,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-1 min-w-0">
                       <span className="font-display text-sm font-bold text-white leading-tight truncate">
-                        {rev.name}
+                        {revText.name}
                       </span>
                       <span
                         className={`text-[11px] font-mono-tabular font-bold shrink-0 ${
@@ -1841,7 +1854,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                       </span>
                     </div>
                     <p className="text-[11px] text-slate-300 leading-snug line-clamp-1">
-                      {rev.description}
+                      {revText.description}
                     </p>
                   </div>
 
@@ -1866,7 +1879,8 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                     )}
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
 
@@ -1962,7 +1976,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
               type="button"
               onClick={() => setInspectedItem(null)}
               aria-label={t.closeAria}
-              className="tablet-touch-target mland:min-w-[40px] mland:min-h-[40px] p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/15 cursor-pointer flex items-center justify-center"
+              className="tablet-touch-target min-w-[40px] min-h-[40px] p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/15 cursor-pointer flex items-center justify-center"
             >
               <X className="w-5 h-5" aria-hidden="true" />
             </button>
@@ -2172,7 +2186,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                             setInspectedItem({ kind: 'equippedPerk', idx: nextIdx });
                           }}
                           aria-label={t.moveLeftAria(perkText.name)}
-                          className="tablet-touch-target px-2.5 py-1.5 rounded-lg bg-white/10 text-slate-200 hover:text-white disabled:opacity-30 cursor-pointer inline-flex items-center gap-1 font-bold"
+                          className="tablet-touch-target min-w-[40px] min-h-[40px] px-2.5 py-1.5 rounded-lg bg-white/10 text-slate-200 hover:text-white disabled:opacity-30 cursor-pointer inline-flex items-center justify-center gap-1 font-bold"
                         >
                           <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
                         </button>
@@ -2185,7 +2199,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                             setInspectedItem({ kind: 'equippedPerk', idx: nextIdx });
                           }}
                           aria-label={t.moveRightAria(perkText.name)}
-                          className="tablet-touch-target px-2.5 py-1.5 rounded-lg bg-white/10 text-slate-200 hover:text-white disabled:opacity-30 cursor-pointer inline-flex items-center gap-1 font-bold"
+                          className="tablet-touch-target min-w-[40px] min-h-[40px] px-2.5 py-1.5 rounded-lg bg-white/10 text-slate-200 hover:text-white disabled:opacity-30 cursor-pointer inline-flex items-center justify-center gap-1 font-bold"
                         >
                           <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                         </button>
@@ -2248,6 +2262,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
 
             {inspectedItem.kind === 'revulsivo' && (() => {
               const currentRev = revulsivos[inspectedItem.idx] ?? inspectedItem.rev;
+              const currentRevText = localizeRevulsivo(currentRev, activeLang);
               return (
                 <>
                   <div className="flex items-center justify-between gap-2">
@@ -2257,14 +2272,14 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                     </span>
                     <span className="inline-flex items-center gap-1 font-mono-tabular text-xs font-bold text-[#ffd700]">
                       <Coins className="w-3.5 h-3.5" aria-hidden="true" />
-                      {revulsivoCost} MON
+                      {revulsivoCost} {coinsShort}
                     </span>
                   </div>
                   <div className="font-display text-2xl font-bold text-white leading-tight">
-                    {currentRev.name}
+                    {currentRevText.name}
                   </div>
                   <p className="text-sm text-slate-200 leading-relaxed">
-                    {currentRev.description}
+                    {currentRevText.description}
                   </p>
                   <button
                     type="button"
@@ -2481,7 +2496,9 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                 {tr('shop.restockHeading', { cost: revulsivoCost })}
               </h3>
               <div className="space-y-1.5">
-                {revulsivos.map((rev, idx) => (
+                {revulsivos.map((rev, idx) => {
+                  const revText = localizeRevulsivo(rev, activeLang);
+                  return (
                   <div
                     key={rev.id}
                     onClick={() => setInspectedItem({ kind: 'revulsivo', rev, idx })}
@@ -2497,10 +2514,10 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                   >
                     <div className="min-w-0">
                       <div className="font-display text-sm xl:text-base font-bold text-white leading-tight truncate">
-                        {rev.name}
+                        {revText.name}
                       </div>
                       <div className="text-[11px] text-slate-300 leading-tight line-clamp-1">
-                        {rev.description}
+                        {revText.description}
                       </div>
                     </div>
                     <button
@@ -2516,7 +2533,8 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                       {rev.used ? t.restockFor(revulsivoCost) : t.readyBadge}
                     </button>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
 
@@ -2583,7 +2601,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                                   onMovePerk(idx, idx - 1);
                                 }}
                                 aria-label={t.moveLeftAria(perkText.name)}
-                                className="p-1 rounded bg-slate-800/90 text-slate-200 hover:text-white disabled:opacity-30 cursor-pointer"
+                                className="tablet-touch-target p-1 rounded bg-slate-800/90 text-slate-200 hover:text-white disabled:opacity-30 cursor-pointer flex items-center justify-center"
                               >
                                 <ArrowLeft className="w-3 h-3" aria-hidden="true" />
                               </button>
@@ -2595,7 +2613,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                                   onMovePerk(idx, idx + 1);
                                 }}
                                 aria-label={t.moveRightAria(perkText.name)}
-                                className="p-1 rounded bg-slate-800/90 text-slate-200 hover:text-white disabled:opacity-30 cursor-pointer"
+                                className="tablet-touch-target p-1 rounded bg-slate-800/90 text-slate-200 hover:text-white disabled:opacity-30 cursor-pointer flex items-center justify-center"
                               >
                                 <ArrowRight className="w-3 h-3" aria-hidden="true" />
                               </button>
@@ -2871,7 +2889,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                 type="button"
                 onClick={() => setPendingPerkOfferId(null)}
                 aria-label={tr('shop.perkFullCloseAria')}
-                className="tablet-touch-target mland:min-w-[40px] mland:min-h-[40px] p-1 text-slate-300 hover:text-white cursor-pointer shrink-0 flex items-center justify-center"
+                className="tablet-touch-target min-w-[40px] min-h-[40px] p-1 text-slate-300 hover:text-white cursor-pointer shrink-0 flex items-center justify-center"
               >
                 <X className="w-5 h-5" aria-hidden="true" />
               </button>
@@ -2918,7 +2936,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                               onSellPerk(idx);
                               setPendingPerkOfferId(null);
                             }}
-                            className="tablet-touch-target arcade-btn-gold flex-1 min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                            className="tablet-touch-target arcade-btn-gold flex-1 min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
                           >
                             <Coins className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                             <span>{tr('shop.perkFullSellFirstBtn', { price: sellPrice })}</span>
@@ -2931,7 +2949,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                             onBuyPerk(pendingPerkOffer.offerId, idx);
                             setPendingPerkOfferId(null);
                           }}
-                          className="tablet-touch-target arcade-btn-slate border border-white/20 flex-1 min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-bold text-slate-200 inline-flex items-center justify-center cursor-pointer whitespace-nowrap"
+                          className="tablet-touch-target arcade-btn-slate border border-white/20 flex-1 min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-bold text-slate-200 inline-flex items-center justify-center cursor-pointer whitespace-nowrap"
                         >
                           <span>{tr('shop.perkFullReplaceNoRefundBtn')}</span>
                         </button>
@@ -3005,14 +3023,16 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                 type="button"
                 onClick={() => setShowSkipModal(false)}
                 aria-label={tr('shop.backToShop')}
-                className="tablet-touch-target mland:min-w-[40px] mland:min-h-[40px] p-1.5 text-slate-300 hover:text-white cursor-pointer shrink-0 flex items-center justify-center"
+                className="tablet-touch-target min-w-[40px] min-h-[40px] p-1.5 text-slate-300 hover:text-white cursor-pointer shrink-0 flex items-center justify-center"
               >
                 <X className="w-5 h-5" aria-hidden="true" />
               </button>
             </div>
 
             <div className="grid grid-cols-1 mland:grid-cols-3 sm:grid-cols-3 gap-2.5 sm:gap-3.5">
-              {shop.skipChoices.map((choice) => (
+              {shop.skipChoices.map((choice) => {
+                const skipText = localizeSkipReward(choice, activeLang);
+                return (
                 <button
                   key={choice.id}
                   type="button"
@@ -3039,17 +3059,18 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                       )}
                     </div>
                     <div className="font-display text-lg sm:text-xl font-bold text-white">
-                      {choice.title}
+                      {skipText.title}
                     </div>
                     <p className="text-xs text-slate-300 mt-1 leading-relaxed">
-                      {choice.description}
+                      {skipText.description}
                     </p>
                   </div>
                   <span className="text-xs font-mono-tabular font-bold text-[#ffd700]">
                     {tr('shop.skipChooseCta')}
                   </span>
                 </button>
-              ))}
+                );
+              })}
             </div>
           </div>
         </div>
@@ -3091,7 +3112,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                       setPickingFoilTarget(false);
                     }}
                     aria-label={tr('shop.closeSelectorAria')}
-                    className="tablet-touch-target mland:min-w-[40px] mland:min-h-[40px] p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/15 cursor-pointer shrink-0 flex items-center justify-center"
+                    className="tablet-touch-target min-w-[40px] min-h-[40px] p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/15 cursor-pointer shrink-0 flex items-center justify-center"
                   >
                     <X className="w-5 h-5" aria-hidden="true" />
                   </button>
@@ -3143,7 +3164,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                     <button
                       type="button"
                       onClick={() => setPickingFoilTarget(false)}
-                      className="arcade-btn-slate mland:min-h-[40px] px-4 py-2 text-xs font-bold rounded-xl cursor-pointer"
+                      className="arcade-btn-slate min-h-[40px] px-4 py-2 text-xs font-bold rounded-xl cursor-pointer"
                     >
                       {tr('shop.backToShop')}
                     </button>
@@ -3231,8 +3252,8 @@ export const MisterShop: React.FC<MisterShopProps> = ({
               <button
                 type="button"
                 onClick={() => setShowTacticsModal(false)}
-                aria-label="Cerrar pizarra táctica"
-                className="tablet-touch-target mland:min-w-[40px] mland:min-h-[40px] p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/15 cursor-pointer shrink-0 flex items-center justify-center"
+                aria-label={tr('common.close')}
+                className="tablet-touch-target min-w-[40px] min-h-[40px] p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/15 cursor-pointer shrink-0 flex items-center justify-center"
               >
                 <X className="w-5 h-5" aria-hidden="true" />
               </button>
@@ -3242,7 +3263,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
               {/* Formación */}
               <div>
                 <div className="text-xs font-bold uppercase tracking-wider text-emerald-200 mb-2">
-                  Formación ({getLocalizedFormationText(run.formation, lang).summary})
+                  {tr('prematch.formationPrefix')} ({getLocalizedFormationText(run.formation, activeLang).summary})
                 </div>
                 <div className="px-3 py-2 rounded-xl bg-black/40 border border-[#ffd700]/50 flex items-center justify-between gap-2">
                   <span className="font-display text-base font-bold text-white">
@@ -3251,7 +3272,8 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                   <span className="text-[11px] font-mono-tabular text-amber-200/90 shrink-0">
                     {tr('shop.tacticsLocked')}
                   </span>
-                </div>              </div>
+                </div>
+              </div>
 
               {/* Orden de Medallas */}
               {onMovePerk && perks.length > 1 && (
@@ -3276,7 +3298,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                               disabled={idx === 0}
                               onClick={() => onMovePerk(idx, idx - 1)}
                               aria-label={t.moveLeftAria(perkText.name)}
-                              className="tablet-touch-target mland:min-w-[40px] mland:min-h-[40px] p-1 rounded bg-slate-800 text-slate-200 disabled:opacity-30 cursor-pointer flex items-center justify-center"
+                              className="tablet-touch-target min-w-[40px] min-h-[40px] p-1 rounded bg-slate-800 text-slate-200 disabled:opacity-30 cursor-pointer flex items-center justify-center"
                             >
                               <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
                             </button>
@@ -3285,7 +3307,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                               disabled={idx === perks.length - 1}
                               onClick={() => onMovePerk(idx, idx + 1)}
                               aria-label={t.moveRightAria(perkText.name)}
-                              className="tablet-touch-target mland:min-w-[40px] mland:min-h-[40px] p-1 rounded bg-slate-800 text-slate-200 disabled:opacity-30 cursor-pointer flex items-center justify-center"
+                              className="tablet-touch-target min-w-[40px] min-h-[40px] p-1 rounded bg-slate-800 text-slate-200 disabled:opacity-30 cursor-pointer flex items-center justify-center"
                             >
                               <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                             </button>
@@ -3332,7 +3354,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                             disabled={idx === 0}
                             onClick={() => onMoveSquadCard(idx, idx - 1)}
                             aria-label={tr('shop.moveUpAria', { name: card.name })}
-                            className="tablet-touch-target mland:min-w-[40px] mland:min-h-[40px] p-1 rounded bg-slate-800 text-slate-200 disabled:opacity-30 cursor-pointer flex items-center justify-center"
+                            className="tablet-touch-target min-w-[40px] min-h-[40px] p-1 rounded bg-slate-800 text-slate-200 disabled:opacity-30 cursor-pointer flex items-center justify-center"
                           >
                             <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" />
                           </button>
@@ -3341,7 +3363,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                             disabled={idx === squad.length - 1}
                             onClick={() => onMoveSquadCard(idx, idx + 1)}
                             aria-label={tr('shop.moveDownAria', { name: card.name })}
-                            className="tablet-touch-target mland:min-w-[40px] mland:min-h-[40px] p-1 rounded bg-slate-800 text-slate-200 disabled:opacity-30 cursor-pointer flex items-center justify-center"
+                            className="tablet-touch-target min-w-[40px] min-h-[40px] p-1 rounded bg-slate-800 text-slate-200 disabled:opacity-30 cursor-pointer flex items-center justify-center"
                           >
                             <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
                           </button>

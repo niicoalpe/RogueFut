@@ -73,7 +73,7 @@ export const PwaUpdateBanner: React.FC = () => {
         <button
           type="button"
           onClick={() => void updateServiceWorker(true)}
-          className="arcade-btn-gold min-h-[34px] px-3 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff]"
+          className="tablet-touch-target arcade-btn-gold min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff]"
         >
           {t('pwa.update.cta')}
         </button>
@@ -81,7 +81,7 @@ export const PwaUpdateBanner: React.FC = () => {
           type="button"
           onClick={() => setNeedRefresh(false)}
           aria-label={t('pwa.update.dismissAria')}
-          className="w-8 h-8 rounded-xl bg-white/5 hover:bg-white/15 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff]"
+          className="tablet-touch-target w-10 h-10 min-w-[40px] min-h-[40px] rounded-xl bg-white/5 hover:bg-white/15 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff]"
         >
           <X className="w-4 h-4" aria-hidden="true" />
         </button>

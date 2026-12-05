@@ -34,7 +34,12 @@ import {
   Position,
   RunState,
 } from '../core/types';
-import { useI18n } from '../i18n';
+import {
+  formatOrdinal,
+  localizeComboName,
+  localizeRevulsivo,
+  useI18n,
+} from '../i18n';
 import {
   playCardStepFx,
   playCardTapFx,
@@ -180,6 +185,7 @@ function isSameHoverTarget(
 function formatMobileTacticalRole(roleLabel: string, lang: CardLang): string {
   if (lang === 'en') {
     return roleLabel
+      .replace(/(\d+)º/g, (_, num) => formatOrdinal(Number(num), lang))
       .replace('Salida:', 'Bld:')
       .replace('Pase:', 'Pas:')
       .replace('Remate:', 'Fin:')
@@ -196,6 +202,7 @@ function formatMobileTacticalRole(roleLabel: string, lang: CardLang): string {
 function formatDesktopTacticalRole(roleLabel: string, lang: CardLang): string {
   if (lang !== 'en') return roleLabel;
   return roleLabel
+    .replace(/(\d+)º/g, (_, num) => formatOrdinal(Number(num), lang))
     .replace('Salida:', 'Build:')
     .replace('Pase:', 'Pass:')
     .replace('Remate:', 'Finish:')
@@ -222,10 +229,13 @@ function formatDesktopTacticalBonus(bonusLabel: string | null, lang: CardLang): 
   return bonusLabel
     .replace('Salida Limpia', 'Clean Build-up')
     .replace('Definición', 'Finishing')
+    .replace('Bloqueado', 'Blocked')
+    .replace('Sin remate', 'No finish')
     .replace('FÍS < 60', 'PHY < 60')
     .replace('No DEL', 'Not FWD')
-    .replace('PG', 'PWR')
-    .replace('Pegada', 'POWER');
+    .replace('PEGADA', 'POWER')
+    .replace('Pegada', 'POWER')
+    .replace('PG', 'PWR');
 }
 
 /** Splits selected cards into at most 2 balanced rows (1-3 -> 1 row, 4 -> 2+2, 5 -> 3+2, 6 -> 3+3). */
@@ -2120,6 +2130,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
           golesUsuario={matchState.golesUsuario}
           golesRival={matchState.golesRival}
           rivalName={opponent.rivalName}
+          lang={activeLang}
         />
       )}
 
@@ -2283,6 +2294,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
               {matchState.revulsivos.map((rev, idx) => {
                 const isSelected =
                   matchState.pendingChance?.revulsivoSlotIndex === idx;
+                const revText = localizeRevulsivo(rev, activeLang);
                 return (
                   <button
                     key={rev.id}
@@ -2297,7 +2309,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-display text-base font-bold text-white">
-                        {rev.name}
+                        {revText.name}
                       </span>
                       <span className="text-[10px] font-mono-tabular font-bold text-[#ffd700]">
                         {rev.used
@@ -2307,7 +2319,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                           : t('arena.revActivate')}
                       </span>
                     </div>
-                    <p className="text-xs text-slate-300 mt-0.5">{rev.description}</p>
+                    <p className="text-xs text-slate-300 mt-0.5">{revText.description}</p>
                   </button>
                 );
               })}
@@ -2361,7 +2373,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
             <Zap className="w-4 h-4 text-[#ffd700] shrink-0" aria-hidden="true" />
             <span>
               {armedRevulsivo
-                ? armedRevulsivo.name
+                ? localizeRevulsivo(armedRevulsivo, activeLang).name
                 : t('arena.revBtn', { count: availableRevulsivos })}
             </span>
           </button>
@@ -2520,7 +2532,9 @@ export const GameArena: React.FC<GameArenaProps> = ({
               }, 1);
               const totalComboMult =
                 rawComboMult > 1 ? applyComboSoftCap(rawComboMult) : 1;
-              const comboNames = liveCombos.map((c) => c.name).join(' + ');
+              const comboNames = liveCombos
+                .map((c) => localizeComboName(c, activeLang))
+                .join(' + ');
               const bonusParts: string[] = [];
               if (totalComboPegada > 0) bonusParts.push(`+${totalComboPegada} ${t('common.powerAbbr')}`);
               if (totalComboMult > 1) {
@@ -2692,7 +2706,9 @@ export const GameArena: React.FC<GameArenaProps> = ({
                 }, 1);
                 const totalComboMult =
                   rawComboMult > 1 ? applyComboSoftCap(rawComboMult) : 1;
-                const comboNames = liveCombos.map((c) => c.name).join(' + ');
+                const comboNames = liveCombos
+                .map((c) => localizeComboName(c, activeLang))
+                .join(' + ');
                 const bonusParts: string[] = [];
                 if (totalComboPegada > 0) bonusParts.push(`+${totalComboPegada} ${t('common.powerShort')}`);
                 if (totalComboMult > 1) {
@@ -3483,9 +3499,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
               <button
                 type="button"
                 onClick={() => setRevulsivosOpen(false)}
-                className={`${
-                  isMobileLandscape ? 'min-h-[40px] px-3 py-1' : ''
-                } text-xs font-semibold text-slate-300 hover:text-white cursor-pointer rounded-lg bg-white/10`}
+                className="min-h-[40px] min-w-[40px] px-3 py-1.5 text-xs font-semibold text-slate-300 hover:text-white cursor-pointer rounded-lg bg-white/10 inline-flex items-center justify-center shrink-0"
               >
                 {t('common.close')}
               </button>
@@ -3494,15 +3508,14 @@ export const GameArena: React.FC<GameArenaProps> = ({
               {matchState.revulsivos.map((rev, idx) => {
                 const isSelected =
                   matchState.pendingChance?.revulsivoSlotIndex === idx;
+                const revText = localizeRevulsivo(rev, activeLang);
                 return (
                   <button
                     key={rev.id}
                     type="button"
                     disabled={rev.used}
                     onClick={() => handleToggleRevulsivoSlot(idx)}
-                    className={`${
-                      isMobileLandscape ? 'min-h-[44px]' : ''
-                    } p-2.5 rounded-xl border-2 text-left transition-colors cursor-pointer disabled:opacity-35 disabled:pointer-events-none ${
+                    className={`min-h-[44px] p-2.5 rounded-xl border-2 text-left transition-colors cursor-pointer disabled:opacity-35 disabled:pointer-events-none ${
                       isSelected
                         ? 'bg-[#ffd700]/20 border-[#ffd700]'
                         : 'bg-slate-900/90 border-white/15 hover:border-[#00f0ff]'
@@ -3510,7 +3523,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-display text-base font-bold text-white">
-                        {rev.name}
+                        {revText.name}
                       </span>
                       <span className="text-[11px] font-mono-tabular font-bold text-[#ffd700]">
                         {rev.used
@@ -3520,7 +3533,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                           : t('arena.revActivate')}
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-300 mt-0.5">{rev.description}</p>
+                    <p className="text-[11px] text-slate-300 mt-0.5">{revText.description}</p>
                   </button>
                 );
               })}
@@ -3802,8 +3815,8 @@ export const GameArena: React.FC<GameArenaProps> = ({
                   : isSelected
                   ? {
                       text: isMobileChainFinisher
-                        ? `✓ ${selectionOrder}º ${cardTexts.finisherShort}`
-                        : `✓ ${selectionOrder}º`,
+                        ? `✓ ${formatOrdinal(selectionOrder, activeLang)} ${cardTexts.finisherShort}`
+                        : `✓ ${formatOrdinal(selectionOrder, activeLang)}`,
                       tone: 'gold' as const,
                     }
                   : undefined;
@@ -3909,11 +3922,11 @@ export const GameArena: React.FC<GameArenaProps> = ({
                           ) : isSelected ? (
                             <span className="font-mono-tabular text-[9.5px] font-extrabold bg-slate-950 text-[#ffd700] px-1 py-0.5 rounded truncate min-w-0">
                               {selectionOrder === 1
-                                ? `1º ${cardTexts.leadOutFull}`
+                                ? `${formatOrdinal(1, activeLang)} ${cardTexts.leadOutFull}`
                                 : selectedIds.length >= 2 &&
                                   selectionOrder === selectedIds.length
-                                ? `${selectionOrder}º ${cardTexts.finisherFull}`
-                                : `${selectionOrder}º ${cardTexts.passFull}`}
+                                ? `${formatOrdinal(selectionOrder, activeLang)} ${cardTexts.finisherFull}`
+                                : `${formatOrdinal(selectionOrder, activeLang)} ${cardTexts.passFull}`}
                             </span>
                           ) : editionLabel ? (
                             <span className="font-mono-tabular text-[9px] font-bold opacity-90 truncate min-w-0">
@@ -3946,6 +3959,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                               <CardMetaLine
                                 tags={filteredTags}
                                 trait={card.trait}
+                                lang={activeLang}
                                 isMaldito={isMaldito}
                                 isDarkSurface={isSelected}
                                 blockedByBossModifier={blockedByBarro}
@@ -4008,16 +4022,14 @@ export const GameArena: React.FC<GameArenaProps> = ({
                       className={
                         isMobileLandscape
                           ? 'flex absolute top-0 right-0 z-20 w-10 h-10 items-start justify-end p-0 bg-transparent cursor-pointer focus-visible:outline-2 focus-visible:outline-[#ffd700]'
-                          : `${
-                              isMobileVertical
-                                ? 'mobile-landscape-hide-info flex md:hidden pc:flex'
-                                : 'hidden pc:flex'
-                            } absolute top-0 right-0 z-20 w-[22px] h-[22px] items-center justify-center rounded-tr-xl rounded-bl-lg bg-black/55 hover:bg-black/80 text-white border-l border-b border-white/25 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#ffd700]`
+                          : isMobileVertical
+                          ? 'mobile-landscape-hide-info flex md:hidden pc:flex absolute top-0 right-0 z-20 w-10 h-10 pc:w-[22px] pc:h-[22px] items-start justify-end pc:items-center pc:justify-center p-0 bg-transparent pc:rounded-tr-xl pc:rounded-bl-lg pc:bg-black/55 pc:hover:bg-black/80 text-white pc:border-l pc:border-b pc:border-white/25 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#ffd700]'
+                          : 'hidden pc:flex absolute top-0 right-0 z-20 w-[22px] h-[22px] items-center justify-center rounded-tr-xl rounded-bl-lg bg-black/55 hover:bg-black/80 text-white border-l border-b border-white/25 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#ffd700]'
                       }
                     >
-                      {isMobileLandscape ? (
-                        <span className="w-6 h-6 flex items-center justify-center rounded-tr-xl rounded-bl-lg bg-black/60 hover:bg-black/85 text-white border-l border-b border-white/25">
-                          <Info className="w-3.5 h-3.5" aria-hidden="true" />
+                      {isMobileLandscape || isMobileVertical ? (
+                        <span className="w-6 h-6 pc:w-auto pc:h-auto flex items-center justify-center rounded-tr-xl rounded-bl-lg pc:rounded-none bg-black/60 hover:bg-black/85 pc:bg-transparent text-white border-l border-b border-white/25 pc:border-0">
+                          <Info className="w-3.5 h-3.5 pc:w-3 pc:h-3" aria-hidden="true" />
                         </span>
                       ) : (
                         <Info className="w-3 h-3" aria-hidden="true" />
@@ -4098,7 +4110,9 @@ export const GameArena: React.FC<GameArenaProps> = ({
           onClick={() => setRevulsivosOpen((o) => !o)}
           aria-label={
             armedRevulsivo
-              ? t('arena.revBtnAriaActive', { name: armedRevulsivo.name })
+              ? t('arena.revBtnAriaActive', {
+                  name: localizeRevulsivo(armedRevulsivo, activeLang).name,
+                })
               : t('arena.revBtnAriaIdle', { count: availableRevulsivos })
           }
           className={`px-2.5 ${

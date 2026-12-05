@@ -4,7 +4,7 @@ import { resolveDuel } from '../core';
 import { resolveRivalTheme } from '../core/rivalThemes';
 import { DailyModifierId, DuelOutcome, MatchOpponentMeta } from '../core/types';
 import { RivalCrest, RivalCrestVector } from './RivalCrest';
-import { useI18n } from '../i18n';
+import { localizeElementLabel, localizeRivalName, useI18n } from '../i18n';
 import { useMobileLandscape } from '../utils/device';
 
 interface OpponentGoalProps {
@@ -105,7 +105,7 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
   idPrefix = '',
   sectionRef,
 }) => {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const isMobileLandscape = useMobileLandscape();
   const headerCrestPrefix = idPrefix ? `${idPrefix}-header-crest` : 'header-crest';
   const gaugeCrestPrefix = idPrefix ? `${idPrefix}-gauge-crest` : 'gauge-crest';
@@ -114,6 +114,8 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
   const isBossMud = opponent.bossModifier === 'BARRO_FISICO_60';
   const theme = resolveRivalTheme(opponent);
   const { archetype } = theme;
+  const localizedElementLabel = localizeElementLabel(archetype, lang);
+  const displayRivalName = localizeRivalName(opponent.rivalName, lang);
 
   const isGol = shotStage === 'impact' && outcome === 'GOL';
   const isPalo = shotStage === 'impact' && outcome === 'PALO';
@@ -201,10 +203,10 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
   const frameStroke = isGol ? '#34d399' : theme.postStroke;
 
   const bossRoleHeading = isBoss
-    ? t('goal.bossHeading', { name: opponent.rivalName.toUpperCase() })
+    ? t('goal.bossHeading', { name: displayRivalName.toUpperCase() })
     : isMiniBoss
-    ? t('goal.miniBossHeading', { name: opponent.rivalName.toUpperCase() })
-    : opponent.rivalName.toUpperCase();
+    ? t('goal.miniBossHeading', { name: displayRivalName.toUpperCase() })
+    : displayRivalName.toUpperCase();
 
   return (
     <section
@@ -300,7 +302,7 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
                     style={{ color: theme.primaryColor }}
                     className="text-[11px] font-bold leading-none shrink-0 whitespace-nowrap"
                   >
-                    {theme.elementLabel}
+                    {localizedElementLabel}
                   </span>
                   {isMobileLandscape && maletinApplied && kickoffBarraOriginal !== undefined && (
                     <span className="text-[11px] text-[#34d399] font-semibold shrink-0 whitespace-nowrap">
@@ -330,7 +332,7 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
                     </span>
                     <span aria-hidden="true">·</span>
                     <span style={{ color: theme.primaryColor }} className="font-bold">
-                      {theme.elementLabel}
+                      {localizedElementLabel}
                     </span>
                     {maletinApplied && kickoffBarraOriginal !== undefined && (
                       <>
@@ -371,7 +373,7 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
                   </span>
                   <span aria-hidden="true">·</span>
                   <span style={{ color: theme.primaryColor }} className="font-bold">
-                    {theme.elementLabel}
+                    {localizedElementLabel}
                   </span>
                   {maletinApplied && kickoffBarraOriginal !== undefined && (
                     <>
@@ -1390,10 +1392,10 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
                   />
                   <span className="font-extrabold uppercase tracking-wider text-slate-100 truncate">
                     {isImpactResolved
-                      ? t('goal.barDuel', { rival: opponent.rivalName })
+                      ? t('goal.barDuel', { rival: displayRivalName })
                       : compact
                       ? t('goal.barShort')
-                      : t('goal.barWithRival', { rival: opponent.rivalName })}
+                      : t('goal.barWithRival', { rival: displayRivalName })}
                   </span>
                   {compact && maletinApplied && kickoffBarraOriginal !== undefined && (
                     <span className={`${isMobileLandscape ? '' : 'md:hidden '}text-[#34d399] font-bold shrink-0`}>

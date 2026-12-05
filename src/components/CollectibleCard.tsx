@@ -1,11 +1,11 @@
 import React from 'react';
 import { Crown, Flame, Shield, Sparkles, Sprout } from 'lucide-react';
 import {
-  ATTRIBUTE_RULES,
   CARD_EDITION_RULES,
   SYNERGY_TAG_RULES,
 } from '../core/rulesMetadata';
 import { CardEdition, PlayerCard, Position, SynergyTag } from '../core/types';
+import { formatNumber, translate, useI18n } from '../i18n';
 
 export type CardLang = 'es' | 'en';
 
@@ -142,68 +142,6 @@ export const EDITION_META_I18N: Record<
   },
 };
 
-const CARD_UI_TEXTS: Record<
-  CardLang,
-  {
-    finisherShort: string;
-    false9Short: string;
-    false9Full: string;
-    false9Title: string;
-    finisher50Title: string;
-    finisher25Title: string;
-    canteranoTitle: string;
-    blockedBadge: string;
-    blockedZero: string;
-    finisherBonusTitle: string;
-    calLabel: string;
-    calTitle: string;
-    fisLabel: string;
-    fisTitle: string;
-    menLabel: string;
-    menTitle: string;
-    pegadaUnit: string;
-  }
-> = {
-  es: {
-    finisherShort: 'REM',
-    false9Short: 'F9',
-    false9Full: 'FALSO 9',
-    false9Title: 'Falso 9: actúa como DEL (+25% PEGADA base)',
-    finisher50Title: 'Bonus de Definición: rematador DEL (+50% Calidad)',
-    finisher25Title: 'Rematador (+25% PEGADA base)',
-    canteranoTitle: 'Sello de Lacre de la Cantera (+5 CAL al ganar)',
-    blockedBadge: 'SIN PEGADA (FÍS < 60)',
-    blockedZero: '0 PEGADA',
-    finisherBonusTitle: 'Bonus de Definición / Rematador',
-    calLabel: ATTRIBUTE_RULES.calidad.short.es,
-    calTitle: 'Calidad (PEGADA base)',
-    fisLabel: 'FIS',
-    fisTitle: 'Físico',
-    menLabel: ATTRIBUTE_RULES.mentalidad.short.es,
-    menTitle: 'Mentalidad',
-    pegadaUnit: 'PEGADA',
-  },
-  en: {
-    finisherShort: 'FIN',
-    false9Short: 'F9',
-    false9Full: 'FALSE 9',
-    false9Title: 'False 9: counts as FWD (+25% base POWER)',
-    finisher50Title: 'Finishing Bonus: FWD finisher (+50% Quality)',
-    finisher25Title: 'Finisher (+25% base POWER)',
-    canteranoTitle: 'Academy Wax Seal (+5 QUA on win)',
-    blockedBadge: 'NO POWER (PHY < 60)',
-    blockedZero: '0 POWER',
-    finisherBonusTitle: 'Finishing / Striker Bonus',
-    calLabel: ATTRIBUTE_RULES.calidad.short.en,
-    calTitle: 'Quality (base POWER)',
-    fisLabel: ATTRIBUTE_RULES.fisico.short.en,
-    fisTitle: 'Physical',
-    menLabel: ATTRIBUTE_RULES.mentalidad.short.en,
-    menTitle: 'Mentality',
-    pegadaUnit: 'POWER',
-  },
-};
-
 const TRAIT_ABBREVIATIONS: Record<string, string> = {
   'Guante de Hierro': 'G. Hierro',
   'Saque en Largo': 'Saque Largo',
@@ -288,12 +226,14 @@ interface CardMetaLineProps {
 export const CardMetaLine: React.FC<CardMetaLineProps> = ({
   tags,
   trait,
-  lang = 'es',
+  lang,
   className = '',
   isMaldito = false,
   isDarkSurface = false,
   blockedByBossModifier = false,
 }) => {
+  const { lang: ctxLang } = useI18n();
+  const activeLang: CardLang = lang ?? ctxLang;
   const hasTags = tags && tags.length > 0;
   const hasTrait = Boolean(trait && trait.trim());
 
@@ -326,7 +266,7 @@ export const CardMetaLine: React.FC<CardMetaLineProps> = ({
       {tags.map((tag) => {
         const localizedTag =
           tag in SYNERGY_TAG_RULES
-            ? SYNERGY_TAG_RULES[tag as SynergyTag].label[lang]
+            ? SYNERGY_TAG_RULES[tag as SynergyTag].label[activeLang]
             : tag;
         return (
           <span
@@ -390,12 +330,36 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
     compactStatusBadge,
     showSlotChips = false,
     reserveInfoCorner = false,
-    lang = 'es',
+    lang,
   }) => {
+    const { lang: ctxLang } = useI18n();
+    const activeLang: CardLang = lang ?? ctxLang;
+    const tr = (key: Parameters<typeof translate>[1]) => translate(activeLang, key);
     const pos = POSITION_BANNER[card.position];
-    const posLabels = POSITION_LABELS_I18N[lang][card.position];
-    const ui = CARD_UI_TEXTS[lang];
-    const editionInfo = EDITION_META_I18N[lang][card.edition];
+    const posLabels = POSITION_LABELS_I18N[activeLang][card.position];
+    const ui = {
+      finisherShort: tr('card.finisherShort'),
+      false9Short: tr('card.false9Short'),
+      false9Full: tr('card.false9Full'),
+      false9Title: tr('card.false9Title'),
+      finisher50Title: tr('card.finisher50Title'),
+      finisher25Title: tr('card.finisher25Title'),
+      canteranoTitle: tr('card.canteranoTitle'),
+      blockedBadge: tr('card.blockedBadge'),
+      blockedZero: tr('card.blockedZero'),
+      finisherBonusTitle: tr('card.finisherBonusTitle'),
+      calLabel: tr('common.quaShort'),
+      calTitle: tr('card.calTitle'),
+      fisLabel: tr('common.phyShort'),
+      fisTitle: tr('card.fisTitle'),
+      menLabel: tr('common.menShort'),
+      menTitle: tr('card.menTitle'),
+      pegadaUnit: tr('common.powerShort'),
+      powerAbbr: tr('common.powerAbbr'),
+      statC: tr('arena.statC'),
+      statF: tr('arena.statF'),
+    };
+    const editionInfo = EDITION_META_I18N[activeLang][card.edition];
     const isMaldito = card.edition === 'MALDITO';
     const isHolo = card.edition === 'HOLOGRAFICO';
 
@@ -415,7 +379,7 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
         ? 'bg-emerald-950 text-[#34d399] border border-[#34d399]/70'
         : 'bg-slate-950 text-sky-200 border border-sky-400/50';
 
-    const { editionLabel, filteredTags } = getCardDisplayMeta(card, lang);
+    const { editionLabel, filteredTags } = getCardDisplayMeta(card, activeLang);
     const editionColorClass =
       card.edition === 'MALDITO'
         ? 'text-purple-200'
@@ -503,7 +467,7 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
             <CardMetaLine
               tags={filteredTags}
               trait={card.trait}
-              lang={lang}
+              lang={activeLang}
               isMaldito={isMaldito}
               blockedByBossModifier={blockedByBossModifier}
             />
@@ -570,7 +534,11 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
       }
       for (const tag of filteredTags) {
         if (slotChips.length >= 2) break;
-        slotChips.push({ label: tag, kind: 'tag' });
+        const localizedTag =
+          tag in SYNERGY_TAG_RULES
+            ? SYNERGY_TAG_RULES[tag as SynergyTag].label[activeLang]
+            : tag;
+        slotChips.push({ label: localizedTag, kind: 'tag' });
       }
     }
 
@@ -667,7 +635,7 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
                 } mland:text-[11px] opacity-85 leading-none`}
               >
                 <span className="mland:hidden">{ui.calLabel}</span>
-                <span className="hidden mland:inline">C</span>
+                <span className="hidden mland:inline">{ui.statC}</span>
               </span>
               <span
                 className={`font-mono-tabular ${
@@ -694,7 +662,7 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
                 } mland:text-[11px] opacity-85 leading-none`}
               >
                 <span className="mland:hidden">{ui.fisLabel}</span>
-                <span className="hidden mland:inline">F</span>
+                <span className="hidden mland:inline">{ui.statF}</span>
               </span>
               <span
                 className={`font-mono-tabular ${
@@ -832,7 +800,7 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
                 <CardMetaLine
                   tags={filteredTags}
                   trait={card.trait}
-                  lang={lang}
+                  lang={activeLang}
                   isMaldito={isMaldito}
                   blockedByBossModifier={blockedByBossModifier}
                 />
@@ -951,7 +919,7 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
                 title={ui.finisherBonusTitle}
                 className="font-bold text-slate-950 bg-amber-300/85 px-1.5 py-0.5 rounded shrink-0 whitespace-nowrap"
               >
-                +{finisherBonusChips} PG
+                +{formatNumber(finisherBonusChips, activeLang)} {ui.powerAbbr}
               </span>
             ) : (
               <span

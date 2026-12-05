@@ -2118,7 +2118,7 @@ export default function App() {
             </div>
 
             {/* Fila 2 (32 px): división flexible, monedas compactas y perks en una sola fila sin desbordes */}
-            <div className="h-8 flex items-center gap-1.5 min-w-0">
+            <div className="h-8 flex items-center gap-1.5 min-w-0 overflow-visible">
               <div
                 aria-label={
                   runState.isInfiniteMode
@@ -2164,7 +2164,7 @@ export default function App() {
                 <span>{runState.coins}</span>
               </div>
 
-              <div className="h-8 shrink-0 flex items-center">
+              <div className="h-8 shrink-0 flex items-center overflow-visible">
                 <CompactPerksBar
                   variant="chip"
                   perks={runState.perks}
@@ -2330,29 +2330,36 @@ export default function App() {
             <section
               aria-label={t('app.daily.bannerAria')}
               title={activeDailyMod.description}
-              className="shrink-0 rounded-xl border border-[#00f0ff]/65 bg-gradient-to-r from-[#1e1b4b]/95 via-[#0f172a]/95 to-[#1e1b4b]/95 px-2 pc:px-3 py-0.5 pc:py-1 flex items-center justify-between gap-2 text-xs min-w-0"
+              className="shrink-0 rounded-xl border border-[#00f0ff]/65 bg-gradient-to-r from-[#1e1b4b]/95 via-[#0f172a]/95 to-[#1e1b4b]/95 px-2 pc:px-3 py-1 flex flex-col gap-0.5 text-xs min-w-0"
             >
-              <div className="flex items-center gap-1.5 min-w-0 flex-1">
-                <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-[#00f0ff] text-slate-950 font-mono-tabular font-black text-[9px] mland:text-[11px] shrink-0">
-                  {t('app.daily.tagWithDate', { date: runState.dailyChallenge.dateKey })}
-                </span>
-                <DailyMutatorBadge
-                  modifierId={runState.dailyChallenge.modifierId}
-                  lang={lang}
-                  size="sm"
-                />
-                <span className="hidden xl:inline text-[11px] text-cyan-100/80 truncate min-w-0">
-                  · {activeDailyMod.description}
-                </span>
-              </div>
+              <div className="flex items-center justify-between gap-2 min-w-0">
+                <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-[#00f0ff] text-slate-950 font-mono-tabular font-black text-[9px] mland:text-[11px] shrink-0">
+                    {t('app.daily.tagWithDate', { date: runState.dailyChallenge.dateKey })}
+                  </span>
+                  <DailyMutatorBadge
+                    modifierId={runState.dailyChallenge.modifierId}
+                    lang={lang}
+                    size="sm"
+                  />
+                  <span className="hidden xl:inline text-[11px] text-cyan-100/80 truncate min-w-0">
+                    · {activeDailyMod.description}
+                  </span>
+                </div>
 
-              <div className="flex items-center gap-1.5 pc:gap-2 font-mono-tabular text-[10px] mland:text-[11px] pc:text-[11px] font-bold shrink-0 whitespace-nowrap">
-                <span className="text-[#00f0ff]">
-                  {t('app.daily.dangerStat', {
-                    value: formatNumber(Math.round(runState.totalPeligro ?? 0)),
-                  })}
-                </span>
+                <div className="flex items-center gap-1.5 pc:gap-2 font-mono-tabular text-[10px] mland:text-[11px] pc:text-[11px] font-bold shrink-0 whitespace-nowrap">
+                  <span className="text-[#00f0ff]">
+                    {t('app.daily.dangerStat', {
+                      value: formatNumber(Math.round(runState.totalPeligro ?? 0)),
+                    })}
+                  </span>
+                </div>
               </div>
+              {(runState.phase === 'PRE_MATCH' || runState.phase === 'STARTER_PICK') && (
+                <p className="xl:hidden text-[11px] text-cyan-100/90 leading-snug line-clamp-2">
+                  {activeDailyMod.description}
+                </p>
+              )}
             </section>
           )}
 

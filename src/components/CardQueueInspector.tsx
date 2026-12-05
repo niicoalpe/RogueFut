@@ -7,9 +7,14 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { getLocalizedFormationText, hasFiveThreeTwoBonus } from '../core';
+import { SYNERGY_TAG_RULES } from '../core/rulesMetadata';
 import { BossModifierId, CardEdition, FormationId, PlayerCard } from '../core/types';
 import { useI18n } from '../i18n';
-import { EDITION_META, POSITION_BANNER } from './CollectibleCard';
+import {
+  EDITION_META_I18N,
+  POSITION_BANNER,
+  POSITION_LABELS_I18N,
+} from './CollectibleCard';
 
 interface CardQueueInspectorProps {
   squad: PlayerCard[];
@@ -152,6 +157,11 @@ export const CardQueueInspector: React.FC<CardQueueInspectorProps> = ({
           const blockedByBarro =
             bossModifier === 'BARRO_FISICO_60' && card.attributes.fisico < 60;
           const pos = POSITION_BANNER[card.position];
+          const posLabels = POSITION_LABELS_I18N[lang][card.position];
+          const editionMeta = EDITION_META_I18N[lang];
+          const localizedTags = card.tags.map(
+            (tag) => SYNERGY_TAG_RULES[tag]?.label[lang] ?? tag
+          );
           const isMaldito = card.edition === 'MALDITO';
           const isFoil = card.edition === 'FOIL';
           const isHolo = card.edition === 'HOLOGRAFICO';
@@ -184,7 +194,7 @@ export const CardQueueInspector: React.FC<CardQueueInspectorProps> = ({
             >
               {/* Franja de Posición */}
               <div
-                title={`${pos.label} (${pos.fullName})`}
+                title={`${posLabels.label} (${posLabels.fullName})`}
                 className={`${pos.bg} ${pos.text} px-3 py-1 flex flex-wrap items-center justify-between gap-1.5 border-b ${pos.border} min-w-0`}
               >
                 <div className="flex items-center gap-2 min-w-0">
@@ -197,7 +207,7 @@ export const CardQueueInspector: React.FC<CardQueueInspectorProps> = ({
                     </span>
                   )}
                   <span className="font-mono-tabular text-[11px] font-bold shrink-0">
-                    #{String(index + 1).padStart(2, '0')} · {pos.label} ({pos.fullName})
+                    #{String(index + 1).padStart(2, '0')} · {posLabels.label} ({posLabels.fullName})
                   </span>
                   <span className="font-display text-base font-bold tracking-wide truncate">
                     {card.name}
@@ -300,9 +310,9 @@ export const CardQueueInspector: React.FC<CardQueueInspectorProps> = ({
                       isMaldito ? 'text-purple-200' : 'text-slate-600'
                     }`}
                   >
-                    {card.tags.length > 0 ? card.tags.join(' · ') : t('queue.noTags')} ·{' '}
+                    {localizedTags.length > 0 ? localizedTags.join(' · ') : t('queue.noTags')} ·{' '}
                     <span className="font-semibold">
-                      {EDITION_META[card.edition].effect}
+                      {editionMeta[card.edition].effect}
                     </span>
                   </div>
                 </div>
@@ -317,7 +327,7 @@ export const CardQueueInspector: React.FC<CardQueueInspectorProps> = ({
                           : 'bg-slate-200/80 border-slate-300 text-slate-800'
                       }`}
                     >
-                      {EDITION_META[card.edition].label}
+                      {editionMeta[card.edition].label}
                     </span>
                   ) : (
                     <select
@@ -334,7 +344,7 @@ export const CardQueueInspector: React.FC<CardQueueInspectorProps> = ({
                     >
                       {EDITIONS.map((ed) => (
                         <option key={ed} value={ed}>
-                          {EDITION_META[ed].label}
+                          {editionMeta[ed].label}
                         </option>
                       ))}
                     </select>

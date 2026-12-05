@@ -14,7 +14,7 @@ import {
   resolveRivalTheme,
 } from '../core';
 import { RunState } from '../core/types';
-import { getDivisionNameKey, getDivisionTierKey, useI18n } from '../i18n';
+import { getDivisionNameKey, getDivisionTierKey, localizeRivalName, useI18n } from '../i18n';
 import { DailyCommunityStats, RankingScope } from '../services/backend';
 import { playVictoryCelebrationFx } from '../utils/audio';
 import type { DailyPersonalBestSummary } from './DailyCommunityStatsCard';
@@ -384,7 +384,7 @@ export const PostMatchPanel: React.FC<PostMatchPanelProps> = ({
                   idPrefix="victory-crest"
                 />
                 <span className="text-xs [@media(max-height:700px)]:text-[11px] pc:text-sm text-slate-200 font-sans font-bold truncate">
-                  {opponent.rivalName}
+                  {localizeRivalName(opponent.rivalName, activeLang)}
                 </span>
               </div>
             </div>
@@ -425,7 +425,9 @@ export const PostMatchPanel: React.FC<PostMatchPanelProps> = ({
                 {lastRewards.bossBonus > 0 && (
                   <div className="px-2.5 py-1.5 [@media(max-height:700px)]:py-1 pc:px-4 pc:py-2 flex items-center justify-between gap-2 bg-emerald-950/60 text-emerald-300 font-bold">
                     <span className="min-w-0 truncate">
-                      {t('postMatch.bossBonus', { rival: opponent.rivalName })}
+                      {t('postMatch.bossBonus', {
+                        rival: localizeRivalName(opponent.rivalName, activeLang),
+                      })}
                     </span>
                     <span className="shrink-0">
                       +{lastRewards.bossBonus} {t('common.coinsShort')}

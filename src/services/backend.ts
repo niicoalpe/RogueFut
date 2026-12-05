@@ -138,6 +138,8 @@ export interface RankingsResponse {
   updatedAtIso: string;
   /** True cuando Supabase falló/estaba sin conexión y se devolvió el respaldo local */
   isOfflineFallback?: boolean;
+  /** Código de error estructurado para localización en UI */
+  errorCode?: 'OFFLINE_FALLBACK' | 'LOAD_ERROR' | null;
   /** Mensaje técnico/informativo opcional si ocurrió un fallo de red */
   errorMessage?: string | null;
 }
@@ -255,8 +257,18 @@ export interface AuthAccountStatus {
   email: string | null;
 }
 
+export type GoogleLinkResultCode =
+  | 'SUPABASE_NOT_CONFIGURED'
+  | 'ALREADY_LINKED'
+  | 'REDIRECTING_LINK'
+  | 'REQUIRES_OAUTH_SWITCH_CONFIRMATION'
+  | 'OAUTH_CONNECT_ERROR'
+  | 'REDIRECTING_OAUTH'
+  | 'NETWORK_ERROR';
+
 export interface GoogleLinkResult {
   ok: boolean;
+  code: GoogleLinkResultCode;
   message: string;
   alreadyLinked?: boolean;
   requiresOAuthSwitchConfirmation?: boolean;
@@ -2634,7 +2646,7 @@ export class SupabaseBackend implements RogueFutBackend {
           ? err.message
           : typeof err === 'string'
             ? err
-            : 'No se pudo conectar con el servidor.';
+            : null;
       const fallbackResult = await this.fallback.submitRun(run);
       return {
         ...fallbackResult,
@@ -2799,6 +2811,7 @@ export class SupabaseBackend implements RogueFutBackend {
         totalParticipants: count ?? ranked.length,
         updatedAtIso: new Date().toISOString(),
         isOfflineFallback: false,
+        errorCode: null,
         errorMessage: null,
       };
     } catch {
@@ -2806,7 +2819,8 @@ export class SupabaseBackend implements RogueFutBackend {
       return {
         ...offlineRes,
         isOfflineFallback: true,
-        errorMessage: 'Sin conexión con el servidor de rankings.',
+        errorCode: 'OFFLINE_FALLBACK',
+        errorMessage: null,
       };
     }
   }
@@ -3079,7 +3093,8 @@ export class SupabaseBackend implements RogueFutBackend {
     if (!this.client) {
       return {
         ok: false,
-        message: 'Supabase no está configurado en este entorno.',
+        code: 'SUPABASE_NOT_CONFIGURED',
+        message: 'SUPABASE_NOT_CONFIGURED',
       };
     }
 
@@ -3088,8 +3103,9 @@ export class SupabaseBackend implements RogueFutBackend {
       if (user && isUserGoogleLinked(user)) {
         return {
           ok: true,
+          code: 'ALREADY_LINKED',
           alreadyLinked: true,
-          message: 'Tu cuenta ya está vinculada con Google.',
+          message: 'ALREADY_LINKED',
         };
       }
 
@@ -3109,15 +3125,16 @@ export class SupabaseBackend implements RogueFutBackend {
         if (!linkError) {
           return {
             ok: true,
-            message: 'Redirigiendo a Google para vincular tu cuenta...',
+            code: 'REDIRECTING_LINK',
+            message: 'REDIRECTING_LINK',
           };
         }
 
         return {
           ok: false,
+          code: 'REQUIRES_OAUTH_SWITCH_CONFIRMATION',
           requiresOAuthSwitchConfirmation: true,
-          message:
-            'No se pudo vincular tu sesión de invitado actual con Google. Confirma si deseas iniciar sesión con otra cuenta de Google (tus runs de invitado no se fusionarán).',
+          message: 'REQUIRES_OAUTH_SWITCH_CONFIRMATION',
         };
       }
 
@@ -3129,18 +3146,21 @@ export class SupabaseBackend implements RogueFutBackend {
       if (oauthError) {
         return {
           ok: false,
-          message: 'No se pudo conectar con Google Auth.',
+          code: 'OAUTH_CONNECT_ERROR',
+          message: 'OAUTH_CONNECT_ERROR',
         };
       }
 
       return {
         ok: true,
-        message: 'Redirigiendo a Google...',
+        code: 'REDIRECTING_OAUTH',
+        message: 'REDIRECTING_OAUTH',
       };
     } catch {
       return {
         ok: false,
-        message: 'Error de red al intentar vincular con Google.',
+        code: 'NETWORK_ERROR',
+        message: 'NETWORK_ERROR',
       };
     }
   }
@@ -3175,7 +3195,8 @@ export async function linkAccountWithGoogle(options?: {
   if (!supabaseBackendInstance) {
     return {
       ok: false,
-      message: 'Disponible al configurar la cuenta con las claves de Supabase.',
+      code: 'SUPABASE_NOT_CONFIGURED',
+      message: 'SUPABASE_NOT_CONFIGURED',
     };
   }
   return supabaseBackendInstance.linkWithGoogle(options);

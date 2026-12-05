@@ -20,6 +20,8 @@ export interface UseTutorialOptions {
   enabled?: boolean;
   /** Si es true, arranca automáticamente al entrar en la pantalla si aún no se completó */
   autoStart?: boolean;
+  /** Retardo suave (ms) antes del autoarranque para evitar flashes bruscos tras cerrar un modal */
+  autoStartDelayMs?: number;
   /** Callback al completar el último paso */
   onComplete?: () => void;
   /** Callback al pulsar "Saltar tutorial" */
@@ -136,7 +138,15 @@ export function findVisibleTutorialTarget(
   }
 
   if (allowScrollIntoView && offscreenCandidate) {
-    offscreenCandidate.scrollIntoView({ block: 'center', inline: 'nearest' });
+    try {
+      offscreenCandidate.scrollIntoView({
+        block: 'center',
+        inline: 'nearest',
+        behavior: 'instant' as ScrollBehavior,
+      });
+    } catch {
+      offscreenCandidate.scrollIntoView({ block: 'center', inline: 'nearest' });
+    }
     const rectAfterScroll = isElementRendered(offscreenCandidate);
     if (rectAfterScroll && rectIntersectsViewport(rectAfterScroll, vw, vh)) {
       return offscreenCandidate;
@@ -272,6 +282,7 @@ export function useTutorial({
   storageKey,
   enabled = true,
   autoStart = false,
+  autoStartDelayMs = 240,
   onComplete,
   onSkip,
 }: UseTutorialOptions): UseTutorialReturn {
@@ -406,16 +417,33 @@ export function useTutorial({
     if (!enabled || !autoStart || isCompleted || isActive || steps.length === 0) {
       return;
     }
-    const frameId = window.requestAnimationFrame(() => {
-      const firstVisible = findNextVisibleIndex(steps, 0, 1);
-      if (firstVisible !== -1) {
-        directionRef.current = 1;
-        setCurrentStepIndex(firstVisible);
-        setIsActive(true);
-      }
-    });
-    return () => window.cancelAnimationFrame(frameId);
-  }, [enabled, autoStart, isCompleted, isActive, steps]);
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const delayMs = prefersReducedMotion ? 0 : Math.max(0, autoStartDelayMs);
+    let frameId: number | null = null;
+    const triggerStart = () => {
+      frameId = window.requestAnimationFrame(() => {
+        frameId = null;
+        const firstVisible = findNextVisibleIndex(steps, 0, 1);
+        if (firstVisible !== -1) {
+          directionRef.current = 1;
+          setCurrentStepIndex(firstVisible);
+          setIsActive(true);
+        }
+      });
+    };
+    const timerId =
+      delayMs > 0 ? window.setTimeout(triggerStart, delayMs) : null;
+    if (delayMs === 0) {
+      triggerStart();
+    }
+    return () => {
+      if (timerId !== null) window.clearTimeout(timerId);
+      if (frameId !== null) window.cancelAnimationFrame(frameId);
+    };
+  }, [enabled, autoStart, autoStartDelayMs, isCompleted, isActive, steps]);
 
   const currentStep =
     isActive && currentStepIndex >= 0 && currentStepIndex < steps.length
@@ -473,6 +501,14 @@ export function useGuidedTutorial({
     loadTutorialProgress()
   );
   const [forcedSection, setForcedSection] = useState<TutorialSectionId | null>(null);
+  // Limita a 1 sección automática por visita de pantalla (evita encadenar prematch + talents = 6 pasos seguidos)
+  const primaryScreenSection = visibleSections[0] ?? null;
+  const [completedScreenSection, setCompletedScreenSection] =
+    useState<TutorialSectionId | null>(null);
+
+  useEffect(() => {
+    setCompletedScreenSection(null);
+  }, [primaryScreenSection]);
 
   const isSectionEligible = useCallback(
     (section: TutorialSectionId): boolean => {
@@ -485,13 +521,29 @@ export function useGuidedTutorial({
 
   const activeSection = useMemo<TutorialSectionId | null>(() => {
     if (globalBlocked) return null;
+    if (forcedSection && visibleSections.includes(forcedSection)) {
+      return forcedSection;
+    }
+    if (
+      completedScreenSection !== null &&
+      completedScreenSection === primaryScreenSection
+    ) {
+      return null;
+    }
     for (const section of visibleSections) {
       if (isSectionEligible(section)) {
         return section;
       }
     }
     return null;
-  }, [globalBlocked, visibleSections, isSectionEligible]);
+  }, [
+    globalBlocked,
+    forcedSection,
+    visibleSections,
+    completedScreenSection,
+    primaryScreenSection,
+    isSectionEligible,
+  ]);
 
   const steps = useMemo(
     () => (activeSection ? TUTORIAL_STEPS_BY_SECTION[activeSection] : EMPTY_STEPS),
@@ -500,8 +552,11 @@ export function useGuidedTutorial({
 
   const handleSectionComplete = useCallback(() => {
     if (!activeSection) return;
-    if (forcedSection === activeSection) {
+    const wasForced = forcedSection === activeSection;
+    if (wasForced) {
       setForcedSection(null);
+    } else if (primaryScreenSection) {
+      setCompletedScreenSection(primaryScreenSection);
     }
     setProgress((prev) => {
       const nextState: TutorialProgressState = {
@@ -514,13 +569,14 @@ export function useGuidedTutorial({
       saveTutorialProgress(nextState);
       return nextState;
     });
-  }, [activeSection, forcedSection]);
+  }, [activeSection, forcedSection, primaryScreenSection]);
 
   const handleSectionSkip = useCallback(() => {
     if (!activeSection) return;
     if (forcedSection === activeSection) {
       setForcedSection(null);
     }
+    setCompletedScreenSection(null);
     setProgress((prev) => {
       const nextState: TutorialProgressState = {
         ...prev,
@@ -537,12 +593,14 @@ export function useGuidedTutorial({
     steps,
     enabled: activeSection !== null && !globalBlocked,
     autoStart: true,
+    autoStartDelayMs: forcedSection ? 0 : 240,
     onComplete: handleSectionComplete,
     onSkip: handleSectionSkip,
   });
 
   const acceptWelcome = useCallback(() => {
     setForcedSection(null);
+    setCompletedScreenSection(null);
     setProgress((prev) => {
       const nextState: TutorialProgressState = {
         ...prev,
@@ -563,6 +621,7 @@ export function useGuidedTutorial({
 
   const dismissWelcome = useCallback(() => {
     setForcedSection(null);
+    setCompletedScreenSection(null);
     setProgress((prev) => {
       const nextState: TutorialProgressState = {
         ...prev,
@@ -578,6 +637,7 @@ export function useGuidedTutorial({
 
   const replayTutorial = useCallback(
     (section?: TutorialSectionId) => {
+      setCompletedScreenSection(null);
       if (!section) {
         setForcedSection(null);
         const nextState: TutorialProgressState = {
@@ -612,6 +672,7 @@ export function useGuidedTutorial({
   const resetToUnseen = useCallback(() => {
     clearTutorialProgressStorage();
     setForcedSection(null);
+    setCompletedScreenSection(null);
     setProgress(DEFAULT_PROGRESS);
     tutorial.reset();
   }, [tutorial]);

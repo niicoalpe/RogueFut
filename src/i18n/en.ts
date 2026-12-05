@@ -174,6 +174,9 @@ export const en: Record<TranslationKey, string> = {
   'tutorial.next': 'Next',
   'tutorial.finish': 'Finish',
   'tutorial.skip': 'Skip tutorial',
+  'tutorial.skipAria': 'Skip and disable the rest of the tutorial',
+  'tutorial.skipNote':
+    'Skipping disables the rest of the tutorial (re-enable anytime in Settings).',
   'tutorial.welcome.badge': 'Welcome, Gaffer!',
   'tutorial.welcome.title': 'Want to take the guided tutorial?',
   'tutorial.welcome.body':
@@ -182,7 +185,7 @@ export const en: Record<TranslationKey, string> = {
   'tutorial.welcome.skip': 'Skip, I already know',
   'tutorial.prematch.formation.title': 'Starting Formation',
   'tutorial.prematch.formation.body':
-    'Pick your shape in D1-M1: it defines your real Starting XI (GK, DEF, MID, FWD) and stays locked for the whole career.',
+    'Pick your shape before your first 3rd Division match: it defines your real Starting XI (GK, DEF, MID, FWD) and stays locked for the whole career.',
   'tutorial.prematch.rival.title': 'Rival & Target',
   'tutorial.prematch.rival.body':
     'Check the Rival Bar (defense to beat each chance) and the rival goals you need to outscore to win.',
@@ -197,7 +200,7 @@ export const en: Record<TranslationKey, string> = {
     'Order matters: Build-up → Passes → Finisher (last card). Open "Combos" to see bonus synergies.',
   'tutorial.match.rivalbar.title': 'Live Rival Bar',
   'tutorial.match.rivalbar.body':
-    'Compare your estimated Danger against Rival Defense: red is Miss, amber is Post (50%), and green is a sure Goal.',
+    'Compare your estimated Danger against Rival Defense: red is Miss, amber is On the wire (±10% variance zone where the keeper roll decides), and green is a sure Goal.',
   'tutorial.match.shoot.title': 'Shoot & Super-Subs',
   'tutorial.match.shoot.body':
     'Press "Shoot on Goal!" to resolve the chance. Activate a Super-Sub before shooting for a decisive boost.',
@@ -209,7 +212,7 @@ export const en: Record<TranslationKey, string> = {
     'Passives that multiply your Danger. They trigger left to right—reorder them to maximize your combos.',
   'tutorial.shop.training.title': 'Training & Super-Subs',
   'tutorial.shop.training.body':
-    'Raise Quality (+5 QLT) on key cards or restock spent Super-Subs before the next clash.',
+    'Raise Quality (+5 QUA) on key cards or restock spent Super-Subs before the next clash.',
   'tutorial.shop.next.title': 'Next Match',
   'tutorial.shop.next.body':
     'Once your shopping is done, press here to advance to the next match in your division.',
@@ -219,7 +222,7 @@ export const en: Record<TranslationKey, string> = {
     'Start in 3rd Division and conquer all 4 tiers to reach Olympus. Your progress saves automatically after every match.',
   'tutorial.menu.daily.title': 'Daily Challenge',
   'tutorial.menu.daily.body':
-    'A unique match every UTC day with a special mutator and global board. You only get one shot per day, Gaffer!',
+    'A full daily run every UTC day with a special mutator, shared seed, and global board. You only get one attempt per day, Gaffer!',
   'tutorial.menu.footer.title': 'Your Trophy Room',
   'tutorial.menu.footer.body':
     'Browse your Card & Talent Album, check your Profile, or tweak audio settings. Everything is one tap away down here.',
@@ -229,7 +232,7 @@ export const en: Record<TranslationKey, string> = {
     'Talents are passives that multiply your Danger on every play. You can equip up to 3 (or more) from the Manager Shop.',
   'tutorial.talents.order.title': 'Trigger Order',
   'tutorial.talents.order.body':
-    'They trigger left to right when you shoot. Tap a Talent or drag it to reorder and squeeze out bigger combos.',
+    'They trigger left to right when you shoot. Tap any equipped Talent to open its sheet and reorder it with the arrows.',
   'tutorial.talents.sell.title': 'Inspect & Sell',
   'tutorial.talents.sell.body':
     'Tap any equipped Talent to inspect its live bonus or sell it for extra coins. Spend them to sign a stronger one!',
@@ -250,7 +253,7 @@ export const en: Record<TranslationKey, string> = {
 
   'tutorial.daily.mutator.title': 'Daily Mutator',
   'tutorial.daily.mutator.body':
-    'Each day brings a special rule that shakes up match strategy. Every manager plays on the exact same seed.',
+    'Each day brings a special rule that shakes up run strategy. Every manager plays on the exact same seed.',
   'tutorial.daily.rules.title': 'One Attempt per UTC Day',
   'tutorial.daily.rules.body':
     'You get just one attempt per UTC day (resets at midnight UTC). Keep your daily streak alive to show off on your profile!',
@@ -1203,4 +1206,155 @@ export const en: Record<TranslationKey, string> = {
     'An unexpected UI error occurred. Your saved progress is safe—reload the app to continue.',
   'errorBoundary.reloadCta': 'Reload',
   'errorBoundary.detailsLabel': 'Technical details',
+
+  // Backend / Google Auth feedback codes
+  'settings.google.code.SUPABASE_NOT_CONFIGURED':
+    'Available once the account is configured with Supabase keys.',
+  'settings.google.code.ALREADY_LINKED': 'Your account is already linked with Google.',
+  'settings.google.code.REDIRECTING_LINK':
+    'Redirecting to Google to link your account...',
+  'settings.google.code.REQUIRES_OAUTH_SWITCH_CONFIRMATION':
+    'Could not link your current guest session with Google. Confirm if you want to sign in with another Google account (your guest runs will not be merged).',
+  'settings.google.code.OAUTH_CONNECT_ERROR': 'Could not connect to Google Auth.',
+  'settings.google.code.REDIRECTING_OAUTH': 'Redirecting to Google...',
+  'settings.google.code.NETWORK_ERROR':
+    'Network error while trying to link with Google.',
+
+  // GoldenGoalOverlay & GoldenGoalCelebration
+  'goldenGoal.title': 'DRAW',
+  'goldenGoal.seal': 'GOLDEN GOAL',
+  'goldenGoal.subtitle': 'One decisive shot: score or fall.',
+  'goldenGoal.careerRisk': 'If you miss, your run ends.',
+  'goldenGoal.continueBtn': 'CONTINUE',
+  'goldenGoal.celebrationTitle': 'GOLDEN GOAL!',
+  'goldenGoal.celebrationSubtitle': 'Extra-time victory!',
+
+  // Rival elemental archetypes & Boss names
+  'rival.element.FIRE': 'Volcanic Fire',
+  'rival.element.LIGHTNING': 'Electric Lightning',
+  'rival.element.MUD': 'Extreme Mud',
+  'rival.element.GOLD': 'Imperial Gold',
+  'rival.element.OCEAN': 'Blue Tide',
+  'rival.element.WALL': 'Steel Wall',
+  'rival.boss.barro': 'Mud F.C.',
+  'rival.boss.petrodolares': 'Petrodollars F.C.',
+  'rival.boss.regimen': 'Regime United',
+  'rival.boss.galacticos': 'Continental Galacticos',
+
+  // Revulsivos (Super-Subs)
+  'revulsivo.sprintFinal.name': 'Final Sprint',
+  'revulsivo.sprintFinal.desc': 'Single use: +35 POWER for this duel.',
+  'revulsivo.chilena.name': 'Bicycle Kick',
+  'revulsivo.chilena.desc': 'Single use: x1.50 Mult for this duel.',
+  'revulsivo.marcaje.name': 'Iron Marking',
+  'revulsivo.marcaje.desc': 'Single use: -15% Rival Bar for this duel.',
+
+  // Skip Shop rewards
+  'shop.skip.FREE_PACK.title': 'Free Pack',
+  'shop.skip.FREE_PACK.desc': 'Open a 3-card pack for free and sign 1 player.',
+  'shop.skip.BONUS_COINS.title': '+8 COINS',
+  'shop.skip.BONUS_COINS.desc': 'Instant +8 COINS boost for your wallet.',
+  'shop.skip.FOIL_UPGRADE.title': 'Foil Upgrade',
+  'shop.skip.FOIL_UPGRADE.desc':
+    'Upgrade one card in your XI to FOIL edition (+20 POWER).',
+
+  // CollectibleCard & CardDetailSheet
+  'card.finisherShort': 'FIN',
+  'card.false9Short': 'F9',
+  'card.false9Full': 'FALSE 9',
+  'card.false9Title': 'False 9: counts as FWD (+25% base POWER)',
+  'card.finisher50Title': 'Finishing Bonus: FWD finisher (+50% Quality)',
+  'card.finisher25Title': 'Finisher (+25% base POWER)',
+  'card.canteranoTitle': 'Academy Wax Seal (+5 QUA on win)',
+  'card.blockedBadge': 'NO POWER (PHY < 60)',
+  'card.blockedZero': '0 POWER',
+  'card.finisherBonusTitle': 'Finishing / Striker Bonus',
+  'card.calTitle': 'Quality (base POWER)',
+  'card.fisTitle': 'Physical',
+  'card.menTitle': 'Mentality',
+  'cardDetail.sheetLabel': 'Card details',
+  'cardDetail.closeAria': 'Close card details',
+  'cardDetail.removeBtn': 'Remove from play',
+  'cardDetail.inPlayBadge': 'In play · #{order}',
+  'cardDetail.exhaustedBadge': 'Exhausted this match',
+  'cardDetail.finisherBadge': 'Finish +50%',
+  'cardDetail.false9Badge': 'False 9',
+  'cardDetail.blockedWarning':
+    'NO POWER: Extreme mud blocks cards with Physical < 60',
+  'cardDetail.matchSingular': '{count} match',
+  'cardDetail.matchPlural': '{count} matches',
+  'cardDetail.statsHeading': 'Stats',
+  'cardDetail.editionHeading': 'Edition & ability',
+  'cardDetail.traitHeading': 'Player trait',
+  'cardDetail.noTrait': 'No special trait',
+  'cardDetail.roleHeading': 'Positional tactical role',
+  'cardDetail.tagsHeading': 'Synergy tags & combos',
+  'cardDetail.noTags': 'No synergy tags',
+  'cardDetail.canteranoNativeNote':
+    'Included by Academy edition (synergy + combo stack).',
+  'cardDetail.stackableCombo': 'Stackable combo',
+
+  // Album Editions Showcase
+  'album.showcase.foilTrait': 'Metronome',
+  'album.showcase.holoTrait': 'Ice-Cold Finisher',
+  'album.showcase.canteranoTrait': 'Ball-Playing CB',
+  'album.showcase.malditoTrait': 'Target Tank',
+
+  // DailyVerificationModal
+  'verify.eyebrowPrefix': 'Deterministic Audit Mulberry32',
+  'verify.titleInvalidLocal': 'Run Marked as Invalid ⚠️',
+  'verify.titleRejectedServer': 'Score Rejected by Server ⚠️',
+  'verify.titlePendingServer': 'Verifying on Server...',
+  'verify.titleOfflineServer': 'Local Verification (Offline)',
+  'verify.titleAlreadyPlayed': 'Daily Entry Already Recorded',
+  'verify.titleVerified': 'Run Verified Successfully ✅',
+  'verify.closeAria': 'Close verification',
+  'verify.reasonPrefix': 'Reason',
+  'verify.defaultInvalidReason': 'Replay mismatch detected.',
+  'verify.serverRejectedPrefix':
+    'Local replay passed, but the server rejected submission:',
+  'verify.defaultServerError': 'Server validation error.',
+  'verify.pendingBanner':
+    'Local replay valid ({count} decisions). Waiting for official server confirmation...',
+  'verify.offlineBanner':
+    'Local replay valid ({count} decisions), but could not reach the server to record the official entry.',
+  'verify.alreadyPlayedBanner':
+    'An official entry was already recorded today on the server; your first attempt of the day is kept.',
+  'verify.verifiedPrefix':
+    'Run Verified Successfully ✅ (Cryptographic hash generated). Re-simulated',
+  'verify.verifiedMiddle': 'player decisions with zero discrepancies',
+  'verify.rulesLabel': 'rules',
+  'verify.modifierLabel': 'Modifier',
+  'verify.officialScoreTitle': 'Official Leaderboard Score',
+  'verify.dangerUnit': 'Danger',
+  'verify.matchesWon': 'Matches Won',
+  'verify.divisions': 'Divisions',
+  'verify.dangerTiebreak': 'Total Danger',
+  'verify.goalsScored': 'Goals Scored',
+  'verify.shaTitle': 'Anti-Cheat SHA-256 Certificate',
+  'verify.copied': 'Copied!',
+  'verify.copyHash': 'Copy Hash',
+  'verify.closeBtn': 'Close',
+  'verify.playNormalBtn': 'Play Normal Mode',
+  'verify.error.DAILY_DATE_EXPIRED':
+    'The daily challenge expired after UTC midnight.',
+  'verify.error.DAILY_DATE_INVALID':
+    'The daily challenge date does not match the server clock.',
+  'verify.error.DAILY_SEED_INVALID': 'Invalid daily challenge seed.',
+  'verify.error.RULES_VERSION_MISMATCH':
+    'App rules version is outdated compared to the server.',
+  'verify.error.CONTENT_VERSION_MISMATCH':
+    'App content version is outdated compared to the server.',
+  'verify.error.CATALOG_VERSION_MISMATCH':
+    'Daily catalog version is outdated compared to the server.',
+  'verify.error.MUTATOR_MISMATCH':
+    'Declared mutator does not match the official server mutator.',
+  'verify.error.DECISIONS_MISSING':
+    'Missing decision log for the daily run.',
+  'verify.error.DECISIONS_TOO_MANY':
+    'Run exceeds the maximum allowed number of decisions.',
+  'verify.error.REPLAY_MISSING':
+    'Missing decision log for the daily run.',
+  'verify.error.REPLAY_INVALID':
+    'The replay failed server verification.',
 };

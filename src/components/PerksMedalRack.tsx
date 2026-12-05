@@ -19,6 +19,7 @@ import {
   PERK_BALANCE,
 } from '../core';
 import { BossModifierId, Perk, PerkRarity } from '../core/types';
+import { useI18n } from '../i18n';
 import {
   getScaledPerkDisplayInfo,
   PerkArchetypeBadge,
@@ -56,6 +57,7 @@ export const TALENTS_I18N: Record<
     revive2: string;
     revive1: string;
     blockedBadge: string;
+    coinShort: string;
     rarity: Record<PerkRarity, string>;
   }
 > = {
@@ -85,6 +87,7 @@ export const TALENTS_I18N: Record<
     revive2: 'Revivir 2',
     revive1: 'Revivir 1',
     blockedBadge: 'BLOQ <x2.0',
+    coinShort: 'MON',
     rarity: {
       COMUN: 'Común',
       RARA: 'Rara',
@@ -117,6 +120,7 @@ export const TALENTS_I18N: Record<
     revive2: 'Revive 2',
     revive1: 'Revive 1',
     blockedBadge: 'LOCKED <x2.0',
+    coinShort: 'COINS',
     rarity: {
       COMUN: 'Common',
       RARA: 'Rare',
@@ -533,7 +537,7 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
   ({
     perks,
     maxSlots,
-    lang = 'es',
+    lang,
     compactEmbedded = false,
     activePerkIndex = -1,
     pulseActive = false,
@@ -550,7 +554,9 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
     onReorderPerks,
     onSellPerk,
   }) => {
-    const t = TALENTS_I18N[lang];
+    const { lang: ctxLang } = useI18n();
+    const activeLang: TalentsLang = lang ?? ctxLang;
+    const t = TALENTS_I18N[activeLang];
     const [draggedIdx, setDraggedIdx] = useState<number | null>(null);
     const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
     const [inspectedIdx, setInspectedIdx] = useState<number | null>(null);
@@ -650,7 +656,7 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
     const inspectedRarity = inspectedPerk?.rarity ?? 'COMUN';
     const inspectedRarityStyle = RARITY_SLOT_STYLE[inspectedRarity];
     const inspectedText = inspectedPerk
-      ? getLocalizedPerkText(inspectedPerk, lang)
+      ? getLocalizedPerkText(inspectedPerk, activeLang)
       : null;
 
     const modalNode =
@@ -675,7 +681,7 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
                 </div>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <PerkArchetypeBadge perk={inspectedPerk} lang={lang} size="sm" />
+                    <PerkArchetypeBadge perk={inspectedPerk} lang={activeLang} size="sm" />
                     <span
                       className={`px-2 py-0.5 rounded border text-[10px] mland:text-[11px] font-mono-tabular font-bold uppercase ${inspectedRarityStyle.badgeClass}`}
                     >
@@ -697,7 +703,7 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
                 type="button"
                 onClick={() => setInspectedIdx(null)}
                 aria-label={t.closeInspectorAria}
-                className="tablet-touch-target mland:min-w-[40px] mland:min-h-[40px] p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 cursor-pointer shrink-0 flex items-center justify-center"
+                className="tablet-touch-target min-w-[40px] min-h-[40px] p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 cursor-pointer shrink-0 flex items-center justify-center"
               >
                 <X className="w-5 h-5" aria-hidden="true" />
               </button>
@@ -711,13 +717,13 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
               const scalingInfo = getScaledPerkInspectorInfo(
                 inspectedPerk,
                 totalRunGoals,
-                lang
+                activeLang
               );
               if (!scalingInfo) return null;
               return (
                 <div className="flex items-center justify-between gap-2 text-xs font-mono-tabular bg-black/45 px-3.5 py-2.5 rounded-xl border border-[#ffd700]/35">
                   <span className="text-slate-300">
-                    {lang === 'en' ? 'Current value' : 'Valor actual'}:{' '}
+                    {activeLang === 'en' ? 'Current value' : 'Valor actual'}:{' '}
                     <strong className={scalingInfo.colorClass}>
                       {scalingInfo.currentValueLabel}
                     </strong>
@@ -733,13 +739,13 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
               <span>
                 {t.shopCost}:{' '}
                 <strong className="text-white">
-                  {getPerkPurchasePrice(inspectedPerk)} MON
+                  {getPerkPurchasePrice(inspectedPerk)} {t.coinShort}
                 </strong>
               </span>
               <span>
                 {t.sellValue}:{' '}
                 <strong className="text-[#ffd700]">
-                  +{getPerkSellPrice(inspectedPerk)} MON
+                  +{getPerkSellPrice(inspectedPerk)} {t.coinShort}
                 </strong>
               </span>
             </div>
@@ -755,7 +761,7 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
                       onReorderPerks(inspectedIdx, inspectedIdx - 1);
                       setInspectedIdx(inspectedIdx - 1);
                     }}
-                    className="tablet-touch-target mland:min-h-[40px] px-2.5 py-1 rounded-lg bg-white/10 text-slate-200 hover:text-white disabled:opacity-30 cursor-pointer font-bold"
+                    className="tablet-touch-target min-w-[40px] min-h-[40px] px-2.5 py-1 rounded-lg bg-white/10 text-slate-200 hover:text-white disabled:opacity-30 cursor-pointer font-bold"
                   >
                     {t.moveLeftShort}
                   </button>
@@ -766,7 +772,7 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
                       onReorderPerks(inspectedIdx, inspectedIdx + 1);
                       setInspectedIdx(inspectedIdx + 1);
                     }}
-                    className="tablet-touch-target mland:min-h-[40px] px-2.5 py-1 rounded-lg bg-white/10 text-slate-200 hover:text-white disabled:opacity-30 cursor-pointer font-bold"
+                    className="tablet-touch-target min-w-[40px] min-h-[40px] px-2.5 py-1 rounded-lg bg-white/10 text-slate-200 hover:text-white disabled:opacity-30 cursor-pointer font-bold"
                   >
                     {t.moveRightShort}
                   </button>
@@ -782,7 +788,7 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
               <button
                 type="button"
                 onClick={() => setInspectedIdx(null)}
-                className="mland:min-h-[40px] arcade-btn-slate px-4 py-2 text-xs font-bold rounded-xl cursor-pointer"
+                className="tablet-touch-target min-h-[40px] arcade-btn-slate px-4 py-2 text-xs font-bold rounded-xl cursor-pointer"
               >
                 {t.close}
               </button>
@@ -795,10 +801,10 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
                     setInspectedIdx(null);
                     onSellPerk(idxToSell);
                   }}
-                  className="mland:min-h-[40px] arcade-btn-gold inline-flex items-center gap-1.5 px-4 py-2 text-xs font-extrabold rounded-xl cursor-pointer"
+                  className="tablet-touch-target min-h-[40px] arcade-btn-gold inline-flex items-center gap-1.5 px-4 py-2 text-xs font-extrabold rounded-xl cursor-pointer"
                 >
                   <Coins className="w-4 h-4" aria-hidden="true" />
-                  {t.sell} (+{getPerkSellPrice(inspectedPerk)} MON)
+                  {t.sell} (+{getPerkSellPrice(inspectedPerk)} {t.coinShort})
                 </button>
               )}
             </div>
@@ -892,14 +898,14 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
 
               const rarity: PerkRarity = perk.rarity ?? 'COMUN';
               const rarityStyle = RARITY_SLOT_STYLE[rarity];
-              const perkText = getLocalizedPerkText(perk, lang);
+              const perkText = getLocalizedPerkText(perk, activeLang);
               const effect = formatMedalEffect(
                 perk,
                 isHomeGame,
                 inyeccionUsed,
                 sueroUsed,
                 totalRunGoals,
-                lang
+                activeLang
               );
               const isLit = activePerkIndex === idx;
               const isDropTarget = dragOverIdx === idx && draggedIdx !== idx;
@@ -1070,12 +1076,12 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
                         >
                           {t.blockedBadge}
                         </div>
-                      ) : getScaledPerkDisplayInfo(perk, totalRunGoals, lang) ? (
+                      ) : getScaledPerkDisplayInfo(perk, totalRunGoals, activeLang) ? (
                         <div className="mt-0.5 flex justify-center pc:justify-start">
                           <PerkScalingBadge
                             perk={perk}
                             totalRunGoals={totalRunGoals}
-                            lang={lang}
+                            lang={activeLang}
                             compact
                           />
                         </div>
@@ -1103,7 +1109,7 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
                             e.stopPropagation();
                             onTriggerInyeccion?.();
                           }}
-                          className="arcade-btn-emerald mland:min-h-[40px] px-2 py-0.5 pc:px-2.5 pc:py-1 text-[10px] mland:text-[11px] pc:text-[11px] font-extrabold rounded-lg inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+                          className="tablet-touch-target arcade-btn-emerald min-h-[40px] pc:min-h-0 px-2 py-0.5 pc:px-2.5 pc:py-1 text-[10px] mland:text-[11px] pc:text-[11px] font-extrabold rounded-lg inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
                         >
                           <Syringe className="w-3 h-3 pc:w-3.5 pc:h-3.5" aria-hidden="true" />
                           {revivingKind === 'inyeccion' ? t.cancel : t.revive2}
@@ -1117,7 +1123,7 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
                             e.stopPropagation();
                             onTriggerSuero?.();
                           }}
-                          className="arcade-btn-emerald mland:min-h-[40px] px-2 py-0.5 pc:px-2.5 pc:py-1 text-[10px] mland:text-[11px] pc:text-[11px] font-extrabold rounded-lg inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+                          className="tablet-touch-target arcade-btn-emerald min-h-[40px] pc:min-h-0 px-2 py-0.5 pc:px-2.5 pc:py-1 text-[10px] mland:text-[11px] pc:text-[11px] font-extrabold rounded-lg inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
                         >
                           <Droplets className="w-3 h-3 pc:w-3.5 pc:h-3.5" aria-hidden="true" />
                           {revivingKind === 'suero' ? t.cancel : t.revive1}
@@ -1147,7 +1153,7 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
                       {canReorder && activePerks.length > 1 && (
                         <div
                           onClick={(e) => e.stopPropagation()}
-                          className="flex pc:hidden xl:flex items-center gap-0.5 pc:pl-1 pc:border-l pc:border-white/10"
+                          className="flex items-center gap-0.5 pc:pl-1 pc:border-l pc:border-white/10"
                         >
                           <button
                             type="button"
@@ -1155,9 +1161,9 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
                             onClick={() => onReorderPerks?.(idx, idx - 1)}
                             aria-label={t.moveLeftAria(perkText.name)}
                             title={t.moveLeftAria(perkText.name)}
-                            className="mland:min-w-[40px] mland:min-h-[40px] inline-flex items-center justify-center p-0.5 pc:p-1 rounded hover:bg-white/15 text-slate-300 hover:text-white disabled:opacity-25 disabled:pointer-events-none cursor-pointer"
+                            className="tablet-touch-target min-w-[40px] min-h-[40px] pc:min-w-[28px] pc:min-h-[28px] inline-flex items-center justify-center p-1 rounded hover:bg-white/15 text-slate-300 hover:text-white disabled:opacity-25 disabled:pointer-events-none cursor-pointer"
                           >
-                            <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                            <ChevronLeft className="w-4 h-4 pc:w-3.5 pc:h-3.5" aria-hidden="true" />
                           </button>
                           <button
                             type="button"
@@ -1165,9 +1171,9 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
                             onClick={() => onReorderPerks?.(idx, idx + 1)}
                             aria-label={t.moveRightAria(perkText.name)}
                             title={t.moveRightAria(perkText.name)}
-                            className="mland:min-w-[40px] mland:min-h-[40px] inline-flex items-center justify-center p-0.5 pc:p-1 rounded hover:bg-white/15 text-slate-300 hover:text-white disabled:opacity-25 disabled:pointer-events-none cursor-pointer"
+                            className="tablet-touch-target min-w-[40px] min-h-[40px] pc:min-w-[28px] pc:min-h-[28px] inline-flex items-center justify-center p-1 rounded hover:bg-white/15 text-slate-300 hover:text-white disabled:opacity-25 disabled:pointer-events-none cursor-pointer"
                           >
-                            <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+                            <ChevronRight className="w-4 h-4 pc:w-3.5 pc:h-3.5" aria-hidden="true" />
                           </button>
                         </div>
                       )}

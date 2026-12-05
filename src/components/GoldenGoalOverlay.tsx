@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronRight, Trophy } from 'lucide-react';
 import { RunState } from '../core/types';
+import { localizeRivalName, translate, useI18n } from '../i18n';
 import { playGoldenGoalIntroFx } from '../utils/audio';
 import { OpponentGoal } from './OpponentGoal';
 
@@ -34,9 +35,12 @@ interface GoldenGoalOverlayProps {
 }
 
 export const GoldenGoalOverlay: React.FC<GoldenGoalOverlayProps> = React.memo(
-  ({ run, soundEnabled, lang = 'es', onContinue }) => {
+  ({ run, soundEnabled, lang, onContinue }) => {
+    const { lang: i18nLang } = useI18n();
+    const activeLang = lang ?? i18nLang;
+    const tr = (key: Parameters<typeof translate>[1]) => translate(activeLang, key);
     const { matchState, opponent } = run;
-    const t = GOLDEN_GOAL_TEXTS[lang];
+    const displayRivalName = localizeRivalName(opponent.rivalName, activeLang);
     const showCareerRisk = Boolean(run.isDailyChallenge) || run.lives <= 1;
 
     const soundEnabledRef = useRef(soundEnabled);
@@ -73,7 +77,7 @@ export const GoldenGoalOverlay: React.FC<GoldenGoalOverlayProps> = React.memo(
                 aria-hidden="true"
               />
               <span className="font-display text-sm [@media(max-height:700px)]:text-xs pc:text-base font-black tracking-[0.14em] uppercase leading-none">
-                {t.seal}
+                {tr('goldenGoal.seal')}
               </span>
             </div>
           </div>
@@ -84,13 +88,13 @@ export const GoldenGoalOverlay: React.FC<GoldenGoalOverlayProps> = React.memo(
             className="font-display text-4xl mland:text-2xl [@media(max-height:700px)]:text-3xl pc:text-5xl font-black italic tracking-wide leading-none text-white"
             style={{ textShadow: '0 3px 0 rgba(0,0,0,0.75)' }}
           >
-            {t.title}
+            {tr('goldenGoal.title')}
           </h2>
 
           {/* Marcador grande "X – Y" */}
           <div className="mt-2 mland:mt-1.5 [@media(max-height:700px)]:mt-1.5 pc:mt-2.5 flex items-center justify-center gap-3 mland:gap-2 [@media(max-height:700px)]:gap-2 px-3.5 py-2 mland:py-1 [@media(max-height:700px)]:py-1.5 rounded-2xl bg-black/55 border border-white/15">
             <span className="text-[11px] pc:text-xs font-mono-tabular font-bold uppercase tracking-wider text-[#34d399] shrink-0">
-              TÚ
+              {tr('common.you')}
             </span>
             <div className="font-display text-4xl mland:text-2xl [@media(max-height:700px)]:text-3xl pc:text-4xl font-black tabular-nums leading-none flex items-center gap-2 shrink-0">
               <span className="text-[#34d399]">{matchState.golesUsuario}</span>
@@ -98,18 +102,18 @@ export const GoldenGoalOverlay: React.FC<GoldenGoalOverlayProps> = React.memo(
               <span className="text-[#ff6b6b]">{matchState.golesRival}</span>
             </div>
             <span className="text-[11px] pc:text-xs font-mono-tabular font-bold uppercase tracking-wider text-[#ff6b6b] truncate max-w-[140px]">
-              {opponent.rivalName}
+              {displayRivalName}
             </span>
           </div>
 
           {/* Texto explicativo y línea de riesgo en Carrera / Reto Diario */}
           <div className="mt-2.5 mland:mt-1.5 [@media(max-height:700px)]:mt-2 pc:mt-4 space-y-1">
             <p className="font-display text-base mland:text-sm [@media(max-height:700px)]:text-sm pc:text-xl font-bold text-[#fef08a] leading-snug">
-              {t.subtitle}
+              {tr('goldenGoal.subtitle')}
             </p>
             {showCareerRisk && (
               <p className="text-xs [@media(max-height:700px)]:text-[11px] pc:text-sm font-semibold text-rose-300 leading-snug">
-                {t.careerRisk}
+                {tr('goldenGoal.careerRisk')}
               </p>
             )}
           </div>
@@ -145,7 +149,7 @@ export const GoldenGoalOverlay: React.FC<GoldenGoalOverlayProps> = React.memo(
               onClick={onContinue}
               className="tablet-touch-target arcade-btn-gold w-full min-h-[48px] mland:min-h-[42px] [@media(max-height:700px)]:min-h-[44px] pc:min-h-[48px] px-6 py-2.5 mland:py-2 rounded-2xl font-display text-xl mland:text-lg [@media(max-height:700px)]:text-lg pc:text-xl font-black tracking-wider inline-flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-white"
             >
-              <span>{t.continueBtn}</span>
+              <span>{tr('goldenGoal.continueBtn')}</span>
               <ChevronRight className="w-5 h-5 pc:w-6 pc:h-6 shrink-0" aria-hidden="true" />
             </button>
           </div>
@@ -166,11 +170,15 @@ interface GoldenGoalCelebrationProps {
   golesUsuario: number;
   golesRival: number;
   rivalName: string;
+  lang?: 'es' | 'en';
 }
 
 export const GoldenGoalCelebration: React.FC<GoldenGoalCelebrationProps> = React.memo(
-  ({ golesUsuario, golesRival, rivalName }) => {
-    const t = GOLDEN_GOAL_TEXTS.es;
+  ({ golesUsuario, golesRival, rivalName, lang }) => {
+    const { lang: i18nLang } = useI18n();
+    const activeLang = lang ?? i18nLang;
+    const tr = (key: Parameters<typeof translate>[1]) => translate(activeLang, key);
+    const displayRivalName = localizeRivalName(rivalName, activeLang);
 
     const celebrationNode = (
       <div
@@ -194,19 +202,21 @@ export const GoldenGoalCelebration: React.FC<GoldenGoalCelebrationProps> = React
             className="font-display text-4xl mland:text-3xl [@media(max-height:700px)]:text-3xl pc:text-6xl font-black italic tracking-tight leading-none text-slate-950"
             style={{ textShadow: '0 3px 0 rgba(255,255,255,0.6)' }}
           >
-            {t.celebrationTitle}
+            {tr('goldenGoal.celebrationTitle')}
           </h2>
 
           <p className="font-display text-base pc:text-xl font-extrabold text-slate-900 mt-1">
-            {t.celebrationSubtitle}
+            {tr('goldenGoal.celebrationSubtitle')}
           </p>
 
           <div className="mt-2.5 inline-flex items-center gap-2 px-3.5 py-1 rounded-xl bg-slate-950 text-white border border-white/75 font-display text-lg pc:text-2xl font-extrabold tabular-nums max-w-full">
-            <span className="text-[#34d399] shrink-0">TÚ {golesUsuario}</span>
+            <span className="text-[#34d399] shrink-0">
+              {tr('common.you')} {golesUsuario}
+            </span>
             <span className="text-slate-400 text-sm pc:text-base">–</span>
             <span className="text-[#ff6b6b] shrink-0">{golesRival}</span>
             <span className="text-xs pc:text-sm font-sans font-bold text-slate-200 truncate">
-              {rivalName}
+              {displayRivalName}
             </span>
           </div>
         </div>

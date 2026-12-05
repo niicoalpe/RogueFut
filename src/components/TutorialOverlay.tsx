@@ -22,7 +22,7 @@ export interface TutorialOverlayProps {
   onStepUnavailable: () => void;
 }
 
-type LayoutMode = 'mobile' | 'tablet' | 'pc';
+type LayoutMode = 'mobile' | 'mland' | 'tablet' | 'pc';
 
 interface SpotlightRect {
   left: number;
@@ -48,7 +48,10 @@ const PC_GAP = 14;
 const TABLET_MAX_WIDTH = 408;
 
 function resolveLayoutMode(vw: number): LayoutMode {
-  if (isMobileLandscapeViewport() || vw < 768) {
+  if (isMobileLandscapeViewport()) {
+    return 'mland';
+  }
+  if (vw < 768) {
     return 'mobile';
   }
   if (vw < 1024) {
@@ -114,6 +117,96 @@ function computeTooltipLayout(
   preferred: TutorialPreferredPosition
 ): TooltipLayout {
   const mode = resolveLayoutMode(vw);
+
+  if (mode === 'mland') {
+    const margin = 8;
+    const gap = 10;
+    const width = Math.min(300, Math.max(220, Math.round(vw * 0.44)));
+    const clampedH = Math.min(cardHeight, Math.max(110, vh - margin * 2));
+    const targetCenterX = spotlight.left + spotlight.width / 2;
+    const targetCenterY = spotlight.top + spotlight.height / 2;
+
+    const sideOrder: readonly TutorialPreferredPosition[] =
+      preferred === 'left'
+        ? ['left', 'right', 'bottom', 'top']
+        : ['right', 'left', 'bottom', 'top'];
+
+    const tryMlandPlace = (pos: TutorialPreferredPosition) => {
+      let x = margin;
+      let y = margin;
+      let inBounds = false;
+
+      if (pos === 'right') {
+        x = spotlight.left + spotlight.width + gap;
+        y = clamp(targetCenterY - clampedH / 2, margin, vh - clampedH - margin);
+        inBounds = x + width <= vw - margin;
+      } else if (pos === 'left') {
+        x = spotlight.left - width - gap;
+        y = clamp(targetCenterY - clampedH / 2, margin, vh - clampedH - margin);
+        inBounds = x >= margin;
+      } else if (pos === 'bottom') {
+        y = spotlight.top + spotlight.height + gap;
+        x = clamp(targetCenterX - width / 2, margin, vw - width - margin);
+        inBounds = y + clampedH <= vh - margin;
+      } else {
+        y = spotlight.top - clampedH - gap;
+        x = clamp(targetCenterX - width / 2, margin, vw - width - margin);
+        inBounds = y >= margin;
+      }
+
+      const cx = clamp(x, margin, vw - width - margin);
+      const cy = clamp(y, margin, vh - clampedH - margin);
+      const fitsClean = inBounds && !rectsOverlap(cx, cy, width, clampedH, spotlight, 6);
+      return { pos, x: cx, y: cy, fitsClean };
+    };
+
+    for (const pos of sideOrder) {
+      const attempt = tryMlandPlace(pos);
+      if (attempt.fitsClean) {
+        return {
+          mode,
+          x: Math.round(attempt.x),
+          y: Math.round(attempt.y),
+          width,
+          placement: attempt.pos,
+          arrowOffset: 0,
+        };
+      }
+    }
+
+    // Fallback: probar los 4 extremos del viewport y elegir el de menor solape con el foco
+    const fallbackPoints: Array<{
+      x: number;
+      y: number;
+      placement: TooltipLayout['placement'];
+    }> = [
+      { x: vw - width - margin, y: margin, placement: 'right' },
+      { x: margin, y: margin, placement: 'left' },
+      { x: vw - width - margin, y: vh - clampedH - margin, placement: 'sheet-bottom' },
+      { x: margin, y: vh - clampedH - margin, placement: 'sheet-bottom' },
+    ];
+
+    let best = fallbackPoints[0];
+    let bestOverlap = Infinity;
+    for (const pt of fallbackPoints) {
+      const cx = clamp(pt.x, margin, vw - width - margin);
+      const cy = clamp(pt.y, margin, vh - clampedH - margin);
+      const area = overlapArea(cx, cy, width, clampedH, spotlight);
+      if (area < bestOverlap) {
+        bestOverlap = area;
+        best = { x: cx, y: cy, placement: pt.placement };
+      }
+    }
+
+    return {
+      mode,
+      x: Math.round(best.x),
+      y: Math.round(best.y),
+      width,
+      placement: best.placement,
+      arrowOffset: 0,
+    };
+  }
 
   if (mode === 'mobile') {
     const horizontalMargin = 10;
@@ -299,104 +392,133 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({
   const { t } = useI18n();
   const cardRef = useRef<HTMLDivElement | null>(null);
   const rafRef = useRef<number | null>(null);
+  const retryFrameRef = useRef<number | null>(null);
+  const unavailableRetriesRef = useRef<number>(0);
   const targetElRef = useRef<HTMLElement | null>(null);
 
   const [spotlight, setSpotlight] = useState<SpotlightRect | null>(null);
   const [tooltipLayout, setTooltipLayout] = useState<TooltipLayout | null>(null);
 
-  const measure = useCallback(() => {
-    if (!isActive || !currentStep) return;
+  const measure = useCallback(
+    (allowScroll = false) => {
+      if (!isActive || !currentStep) return;
 
-    const el = findVisibleTutorialTarget(currentStep.target, false);
-    if (!el) {
-      targetElRef.current = null;
-      setSpotlight(null);
-      onStepUnavailable();
-      return;
-    }
+      const el = findVisibleTutorialTarget(currentStep.target, allowScroll);
+      if (!el) {
+        if (unavailableRetriesRef.current < 2) {
+          unavailableRetriesRef.current += 1;
+          if (retryFrameRef.current !== null) {
+            window.cancelAnimationFrame(retryFrameRef.current);
+          }
+          retryFrameRef.current = window.requestAnimationFrame(() => {
+            retryFrameRef.current = null;
+            measure(true);
+          });
+          return;
+        }
+        targetElRef.current = null;
+        setSpotlight(null);
+        onStepUnavailable();
+        return;
+      }
 
-    targetElRef.current = el;
-    const rect = el.getBoundingClientRect();
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
+      unavailableRetriesRef.current = 0;
+      targetElRef.current = el;
+      const rect = el.getBoundingClientRect();
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
 
-    const pad = SPOTLIGHT_PADDING;
-    const left = clamp(rect.left - pad, 2, vw - 4);
-    const top = clamp(rect.top - pad, 2, vh - 4);
-    const right = clamp(rect.right + pad, left + 4, vw - 2);
-    const bottom = clamp(rect.bottom + pad, top + 4, vh - 2);
+      const pad = SPOTLIGHT_PADDING;
+      const left = clamp(rect.left - pad, 2, vw - 4);
+      const top = clamp(rect.top - pad, 2, vh - 4);
+      const right = clamp(rect.right + pad, left + 4, vw - 2);
+      const bottom = clamp(rect.bottom + pad, top + 4, vh - 2);
 
-    const computedRadius = parseFloat(window.getComputedStyle(el).borderRadius || '0');
-    const radius = Number.isFinite(computedRadius) && computedRadius > 0
-      ? Math.min(20, Math.max(10, computedRadius + 2))
-      : 14;
+      const computedRadius = parseFloat(window.getComputedStyle(el).borderRadius || '0');
+      const radius =
+        Number.isFinite(computedRadius) && computedRadius > 0
+          ? Math.min(20, Math.max(10, computedRadius + 2))
+          : 14;
 
-    const nextSpotlight: SpotlightRect = {
-      left: Math.round(left),
-      top: Math.round(top),
-      width: Math.round(right - left),
-      height: Math.round(bottom - top),
-      radius: Math.round(radius),
-    };
+      const nextSpotlight: SpotlightRect = {
+        left: Math.round(left),
+        top: Math.round(top),
+        width: Math.round(right - left),
+        height: Math.round(bottom - top),
+        radius: Math.round(radius),
+      };
 
-    setSpotlight((prev) =>
-      prev &&
-      prev.left === nextSpotlight.left &&
-      prev.top === nextSpotlight.top &&
-      prev.width === nextSpotlight.width &&
-      prev.height === nextSpotlight.height &&
-      prev.radius === nextSpotlight.radius
-        ? prev
-        : nextSpotlight
-    );
+      setSpotlight((prev) =>
+        prev &&
+        prev.left === nextSpotlight.left &&
+        prev.top === nextSpotlight.top &&
+        prev.width === nextSpotlight.width &&
+        prev.height === nextSpotlight.height &&
+        prev.radius === nextSpotlight.radius
+          ? prev
+          : nextSpotlight
+      );
 
-    const measuredCardWidth =
-      cardRef.current?.offsetWidth ||
-      (vw >= 1024 ? PC_TOOLTIP_WIDTH : Math.min(TABLET_MAX_WIDTH, vw - 24));
-    const measuredCardHeight = cardRef.current?.offsetHeight || 184;
+      const measuredCardWidth =
+        cardRef.current?.offsetWidth ||
+        (vw >= 1024 ? PC_TOOLTIP_WIDTH : Math.min(TABLET_MAX_WIDTH, vw - 24));
+      const measuredCardHeight = cardRef.current?.offsetHeight || 184;
 
-    const nextLayout = computeTooltipLayout(
-      nextSpotlight,
-      measuredCardWidth,
-      measuredCardHeight,
-      vw,
-      vh,
-      currentStep.preferredPosition
-    );
+      const nextLayout = computeTooltipLayout(
+        nextSpotlight,
+        measuredCardWidth,
+        measuredCardHeight,
+        vw,
+        vh,
+        currentStep.preferredPosition
+      );
 
-    setTooltipLayout((prev) =>
-      prev &&
-      prev.mode === nextLayout.mode &&
-      prev.x === nextLayout.x &&
-      prev.y === nextLayout.y &&
-      prev.width === nextLayout.width &&
-      prev.placement === nextLayout.placement &&
-      prev.arrowOffset === nextLayout.arrowOffset
-        ? prev
-        : nextLayout
-    );
-  }, [isActive, currentStep, onStepUnavailable]);
+      setTooltipLayout((prev) =>
+        prev &&
+        prev.mode === nextLayout.mode &&
+        prev.x === nextLayout.x &&
+        prev.y === nextLayout.y &&
+        prev.width === nextLayout.width &&
+        prev.placement === nextLayout.placement &&
+        prev.arrowOffset === nextLayout.arrowOffset
+          ? prev
+          : nextLayout
+      );
+    },
+    [isActive, currentStep, onStepUnavailable]
+  );
 
   const scheduleMeasure = useCallback(() => {
     if (rafRef.current !== null) return;
     rafRef.current = window.requestAnimationFrame(() => {
       rafRef.current = null;
-      measure();
+      measure(false);
     });
   }, [measure]);
 
-  // Medición síncrona al cambiar de paso + reajuste cuando la tarjeta tiene altura real
+  // Medición síncrona al cambiar de paso (con scroll previo al target) + reajuste tras altura real
   useLayoutEffect(() => {
+    unavailableRetriesRef.current = 0;
+    if (retryFrameRef.current !== null) {
+      window.cancelAnimationFrame(retryFrameRef.current);
+      retryFrameRef.current = null;
+    }
     if (!isActive || !currentStep) {
       setSpotlight(null);
       setTooltipLayout(null);
       return;
     }
-    measure();
+    measure(true);
     const followUpFrame = window.requestAnimationFrame(() => {
-      measure();
+      measure(false);
     });
-    return () => window.cancelAnimationFrame(followUpFrame);
+    return () => {
+      window.cancelAnimationFrame(followUpFrame);
+      if (retryFrameRef.current !== null) {
+        window.cancelAnimationFrame(retryFrameRef.current);
+        retryFrameRef.current = null;
+      }
+    };
   }, [isActive, currentStep, measure]);
 
   // Recalcular en resize, cambio de orientación, scroll (capture) y ResizeObserver
@@ -438,25 +560,29 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({
     };
   }, [isActive, currentStep, scheduleMeasure]);
 
-  // Atajos de teclado (Escape para saltar, flechas para navegar)
+  // Atajos de teclado (Escape para saltar sin cerrar modales subyacentes, flechas para navegar)
   useEffect(() => {
     if (!isActive) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
+        event.stopPropagation();
+        event.stopImmediatePropagation();
         onSkip();
       } else if (event.key === 'ArrowRight') {
         event.preventDefault();
+        event.stopPropagation();
         onNext();
       } else if (event.key === 'ArrowLeft' && canGoBack) {
         event.preventDefault();
+        event.stopPropagation();
         onBack();
       }
     };
 
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', handleKeyDown, { capture: true });
+    return () => window.removeEventListener('keydown', handleKeyDown, { capture: true });
   }, [isActive, canGoBack, onBack, onNext, onSkip]);
 
   if (!isActive || !currentStep || !spotlight || typeof document === 'undefined') {
@@ -562,7 +688,7 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({
       >
         <div
           key={currentStep.id}
-          className="tutorial-tooltip-card relative rounded-2xl border-2 border-[#ffd700]/80 bg-gradient-to-b from-[#0b2e1b] via-[#071f13] to-[#05150d] text-slate-100 shadow-[0_18px_48px_rgba(0,0,0,0.75)] px-4 py-3.5"
+          className="tutorial-tooltip-card relative rounded-2xl border-2 border-[#ffd700]/80 bg-gradient-to-b from-[#0b2e1b] via-[#071f13] to-[#05150d] text-slate-100 shadow-[0_18px_48px_rgba(0,0,0,0.75)] px-4 py-3.5 mland:px-3 mland:py-2.5 max-h-[calc(100dvh-16px)] overflow-y-auto"
         >
           {/* Flecha direccional en PC */}
           {isPcArrow && arrowStyle && (
@@ -574,15 +700,15 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({
           )}
 
           {/* Cabecera del bocadillo: título + botón "Saltar tutorial" siempre visible */}
-          <div className="flex items-start justify-between gap-2.5">
-            <div className="flex items-center gap-1.5 min-w-0">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center gap-1.5 min-w-0 pt-1">
               <Sparkles
                 className="w-4 h-4 text-[#ffd700] shrink-0"
                 aria-hidden="true"
               />
               <h3
                 id="tutorial-step-title"
-                className="font-display text-base sm:text-lg font-extrabold text-[#ffd700] leading-tight tracking-wide line-clamp-2"
+                className="font-display text-base sm:text-lg mland:text-sm font-extrabold text-[#ffd700] leading-tight tracking-wide line-clamp-2"
               >
                 {titleText}
               </h3>
@@ -591,7 +717,9 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({
             <button
               type="button"
               onClick={onSkip}
-              className="inline-flex items-center gap-1 px-2 py-1 -mr-1 -mt-0.5 rounded-lg text-[11px] font-semibold text-emerald-200/85 hover:text-white hover:bg-white/10 active:scale-95 transition-[transform,opacity] duration-150 cursor-pointer shrink-0 whitespace-nowrap"
+              aria-label={t('tutorial.skipAria')}
+              title={t('tutorial.skipNote')}
+              className="tablet-touch-target inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[40px] -mr-1.5 -mt-1 rounded-lg text-[11px] font-semibold text-emerald-200/85 hover:text-white hover:bg-white/10 active:scale-95 transition-[transform,opacity] duration-150 cursor-pointer shrink-0 whitespace-nowrap"
             >
               <span>{t('tutorial.skip')}</span>
               <X className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -601,13 +729,17 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({
           {/* Descripción del paso */}
           <p
             id="tutorial-step-body"
-            className="mt-1.5 text-[13px] text-emerald-50/95 leading-snug"
+            className="mt-1.5 mland:mt-1 text-[13px] mland:text-[12px] text-emerald-50/95 leading-snug"
           >
             {bodyText}
           </p>
 
+          <p className="mt-1.5 mland:mt-1 text-[10.5px] mland:text-[10px] text-emerald-200/70 leading-tight">
+            {t('tutorial.skipNote')}
+          </p>
+
           {/* Pie: puntos de progreso + navegación Atrás / Siguiente */}
-          <div className="mt-3.5 pt-2.5 border-t border-white/12 flex items-center justify-between gap-2">
+          <div className="mt-3 mland:mt-2 pt-2.5 mland:pt-2 border-t border-white/12 flex items-center justify-between gap-2">
             {/* Puntos de progreso */}
             <div
               className="flex items-center gap-1.5"
@@ -645,7 +777,7 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({
                 type="button"
                 onClick={onBack}
                 disabled={!canGoBack}
-                className="min-h-[38px] px-2.5 py-1.5 rounded-xl border border-white/20 bg-white/8 hover:bg-white/15 disabled:opacity-35 disabled:cursor-not-allowed text-xs font-bold text-slate-100 inline-flex items-center gap-1 active:scale-95 transition-[transform,opacity] duration-150 cursor-pointer"
+                className="tablet-touch-target min-h-[40px] px-2.5 py-1.5 rounded-xl border border-white/20 bg-white/8 hover:bg-white/15 disabled:opacity-35 disabled:cursor-not-allowed text-xs font-bold text-slate-100 inline-flex items-center gap-1 active:scale-95 transition-[transform,opacity] duration-150 cursor-pointer"
               >
                 <ChevronLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>{t('tutorial.back')}</span>
@@ -654,7 +786,7 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({
               <button
                 type="button"
                 onClick={onNext}
-                className="arcade-btn-emerald min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-extrabold inline-flex items-center gap-1 active:scale-95 transition-[transform,opacity] duration-150 cursor-pointer whitespace-nowrap"
+                className="tablet-touch-target arcade-btn-emerald min-h-[40px] px-3.5 py-1.5 rounded-xl text-xs font-extrabold inline-flex items-center gap-1 active:scale-95 transition-[transform,opacity] duration-150 cursor-pointer whitespace-nowrap"
               >
                 <span>{isLastStep ? t('tutorial.finish') : t('tutorial.next')}</span>
                 <ChevronRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
