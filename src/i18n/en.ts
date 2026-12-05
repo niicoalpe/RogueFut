@@ -1144,4 +1144,24 @@ export const en: Record<TranslationKey, string> = {
     'Synergy: Lowers the goal threshold and makes clearing the post zone easier.',
   'album.synergy.defaultPower':
     'Synergy: Adds pure POWER multiplied by your total play Mult.',
+
+  // PWA (install & updates)
+  'pwa.install.title': 'Install App',
+  'pwa.install.subtitle': 'Play fullscreen and offline right from your home screen.',
+  'pwa.install.cta': 'Install App',
+  'pwa.install.installed': 'App installed on this device',
+  'pwa.install.iosHint': 'In Safari: tap Share > Add to Home Screen.',
+  'pwa.install.iosButton': 'How to install',
+  'pwa.update.title': 'New version available',
+  'pwa.update.subtitle': 'Update to load the latest improvements.',
+  'pwa.update.cta': 'Update',
+  'pwa.update.dismissAria': 'Dismiss update notice',
+
+  // Global ErrorBoundary
+  'errorBoundary.badge': 'Unexpected Error',
+  'errorBoundary.title': 'Something went wrong on the pitch',
+  'errorBoundary.description':
+    'An unexpected UI error occurred. Your saved progress is safe—reload the app to continue.',
+  'errorBoundary.reloadCta': 'Reload',
+  'errorBoundary.detailsLabel': 'Technical details',
 };

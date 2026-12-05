@@ -1,13 +1,41 @@
 {
-  "name": "RogueFut Arcade",
+  "id": "/",
+  "name": "RogueFut",
   "short_name": "RogueFut",
-  "description": "Juego arcade de fútbol roguelike con cromos coleccionables, talentos en banquillo y tienda del míster.",
+  "description": "Juego arcade de fútbol roguelike con cromos coleccionables, talentos tácticos y tienda del míster.",
+  "lang": "es",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
-  "orientation": "landscape",
+  "orientation": "portrait",
   "background_color": "#072916",
   "theme_color": "#0b3d22",
+  "categories": ["games", "sports"],
   "icons": [
+    {
+      "src": "/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
     {
       "src": "/favicon.svg",
       "sizes": "any",

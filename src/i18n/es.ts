@@ -1143,6 +1143,26 @@ export const es = {
     'Sinergia: Reduce el umbral del gol y facilita superar la zona de palo.',
   'album.synergy.defaultPower':
     'Sinergia: Suma PEGADA pura que se multiplica por tu Mult total de la jugada.',
+
+  // PWA (instalación y actualizaciones)
+  'pwa.install.title': 'Instalar app',
+  'pwa.install.subtitle': 'Juega a pantalla completa y sin conexión desde tu inicio.',
+  'pwa.install.cta': 'Instalar app',
+  'pwa.install.installed': 'App instalada en este dispositivo',
+  'pwa.install.iosHint': 'En Safari: pulsa Compartir > Añadir a pantalla de inicio.',
+  'pwa.install.iosButton': 'Cómo instalar',
+  'pwa.update.title': 'Nueva versión disponible',
+  'pwa.update.subtitle': 'Actualiza para cargar las últimas mejoras.',
+  'pwa.update.cta': 'Actualizar',
+  'pwa.update.dismissAria': 'Cerrar aviso de actualización',
+
+  // ErrorBoundary global
+  'errorBoundary.badge': 'Error inesperado',
+  'errorBoundary.title': 'Algo ha fallado en el partido',
+  'errorBoundary.description':
+    'Se produjo un error inesperado en la interfaz. Tu progreso guardado sigue a salvo; recarga la app para continuar.',
+  'errorBoundary.reloadCta': 'Recargar',
+  'errorBoundary.detailsLabel': 'Detalles técnicos',
 } as const;
 
 export type TranslationKey = keyof typeof es;

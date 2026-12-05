@@ -47,6 +47,7 @@ RogueFut es un juego de navegador donde el jugador gestiona un equipo de 11 crom
 | Hashing / Cripto | SHA-256 puro JS (FIPS 180-4) | — |
 | RNG | Mulberry32 + FNV-1a custom | — |
 | Backend / Auth (opcional) | Supabase (`@supabase/supabase-js`) + respaldo `localStorage` | 2.x |
+| PWA / Offline | `vite-plugin-pwa` (Workbox `generateSW`, `registerType: 'prompt'`) | 2.0 |
 
 > **Modo híbrido cliente + Supabase:** Si `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY` están configuradas, `SupabaseBackend` gestiona sesión anónima, vinculación con Google (`linkIdentity`/`signInWithOAuth`), perfiles y rankings en PostgreSQL con respaldo automático a `LocalStorageBackend` ante fallos de red o claves vacías. `express` y `dotenv` permanecen en dependencias para entorno local / AI Studio.
 
@@ -840,3 +841,16 @@ Sistema de internacionalización **sin dependencias externas** ubicado en `src/i
 - **Detección y persistencia (`src/i18n/format.ts`):** al arrancar, `detectInitialLanguage()` comprueba `localStorage` (`roguefut_lang_v1`); si no existe, inspecciona `navigator.languages[0]` / `navigator.language` (español si empieza por `"es"`, inglés en otro caso). El cambio manual desde `SettingsModal` (`Español` / `English`) persiste en `localStorage`.
 - **Formateo con `Intl`:** `formatNumber`, `formatDate`, `formatUtcDateKey`, `formatTime` y `formatRegionName` usan `Intl.NumberFormat`, `Intl.DateTimeFormat` e `Intl.DisplayNames` con el locale activo (`es-ES` / `en-US`).
 - **Estado de adopción (piloto):** migrados `SettingsModal` y `MainMenu`; el resto de pantallas y catálogos permanecen pendientes de migración por tandas sin alterar el motor de partidos ni las fórmulas.
+
+---
+
+## 18. PWA, Offline, ErrorBoundary y Metadatos de Lanzamiento
+
+Configuración de publicación como aplicación web progresiva instalable (actualizado el 2026-12-05, sin tocar `src/core/*` ni `RULES_VERSION`):
+
+- **Manifiesto e iconos (`public/manifest.webmanifest`, `public/pwa-*.png`, `public/apple-touch-icon.png`):** nombre `RogueFut`, `display: "standalone"`, `orientation: "portrait"`, `theme_color: "#0b3d22"`, `background_color: "#072916"`, iconos PNG `192×192`, `512×512`, variantes `maskable` (`192×192` y `512×512`), `apple-touch-icon.png` (`180×180`) y `favicon.svg` derivados del escudo vectorial oficial.
+- **Service Worker (`vite.config.ts` con `vite-plugin-pwa` v2):** genera `dist/sw.js` con Workbox (`generateSW`, `registerType: 'prompt'`, `cleanupOutdatedCaches: true`, `navigateFallback: '/index.html'`), precacheando todos los estáticos de la app para jugar 100% sin conexión. Las llamadas a Supabase usan `NetworkOnly` para que perfiles/rankings/login degraden automáticamente a `LocalStorageBackend` sin errores; las fuentes de Google se cachean con `StaleWhileRevalidate` / `CacheFirst`.
+- **Instalación (`src/utils/pwa.ts`, `SettingsModal.tsx`, `MainMenu.tsx`):** `usePwaInstall()` registra globalmente `beforeinstallprompt` y `appinstalled`, detecta modo `standalone` y Safari iOS. Muestra el botón «Instalar app» en Chrome/Android y una guía breve («Compartir > Añadir a pantalla de inicio») en Safari iOS, con todos los textos en `src/i18n/es.ts` y `src/i18n/en.ts`.
+- **Aviso de actualización (`src/components/PwaUpdateBanner.tsx`):** usa `useRegisterSW` (`virtual:pwa-register/react`) y muestra un banner flotante discreto con el botón «Actualizar» cuando hay una nueva versión lista.
+- **ErrorBoundary global (`src/components/ErrorBoundary.tsx`, `src/main.tsx`):** envuelve `I18nProvider` y `App` para evitar pantallas en blanco ante errores inesperados de renderizado, con mensaje localizado (ES/EN), detalles técnicos plegables y botón «Recargar».
+- **Metadatos de lanzamiento (`index.html`, `public/og-image.png`):** título, descripción, favicons, meta tags iOS/Android PWA y etiquetas OpenGraph + Twitter Card (`summary_large_image` con `og-image.png` 1200×630).

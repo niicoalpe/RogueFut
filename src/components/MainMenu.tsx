@@ -7,9 +7,11 @@ import {
   CheckCircle2,
   Clock,
   Coins,
+  Download,
   Play,
   RotateCcw,
   Settings,
+  Share,
   Sparkles,
   Trophy,
   User,
@@ -38,6 +40,7 @@ import {
   RunState,
 } from '../core/types';
 import { useI18n } from '../i18n';
+import { usePwaInstall } from '../utils/pwa';
 import { backend, LeaderboardEntry } from '../services/backend';
 import { DailyMutatorBadge } from './DailyMutatorBanner';
 import type { ManagerProfilePreview } from './ManagerProfileModal';
@@ -255,6 +258,8 @@ export const MainMenu: React.FC<MainMenuProps> = ({
 }) => {
   const isMobileLandscape = useMobileLandscape();
   const { lang: contextLang, t, formatNumber, formatUtcDateKey } = useI18n();
+  const { canInstall, isIosSafari, promptInstall } = usePwaInstall();
+  const [iosGuideOpen, setIosGuideOpen] = useState(false);
   const activeLang = lang ?? contextLang;
   const dailyModifierText = getDailyModifierTexts(dailyMeta.modifierId, activeLang);
   const [isTabHidden, setIsTabHidden] = useState<boolean>(() =>
@@ -1059,6 +1064,34 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                 </span>
               </button>
             </div>
+
+            {!isMobileLandscape && (canInstall || isIosSafari) && (
+              <div className="mt-1.5 flex flex-col items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (canInstall) {
+                      void promptInstall();
+                    } else if (isIosSafari) {
+                      setIosGuideOpen((prev) => !prev);
+                    }
+                  }}
+                  className="tablet-touch-target inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-950/75 hover:bg-emerald-900/80 border border-[#34d399]/35 text-[11px] font-display font-bold text-emerald-200 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff]"
+                >
+                  <Download className="w-3.5 h-3.5 text-[#34d399] shrink-0" aria-hidden="true" />
+                  <span>{t('pwa.install.cta')}</span>
+                </button>
+                {isIosSafari && iosGuideOpen && (
+                  <div
+                    role="note"
+                    className="w-full px-3 py-2 rounded-xl bg-black/75 border border-[#ffd700]/35 text-[11px] text-emerald-100 flex items-center justify-center gap-1.5 text-center leading-snug"
+                  >
+                    <Share className="w-3.5 h-3.5 text-[#ffd700] shrink-0" aria-hidden="true" />
+                    <span>{t('pwa.install.iosHint')}</span>
+                  </div>
+                )}
+              </div>
+            )}
           </footer>
         </div>
 

@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Check,
   Copy,
+  Download,
   Globe,
   GraduationCap,
   Link2,
@@ -10,6 +11,7 @@ import {
   RotateCcw,
   Save,
   Settings,
+  Share,
   ShieldCheck,
   User,
   Volume2,
@@ -30,6 +32,7 @@ import { RULES_VERSION } from '../core';
 import { DailyModifierId } from '../core/types';
 import { TranslationKey, useI18n } from '../i18n';
 import { ALL_TUTORIAL_SECTIONS, type TutorialSectionId } from '../tutorial';
+import { usePwaInstall } from '../utils/pwa';
 import { UnitTestsConsole } from './UnitTestsConsole';
 
 interface SettingsModalProps {
@@ -70,6 +73,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onLaunchMutatorTest,
 }) => {
   const { lang, setLang, t, formatNumber, formatRegionName } = useI18n();
+  const { canInstall, isIosSafari, isInstalled, promptInstall } = usePwaInstall();
   const [confirmingReset, setConfirmingReset] = useState(false);
   const [confirmingAbandon, setConfirmingAbandon] = useState(false);
   const [tutorialPickerOpen, setTutorialPickerOpen] = useState(false);
@@ -616,6 +620,47 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
             </div>
           </div>
+
+          {/* Instalar App (PWA) */}
+          {(canInstall || isIosSafari || isInstalled) && (
+            <div className="p-3 sm:p-3.5 rounded-2xl bg-black/40 border border-[#34d399]/25 space-y-2.5 min-w-0">
+              <div className="flex items-start gap-2.5 min-w-0">
+                <Download
+                  className="w-5 h-5 text-[#34d399] shrink-0 mt-0.5"
+                  aria-hidden="true"
+                />
+                <div className="min-w-0">
+                  <div className="font-display text-base font-bold text-white leading-tight">
+                    {t('pwa.install.title')}
+                  </div>
+                  <p className="text-[11px] text-slate-300 mt-0.5 leading-snug">
+                    {t('pwa.install.subtitle')}
+                  </p>
+                </div>
+              </div>
+
+              {isInstalled ? (
+                <div className="w-full min-h-[38px] px-3 py-2 rounded-xl bg-emerald-950/50 border border-[#34d399]/40 text-xs font-bold text-[#34d399] flex items-center gap-2">
+                  <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{t('pwa.install.installed')}</span>
+                </div>
+              ) : canInstall ? (
+                <button
+                  type="button"
+                  onClick={() => void promptInstall()}
+                  className="tablet-touch-target arcade-btn-emerald w-full min-h-[42px] py-2 px-3 text-xs font-extrabold rounded-xl cursor-pointer flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff]"
+                >
+                  <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>{t('pwa.install.cta')}</span>
+                </button>
+              ) : isIosSafari ? (
+                <div className="px-3 py-2.5 rounded-xl bg-emerald-950/45 border border-emerald-400/30 text-[11px] text-emerald-100 flex items-start gap-2 leading-snug">
+                  <Share className="w-4 h-4 text-[#ffd700] shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>{t('pwa.install.iosHint')}</span>
+                </div>
+              ) : null}
+            </div>
+          )}
 
           {/* Info del Motor */}
           <div className="p-3.5 rounded-2xl bg-black/40 border border-white/10 space-y-1.5 text-xs text-slate-300">
