@@ -115,9 +115,10 @@ import {
   buildSubmittedRunFromState,
   clearLocalBackendRuns,
   DailyCommunityStats,
+  DailySubmitErrorCode,
   RankingScope,
   SubmitRunStatus,
-  DailySubmitErrorCode,
+  SubmitRunErrorCode,
 } from './services/backend';
 import {
   clearDailyStreakState,
@@ -577,7 +578,7 @@ export default function App() {
     scope: RankingScope;
     rank: number | null;
     submitStatus: SubmitRunStatus;
-    submitErrorCode?: DailySubmitErrorCode;
+    submitErrorCode?: SubmitRunErrorCode;
     isPersonalBest: boolean;
     isOfflineFallback?: boolean;
     errorMessage?: string | null;
@@ -1196,7 +1197,7 @@ export default function App() {
       finalRun: RunState,
       onServerResolved?: (result: {
         status: SubmitRunStatus;
-        errorCode?: DailySubmitErrorCode;
+        errorCode?: SubmitRunErrorCode;
         message: string;
         isOfflineFallback?: boolean;
         errorMessage?: string | null;
@@ -1321,7 +1322,7 @@ export default function App() {
         } else if (serverRes.status === 'DAILY_REJECTED') {
           setDailyServerSync({
             state: 'rejected',
-            errorCode: serverRes.errorCode,
+            errorCode: serverRes.errorCode as DailySubmitErrorCode | undefined,
             message: serverRes.message,
           });
           const rec = buildAttemptRecord(

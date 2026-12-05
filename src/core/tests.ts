@@ -152,8 +152,16 @@ import {
   RunState,
 } from './types';
 import { buildSavedRunPayload, inspectSavedRunPayload } from './autosave';
-import { CONTENT_VERSION, RULES_VERSION, verifyDailyRunServer, verifyRun } from './verification';
 import {
+  CAREER_SERVER_MAX_DECISIONS,
+  CONTENT_VERSION,
+  RULES_VERSION,
+  verifyCareerRunServer,
+  verifyDailyRunServer,
+  verifyRun,
+} from './verification';
+import {
+  buildSubmittedRunFromState,
   computeExactRankFromPool,
   isBetterCareerRun,
   LeaderboardEntry,
@@ -3245,6 +3253,208 @@ export function getUnitTestCases(): UnitTestCase[] {
         );
 
         return `Carrera ${simRun.phase} verificada (${validCareer.decisionesValidadas} dec.) · Hash ${validCareer.hashCriptografico.slice(0, 12)}…`;
+      }
+    )
+  );
+
+  cases.push(
+    defineTest(
+      'verify-career-server-and-integer-guards',
+      'verifyCareerRunServer + guardas Number.isInteger en verifyRun + careerReplay en buildSubmittedRunFromState',
+      'RNG',
+      () => {
+        const seed = 'RUN-A1B2C3D4E5F60708';
+        let simRun = createInitialRun(seed);
+        const decisiones: AccionJugador[] = [];
+        const runRng = new RogueFutRng(simRun.runSeed);
+        let matchRng = new RogueFutRng(simRun.matchState.config.seed);
+
+        let guard = 0;
+        while (simRun.phase !== 'GAME_OVER' && guard < 12) {
+          guard += 1;
+          if (simRun.phase === 'STARTER_PICK') {
+            const starterId = simRun.starterPerkOffers![0].id;
+            decisiones.push({ tipo: 'ELEGIR_PERK_INICIAL', perkId: starterId });
+            simRun = chooseStarterPerk(simRun, starterId);
+          }
+          if (simRun.phase === 'PRE_MATCH') {
+            decisiones.push({ tipo: 'INICIAR_PARTIDO' });
+            simRun = startRunMatch(simRun);
+            matchRng = new RogueFutRng(simRun.matchState.config.seed);
+          }
+          if (simRun.phase === 'IN_MATCH') {
+            let attackIdx = 1;
+            let innerGuard = 0;
+            while (simRun.phase === 'IN_MATCH' && innerGuard < 10) {
+              innerGuard += 1;
+              let exhausted = new Set(simRun.matchState.exhaustedCardIds);
+              let available = simRun.squad.filter((c) => !exhausted.has(c.id));
+              if (available.length === 0) {
+                decisiones.push({ tipo: 'ULTIMO_ALIENTO' });
+                simRun = runEmergencyLastBreath(simRun);
+                exhausted = new Set(simRun.matchState.exhaustedCardIds);
+                available = simRun.squad.filter((c) => !exhausted.has(c.id));
+              }
+              const cardIds = available.slice(0, 2).map((c) => c.id);
+              for (const cid of cardIds) {
+                simRun = runInsertCardAt(simRun, cid);
+              }
+              decisiones.push({
+                tipo: 'EJECUTAR_ATAQUE',
+                indiceAtaque: attackIdx,
+                cardIds,
+                revulsivoSlot: null,
+              });
+              simRun = runResolveDuel(simRun, matchRng);
+              attackIdx += 1;
+            }
+          }
+          if (simRun.phase === 'POST_MATCH') {
+            decisiones.push({ tipo: 'AVANZAR_POST_PARTIDO' });
+            simRun = proceedAfterPostMatch(simRun, runRng);
+            if (simRun.phase === 'PRE_MATCH') {
+              simRun = startRunMatch(simRun);
+              matchRng = new RogueFutRng(simRun.matchState.config.seed);
+            }
+          } else if (simRun.phase === 'PROMOTED') {
+            decisiones.push({ tipo: 'ENTRAR_TIENDA_ASCENSO' });
+            simRun = enterShopAfterPromotion(simRun, runRng);
+          } else if (simRun.phase === 'SHOP') {
+            decisiones.push({ tipo: 'SIGUIENTE_PARTIDO' });
+            simRun = advanceFromShopToNextMatch(simRun);
+            if (simRun.phase === 'PRE_MATCH') {
+              simRun = startRunMatch(simRun);
+              matchRng = new RogueFutRng(simRun.matchState.config.seed);
+            }
+          }
+        }
+
+        const basePayload = {
+          semilla: seed,
+          versionContenido: CONTENT_VERSION,
+          versionReglas: RULES_VERSION,
+          decisiones,
+          resumenCliente: {
+            partidosGanados: simRun.matchesWon,
+            divisionesSuperadas: simRun.divisionsCleared ?? 0,
+            peligroAcumulado: round2(simRun.totalPeligro ?? 0),
+            golesTotales: simRun.totalGoalsScored,
+            faseFinal: simRun.phase,
+          },
+        };
+
+        // 1. Replay válido en servidor
+        const okRes = verifyCareerRunServer(basePayload);
+        assert(
+          okRes.ok === true && Boolean(okRes.verification?.hashCriptografico),
+          `verifyCareerRunServer debe aceptar una carrera válida: ${okRes.message}`
+        );
+
+        // 2. buildSubmittedRunFromState adjunta careerReplay para runs CAREER
+        const submitted = buildSubmittedRunFromState(
+          simRun,
+          okRes.verification,
+          { guestId: '11111111-1111-4111-8111-111111111111', nickname: 'Tester', countryCode: 'ES' },
+          decisiones
+        );
+        assert(
+          submitted.mode === 'CAREER' &&
+            Boolean(submitted.careerReplay) &&
+            submitted.careerReplay!.semilla === seed &&
+            submitted.careerReplay!.decisiones.length === decisiones.length &&
+            submitted.dailyReplay === undefined,
+          'buildSubmittedRunFromState debe adjuntar careerReplay en modo CAREER'
+        );
+
+        // 3. Rechazos de verifyCareerRunServer
+        assert(
+          verifyCareerRunServer({ ...basePayload, semilla: 'DAILY-2026-12-05' }).errorCode ===
+            'CAREER_SEED_INVALID',
+          'Semilla DAILY-* debe devolverse como CAREER_SEED_INVALID'
+        );
+        assert(
+          verifyCareerRunServer({ ...basePayload, semilla: 'INVALID-123' }).errorCode ===
+            'CAREER_SEED_INVALID',
+          'Semilla sin prefijo RUN- debe devolverse como CAREER_SEED_INVALID'
+        );
+        assert(
+          verifyCareerRunServer({ ...basePayload, versionReglas: '2.6.0' }).errorCode ===
+            'RULES_VERSION_MISMATCH',
+          'Versión de reglas antigua debe rechazarse con RULES_VERSION_MISMATCH'
+        );
+        assert(
+          verifyCareerRunServer({ ...basePayload, versionContenido: '0.9.0' }).errorCode ===
+            'CONTENT_VERSION_MISMATCH',
+          'Versión de contenido distinta debe rechazarse con CONTENT_VERSION_MISMATCH'
+        );
+        assert(
+          verifyCareerRunServer({ ...basePayload, decisiones: [] }).errorCode ===
+            'DECISIONS_MISSING',
+          'Log vacío debe rechazarse con DECISIONS_MISSING'
+        );
+        const tooMany = new Array(CAREER_SERVER_MAX_DECISIONS + 1).fill({
+          tipo: 'INICIAR_PARTIDO',
+        }) as AccionJugador[];
+        assert(
+          verifyCareerRunServer({ ...basePayload, decisiones: tooMany }).errorCode ===
+            'DECISIONS_TOO_MANY',
+          'Exceso de decisiones debe rechazarse con DECISIONS_TOO_MANY'
+        );
+        assert(
+          verifyCareerRunServer({
+            ...basePayload,
+            decisiones: decisiones.slice(0, 2),
+            resumenCliente: undefined,
+          }).errorCode === 'REPLAY_INVALID',
+          'Una carrera sin finalizar (fase IN_MATCH) debe rechazarse con REPLAY_INVALID'
+        );
+
+        // 4. Guardas Number.isInteger en verifyRun (NaN y decimales)
+        const starterId = createInitialRun(seed).starterPerkOffers![0].id;
+        const nanMove = verifyRun({
+          versionContenido: CONTENT_VERSION,
+          versionReglas: RULES_VERSION,
+          semilla: seed,
+          esRetoDiario: false,
+          decisiones: [
+            { tipo: 'ELEGIR_PERK_INICIAL', perkId: starterId },
+            { tipo: 'MOVER_CROMO_PLANTILLA', desde: Number.NaN, hasta: 1 },
+          ],
+        });
+        assert(
+          nanMove.valida === false,
+          'MOVER_CROMO_PLANTILLA con NaN debe rechazarse'
+        );
+        const floatSell = verifyRun({
+          versionContenido: CONTENT_VERSION,
+          versionReglas: RULES_VERSION,
+          semilla: seed,
+          esRetoDiario: false,
+          decisiones: [
+            { tipo: 'ELEGIR_PERK_INICIAL', perkId: starterId },
+            { tipo: 'VENDER_PERK', hueco: 0.5 },
+          ],
+        });
+        assert(
+          floatSell.valida === false,
+          'VENDER_PERK con índice decimal debe rechazarse'
+        );
+        const nanReorder = verifyRun({
+          versionContenido: CONTENT_VERSION,
+          versionReglas: RULES_VERSION,
+          semilla: seed,
+          esRetoDiario: false,
+          decisiones: [
+            { tipo: 'ELEGIR_PERK_INICIAL', perkId: starterId },
+            { tipo: 'REORDENAR_PERKS', desde: Number.NaN, hasta: 0 },
+          ],
+        });
+        assert(
+          nanReorder.valida === false,
+          'REORDENAR_PERKS con NaN debe rechazarse'
+        );
+
+        return `verifyCareerRunServer OK · Rechazos (SEED/RULES/CONTENT/LIMIT/PHASE) + guardas NaN/float + careerReplay OK`;
       }
     )
   );

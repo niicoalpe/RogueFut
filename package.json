@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "lint": "tsc --noEmit",
     "sim:mutators": "npx tsx scripts/simulate-mutators.ts",
-    "build:verify-fn": "esbuild src/core/verification.ts --bundle --format=esm --platform=neutral --target=es2022 --outfile=supabase/functions/verify-daily-run/core-verifier.bundle.js"
+    "build:verify-fn": "rolldown src/core/verification.ts --format esm --platform neutral --file supabase/functions/_shared/core-verifier.bundle.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",

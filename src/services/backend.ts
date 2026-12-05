@@ -17,9 +17,11 @@ import {
   VerificationResult,
 } from '../core/types';
 import {
+  CareerServerErrorCode,
   CONTENT_VERSION,
   DailyServerErrorCode,
   RULES_VERSION,
+  verifyCareerRunServer,
   verifyDailyRunServer,
 } from '../core/verification';
 import { loadDailyStreakState } from './dailyStreak';
@@ -71,6 +73,18 @@ export interface DailyReplaySubmission {
   resumenCliente?: RunClientSummary;
 }
 
+/**
+ * Material de re-simulación que viaja con una run CAREER. El servidor (Edge Function
+ * verify-career-run) lo rejuega; nunca confía en el resumen del cliente.
+ */
+export interface CareerReplaySubmission {
+  semilla: string;
+  versionContenido: string;
+  versionReglas: string;
+  decisiones: AccionJugador[];
+  resumenCliente?: RunClientSummary;
+}
+
 export interface SubmittedRun {
   userId: string;
   managerName: string;
@@ -83,6 +97,8 @@ export interface SubmittedRun {
   timestamp: number;
   /** Solo para mode === 'DAILY'. No se persiste en el respaldo local. */
   dailyReplay?: DailyReplaySubmission;
+  /** Solo para mode === 'CAREER'. No se persiste en el respaldo local. */
+  careerReplay?: CareerReplaySubmission;
 }
 
 export type SubmittedRunInput = SubmittedRun;
@@ -129,6 +145,7 @@ export interface RankingsResponse {
 export type SubmitRunStatus =
   | 'NEW_PERSONAL_BEST'
   | 'NOT_PERSONAL_BEST'
+  | 'CAREER_REJECTED'
   | 'DAILY_ACCEPTED'
   | 'DAILY_ALREADY_PLAYED'
   | 'DAILY_REJECTED';
@@ -136,12 +153,17 @@ export type SubmitRunStatus =
 /** Códigos de rechazo de una run diaria (p. ej. DAILY_DATE_EXPIRED si termina pasada la medianoche UTC). */
 export type DailySubmitErrorCode = DailyServerErrorCode | 'REPLAY_MISSING';
 
+/** Códigos de rechazo de una run de Carrera en servidor. */
+export type CareerSubmitErrorCode = CareerServerErrorCode | 'REPLAY_MISSING';
+
+export type SubmitRunErrorCode = DailySubmitErrorCode | CareerSubmitErrorCode;
+
 export interface SubmitRunResult {
   accepted: boolean;
   isPersonalBest: boolean;
   status: SubmitRunStatus;
-  /** Presente solo cuando status === 'DAILY_REJECTED' */
-  errorCode?: DailySubmitErrorCode;
+  /** Presente cuando status === 'DAILY_REJECTED' o 'CAREER_REJECTED' */
+  errorCode?: SubmitRunErrorCode;
   message: string;
   entry: LeaderboardEntry;
   profile: PlayerProfile;
@@ -445,6 +467,23 @@ export function buildSubmittedRunFromState(
           } satisfies DailyReplaySubmission,
         }
       : {}),
+    ...(!run.isDailyChallenge && decisiones
+      ? {
+          careerReplay: {
+            semilla: run.runSeed,
+            versionContenido: CONTENT_VERSION,
+            versionReglas: RULES_VERSION,
+            decisiones: [...decisiones],
+            resumenCliente: {
+              partidosGanados: run.matchesWon,
+              divisionesSuperadas: run.divisionsCleared ?? 0,
+              peligroAcumulado: Math.round((run.totalPeligro ?? 0) * 100) / 100,
+              golesTotales: run.totalGoalsScored,
+              faseFinal: run.phase,
+            },
+          } satisfies CareerReplaySubmission,
+        }
+      : {}),
   };
 }
 
@@ -464,6 +503,30 @@ function buildRejectedDailyResult(params: {
     entry: toLeaderboardEntry({
       run: params.run,
       id: `rejected-daily-${params.errorCode}`,
+      isCurrentUser: true,
+      isSimulated: false,
+    }),
+    profile: params.profile,
+    ranks: { DAILY: null, MUNDIAL: null, NACIONAL: null },
+  };
+}
+
+/** Construye la respuesta de rechazo de una run de Carrera (sin escribir nada). */
+function buildRejectedCareerResult(params: {
+  run: SubmittedRun;
+  profile: PlayerProfile;
+  errorCode: CareerSubmitErrorCode;
+  message: string;
+}): SubmitRunResult {
+  return {
+    accepted: false,
+    isPersonalBest: false,
+    status: 'CAREER_REJECTED',
+    errorCode: params.errorCode,
+    message: params.message,
+    entry: toLeaderboardEntry({
+      run: params.run,
+      id: `rejected-career-${params.errorCode}`,
       isCurrentUser: true,
       isSimulated: false,
     }),
@@ -1506,6 +1569,29 @@ export class LocalStorageBackend implements RogueFutBackend {
       normalizedRun.totalScore =
         Math.round(Math.max(0, verified.resumenVerificado.peligroAcumulado) * 100) / 100;
       normalizedRun.verifiedHash = verified.hashCriptografico;
+    } else if (run.careerReplay) {
+      const localCheck = verifyCareerRunServer(run.careerReplay);
+      if (!localCheck.ok) {
+        return buildRejectedCareerResult({
+          run: normalizedRun,
+          profile,
+          errorCode: localCheck.errorCode ?? 'REPLAY_INVALID',
+          message: localCheck.message ?? 'Run de Carrera rechazada.',
+        });
+      }
+      const verified = localCheck.verification!;
+      normalizedRun.divisionReached = Math.max(
+        1,
+        Math.round(verified.finalRunState?.division ?? 1),
+        Math.round(verified.resumenVerificado.divisionesSuperadas) + 1
+      );
+      normalizedRun.matchesWon = Math.max(
+        0,
+        Math.round(verified.resumenVerificado.partidosGanados)
+      );
+      normalizedRun.totalScore =
+        Math.round(Math.max(0, verified.resumenVerificado.peligroAcumulado) * 100) / 100;
+      normalizedRun.verifiedHash = verified.hashCriptografico;
     }
 
     const existingRuns = this.readUserRuns(profile.guestId);
@@ -1906,11 +1992,6 @@ interface SupabaseRunRow {
   created_at: string;
 }
 
-interface SupabaseSubmitCareerRpcRow extends SupabaseRunRow {
-  accepted: boolean;
-  is_personal_best: boolean;
-}
-
 function isUserGoogleLinked(user: User | null | undefined): boolean {
   if (!user) return false;
   if (Array.isArray(user.identities)) {
@@ -2225,14 +2306,8 @@ export class SupabaseBackend implements RogueFutBackend {
         throw upsertError ?? new Error('No se pudo guardar el perfil en Supabase.');
       }
 
-      // Mantener coherentes las runs previas del mismo usuario en los rankings
-      await this.client
-        .from('runs')
-        .update({
-          manager_name: nextNickname,
-          country: nextCountryCode,
-        })
-        .eq('user_id', user.id);
+      // La sincronización de manager_name y country hacia public.runs se realiza
+      // automáticamente en PostgreSQL mediante el trigger AFTER UPDATE en public.profiles.
 
       await this.fallback.saveProfile({
         nickname: nextNickname,
@@ -2320,7 +2395,8 @@ export class SupabaseBackend implements RogueFutBackend {
     // Anti-trampa:
     // - DAILY: la verificación autoritativa ocurre en la Edge Function `verify-daily-run`
     //   (verifyDailyRunServer sobre el log de decisiones y la hora del servidor).
-    // - CAREER: pendiente de verificación en servidor (usa la RPC submit_career_run).
+    // - CAREER: la verificación autoritativa (Nivel 1) ocurre en la Edge Function
+    //   `verify-career-run` (verifyCareerRunServer sobre el log de decisiones).
     try {
       const user = await this.ensureUser();
       if (!user) {
@@ -2357,58 +2433,78 @@ export class SupabaseBackend implements RogueFutBackend {
       let targetEntry: LeaderboardEntry;
 
       if (mode === 'CAREER') {
-        let { data: rpcData, error: rpcError } = await this.client.rpc(
-          'submit_career_run',
-          {
-            p_manager_name: normalizedRun.managerName,
-            p_country: normalizedRun.country,
-            p_division_reached: normalizedRun.divisionReached,
-            p_matches_won: normalizedRun.matchesWon,
-            p_total_score: normalizedRun.totalScore,
-            p_verified_hash: normalizedRun.verifiedHash,
-            p_rules_version: RULES_VERSION,
-          }
-        );
-
-        // Compatibilidad temporal si la migración SQL de p_rules_version aún no se ejecutó en Supabase
-        if (
-          rpcError &&
-          (rpcError.code === 'PGRST202' ||
-            rpcError.code === '42883' ||
-            String(rpcError.message ?? '').includes('p_rules_version'))
-        ) {
-          const legacyRes = await this.client.rpc('submit_career_run', {
-            p_manager_name: normalizedRun.managerName,
-            p_country: normalizedRun.country,
-            p_division_reached: normalizedRun.divisionReached,
-            p_matches_won: normalizedRun.matchesWon,
-            p_total_score: normalizedRun.totalScore,
-            p_verified_hash: normalizedRun.verifiedHash,
+        // El cliente ya NO escribe runs CAREER vía RPC directa: la Edge Function
+        // verify-career-run rejuega la partida y persiste vía submit_career_run_verified.
+        const replay = run.careerReplay;
+        if (!replay) {
+          return buildRejectedCareerResult({
+            run: normalizedRun,
+            profile,
+            errorCode: 'REPLAY_MISSING',
+            message: 'Falta el registro de decisiones de la run de Carrera.',
           });
-          rpcData = legacyRes.data;
-          rpcError = legacyRes.error;
         }
 
-        if (rpcError) {
-          throw rpcError;
+        const { data: fnData, error: fnError } = await this.client.functions.invoke(
+          'verify-career-run',
+          { body: { careerReplay: replay } }
+        );
+        if (fnError) {
+          const errCtx = (fnError as { context?: { json?: () => Promise<unknown> } })?.context;
+          if (errCtx && typeof errCtx.json === 'function') {
+            try {
+              const parsed = (await errCtx.json()) as {
+                ok?: boolean;
+                errorCode?: CareerSubmitErrorCode;
+                message?: string;
+              } | null;
+              if (parsed && parsed.ok === false && parsed.errorCode) {
+                return buildRejectedCareerResult({
+                  run: normalizedRun,
+                  profile,
+                  errorCode: parsed.errorCode,
+                  message: parsed.message ?? 'Run de Carrera rechazada por el servidor.',
+                });
+              }
+            } catch {
+              // Ignorar error al parsear cuerpo HTTP y propagar al catch de red
+            }
+          }
+          throw fnError;
         }
 
-        const rpcRow = (
-          Array.isArray(rpcData) ? rpcData[0] : rpcData
-        ) as SupabaseSubmitCareerRpcRow | null | undefined;
+        const fnResult = fnData as {
+          ok?: boolean;
+          status?: 'NEW_PERSONAL_BEST' | 'NOT_PERSONAL_BEST';
+          accepted?: boolean;
+          isPersonalBest?: boolean;
+          errorCode?: CareerSubmitErrorCode;
+          message?: string;
+          row?: SupabaseRunRow;
+        } | null;
 
-        if (!rpcRow) {
-          throw new Error('No se recibió respuesta de submit_career_run.');
+        if (!fnResult || fnResult.ok !== true) {
+          return buildRejectedCareerResult({
+            run: normalizedRun,
+            profile,
+            errorCode: fnResult?.errorCode ?? 'REPLAY_INVALID',
+            message: fnResult?.message ?? 'Run de Carrera rechazada por el servidor.',
+          });
+        }
+        if (!fnResult.row) {
+          throw new Error('La Edge Function no devolvió la fila de la run de Carrera.');
         }
 
-        accepted = Boolean(rpcRow.accepted);
-        isPersonalBest = Boolean(rpcRow.is_personal_best);
+        isPersonalBest = Boolean(
+          fnResult.isPersonalBest ?? fnResult.status === 'NEW_PERSONAL_BEST'
+        );
+        accepted = Boolean(fnResult.accepted ?? isPersonalBest);
         status = isPersonalBest ? 'NEW_PERSONAL_BEST' : 'NOT_PERSONAL_BEST';
         message = isPersonalBest
           ? '¡Nuevo récord personal!'
           : 'No supera tu mejor run';
-        targetRow = rpcRow;
-        targetEntry = this.mapRunRowToLeaderboardEntry(rpcRow, user.id);
+        targetRow = fnResult.row;
+        targetEntry = this.mapRunRowToLeaderboardEntry(fnResult.row, user.id);
       } else {
         // El cliente ya NO inserta runs DAILY: la Edge Function verify-daily-run rejuega la
         // partida con la hora del servidor, deriva el mutador de la fecha UTC y la inserta.

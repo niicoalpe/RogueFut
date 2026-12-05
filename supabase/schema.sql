@@ -9,11 +9,15 @@
 --   - migrate_career_rules_version_and_profile_season.sql
 --
 -- Seguridad anti-trampa:
---   - El cliente NO tiene permiso de INSERT directo sobre public.runs.
+--   - El cliente NO tiene permiso de INSERT ni UPDATE directo sobre public.runs.
 --   - Las runs DAILY se verifican en la Edge Function `verify-daily-run` y se
---     insertan únicamente vía `submit_daily_run_verified` (service_role).
---   - Las runs CAREER se escriben únicamente vía `submit_career_run`
---     (SECURITY DEFINER, 1 mejor run por usuario).
+--     insertan únicamente vía `submit_daily_run_verified` (solo service_role).
+--   - Las runs CAREER se verifican en la Edge Function `verify-career-run` y se
+--     escriben únicamente vía `submit_career_run_verified` (solo service_role,
+--     1 mejor run por usuario con verified_hash obligatorio).
+--   - Los cambios de `manager_name` y `country` en `public.profiles` (únicas
+--     columnas actualizables por `authenticated`) se sincronizan a `public.runs`
+--     mediante el trigger AFTER UPDATE `profiles_sync_runs_identity_trg`.
 -- ============================================================================
 
 -- 1. Tabla de perfiles de míster
@@ -117,16 +121,10 @@ CREATE POLICY "runs_select_public"
   TO anon, authenticated
   USING (true);
 
--- Sin política INSERT directa: las runs solo se insertan vía RPC/Edge Function
+-- Sin políticas INSERT ni UPDATE directas: las runs solo se escriben vía Edge Functions
+-- (service_role) y los cambios de nombre/país se sincronizan por trigger desde profiles.
 DROP POLICY IF EXISTS "runs_insert_own" ON public.runs;
-
 DROP POLICY IF EXISTS "runs_update_own" ON public.runs;
-CREATE POLICY "runs_update_own"
-  ON public.runs
-  FOR UPDATE
-  TO authenticated
-  USING (auth.uid() = user_id)
-  WITH CHECK (auth.uid() = user_id);
 
 -- 5. Permisos explícitos (GRANT)
 REVOKE ALL ON public.profiles FROM PUBLIC, anon;
@@ -134,11 +132,44 @@ REVOKE ALL ON public.runs FROM PUBLIC, anon;
 
 GRANT USAGE ON SCHEMA public TO anon, authenticated;
 
-GRANT SELECT, INSERT, UPDATE ON public.profiles TO authenticated;
+REVOKE UPDATE ON public.profiles FROM authenticated;
+GRANT SELECT, INSERT ON public.profiles TO authenticated;
+GRANT UPDATE (manager_name, country) ON public.profiles TO authenticated;
 
 GRANT SELECT ON public.runs TO anon, authenticated;
-REVOKE INSERT ON public.runs FROM authenticated, anon;
-GRANT UPDATE (manager_name, country) ON public.runs TO authenticated;
+REVOKE INSERT, UPDATE, DELETE ON public.runs FROM authenticated, anon;
+
+-- 5b. Trigger para sincronizar manager_name y country de profiles hacia runs
+CREATE OR REPLACE FUNCTION public.sync_profile_identity_to_runs()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+BEGIN
+  IF NEW.manager_name IS DISTINCT FROM OLD.manager_name
+     OR NEW.country IS DISTINCT FROM OLD.country THEN
+    UPDATE public.runs
+    SET
+      manager_name = NEW.manager_name,
+      country = NEW.country
+    WHERE user_id = NEW.id;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.sync_profile_identity_to_runs() FROM PUBLIC, anon, authenticated;
+
+DROP TRIGGER IF EXISTS profiles_sync_runs_identity_trg ON public.profiles;
+CREATE TRIGGER profiles_sync_runs_identity_trg
+  AFTER UPDATE OF manager_name, country ON public.profiles
+  FOR EACH ROW
+  WHEN (
+    OLD.manager_name IS DISTINCT FROM NEW.manager_name
+    OR OLD.country IS DISTINCT FROM NEW.country
+  )
+  EXECUTE FUNCTION public.sync_profile_identity_to_runs();
 
 -- 6. Reloj autoritativo del servidor
 CREATE OR REPLACE FUNCTION public.get_server_utc_now()
@@ -152,39 +183,37 @@ $$;
 REVOKE ALL ON FUNCTION public.get_server_utc_now() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.get_server_utc_now() TO anon, authenticated, service_role;
 
--- 7. RPC SECURITY DEFINER para guardar la mejor run CAREER por jugador
-DROP FUNCTION IF EXISTS public.submit_career_run(text, text, integer, integer, double precision, text);
+-- 7. RPC SECURITY DEFINER verificada para guardar la mejor run CAREER por jugador (solo service_role)
+-- Revocación defensiva de las firmas legadas `submit_career_run` para clientes (anon/authenticated)
+DO $$
+BEGIN
+  IF to_regprocedure('public.submit_career_run(text,text,integer,integer,double precision,text)') IS NOT NULL THEN
+    REVOKE ALL ON FUNCTION public.submit_career_run(text, text, integer, integer, double precision, text)
+      FROM PUBLIC, anon, authenticated;
+  END IF;
+  IF to_regprocedure('public.submit_career_run(text,text,integer,integer,double precision,text,text)') IS NOT NULL THEN
+    REVOKE ALL ON FUNCTION public.submit_career_run(text, text, integer, integer, double precision, text, text)
+      FROM PUBLIC, anon, authenticated;
+  END IF;
+END;
+$$;
 
-CREATE OR REPLACE FUNCTION public.submit_career_run(
+CREATE OR REPLACE FUNCTION public.submit_career_run_verified(
+  p_user_id uuid,
   p_manager_name text,
   p_country text,
   p_division_reached integer,
   p_matches_won integer,
   p_total_score double precision,
-  p_verified_hash text DEFAULT NULL,
-  p_rules_version text DEFAULT NULL
+  p_verified_hash text,
+  p_rules_version text
 )
-RETURNS TABLE (
-  accepted boolean,
-  is_personal_best boolean,
-  id uuid,
-  user_id uuid,
-  manager_name text,
-  country text,
-  mode text,
-  division_reached integer,
-  matches_won integer,
-  total_score double precision,
-  verified_hash text,
-  daily_date date,
-  created_at timestamptz
-)
+RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
 DECLARE
-  v_user_id uuid := auth.uid();
   v_manager_name text;
   v_country text;
   v_score double precision;
@@ -195,8 +224,11 @@ DECLARE
   v_row public.runs%ROWTYPE;
   v_is_better boolean := false;
 BEGIN
-  IF v_user_id IS NULL THEN
-    RAISE EXCEPTION 'Authentication required' USING ERRCODE = '42501';
+  IF p_user_id IS NULL THEN
+    RAISE EXCEPTION 'user_id required' USING ERRCODE = '22023';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM auth.users u WHERE u.id = p_user_id) THEN
+    RAISE EXCEPTION 'Unknown user' USING ERRCODE = '22023';
   END IF;
 
   v_manager_name := left(regexp_replace(btrim(coalesce(p_manager_name, '')), '\s+', ' ', 'g'), 24);
@@ -223,17 +255,20 @@ BEGIN
   END IF;
   v_score := round((p_total_score)::numeric, 2)::double precision;
 
-  IF p_verified_hash IS NOT NULL AND p_verified_hash !~ '^[0-9a-f]{64}$' THEN
+  IF p_verified_hash IS NULL OR p_verified_hash !~ '^[0-9a-f]{64}$' THEN
     RAISE EXCEPTION 'Invalid verified_hash' USING ERRCODE = '22023';
   END IF;
 
   v_rules_version := nullif(left(btrim(coalesce(p_rules_version, '')), 32), '');
+  IF v_rules_version IS NULL THEN
+    RAISE EXCEPTION 'Invalid rules_version' USING ERRCODE = '22023';
+  END IF;
 
-  PERFORM pg_advisory_xact_lock(hashtextextended(v_user_id::text || ':CAREER', 0));
+  PERFORM pg_advisory_xact_lock(hashtextextended(p_user_id::text || ':CAREER', 0));
 
   SELECT r.* INTO v_existing
   FROM public.runs r
-  WHERE r.user_id = v_user_id
+  WHERE r.user_id = p_user_id
     AND r.mode = 'CAREER'
   LIMIT 1;
 
@@ -244,18 +279,17 @@ BEGIN
       rules_version, created_at
     )
     VALUES (
-      v_user_id, v_manager_name, v_country, 'CAREER',
+      p_user_id, v_manager_name, v_country, 'CAREER',
       p_division_reached, p_matches_won, v_score, p_verified_hash, NULL,
       v_rules_version, v_now
     )
     RETURNING * INTO v_row;
 
-    RETURN QUERY SELECT
-      true, true,
-      v_row.id, v_row.user_id, v_row.manager_name, v_row.country, v_row.mode,
-      v_row.division_reached, v_row.matches_won, v_row.total_score,
-      v_row.verified_hash, v_row.daily_date, v_row.created_at;
-    RETURN;
+    RETURN jsonb_build_object(
+      'accepted', true,
+      'is_personal_best', true,
+      'row', to_jsonb(v_row)
+    );
   END IF;
 
   IF v_existing.created_at < v_season_start THEN
@@ -281,28 +315,32 @@ BEGIN
       matches_won = p_matches_won,
       total_score = v_score,
       verified_hash = p_verified_hash,
-      rules_version = coalesce(v_rules_version, r.rules_version),
+      rules_version = v_rules_version,
       created_at = v_now
     WHERE r.id = v_existing.id
     RETURNING * INTO v_row;
 
-    RETURN QUERY SELECT
-      true, true,
-      v_row.id, v_row.user_id, v_row.manager_name, v_row.country, v_row.mode,
-      v_row.division_reached, v_row.matches_won, v_row.total_score,
-      v_row.verified_hash, v_row.daily_date, v_row.created_at;
+    RETURN jsonb_build_object(
+      'accepted', true,
+      'is_personal_best', true,
+      'row', to_jsonb(v_row)
+    );
   ELSE
-    RETURN QUERY SELECT
-      false, false,
-      v_existing.id, v_existing.user_id, v_existing.manager_name, v_existing.country, v_existing.mode,
-      v_existing.division_reached, v_existing.matches_won, v_existing.total_score,
-      v_existing.verified_hash, v_existing.daily_date, v_existing.created_at;
+    RETURN jsonb_build_object(
+      'accepted', false,
+      'is_personal_best', false,
+      'row', to_jsonb(v_existing)
+    );
   END IF;
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.submit_career_run(text, text, integer, integer, double precision, text, text) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.submit_career_run(text, text, integer, integer, double precision, text, text) TO authenticated;
+REVOKE ALL ON FUNCTION public.submit_career_run_verified(
+  uuid, text, text, integer, integer, double precision, text, text
+) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.submit_career_run_verified(
+  uuid, text, text, integer, integer, double precision, text, text
+) TO service_role;
 
 -- 8. RPC SECURITY DEFINER para inserción verificada del Reto Diario (solo service_role)
 CREATE OR REPLACE FUNCTION public.submit_daily_run_verified(

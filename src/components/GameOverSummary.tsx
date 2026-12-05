@@ -23,8 +23,8 @@ import { RunState } from '../core/types';
 import { getDivisionNameKey, getDivisionTierKey, useI18n } from '../i18n';
 import {
   DailyCommunityStats,
-  DailySubmitErrorCode,
   RankingScope,
+  SubmitRunErrorCode,
   SubmitRunStatus,
 } from '../services/backend';
 import { loadDailyStreakState } from '../services/dailyStreak';
@@ -53,8 +53,8 @@ export interface AvailableRankInfo {
   scope: RankingScope;
   rank: number | null;
   submitStatus?: SubmitRunStatus;
-  /** Código de rechazo del servidor (p. ej. DAILY_DATE_EXPIRED) cuando submitStatus === 'DAILY_REJECTED' */
-  submitErrorCode?: DailySubmitErrorCode;
+  /** Código de rechazo del servidor (p. ej. DAILY_DATE_EXPIRED) cuando submitStatus === 'DAILY_REJECTED' o 'CAREER_REJECTED' */
+  submitErrorCode?: SubmitRunErrorCode;
   isPersonalBest?: boolean;
   isOfflineFallback?: boolean;
   errorMessage?: string | null;

@@ -339,6 +339,8 @@ export function verifyRun(
           );
         }
         if (
+          !Number.isInteger(accion.desde) ||
+          !Number.isInteger(accion.hasta) ||
           accion.desde < 0 ||
           accion.hasta < 0 ||
           accion.desde >= run.squad.length ||
@@ -358,6 +360,8 @@ export function verifyRun(
       case 'REORDENAR_PERKS': {
         const maxAllowed = Math.min(run.perks.length, run.maxPerkSlots);
         if (
+          !Number.isInteger(accion.desde) ||
+          !Number.isInteger(accion.hasta) ||
           accion.desde < 0 ||
           accion.hasta < 0 ||
           accion.desde >= maxAllowed ||
@@ -390,7 +394,11 @@ export function verifyRun(
             run
           );
         }
-        if (accion.hueco < 0 || accion.hueco >= run.perks.length) {
+        if (
+          !Number.isInteger(accion.hueco) ||
+          accion.hueco < 0 ||
+          accion.hueco >= run.perks.length
+        ) {
           return buildInvalid(
             `Decisión #${i + 1}: hueco de perk inválido (${accion.hueco}).`,
             i,
@@ -476,9 +484,20 @@ export function verifyRun(
           );
         }
         const expectedIdx = run.matchState.history.length + 1;
-        if (accion.indiceAtaque !== expectedIdx) {
+        if (
+          !Number.isInteger(accion.indiceAtaque) ||
+          accion.indiceAtaque !== expectedIdx
+        ) {
           return buildInvalid(
             `Decisión #${i + 1}: índice de ataque inconsistente (${accion.indiceAtaque} !== ${expectedIdx}).`,
+            i,
+            run
+          );
+        }
+
+        if (!Array.isArray(accion.cardIds)) {
+          return buildInvalid(
+            `Decisión #${i + 1}: lista de cromos malformada.`,
             i,
             run
           );
@@ -526,6 +545,17 @@ export function verifyRun(
         }
 
         if (accion.revulsivoSlot !== null) {
+          if (
+            !Number.isInteger(accion.revulsivoSlot) ||
+            accion.revulsivoSlot < 0 ||
+            accion.revulsivoSlot >= run.matchState.revulsivos.length
+          ) {
+            return buildInvalid(
+              `Decisión #${i + 1}: índice de revulsivo inválido (hueco ${String(accion.revulsivoSlot)}).`,
+              i,
+              run
+            );
+          }
           const rev = run.matchState.revulsivos[accion.revulsivoSlot];
           if (!rev || rev.used) {
             return buildInvalid(
@@ -611,6 +641,7 @@ export function verifyRun(
           );
         }
         if (
+          !Number.isInteger(accion.replaceSquadIndex) ||
           accion.replaceSquadIndex < 0 ||
           accion.replaceSquadIndex >= run.squad.length
         ) {
@@ -658,10 +689,11 @@ export function verifyRun(
           (p) => p.offerId === accion.offerId
         );
         const validReplaceSlot =
-          run.perks.length < run.maxPerkSlots ||
-          (accion.replaceSlotIndex !== null &&
-            accion.replaceSlotIndex >= 0 &&
-            accion.replaceSlotIndex < run.maxPerkSlots);
+          accion.replaceSlotIndex === null
+            ? run.perks.length < run.maxPerkSlots
+            : Number.isInteger(accion.replaceSlotIndex) &&
+              accion.replaceSlotIndex >= 0 &&
+              accion.replaceSlotIndex < run.maxPerkSlots;
         if (
           !perkOffer ||
           perkOffer.sold ||
@@ -700,7 +732,11 @@ export function verifyRun(
       case 'ELEGIR_CROMO_SOBRE': {
         if (
           !run.activePack ||
+          !Number.isInteger(accion.packCardIndex) ||
+          accion.packCardIndex < 0 ||
+          accion.packCardIndex >= run.activePack.cards.length ||
           !run.activePack.cards[accion.packCardIndex] ||
+          !Number.isInteger(accion.replaceSquadIndex) ||
           accion.replaceSquadIndex < 0 ||
           accion.replaceSquadIndex >= run.squad.length
         ) {
@@ -760,6 +796,17 @@ export function verifyRun(
       }
 
       case 'REPONER_REVULSIVO': {
+        if (
+          !Number.isInteger(accion.slotIndex) ||
+          accion.slotIndex < 0 ||
+          accion.slotIndex >= run.revulsivos.length
+        ) {
+          return buildInvalid(
+            `Decisión #${i + 1}: índice de revulsivo inválido.`,
+            i,
+            run
+          );
+        }
         const rev = run.revulsivos[accion.slotIndex];
         const restockCost = applyMutatorShopPrice(
           REVULSIVO_RESTOCK_COST,
@@ -785,6 +832,17 @@ export function verifyRun(
       }
 
       case 'ENTRENAR_CROMO': {
+        if (
+          !Number.isInteger(accion.squadIndex) ||
+          accion.squadIndex < 0 ||
+          accion.squadIndex >= run.squad.length
+        ) {
+          return buildInvalid(
+            `Decisión #${i + 1}: índice de cromo inválido para entrenar.`,
+            i,
+            run
+          );
+        }
         const card = run.squad[accion.squadIndex];
         if (
           run.phase !== 'SHOP' ||
@@ -809,6 +867,29 @@ export function verifyRun(
         if (run.phase !== 'SHOP' || !canSkipShop(run.shop)) {
           return buildInvalid(
             `Decisión #${i + 1}: no se puede saltar la tienda en fase ${run.phase} o tras realizar compras.`,
+            i,
+            run
+          );
+        }
+        if (
+          accion.rewardType !== 'FREE_PACK' &&
+          accion.rewardType !== 'BONUS_COINS' &&
+          accion.rewardType !== 'FOIL_UPGRADE'
+        ) {
+          return buildInvalid(
+            `Decisión #${i + 1}: recompensa al saltar tienda inválida (${String(accion.rewardType)}).`,
+            i,
+            run
+          );
+        }
+        if (
+          accion.foilTargetSquadIndex !== undefined &&
+          (!Number.isInteger(accion.foilTargetSquadIndex) ||
+            accion.foilTargetSquadIndex < 0 ||
+            accion.foilTargetSquadIndex >= run.squad.length)
+        ) {
+          return buildInvalid(
+            `Decisión #${i + 1}: índice de cromo para mejora FOIL inválido.`,
             i,
             run
           );
@@ -1066,6 +1147,139 @@ export function verifyDailyRunServer(
     dateKey: ctx.dateKey,
     catalogVersion: ctx.catalogVersion,
     modifierId: ctx.modifierId,
+    verification,
+  };
+}
+
+// ============================================================================
+// Verificación SERVIDOR del Modo Carrera (Edge Function / modo local simulado)
+// ============================================================================
+
+/** Límite defensivo del log de decisiones aceptado por el servidor para Carrera. */
+export const CAREER_SERVER_MAX_DECISIONS = 5000;
+
+const CAREER_SEED_REGEX = /^RUN-[A-Za-z0-9_-]{4,64}$/;
+
+export type CareerServerErrorCode =
+  | 'CAREER_SEED_INVALID'
+  | 'RULES_VERSION_MISMATCH'
+  | 'CONTENT_VERSION_MISMATCH'
+  | 'DECISIONS_MISSING'
+  | 'DECISIONS_TOO_MANY'
+  | 'REPLAY_INVALID';
+
+export interface CareerServerVerifyPayload {
+  semilla: string;
+  versionContenido?: string;
+  versionReglas?: string;
+  decisiones: AccionJugador[];
+  resumenCliente?: RunClientSummary;
+}
+
+export interface CareerServerVerificationResult {
+  ok: boolean;
+  errorCode: CareerServerErrorCode | null;
+  message: string | null;
+  semilla: string;
+  verification: VerificationResult | null;
+}
+
+/**
+ * Verificación autoritativa de una run de Modo Carrera (Nivel 1: replay determinista).
+ * - Valida formato de semilla `RUN-*` (rechaza semillas diarias o arbitrarias).
+ * - Comprueba RULES_VERSION, CONTENT_VERSION y límite defensivo de decisiones.
+ * - Rejuega las decisiones con el motor determinista (`verifyRun`, `esRetoDiario: false`).
+ * - Exige fase final `GAME_OVER` o `PROMOTED` con `division >= 4` (título continental / infinito).
+ * - La puntuación válida es `verification.resumenVerificado`, nunca el resumen del cliente.
+ */
+export function verifyCareerRunServer(
+  payload: CareerServerVerifyPayload
+): CareerServerVerificationResult {
+  const semilla = (payload?.semilla ?? '').toString().trim();
+  const fail = (
+    errorCode: CareerServerErrorCode,
+    message: string,
+    verification: VerificationResult | null = null
+  ): CareerServerVerificationResult => ({
+    ok: false,
+    errorCode,
+    message,
+    semilla,
+    verification,
+  });
+
+  if (
+    !semilla ||
+    semilla.toUpperCase().startsWith('DAILY-') ||
+    !CAREER_SEED_REGEX.test(semilla)
+  ) {
+    return fail(
+      'CAREER_SEED_INVALID',
+      'La semilla no corresponde a una run de Carrera válida (formato RUN-*).'
+    );
+  }
+
+  const versionReglas = payload.versionReglas;
+  if (versionReglas !== RULES_VERSION) {
+    return fail(
+      'RULES_VERSION_MISMATCH',
+      `Versión de reglas incompatible (${String(versionReglas)} !== ${RULES_VERSION}).`
+    );
+  }
+
+  const versionContenido = payload.versionContenido;
+  if (versionContenido !== CONTENT_VERSION) {
+    return fail(
+      'CONTENT_VERSION_MISMATCH',
+      `Versión de contenido incompatible (${String(versionContenido)} !== ${CONTENT_VERSION}).`
+    );
+  }
+
+  if (!Array.isArray(payload.decisiones) || payload.decisiones.length === 0) {
+    return fail('DECISIONS_MISSING', 'El registro de decisiones está vacío.');
+  }
+  if (payload.decisiones.length > CAREER_SERVER_MAX_DECISIONS) {
+    return fail(
+      'DECISIONS_TOO_MANY',
+      `Demasiadas decisiones (${payload.decisiones.length} > ${CAREER_SERVER_MAX_DECISIONS}).`
+    );
+  }
+
+  const verification = verifyRun({
+    versionContenido: CONTENT_VERSION,
+    versionReglas: RULES_VERSION,
+    semilla,
+    esRetoDiario: false,
+    decisiones: payload.decisiones,
+    resumenCliente: payload.resumenCliente,
+  });
+  if (!verification.valida) {
+    return fail(
+      'REPLAY_INVALID',
+      verification.motivoInvalidez ?? 'La re-simulación determinista falló.',
+      verification
+    );
+  }
+
+  const finalPhase = verification.resumenVerificado.faseFinal;
+  const finalDivision = verification.finalRunState?.division ?? 0;
+  const isAllowedFinalPhase =
+    finalPhase === 'GAME_OVER' ||
+    (finalPhase === 'PROMOTED' && finalDivision >= 4);
+
+  if (!isAllowedFinalPhase) {
+    return fail(
+      'REPLAY_INVALID',
+      `La run de Carrera debe finalizar en GAME_OVER o PROMOTED (división >= 4); fase final: ${finalPhase} (D${finalDivision}).`,
+      verification
+    );
+  }
+
+  return {
+    ok: true,
+    errorCode: null,
+    message: null,
+    semilla,
     verification,
   };
 }

@@ -1,4 +1,4 @@
-# ARCHITECTURE.md — RogueFut Arcade (Reglas v2.6.0)
+# ARCHITECTURE.md — RogueFut Arcade (Reglas v2.9.0)
 
 > **Deterministic football roguelike deck-builder** — juego de fútbol con cromos coleccionables, talentos, tienda del míster y sistema de verificación anti-trampa.
 
@@ -64,10 +64,13 @@ RogueFut/
 ├── metadata.json               # Metadatos del proyecto (AI Studio)
 ├── .env.example                # Variables de entorno (VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY)
 ├── supabase/
-│   ├── schema.sql                       # Esquema PostgreSQL (profiles, runs, función SECURITY DEFINER submit_career_run, índices únicos de ranking, RLS y GRANT)
-│   ├── migrate_career_unique_best_run.sql # Migración manual (preview SELECT, limpieza de duplicados, índice único CAREER y submit_career_run)
+│   ├── schema.sql                       # Esquema PostgreSQL (profiles, runs, RPCs service_role submit_daily_run_verified y submit_career_run_verified, trigger de sincronización de perfil, índices únicos de ranking, RLS y GRANT)
+│   ├── migrate_career_unique_best_run.sql # Migración manual (preview SELECT, limpieza de duplicados, índice único CAREER)
 │   ├── migrate_daily_server_verification.sql # Migración manual: get_server_utc_now, columnas rules/catalog/mutator, índice único DAILY, REVOKE INSERT en runs y RPC submit_daily_run_verified (solo service_role)
-│   └── functions/verify-daily-run/      # Edge Function (Deno) que verifica y registra runs DAILY (index.ts + deno.json con sloppy-imports; excluida de tsconfig)
+│   └── functions/
+│       ├── _shared/                     # Utilidades compartidas de Edge Functions (http.ts con límite real de bytes en streaming + core-verifier.bundle.js generado con build:verify-fn)
+│       ├── verify-daily-run/            # Edge Function (Deno) que verifica y registra runs DAILY (index.ts + deno.json; excluida de tsconfig)
+│       └── verify-career-run/           # Edge Function (Deno) que verifica y registra runs CAREER Nivel 1 (index.ts + deno.json; excluida de tsconfig)
 │
 └── src/
     ├── main.tsx                # Punto de entrada React (createRoot)
@@ -592,45 +595,56 @@ Cada decisión del jugador se registra como `AccionJugador[]` (log de acciones).
 
 ```typescript
 type AccionJugador =
-  | { tipo: 'CAMBIAR_FORMACION'; formacion: FormationId }
+  | { tipo: 'ELEGIR_PERK_INICIAL'; perkId: string }
+  | { tipo: 'ELEGIR_FORMACION_INICIAL'; formacion: FormationId }
   | { tipo: 'INICIAR_PARTIDO' }
   | { tipo: 'EJECUTAR_ATAQUE'; indiceAtaque; cardIds; revulsivoSlot }
   | { tipo: 'AVANZAR_POST_PARTIDO' }
   | { tipo: 'COMPRAR_CROMO_TIENDA'; offerId; replaceSquadIndex }
-  | { tipo: 'COMPRAR_PERK_TIENDA'; replaceSlotIndex }
-  | ... // 16 tipos en total
+  | { tipo: 'COMPRAR_PERK_TIENDA'; offerId; replaceSlotIndex }
+  | ... // 21 tipos en total; todos los índices numéricos se validan con Number.isInteger
 ```
 
 ### Hash criptográfico
 
 ```
-digestInput = JSON.stringify({ versionContenido, semilla, esRetoDiario, valida, decisiones, resumenVerificado })
+digestInput = JSON.stringify({ versionContenido, versionReglas, semilla, esRetoDiario, valida, decisiones, resumenVerificado })
 hashCriptografico = SHA-256(digestInput)   // implementación FIPS 180-4 pura en JS
 ```
 
 ### Envío automático al servicio de backend (`backend.ts`)
 
-Al finalizar una run (`phase === 'GAME_OVER'` en Carrera o Reto Diario, o `phase === 'PROMOTED'` con `division >= 4` al superar temporada continental/infinita), `App.tsx` ejecuta `verifyRun` de forma pura y, **únicamente si `valida === true`**, construye el payload `{ userId, managerName, country, mode: 'DAILY' | 'CAREER', divisionReached, matchesWon, totalScore, verifiedHash, timestamp }` mediante `buildSubmittedRunFromState` y lo envía a `backend.submitRun(...)`.
+Al finalizar una run (`phase === 'GAME_OVER'` en Carrera o Reto Diario, o `phase === 'PROMOTED'` con `division >= 4` al superar temporada continental/infinita), `App.tsx` ejecuta `verifyRun` de forma pura y, **únicamente si `valida === true`**, construye el payload `{ userId, managerName, country, mode: 'DAILY' | 'CAREER', divisionReached, matchesWon, totalScore, verifiedHash, timestamp, dailyReplay | careerReplay }` mediante `buildSubmittedRunFromState` y lo envía a `backend.submitRun(...)`.
 
-- **Carrera (`CAREER`, rankings `MUNDIAL` y `NACIONAL`):** solo cuenta y se guarda **una única mejor run por jugador** según el orden `(divisionReached DESC, totalScore DESC, matchesWon DESC, antigüedad ASC)` (en caso de empate exacto conserva la más antigua; runs previas a `SUDDEN_DEATH_SEASON_START_MS` quedan sustituidas por runs de la temporada actual). En Supabase, `SupabaseBackend.submitRun` invoca la función `SECURITY DEFINER` `public.submit_career_run(...)` respaldada por el índice único parcial `runs_unique_career_per_user_idx (user_id) WHERE mode = 'CAREER'` (el cliente sigue sin permiso `UPDATE` sobre puntuaciones). `LocalStorageBackend` aplica exactamente la misma regla de sustitución y deduplicación automática, y `SubmitRunResult` (`status: 'NEW_PERSONAL_BEST' | 'NOT_PERSONAL_BEST'`, `isPersonalBest`, `message`) devuelve `«¡Nuevo récord personal!»` si supera o `«No supera tu mejor run»` si no mejora la marca vigente.
+- **Carrera (`CAREER`, rankings `MUNDIAL` y `NACIONAL`):** solo cuenta y se guarda **una única mejor run por jugador** según el orden `(divisionReached DESC, totalScore DESC, matchesWon DESC, antigüedad ASC)` (en caso de empate exacto conserva la más antigua; runs previas a `SUDDEN_DEATH_SEASON_START_MS` quedan sustituidas por runs de la temporada actual). El cliente **ya no invoca** la RPC directa `submit_career_run` (revocada a `authenticated`/`anon`): `SupabaseBackend.submitRun` envía `careerReplay` (semilla `RUN-*`, `versionContenido`, `versionReglas` y `decisiones`) a la Edge Function `verify-career-run`, que valida la run con `verifyCareerRunServer` y persiste mediante `public.submit_career_run_verified(...)` (solo `service_role`, con `verified_hash NOT NULL`), respaldada por el índice único parcial `runs_unique_career_per_user_idx (user_id) WHERE mode = 'CAREER'`. `LocalStorageBackend` mantiene el modo offline de la PWA validando con la misma `verifyCareerRunServer` cuando se adjunta `careerReplay` y aplicando exactamente la misma regla de sustitución y deduplicación; `SubmitRunResult` (`status: 'NEW_PERSONAL_BEST' | 'NOT_PERSONAL_BEST' | 'CAREER_REJECTED'`, `isPersonalBest`, `message`) refleja el resultado.
 - **Reto Diario (`DAILY`):** mantiene una única run por jugador y día UTC mediante `runs_unique_daily_per_user_day_idx`. El cliente **ya no inserta** runs DAILY: `SupabaseBackend.submitRun` envía `dailyReplay` (semilla, `versionContenido`, `versionReglas`, `versionCatalogo`, `modificadorId` declarado y `decisiones`) a la Edge Function `verify-daily-run` (ver «Verificación en servidor del Reto Diario»). Si se rechaza, `SubmitRunResult.status = 'DAILY_REJECTED'` con `errorCode` (p. ej. `DAILY_DATE_EXPIRED`), que `GameOverSummary` muestra como aviso. `LocalStorageBackend` valida en local con la misma `verifyDailyRunServer` usando el reloj del dispositivo.
 - **Posición exacta y participantes:** `getRankings` cuenta jugadores únicos (`totalParticipants`) y, cuando la marca del jugador queda fuera del bloque `limit` devuelto, calcula su posición exacta contando cuántos jugadores distintos tienen una mejor run estrictamente superior (`+ 1`) por ámbito (`DAILY`, `MUNDIAL`, `NACIONAL` filtrado por `countryCode`). Si falta configuración o falla la red, `LocalStorageBackend` aporta respaldo local marcando la respuesta con `isOfflineFallback: true`.
 
-### Verificación en servidor del Reto Diario
+### Verificación en servidor del Reto Diario y Modo Carrera
 
-`verifyDailyRunServer(payload, serverNow)` (`src/core/verification.ts`) es la verificación autoritativa de runs `DAILY` (la usa la Edge Function `supabase/functions/verify-daily-run/index.ts` y el modo simulado local):
+Ambas Edge Functions (`supabase/functions/verify-daily-run/index.ts` y `supabase/functions/verify-career-run/index.ts`) comparten el bundle generado `supabase/functions/_shared/core-verifier.bundle.js` (`npm run build:verify-fn`) y `supabase/functions/_shared/http.ts`, que lee el cuerpo HTTP en streaming aplicando un **límite real de bytes** (`MAX_BODY_BYTES = 2_000_000`, independiente de la cabecera `Content-Length`).
 
-- **Fecha, mutador y catálogo derivados solo de la hora del servidor (UTC):** `resolveDailyContextForServerDate(serverNow)` (`daily.ts`) usa `DAILY_CATALOG_ERAS`/`selectDailyMutatorForDate`. El mutador que declare el cliente (`modificadorId`) nunca se usa para jugar; si difiere del derivado => `MUTATOR_MISMATCH`.
-- **Rechazo estricto por fecha:** la semilla debe ser exactamente `DAILY-<fecha UTC del servidor>`. Fecha anterior => `DAILY_DATE_EXPIRED` (p. ej. run terminada tras las 00:00 UTC); posterior => `DAILY_DATE_INVALID`; semilla no diaria => `DAILY_SEED_INVALID`.
-- **Versiones:** `versionReglas === RULES_VERSION` (`'2.6.0'`, si no `RULES_VERSION_MISMATCH`), `versionContenido === CONTENT_VERSION` y `versionCatalogo === era.version` de la fecha del servidor (hoy, antes del `2026-11-30`, la era v1; no `CATALOG_VERSION` a ciegas), si no `CATALOG_VERSION_MISMATCH`.
-- **Replay determinista:** reutiliza `verifyRun` con `createDailyRun(semilla)` (ganchos del mutador, RNG aislado por `createMutatorRngStream` y log de acciones) y comprueba que `finalRunState.dailyChallenge` coincide con el contexto del servidor. Log vacío => `DECISIONS_MISSING`; más de `DAILY_SERVER_MAX_DECISIONS` => `DECISIONS_TOO_MANY`; fallo del replay o resumen manipulado => `REPLAY_INVALID`.
-- **Puntuación y hash** los fija el servidor a partir de `resumenVerificado`, nunca del cliente. `nombre` y `país` se leen de `profiles`.
-- **Persistencia:** la Edge Function llama a `submit_daily_run_verified(..., p_daily_date)` (solo `service_role`) con el **mismo `dateKey` validado** (sin recalcular `now()`, evitando desajustes a las 00:00:00 UTC). `runs_insert_own` y el `INSERT` de `authenticated` se revocan en `migrate_daily_server_verification.sql`; `CAREER` sigue escribiendo solo vía la RPC `SECURITY DEFINER` `submit_career_run`, **aún sin verificación en servidor** (pendiente).
-- **Compatibilidad Deno:** el camino de verificación en `src/core/` no toca `localStorage`/`window` (los helpers de lockout de `daily.ts` solo los usa la UI); `supabase/functions/**` está excluido de `tsconfig.json` y usa `deno.json` con `sloppy-imports` para los imports sin extensión de `src/core`.
+1. **Reto Diario (`verifyDailyRunServer(payload, serverNow)` en `src/core/verification.ts`):**
+   - **Fecha, mutador y catálogo derivados solo de la hora del servidor (UTC):** `resolveDailyContextForServerDate(serverNow)` (`daily.ts`) usa `DAILY_CATALOG_ERAS`/`selectDailyMutatorForDate`. El mutador que declare el cliente (`modificadorId`) nunca se usa para jugar; si difiere del derivado => `MUTATOR_MISMATCH`.
+   - **Rechazo estricto por fecha:** la semilla debe ser exactamente `DAILY-<fecha UTC del servidor>`. Fecha anterior => `DAILY_DATE_EXPIRED` (p. ej. run terminada tras las 00:00 UTC); posterior => `DAILY_DATE_INVALID`; semilla no diaria => `DAILY_SEED_INVALID`.
+   - **Versiones:** `versionReglas === RULES_VERSION` (`'2.9.0'`, si no `RULES_VERSION_MISMATCH`), `versionContenido === CONTENT_VERSION` y `versionCatalogo === era.version` de la fecha del servidor, si no `CATALOG_VERSION_MISMATCH`.
+   - **Replay determinista:** reutiliza `verifyRun` con `createDailyRun(semilla)` (ganchos del mutador, RNG aislado por `createMutatorRngStream` y log de acciones con validación `Number.isInteger` en índices) y comprueba `faseFinal === 'GAME_OVER'` y coincidencia de `finalRunState.dailyChallenge`. Log vacío => `DECISIONS_MISSING`; más de `DAILY_SERVER_MAX_DECISIONS` => `DECISIONS_TOO_MANY`; fallo del replay o resumen manipulado => `REPLAY_INVALID`.
+   - **Persistencia:** lee `manager_name` y `country` desde `public.profiles` e inserta vía `submit_daily_run_verified(..., p_daily_date)` (solo `service_role`) con el mismo `dateKey` validado.
 
-> **Nota de seguridad:** `verifyRun` en el cliente es solo prevalidación. Para `DAILY` la decisión final es la de `verify-daily-run`; para `CAREER` la verificación en servidor sigue pendiente.
+2. **Modo Carrera — Nivel 1 (`verifyCareerRunServer(payload)` en `src/core/verification.ts`):**
+   - **Semilla y versiones:** valida el formato de semilla de Carrera (`^RUN-[A-Za-z0-9_-]{4,64}$`, rechazando `DAILY-*` => `CAREER_SEED_INVALID`), `versionReglas === RULES_VERSION` (`'2.9.0'`), `versionContenido === CONTENT_VERSION`, y longitud de `decisiones` (`1..CAREER_SERVER_MAX_DECISIONS`). La generación de semillas en cliente se mantiene para preservar el modo offline de la PWA (sin Nivel 2 de semillas en servidor).
+   - **Replay determinista y fase final:** rejuega con `verifyRun({ esRetoDiario: false })` y exige `faseFinal === 'GAME_OVER'` o `faseFinal === 'PROMOTED'` con `division >= 4` (título continental / Modo Infinito).
+   - **Persistencia:** calcula `division_reached`, `matches_won`, `total_score` y `verified_hash` exclusivamente desde el replay del servidor, lee `manager_name` y `country` desde `public.profiles` y persiste mediante `submit_career_run_verified` (solo `service_role`, con `verified_hash NOT NULL` y `rules_version NOT NULL`).
 
-Versión del contenido (`CONTENT_VERSION = '1.0.0'`) y versión de reglas (`RULES_VERSION = '2.6.0'`) garantizan que replays y autoguardados (`src/core/autosave.ts`) de versiones o reglas distintas se detecten e invaliden.
+3. **Permisos y sincronización de identidad (`supabase/schema.sql`):**
+   - `public.runs` no concede `INSERT`, `UPDATE` ni `DELETE` a `authenticated` ni `anon` (se conserva el `SELECT` público para rankings).
+   - `public.profiles` restringe `UPDATE` únicamente a las columnas `(manager_name, country)` para `authenticated` (`created_at` no es modificable por el cliente).
+   - Los cambios en `profiles.manager_name` o `profiles.country` se propagan automáticamente a `public.runs` mediante el trigger `AFTER UPDATE OF manager_name, country ON public.profiles` (`profiles_sync_runs_identity_trg` / `sync_profile_identity_to_runs()` `SECURITY DEFINER`).
+   - **Compatibilidad Deno:** el camino de verificación en `src/core/` no toca `localStorage`/`window`; `supabase/functions/**` está excluido de `tsconfig.json`.
+
+> **Nota de seguridad:** `verifyRun` en el cliente es solo prevalidación. Tanto para `DAILY` (`verify-daily-run`) como para `CAREER` (`verify-career-run`), la decisión final y el cálculo de puntuaciones autoritativos se ejecutan en servidor.
+
+Versión del contenido (`CONTENT_VERSION = '1.0.0'`) y versión de reglas (`RULES_VERSION = '2.9.0'`) garantizan que replays y autoguardados (`src/core/autosave.ts`) de versiones o reglas distintas se detecten e invaliden.
 
 ---
 

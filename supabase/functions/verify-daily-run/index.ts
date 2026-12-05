@@ -6,12 +6,13 @@
 //
 // Flujo:
 //   1. Autentica al usuario con su JWT (invitado anónimo o Google).
-//   2. Lee la hora UTC del servidor (RPC get_server_utc_now) => dateKey, mutador y
+//   2. Lee el body JSON con límite REAL de bytes en streaming.
+//   3. Lee la hora UTC del servidor (RPC get_server_utc_now) => dateKey, mutador y
 //      versión de catálogo se derivan SOLO de esa hora (nunca del cliente).
-//   3. verifyDailyRunServer (src/core/verification.ts): rechazo estricto si la semilla
+//   4. verifyDailyRunServer (src/core/verification.ts): rechazo estricto si la semilla
 //      no es la del día UTC (DAILY_DATE_EXPIRED), comprueba RULES_VERSION / catálogo y
 //      rejuega las decisiones con el motor determinista (ganchos + RNG aislado).
-//   4. Inserta con la RPC submit_daily_run_verified (service_role) pasando el MISMO
+//   5. Inserta con la RPC submit_daily_run_verified (service_role) pasando el MISMO
 //      dateKey validado como p_daily_date. El índice único parcial garantiza 1 intento
 //      por usuario y día UTC.
 //
@@ -20,28 +21,19 @@
 //   { ok: false, errorCode: 'DAILY_DATE_EXPIRED' | ..., message }
 // Errores de autenticación / infraestructura devuelven 4xx / 5xx.
 //
-// Nota Deno: core-verifier.bundle.js se genera con `npm run build:verify-fn` desde
-// src/core/verification.ts para evitar imports relativos sin extensión en el bundler remoto.
+// Nota Deno: ../_shared/core-verifier.bundle.js se genera con `npm run build:verify-fn`
+// desde src/core/verification.ts y lo comparten verify-daily-run y verify-career-run.
 // Esta carpeta está excluida de tsconfig (proyecto Vite).
 // ============================================================================
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { verifyDailyRunServer } from './core-verifier.bundle.js';
-
-const MAX_BODY_BYTES = 2_000_000;
-
-const CORS_HEADERS: Record<string, string> = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-};
-
-function json(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
-  });
-}
+import { verifyDailyRunServer } from '../_shared/core-verifier.bundle.js';
+import {
+  CORS_HEADERS,
+  json,
+  MAX_BODY_BYTES,
+  readJsonBodyWithLimit,
+} from '../_shared/http.ts';
 
 Deno.serve(async (req: Request): Promise<Response> => {
   if (req.method === 'OPTIONS') {
@@ -71,18 +63,16 @@ Deno.serve(async (req: Request): Promise<Response> => {
   }
   const userId = userData.user.id;
 
-  // 2. Cuerpo ----------------------------------------------------------------
-  const declaredLength = Number(req.headers.get('content-length') ?? '0');
-  if (declaredLength > MAX_BODY_BYTES) {
-    return json({ ok: false, errorCode: 'PAYLOAD_TOO_LARGE', message: 'Body too large.' }, 413);
+  // 2. Cuerpo (con límite real de bytes en streaming) ------------------------
+  const parsedBody = await readJsonBodyWithLimit(req, MAX_BODY_BYTES);
+  if (!parsedBody.ok) {
+    return json(
+      { ok: false, errorCode: parsedBody.errorCode, message: parsedBody.message },
+      parsedBody.status
+    );
   }
-  let replay: unknown;
-  try {
-    const body = await req.json();
-    replay = body?.dailyReplay;
-  } catch {
-    return json({ ok: false, errorCode: 'BAD_REQUEST', message: 'Invalid JSON.' }, 400);
-  }
+  const bodyObj = parsedBody.data as Record<string, unknown> | null;
+  const replay = bodyObj && typeof bodyObj === 'object' ? bodyObj.dailyReplay : null;
   if (!replay || typeof replay !== 'object') {
     return json({ ok: false, errorCode: 'BAD_REQUEST', message: 'dailyReplay missing.' }, 400);
   }
