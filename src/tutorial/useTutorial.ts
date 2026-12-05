@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ALL_TUTORIAL_SECTIONS,
-  CAREER_TUTORIAL_SECTIONS,
   LEGACY_TUTORIAL_STORAGE_KEY,
   PRE_MATCH_TUTORIAL_STORAGE_KEY,
   TUTORIAL_STEPS_BY_SECTION,
@@ -75,10 +74,6 @@ const DEFAULT_PROGRESS: TutorialProgressState = {
 };
 
 const EMPTY_STEPS: readonly TutorialStep[] = [];
-
-function isCareerSection(section: TutorialSectionId): section is TutorialPhase {
-  return section === 'prematch' || section === 'match' || section === 'shop';
-}
 
 function escapeAttrValue(value: string): string {
   if (typeof CSS !== 'undefined' && typeof CSS.escape === 'function') {
@@ -482,14 +477,8 @@ export function useGuidedTutorial({
   const isSectionEligible = useCallback(
     (section: TutorialSectionId): boolean => {
       if (forcedSection === section) return true;
-      if (progress.seenSections[section]) return false;
-      if (isCareerSection(section)) {
-        return progress.welcomeStatus === 'accepted';
-      }
-      if (section === 'menu') {
-        return progress.welcomeStatus !== 'unseen';
-      }
-      return true;
+      if (progress.welcomeStatus !== 'accepted') return false;
+      return !progress.seenSections[section];
     },
     [forcedSection, progress.seenSections, progress.welcomeStatus]
   );
@@ -533,20 +522,11 @@ export function useGuidedTutorial({
       setForcedSection(null);
     }
     setProgress((prev) => {
-      const nextSeen = {
-        ...prev.seenSections,
-        [activeSection]: true,
-      };
-      // Si salta durante una fase de Carrera, cancela el resto de fases de Carrera
-      if (isCareerSection(activeSection)) {
-        for (const phase of CAREER_TUTORIAL_SECTIONS) {
-          nextSeen[phase] = true;
-        }
-      }
       const nextState: TutorialProgressState = {
         ...prev,
-        welcomeStatus: isCareerSection(activeSection) ? 'skipped' : prev.welcomeStatus,
-        seenSections: nextSeen,
+        version: TUTORIAL_STORAGE_VERSION,
+        welcomeStatus: 'skipped',
+        seenSections: createEmptySeenSections(true),
       };
       saveTutorialProgress(nextState);
       return nextState;
@@ -588,12 +568,7 @@ export function useGuidedTutorial({
         ...prev,
         version: TUTORIAL_STORAGE_VERSION,
         welcomeStatus: 'skipped',
-        seenSections: {
-          ...prev.seenSections,
-          prematch: true,
-          match: true,
-          shop: true,
-        },
+        seenSections: createEmptySeenSections(true),
       };
       saveTutorialProgress(nextState);
       return nextState;

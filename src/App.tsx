@@ -2116,8 +2116,8 @@ export default function App() {
               </div>
             </div>
 
-            {/* Fila 2 (32 px): 3 chips iguales repartidos sobre todo el ancho con separación de 6 px */}
-            <div className="h-8 grid grid-cols-3 gap-1.5 min-w-0">
+            {/* Fila 2 (32 px): división flexible, monedas compactas y perks en una sola fila sin desbordes */}
+            <div className="h-8 flex items-center gap-1.5 min-w-0">
               <div
                 aria-label={
                   runState.isInfiniteMode
@@ -2131,15 +2131,15 @@ export default function App() {
                         totalMatchesInDiv
                       )
                 }
-                className="h-8 px-1.5 rounded-xl bg-[#051d10]/85 border border-white/15 flex items-center justify-center gap-1 text-xs font-bold text-white whitespace-nowrap min-w-0"
+                className="flex-1 min-w-0 h-8 px-2 rounded-xl bg-[#051d10]/85 border border-white/15 flex items-center justify-center gap-1 text-[11px] sm:text-xs font-bold text-white whitespace-nowrap overflow-hidden"
               >
                 <Trophy
-                  className={`w-[18px] h-[18px] shrink-0 ${
+                  className={`w-3.5 h-3.5 shrink-0 ${
                     runState.hasContinentalTrophy ? 'text-[#00f0ff]' : 'text-[#ffd700]'
                   }`}
                   aria-hidden="true"
                 />
-                <span>
+                <span className="truncate">
                   {runState.isInfiniteMode
                     ? headerTexts.infiniteShort(
                         runState.infiniteSeason,
@@ -2155,15 +2155,15 @@ export default function App() {
 
               <div
                 aria-label={headerTexts.coinsAria(runState.coins)}
-                className={`gpu-layer h-8 px-1.5 rounded-xl bg-[#051d10]/85 border border-[#ffd700]/35 flex items-center justify-center gap-1 font-mono-tabular text-xs font-black text-[#ffd700] whitespace-nowrap min-w-0 ${
+                className={`gpu-layer shrink-0 h-8 px-2.5 rounded-xl bg-[#051d10]/85 border border-[#ffd700]/35 flex items-center justify-center gap-1 font-mono-tabular text-xs font-black text-[#ffd700] whitespace-nowrap ${
                   coinHudPop ? 'animate-coin-pop' : ''
                 }`}
               >
-                <Coins className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
+                <Coins className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>{runState.coins}</span>
               </div>
 
-              <div className="h-8 min-w-0 flex items-center">
+              <div className="h-8 shrink-0 flex items-center">
                 <CompactPerksBar
                   variant="chip"
                   perks={runState.perks}
