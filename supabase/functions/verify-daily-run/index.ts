@@ -29,24 +29,26 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { verifyDailyRunServer } from '../_shared/core-verifier.bundle.js';
 import {
-  CORS_HEADERS,
+  getCorsHeaders,
   json,
   MAX_BODY_BYTES,
   readJsonBodyWithLimit,
 } from '../_shared/http.ts';
 
 Deno.serve(async (req: Request): Promise<Response> => {
+  const respond = (body: unknown, status = 200): Response => json(body, status, req);
+
   if (req.method === 'OPTIONS') {
-    return new Response(null, { status: 204, headers: CORS_HEADERS });
+    return new Response(null, { status: 204, headers: getCorsHeaders(req) });
   }
   if (req.method !== 'POST') {
-    return json({ ok: false, errorCode: 'METHOD_NOT_ALLOWED', message: 'Use POST.' }, 405);
+    return respond({ ok: false, errorCode: 'METHOD_NOT_ALLOWED', message: 'Use POST.' }, 405);
   }
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL');
   const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
   if (!supabaseUrl || !serviceRoleKey) {
-    return json({ ok: false, errorCode: 'SERVER_MISCONFIGURED', message: 'Missing env.' }, 500);
+    return respond({ ok: false, errorCode: 'SERVER_MISCONFIGURED', message: 'Missing env.' }, 500);
   }
   const admin = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -55,18 +57,18 @@ Deno.serve(async (req: Request): Promise<Response> => {
   // 1. Autenticación ---------------------------------------------------------
   const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '').trim();
   if (!token) {
-    return json({ ok: false, errorCode: 'AUTH_REQUIRED', message: 'Missing JWT.' }, 401);
+    return respond({ ok: false, errorCode: 'AUTH_REQUIRED', message: 'Missing JWT.' }, 401);
   }
   const { data: userData, error: userError } = await admin.auth.getUser(token);
   if (userError || !userData?.user) {
-    return json({ ok: false, errorCode: 'AUTH_REQUIRED', message: 'Invalid JWT.' }, 401);
+    return respond({ ok: false, errorCode: 'AUTH_REQUIRED', message: 'Invalid JWT.' }, 401);
   }
   const userId = userData.user.id;
 
   // 2. Cuerpo (con límite real de bytes en streaming) ------------------------
   const parsedBody = await readJsonBodyWithLimit(req, MAX_BODY_BYTES);
   if (!parsedBody.ok) {
-    return json(
+    return respond(
       { ok: false, errorCode: parsedBody.errorCode, message: parsedBody.message },
       parsedBody.status
     );
@@ -74,14 +76,14 @@ Deno.serve(async (req: Request): Promise<Response> => {
   const bodyObj = parsedBody.data as Record<string, unknown> | null;
   const replay = bodyObj && typeof bodyObj === 'object' ? bodyObj.dailyReplay : null;
   if (!replay || typeof replay !== 'object') {
-    return json({ ok: false, errorCode: 'BAD_REQUEST', message: 'dailyReplay missing.' }, 400);
+    return respond({ ok: false, errorCode: 'BAD_REQUEST', message: 'dailyReplay missing.' }, 400);
   }
 
   // 3. Hora autoritativa del servidor -----------------------------------------
   const { data: nowData, error: nowError } = await admin.rpc('get_server_utc_now');
   const serverNow = new Date(typeof nowData === 'string' ? nowData : NaN);
   if (nowError || Number.isNaN(serverNow.getTime())) {
-    return json({ ok: false, errorCode: 'CLOCK_UNAVAILABLE', message: 'No server clock.' }, 500);
+    return respond({ ok: false, errorCode: 'CLOCK_UNAVAILABLE', message: 'No server clock.' }, 500);
   }
 
   // 4. Verificación determinista ------------------------------------------------
@@ -90,7 +92,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     serverNow
   );
   if (!result.ok || !result.verification) {
-    return json({
+    return respond({
       ok: false,
       errorCode: result.errorCode,
       message: result.message,
@@ -120,14 +122,14 @@ Deno.serve(async (req: Request): Promise<Response> => {
     p_mutator_id: result.modifierId,
   });
   if (rpcError || !rpcData) {
-    return json(
+    return respond(
       { ok: false, errorCode: 'PERSISTENCE_FAILED', message: rpcError?.message ?? 'RPC failed.' },
       500
     );
   }
 
   const payload = rpcData as { inserted: boolean; row: Record<string, unknown> };
-  return json({
+  return respond({
     ok: true,
     status: payload.inserted ? 'DAILY_ACCEPTED' : 'DAILY_ALREADY_PLAYED',
     row: payload.row,

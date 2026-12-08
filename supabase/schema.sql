@@ -7,6 +7,7 @@
 --   - migrate_daily_community_stats.sql
 --   - migrate_public_manager_profile.sql
 --   - migrate_career_rules_version_and_profile_season.sql
+--   - migrate_revoke_legacy_submit_career_run.sql
 --
 -- Seguridad anti-trampa:
 --   - El cliente NO tiene permiso de INSERT ni UPDATE directo sobre public.runs.

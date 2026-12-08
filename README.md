@@ -1,15 +1,44 @@
 # RogueFut
 
-Roguelike deck-builder futbolístico 100% determinista en navegador. Gestiona un equipo de 11 cromos y **Talentos** tácticos, supera **4 divisiones** (más **Modo Infinito**) y compite en el **Reto Diario** con verificación anti-trampa.
+![RogueFut Banner](./public/og-image.png)
 
-## Regla central y modos de juego
+**Juega en vivo:** [https://roguefut.pages.dev/](https://roguefut.pages.dev/)
 
-- **Vida única (muerte súbita):** cada partida se juega a un único intento; una derrota termina la run.
-- **Divisiones y Modo Infinito:** progresa por 4 divisiones con jefes y modificadores propios (`Liga del Barro`, `Copa de Cemento`, `Superliga de Plata`, `Olimpo Continental`) y continúa en el **Modo Infinito Élite** (división 5 en adelante) con rotación de modificadores y escalado progresivo.
-- **Duelos deterministas:** en cada partido dispones de 4 ocasiones (más Gol de Oro si hay empate), combinando cadenas de 2 a 5 cromos, combos, secuencia táctica, Talentos y revulsivos contra la Barra Rival.
-- **Reto Diario con verificación anti-trampa:** semilla global diaria UTC (`DAILY-YYYY-MM-DD`), un único intento por día con modificador especial y replay completo en modo headless verificado con hash SHA-256 (`verifyRun`).
+**RogueFut** es una PWA roguelike *deck-builder* de fútbol 100% determinista. Gestiona una plantilla de 11 cromos coleccionables, combina **Talentos** tácticos por arquetipo, supera **4 divisiones** (más **Modo Infinito**) y compite en el **Reto Diario** con verificación anti-trampa autoritativa en servidor.
 
-## Cómo arrancarlo y comprobarlo
+---
+
+## Aspectos técnicos destacados
+
+- **Motor de juego 100% determinista (`src/core/`):** lógica de negocio completamente desacoplada de React. Utiliza un PRNG **Mulberry32** con hash **FNV-1a / Murmur3** dividido en **5 streams aislados** (`partido`, `duelo`, `tienda`, `sobres`, `cosmetico`) con soporte de *snapshots* serializables para autoguardado y *replay* exacto.
+- **Anti-cheat autoritativo en servidor (`supabase/functions/`):** Edge Functions en **Deno** (`verify-career-run` y `verify-daily-run`) que ejecutan un *replay* determinista *headless* del motor compartido, leen el cuerpo HTTP en *streaming* con límite real de bytes y validan el resultado con hash **SHA-256** antes de persistir puntuaciones.
+- **Backend seguro en PostgreSQL / Supabase (`supabase/`):** escrituras encapsuladas en RPCs `SECURITY DEFINER`, bloqueo de `INSERT` directo desde cliente, serialización contra condiciones de carrera mediante `pg_advisory_xact_lock`, cálculo de rachas UTC (*gaps-and-islands*) y estadísticas comunitarias agregadas con umbral mínimo de privacidad (30 partidas verificadas).
+- **Balanceo basado en datos (`scripts/simulate-mutators.ts` y `src/core/archetypeBalanceSim.ts`):** suite de simulación automática con bots especializados por arquetipo (*Tiki-Taka*, *Contragolpe*, *Muro*, *Estrellas* y *Azar*) para calibrar economía, formaciones, mutadores diarios y tasas de victoria por división.
+- **Audio y música generativa (`src/utils/music.ts`, `src/utils/audio.ts`):** sintetizador procedural con **Web Audio API** (cero archivos MP3), *lookahead scheduler*, *ducking* dinámico con filtro paso bajo durante los disparos y escalas musicales adaptadas al arquetipo del rival.
+- **PWA *offline-first* y rendimiento UI:** soporte completo de instalación (`manifest.webmanifest` + Workbox con aviso de actualización), internacionalización (**ES / EN**), animaciones restringidas a propiedades de compositor GPU (`transform` / `opacity`) y soporte de `prefers-reduced-motion`.
+
+---
+
+## Stack tecnológico
+
+- **Frontend:** React 19, TypeScript, Vite, Tailwind CSS v4, Motion, Lucide React
+- **Backend & Auth:** Supabase (PostgreSQL, Row Level Security, RPCs PL/pgSQL, Auth anónima + Google, Edge Functions en Deno)
+- **PWA & Audio:** `vite-plugin-pwa` (Workbox), Web Audio API
+- **Despliegue:** Cloudflare Pages
+
+---
+
+## Modos de juego y mecánicas
+
+- **Vida única (muerte súbita):** cada temporada se juega a un único intento; una derrota termina la *run*.
+- **4 Divisiones + Modo Infinito:** progresa por `Liga del Barro`, `Copa de Cemento`, `Superliga de Plata` y `Olimpo Continental` enfrentándote a jefes con modificadores propios, y continúa en el **Modo Infinito Élite** con escalado progresivo.
+- **Duelos tácticos:** 4 ocasiones por partido (más Gol de Oro en caso de empate) combinando cadenas de cromos, combos de pizarra, orden táctico, ediciones especiales (*Foil*, *Holográfico*, *Canterano*, *Maldito*), Talentos y revulsivos.
+- **Reto Diario UTC:** semilla global diaria (`DAILY-YYYY-MM-DD`), un único intento diario con mutador especial, racha de días consecutivos, estadísticas de comunidad y resumen compartible.
+- **Adaptación multidispositivo:** diseño responsivo para PC, tablet en horizontal (con aviso de giro si se coloca en vertical) y móvil en vertical y horizontal dentro de `100dvh` sin scroll de página.
+
+---
+
+## Instalación y desarrollo local
 
 Requisitos: **Node.js >= 20** y **npm >= 10**.
 
@@ -18,51 +47,38 @@ npm install
 npm run dev
 ```
 
-Abre `http://localhost:3000`. Scripts disponibles en `package.json`:
+La aplicación arrancará en `http://localhost:3000`.
 
-- `npm run dev` — servidor de desarrollo en el puerto `3000` (`vite --port=3000 --host=0.0.0.0`).
+### Scripts disponibles
+
+- `npm run dev` — servidor de desarrollo en el puerto `3000`.
 - `npm run lint` — comprobación de tipos TypeScript (`tsc --noEmit`).
 - `npm run build` — compilación de producción en `dist/`.
 - `npm run preview` — vista previa local del build de producción.
+- `npm run sim:mutators` — ejecuta la simulación de balanceo de mutadores diarios con bots.
+- `npm run build:verify-fn` — genera el bundle compartido del verificador determinista para las Supabase Edge Functions.
 
-Además, el juego incluye una consola de tests unitarios (`UnitTestsConsole`) ejecutable desde la propia interfaz (en Ajustes).
+Además, el juego incluye una consola interactiva de tests unitarios (`UnitTestsConsole`) accesible desde el menú de **Ajustes**.
 
 ### Configurar Supabase (opcional)
 
-Copia `.env.example` a `.env` y rellena `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`:
+Si las variables de entorno no están definidas o no hay conexión, el juego funciona en modo local mediante `localStorage`.
 
 ```bash
 cp .env.example .env
 ```
 
-Si las variables quedan vacías o falla la red, el juego funciona en modo local mediante `localStorage`. Para habilitar perfiles y rankings en PostgreSQL, ejecuta `supabase/schema.sql` en tu proyecto de Supabase.
+Rellena `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`, aplica `supabase/schema.sql` (y las migraciones de `supabase/`) en tu proyecto y despliega las Edge Functions `verify-daily-run` y `verify-career-run`.
 
-## Móvil, tablet e instalación como app
+---
 
-- **Móvil:** se juega tanto en **vertical** como en **horizontal** a pantalla completa (`100dvh`), conservando la selección y el progreso si rotas el teléfono en mitad de un partido.
-- **Tablet:** se juega siempre en **horizontal con el diseño de PC**. Si la colocas en vertical, aparece un aviso para girar la pantalla sin perder el estado de la partida.
-- **Instalar como app:** el proyecto ya incluye el manifiesto web (`public/manifest.webmanifest`, enlazado en `index.html`) en modo `standalone`, por lo que puedes instalarlo o añadirlo a la pantalla de inicio desde el navegador. Al abrirlo instalado o en pantalla completa en tablet, intenta fijar la orientación horizontal.
+## Versionado de reglas (`RULES_VERSION`)
 
-## `RULES_VERSION` (versión de reglas)
+`RULES_VERSION` (`src/core/verification.ts`) identifica la versión vigente de las reglas de juego (`2.9.0`, con `CONTENT_VERSION = '1.0.0'`). Cuando un cambio altera el balance o las mecánicas principales, se incrementa esta versión para separar temporadas en los rankings e invalidar autoguardados y *replays* incompatibles.
 
-`RULES_VERSION` (`src/core/verification.ts`) identifica la versión vigente de las reglas de juego. Cada cambio que altera las reglas sube esta versión, corta los rankings anteriores (separando la temporada vigente) e invalida autoguardados y replays de versiones previas para mantener las clasificaciones justas.
+---
 
-- **Versión actual:** `RULES_VERSION = '2.0.0'` (`CONTENT_VERSION = '1.0.0'`).
+## Documentación adicional
 
-## Estado
-
-- **Hecho:**
-  - Motor de juego determinista (Mulberry32 en 5 streams, FNV-1a, 4 divisiones + Modo Infinito, 14 combos, secuencia táctica, 40 Talentos, 3 revulsivos y Tienda del Míster).
-  - Regla de vida única (muerte súbita) bajo `RULES_VERSION = '2.0.0'`.
-  - Reto Diario con semilla UTC, 5 modificadores y bloqueo de 1 intento diario.
-  - Verificación anti-trampa SHA-256 por replay (`verifyRun`), autoguardado versionado y álbum persistente de Talentos descubiertos.
-  - Rankings Mundial, Nacional y Reto Diario con Supabase (sesión anónima, vinculación opcional con Google y única mejor marca por jugador en Carrera) más respaldo automático en `localStorage`.
-  - Diseño responsivo para PC, tablet en horizontal (diseño PC) y móvil en vertical y horizontal, audio procedural (Web Audio API), consola de tests unitarios y manifiesto web (`manifest.webmanifest`).
-- **Pendiente:**
-  - Replicar `verifyRun` en el servidor (por ejemplo, en una Supabase Edge Function) para certificar las runs en backend antes de aceptarlas en producción.
-  - Sustituir en Supabase el corte temporal por fecha (`created_at`) por una columna explícita `rules_version` en la tabla `runs`.
-  - Registrar un Service Worker (p. ej. integrando `vite-plugin-pwa`, ya presente en dependencias) si se busca soporte offline completo.
-
-## Arquitectura
-
-Consulta [ARCHITECTURE.md](./ARCHITECTURE.md) para ver el diseño completo del motor, fórmulas, sistema RNG, backend y componentes.
+- [ARCHITECTURE.md](./ARCHITECTURE.md) — diseño detallado del motor, fórmulas, RNG, backend y componentes.
+- [CHANGELOG.md](./CHANGELOG.md) — historial de versiones e hitos del proyecto.

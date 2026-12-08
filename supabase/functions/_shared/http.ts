@@ -1,15 +1,56 @@
 export const MAX_BODY_BYTES = 2_000_000;
 
-export const CORS_HEADERS: Record<string, string> = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-};
+const DEFAULT_ALLOWED_ORIGINS = [
+  'https://roguefut.pages.dev',
+  'http://localhost:3000',
+  'http://127.0.0.1:3000',
+  'http://localhost:4173',
+  'http://127.0.0.1:4173',
+];
 
-export function json(body: unknown, status = 200): Response {
+function resolveAllowedOrigins(): string[] {
+  const configured = Deno.env.get('ALLOWED_ORIGINS')?.trim();
+  if (!configured) {
+    return DEFAULT_ALLOWED_ORIGINS;
+  }
+  const parsed = configured
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  return parsed.length > 0 ? parsed : DEFAULT_ALLOWED_ORIGINS;
+}
+
+export function getCorsHeaders(req?: Request): Record<string, string> {
+  const allowedOrigins = resolveAllowedOrigins();
+  const baseHeaders: Record<string, string> = {
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  };
+
+  if (allowedOrigins.includes('*')) {
+    return {
+      ...baseHeaders,
+      'Access-Control-Allow-Origin': '*',
+    };
+  }
+
+  const requestOrigin = req?.headers.get('origin')?.trim();
+  const allowedOrigin =
+    requestOrigin && allowedOrigins.includes(requestOrigin)
+      ? requestOrigin
+      : allowedOrigins[0];
+
+  return {
+    ...baseHeaders,
+    'Access-Control-Allow-Origin': allowedOrigin,
+    Vary: 'Origin',
+  };
+}
+
+export function json(body: unknown, status = 200, req?: Request): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
+    headers: { ...getCorsHeaders(req), 'Content-Type': 'application/json' },
   });
 }
 
