@@ -403,20 +403,28 @@ export const MisterShop: React.FC<MisterShopProps> = ({
       aria-label={t.shopTitle}
       className="md:hidden flex-1 min-h-0 flex flex-col dugout-shelf border-2 border-[#ffd700]/45 rounded-2xl overflow-hidden"
     >
-      {/* Cabecera compacta en una fila (sin píldora duplicada de monedas) */}
-      <div className="shrink-0 bg-black/40 border-b border-white/15 px-2 py-1.5 flex items-center justify-between gap-1.5 min-w-0">
+      {/* Cabecera compacta en una fila con contador de monedas siempre visible */}
+      <div className="shrink-0 bg-black/45 border-b border-white/15 px-2 py-1.5 flex items-center justify-between gap-1.5 min-w-0">
         <div className="flex-1 flex items-center gap-1.5 min-w-0">
           <div className="w-7 h-7 rounded-lg bg-gradient-to-b from-[#fde047] to-[#eab308] text-slate-950 flex items-center justify-center shadow-[0_2px_8px_rgba(250,204,21,0.35)] shrink-0">
             <ShoppingBag className="w-4 h-4" aria-hidden="true" />
           </div>
           <div className="min-w-0 flex-1">
-            <h2 className="font-display text-sm min-[380px]:text-[15px] font-bold text-white leading-none truncate">
+            <h2 className="font-display text-sm min-[380px]:text-[15px] font-bold text-white leading-tight break-words">
               {t.shopTitle}
             </h2>
-            <p className="text-[10px] min-[380px]:text-[10.5px] text-emerald-200/85 font-mono-tabular leading-tight mt-0.5 truncate">
+            <p className="text-[10px] min-[380px]:text-[10.5px] text-emerald-200/85 font-mono-tabular leading-tight mt-0.5">
               {t.interestShort(interestPreview)}
             </p>
           </div>
+        </div>
+
+        <div
+          aria-label={`${coins} ${coinsShort}`}
+          className="px-2 py-1 rounded-lg bg-[#ffd700] text-slate-950 border border-[#fef08a] shadow-[0_2px_10px_rgba(255,215,0,0.35)] font-mono-tabular text-xs font-black inline-flex items-center gap-1 shrink-0"
+        >
+          <Coins className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span>{coins}</span>
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
@@ -531,40 +539,54 @@ export const MisterShop: React.FC<MisterShopProps> = ({
               return (
                 <div
                   key={offer.offerId}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() =>
-                    setInspectedItem({ kind: 'card', offerId: offer.offerId, orderIndex: idx })
-                  }
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      setInspectedItem({ kind: 'card', offerId: offer.offerId, orderIndex: idx });
-                    }
-                  }}
-                  className={`p-2 rounded-xl bg-black/40 border text-left flex flex-col justify-between gap-1.5 transition-colors cursor-pointer min-w-0 ${
+                  role={offer.sold ? undefined : 'button'}
+                  tabIndex={offer.sold ? undefined : 0}
+                  aria-disabled={offer.sold || undefined}
+                  onClick={
                     offer.sold
-                      ? 'opacity-50 border-white/10'
-                      : cardRarityBorderClass(offer.rarity)
+                      ? undefined
+                      : () =>
+                          setInspectedItem({ kind: 'card', offerId: offer.offerId, orderIndex: idx })
+                  }
+                  onKeyDown={
+                    offer.sold
+                      ? undefined
+                      : (e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setInspectedItem({
+                              kind: 'card',
+                              offerId: offer.offerId,
+                              orderIndex: idx,
+                            });
+                          }
+                        }
+                  }
+                  className={`p-2 rounded-xl bg-black/40 border text-left flex flex-col justify-between gap-1.5 transition-colors min-w-0 ${
+                    offer.sold
+                      ? 'grayscale opacity-40 pointer-events-none select-none border-white/10'
+                      : `cursor-pointer ${cardRarityBorderClass(offer.rarity)}`
                   }`}
                 >
                   <div className="space-y-1 min-w-0">
-                    <div className="flex items-center justify-between gap-1 min-w-0">
+                    <div className="flex flex-wrap items-center justify-between gap-1 min-w-0">
                       <span
                         className={`px-1.5 py-0.5 rounded text-[10px] font-mono-tabular font-bold shrink-0 ${pos.bg} ${pos.text}`}
                       >
                         {posLabel(offer.card.position)}
                       </span>
                       <span
-                        className={`px-1.5 py-0.5 rounded border text-[9px] font-mono-tabular font-bold truncate ${
-                          RARITY_BADGE[offer.rarity]
+                        className={`px-1.5 py-0.5 rounded border text-[9px] font-mono-tabular font-bold leading-tight ${
+                          offer.sold
+                            ? 'text-slate-400 bg-slate-800/70 border-slate-600/40'
+                            : RARITY_BADGE[offer.rarity]
                         }`}
                       >
                         {editionLabel ? editionLabel : rarityLabel(offer.rarity)}
                       </span>
                     </div>
 
-                    <div className="font-display text-[15px] font-bold text-white leading-tight truncate">
+                    <div className="font-display text-[14px] min-[380px]:text-[15px] font-bold text-white leading-tight break-words">
                       {offer.card.name}
                     </div>
 
@@ -581,7 +603,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                     </div>
 
                     <div
-                      className={`text-[10.5px] leading-tight truncate ${
+                      className={`text-[10.5px] leading-snug break-words ${
                         primaryTrait ? 'text-amber-200/90' : 'text-emerald-200/85'
                       }`}
                     >
@@ -591,7 +613,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
 
                   <div className="pt-1 border-t border-white/10 flex items-center justify-between gap-1.5">
                     {offer.sold ? (
-                      <span className="w-full text-center py-0.5 rounded-lg bg-emerald-950/60 border border-emerald-500/30 text-[10.5px] font-mono-tabular font-black text-emerald-300">
+                      <span className="w-full text-center py-0.5 rounded-lg bg-slate-800/80 border border-slate-600/40 text-[10.5px] font-mono-tabular font-black text-slate-300">
                         {t.signed}
                       </span>
                     ) : (
@@ -612,7 +634,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                             e.stopPropagation();
                             setPendingCardOfferId(offer.offerId);
                           }}
-                          className="arcade-btn-gold px-2.5 py-1 min-h-[40px] text-[11px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none cursor-pointer truncate"
+                          className="arcade-btn-gold px-2 py-1 min-h-[40px] text-[10.5px] min-[380px]:text-[11px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none cursor-pointer whitespace-nowrap shrink-0"
                         >
                           {!hasMatchingPosition ? t.noPosShort(offer.card.position) : t.signShort}
                         </button>
@@ -657,7 +679,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                         <div className="w-8 h-8 rounded-lg bg-slate-950/90 border border-white/20 flex items-center justify-center p-1 shrink-0">
                           <PerkIllustration perk={perkOffer.perk} className="w-full h-full" />
                         </div>
-                        <div className="font-display text-[14px] font-bold text-white leading-tight line-clamp-2 min-w-0">
+                        <div className="font-display text-[13.5px] min-[380px]:text-[14px] font-bold text-white leading-tight break-words min-w-0">
                           {perkText.name}
                         </div>
                       </div>
@@ -679,7 +701,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                         </span>
                       </div>
 
-                      <p className="text-[10.5px] text-slate-300 leading-snug line-clamp-3">
+                      <p className="text-[10.5px] text-slate-300 leading-snug break-words">
                         {perkText.description}
                       </p>
 
@@ -708,7 +730,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                               e.stopPropagation();
                               handlePerkBuyClick(perkOffer);
                             }}
-                            className="arcade-btn-emerald px-2 py-1 min-h-[40px] text-[10.5px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none cursor-pointer whitespace-nowrap truncate"
+                            className="arcade-btn-emerald px-2 py-1 min-h-[40px] text-[10.5px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none cursor-pointer whitespace-nowrap shrink-0"
                           >
                             {perks.length < maxPerkSlots ? t.buyShort : t.replaceShort}
                           </button>
@@ -748,10 +770,10 @@ export const MisterShop: React.FC<MisterShopProps> = ({
             </div>
 
             <div className="flex-1 min-w-0">
-              <div className="font-display text-[15px] font-bold text-white leading-tight truncate">
+              <div className="font-display text-[15px] font-bold text-white leading-tight break-words">
                 {t.packTitle}
               </div>
-              <p className="text-[11px] text-slate-300 leading-snug line-clamp-2 mt-0.5">
+              <p className="text-[11px] text-slate-300 leading-snug break-words mt-0.5">
                 {t.packShortDesc}
               </p>
             </div>
@@ -812,8 +834,8 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                 </div>
 
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-1 min-w-0">
-                    <span className="font-display text-[14.5px] font-bold text-white leading-tight truncate">
+                  <div className="flex flex-wrap items-center gap-1 min-w-0">
+                    <span className="font-display text-[14.5px] font-bold text-white leading-tight break-words">
                       {revText.name}
                     </span>
                     <span
@@ -824,7 +846,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                       · {rev.used ? t.usedBadge : t.readyBadge}
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-300 leading-snug line-clamp-2 mt-0.5">
+                  <p className="text-[11px] text-slate-300 leading-snug break-words mt-0.5">
                     {revText.description}
                   </p>
                 </div>
@@ -866,15 +888,15 @@ export const MisterShop: React.FC<MisterShopProps> = ({
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-xl bg-black/35 border border-white/12">
               <div className="min-w-0">
-                <h3 className="text-[11px] font-bold uppercase tracking-wider text-emerald-200 flex items-center gap-1 truncate">
+                <h3 className="text-[11px] font-bold uppercase tracking-wider text-emerald-200 flex items-center gap-1">
                   <TrendingUp className="w-3.5 h-3.5 text-[#34d399] shrink-0" aria-hidden="true" />
-                  <span className="truncate">{t.trainingSection}</span>
+                  <span>{t.trainingSection}</span>
                 </h3>
-                <p className="text-[10.5px] font-mono-tabular text-slate-300/85 truncate">
+                <p className="text-[10.5px] font-mono-tabular text-slate-300/85 leading-snug">
                   {t.trainingShortHint}
                 </p>
               </div>
-              <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-500/15 border border-[#ffd700]/45 font-mono-tabular text-xs font-black text-[#ffd700] shrink-0">
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#ffd700] border border-[#fef08a] font-mono-tabular text-xs font-black text-slate-950 shadow-[0_2px_8px_rgba(255,215,0,0.3)] shrink-0">
                 <Coins className="w-3.5 h-3.5" aria-hidden="true" />
                 {t.balanceLabel(coins)}
               </span>
@@ -906,7 +928,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                         >
                           {posLabel(card.position)}
                         </span>
-                        <span className="text-xs font-bold text-white truncate">{card.name}</span>
+                        <span className="text-xs font-bold text-white leading-tight break-words">{card.name}</span>
                       </div>
                       <div className="text-[11px] font-mono-tabular text-slate-300 mt-0.5 flex items-center gap-2">
                         <span>
@@ -983,7 +1005,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
 
           <div
             aria-label={`${coins} ${coinsShort}`}
-            className="px-2 py-1 rounded-lg bg-[#051d10]/90 border border-[#ffd700]/55 text-[#ffd700] font-mono-tabular text-xs font-black inline-flex items-center gap-1 shrink-0"
+            className="px-2.5 py-1 rounded-lg bg-[#ffd700] border border-[#fef08a] text-slate-950 shadow-[0_2px_10px_rgba(255,215,0,0.35)] font-mono-tabular text-xs font-black inline-flex items-center gap-1 shrink-0"
           >
             <Coins className="w-3.5 h-3.5" aria-hidden="true" />
             <span>{coins} {coinsShort}</span>
@@ -1088,33 +1110,47 @@ export const MisterShop: React.FC<MisterShopProps> = ({
               return (
                 <div
                   key={offer.offerId}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() =>
-                    setInspectedItem({ kind: 'card', offerId: offer.offerId, orderIndex: idx })
-                  }
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      setInspectedItem({ kind: 'card', offerId: offer.offerId, orderIndex: idx });
-                    }
-                  }}
-                  className={`p-2 rounded-xl bg-black/40 border text-left flex flex-col justify-between gap-2 transition-colors cursor-pointer ${
+                  role={offer.sold ? undefined : 'button'}
+                  tabIndex={offer.sold ? undefined : 0}
+                  aria-disabled={offer.sold || undefined}
+                  onClick={
                     offer.sold
-                      ? 'opacity-45 border-white/10'
-                      : cardRarityBorderClass(offer.rarity)
+                      ? undefined
+                      : () =>
+                          setInspectedItem({ kind: 'card', offerId: offer.offerId, orderIndex: idx })
+                  }
+                  onKeyDown={
+                    offer.sold
+                      ? undefined
+                      : (e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setInspectedItem({
+                              kind: 'card',
+                              offerId: offer.offerId,
+                              orderIndex: idx,
+                            });
+                          }
+                        }
+                  }
+                  className={`p-2 rounded-xl bg-black/40 border text-left flex flex-col justify-between gap-2 transition-colors ${
+                    offer.sold
+                      ? 'grayscale opacity-40 pointer-events-none select-none border-white/10'
+                      : `cursor-pointer ${cardRarityBorderClass(offer.rarity)}`
                   }`}
                 >
                   <div className="space-y-1.5">
-                    <div className="flex items-center justify-between gap-1">
+                    <div className="flex flex-wrap items-center justify-between gap-1">
                       <span
                         className={`px-1.5 py-0.5 rounded text-[10px] font-mono-tabular font-bold ${pos.bg} ${pos.text}`}
                       >
                         {posLabel(offer.card.position)}
                       </span>
                       <span
-                        className={`px-1.5 py-0.5 rounded border text-[9px] font-mono-tabular font-bold truncate ${
-                          RARITY_BADGE[offer.rarity]
+                        className={`px-1.5 py-0.5 rounded border text-[9px] font-mono-tabular font-bold leading-tight ${
+                          offer.sold
+                            ? 'text-slate-400 bg-slate-800/70 border-slate-600/40'
+                            : RARITY_BADGE[offer.rarity]
                         }`}
                       >
                         {offer.card.edition !== 'NORMAL'
@@ -1123,7 +1159,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                       </span>
                     </div>
 
-                    <div className="font-display text-base font-bold text-white leading-tight line-clamp-2 min-h-[2.25rem]">
+                    <div className="font-display text-base font-bold text-white leading-tight break-words min-h-[2.25rem]">
                       {offer.card.name}
                     </div>
 
@@ -1400,9 +1436,9 @@ export const MisterShop: React.FC<MisterShopProps> = ({
 
         {activeTab === 'training' && (
           <div className="space-y-1.5">
-            <div className="flex items-center gap-1.5 text-[10px] font-semibold text-emerald-200/85 px-0.5">
+            <div className="flex items-center gap-1.5 text-[10.5px] font-semibold text-emerald-200/85 px-0.5">
               <TrendingUp className="w-3.5 h-3.5 text-[#34d399] shrink-0" aria-hidden="true" />
-              <span className="truncate">{t.trainingHint}</span>
+              <span className="leading-snug">{t.trainingHint}</span>
             </div>
             <div className="grid grid-cols-2 md:grid-cols-3 gap-1.5">
               {squad.map((card, idx) => {
@@ -1437,7 +1473,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                           </strong>
                         </span>
                       </div>
-                      <div className="text-xs font-bold text-white truncate">{card.name}</div>
+                      <div className="text-xs font-bold text-white leading-tight break-words">{card.name}</div>
                     </div>
 
                     <div className="pt-1 border-t border-white/10 flex items-center justify-between gap-1">
@@ -1503,6 +1539,14 @@ export const MisterShop: React.FC<MisterShopProps> = ({
         </div>
 
         <div className="flex items-center gap-1 min-[740px]:gap-1.5 shrink-0">
+          <div
+            aria-label={`${coins} ${coinsShort}`}
+            className="px-2.5 py-1 min-h-[36px] rounded-xl bg-[#ffd700] text-slate-950 border border-[#fef08a] shadow-[0_2px_10px_rgba(255,215,0,0.35)] font-mono-tabular text-xs font-black inline-flex items-center gap-1 shrink-0"
+          >
+            <Coins className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>{coins} {coinsShort}</span>
+          </div>
+
           {onMoveSquadCard && (
             <button
               type="button"
@@ -1587,40 +1631,54 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                 return (
                   <div
                     key={offer.offerId}
-                    role="button"
-                    tabIndex={0}
-                    onClick={() =>
-                      setInspectedItem({ kind: 'card', offerId: offer.offerId, orderIndex: idx })
-                    }
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        setInspectedItem({ kind: 'card', offerId: offer.offerId, orderIndex: idx });
-                      }
-                    }}
-                    className={`p-2 rounded-xl bg-black/40 border text-left flex flex-col justify-between gap-1.5 transition-colors cursor-pointer min-w-0 ${
+                    role={offer.sold ? undefined : 'button'}
+                    tabIndex={offer.sold ? undefined : 0}
+                    aria-disabled={offer.sold || undefined}
+                    onClick={
                       offer.sold
-                        ? 'opacity-50 border-white/10'
-                        : cardRarityBorderClass(offer.rarity)
+                        ? undefined
+                        : () =>
+                            setInspectedItem({ kind: 'card', offerId: offer.offerId, orderIndex: idx })
+                    }
+                    onKeyDown={
+                      offer.sold
+                        ? undefined
+                        : (e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              setInspectedItem({
+                                kind: 'card',
+                                offerId: offer.offerId,
+                                orderIndex: idx,
+                              });
+                            }
+                          }
+                    }
+                    className={`p-2 rounded-xl bg-black/40 border text-left flex flex-col justify-between gap-1.5 transition-colors min-w-0 ${
+                      offer.sold
+                        ? 'grayscale opacity-40 pointer-events-none select-none border-white/10'
+                        : `cursor-pointer ${cardRarityBorderClass(offer.rarity)}`
                     }`}
                   >
                     <div className="space-y-1 min-w-0">
-                      <div className="flex items-center justify-between gap-1 min-w-0">
+                      <div className="flex flex-wrap items-center justify-between gap-1 min-w-0">
                         <span
                           className={`px-1.5 py-0.5 rounded text-[11px] font-mono-tabular font-bold shrink-0 leading-none ${pos.bg} ${pos.text}`}
                         >
                           {posLabel(offer.card.position)}
                         </span>
                         <span
-                          className={`px-1.5 py-0.5 rounded border text-[11px] font-mono-tabular font-bold truncate leading-none ${
-                            RARITY_BADGE[offer.rarity]
+                          className={`px-1.5 py-0.5 rounded border text-[10px] font-mono-tabular font-bold leading-tight ${
+                            offer.sold
+                              ? 'text-slate-400 bg-slate-800/70 border-slate-600/40'
+                              : RARITY_BADGE[offer.rarity]
                           }`}
                         >
                           {editionLabel ? editionLabel : rarityLabel(offer.rarity)}
                         </span>
                       </div>
 
-                      <div className="font-display text-sm font-bold text-white leading-tight truncate">
+                      <div className="font-display text-sm font-bold text-white leading-tight break-words">
                         {offer.card.name}
                       </div>
 
@@ -1637,7 +1695,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                       </div>
 
                       <div
-                        className={`text-[11px] leading-tight truncate ${
+                        className={`text-[11px] leading-snug break-words ${
                           primaryTrait ? 'text-amber-200/90' : 'text-emerald-200/85'
                         }`}
                       >
@@ -1647,7 +1705,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
 
                     <div className="pt-1 border-t border-white/10 flex items-center justify-between gap-1.5">
                       {offer.sold ? (
-                        <span className="w-full text-center min-h-[40px] inline-flex items-center justify-center rounded-lg bg-emerald-950/60 border border-emerald-500/30 text-[11px] font-mono-tabular font-black text-emerald-300">
+                        <span className="w-full text-center min-h-[40px] inline-flex items-center justify-center rounded-lg bg-slate-800/80 border border-slate-600/40 text-[11px] font-mono-tabular font-black text-slate-300">
                           {t.signed}
                         </span>
                       ) : (
@@ -1714,7 +1772,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                   </div>
 
                   <div className="flex-1 min-w-0 space-y-0.5">
-                    <div className="font-display text-sm font-bold text-white leading-tight line-clamp-2">
+                    <div className="font-display text-sm font-bold text-white leading-tight break-words">
                       {perkText.name}
                     </div>
                     <div className="flex flex-wrap items-center gap-1 min-w-0">
@@ -1733,7 +1791,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                         compact
                       />
                     </div>
-                    <p className="text-[11px] text-slate-300 leading-snug line-clamp-3">
+                    <p className="text-[11px] text-slate-300 leading-snug break-words">
                       {perkText.description}
                     </p>
                   </div>
@@ -1782,10 +1840,10 @@ export const MisterShop: React.FC<MisterShopProps> = ({
               </div>
 
               <div className="flex-1 min-w-0">
-                <div className="font-display text-sm font-bold text-white leading-tight truncate">
+                <div className="font-display text-sm font-bold text-white leading-tight break-words">
                   {t.packTitle}
                 </div>
-                <p className="text-[11px] text-slate-300 leading-snug line-clamp-1 mt-0.5">
+                <p className="text-[11px] text-slate-300 leading-snug break-words mt-0.5">
                   {t.packShortDesc}
                 </p>
               </div>
@@ -1841,8 +1899,8 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                   className="w-full px-2.5 py-1.5 rounded-xl bg-black/40 border border-white/15 hover:border-[#ffd700]/60 flex items-center gap-2 cursor-pointer transition-colors"
                 >
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-1 min-w-0">
-                      <span className="font-display text-sm font-bold text-white leading-tight truncate">
+                    <div className="flex flex-wrap items-center gap-1 min-w-0">
+                      <span className="font-display text-sm font-bold text-white leading-tight break-words">
                         {revText.name}
                       </span>
                       <span
@@ -1853,7 +1911,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                         · {rev.used ? t.usedBadge : t.readyBadge}
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-300 leading-snug line-clamp-1">
+                    <p className="text-[11px] text-slate-300 leading-snug break-words">
                       {revText.description}
                     </p>
                   </div>
@@ -1921,7 +1979,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                         >
                           {posLabel(card.position)}
                         </span>
-                        <span className="text-xs font-bold text-white truncate">{card.name}</span>
+                        <span className="text-xs font-bold text-white leading-tight break-words">{card.name}</span>
                       </div>
                       <div className="text-[11px] font-mono-tabular text-slate-300 mt-0.5">
                         {quaShort} <strong className="text-[#00f0ff]">{card.attributes.calidad}</strong> · {phyShort}{' '}
@@ -2004,11 +2062,12 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                       {effectivePrice} {coinsShort}
                     </span>
                   </div>
-                  <div className={inspectedCardOffer.sold ? 'opacity-40 pointer-events-none' : ''}>
+                  <div className={inspectedCardOffer.sold ? 'grayscale opacity-40 pointer-events-none select-none' : ''}>
                     <PitchCollectibleCard
                       card={inspectedCardOffer.card}
                       orderNumber={inspectedItem.orderIndex + 1}
                       isFinisher={false}
+                      disabled={inspectedCardOffer.sold}
                       lang={activeLang}
                     />
                   </div>
@@ -2348,17 +2407,24 @@ export const MisterShop: React.FC<MisterShopProps> = ({
           >
         {/* Cabecera compacta */}
         <div className="shrink-0 px-4 py-2 border-b border-white/15 bg-black/35 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex items-center gap-3 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-gradient-to-b from-[#fde047] to-[#eab308] text-slate-950 flex items-center justify-center shadow-[0_4px_14px_rgba(250,204,21,0.4)] shrink-0">
               <ShoppingBag className="w-5 h-5" aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <h2 className="font-display text-xl xl:text-2xl font-bold text-white leading-none truncate">
+              <h2 className="font-display text-xl xl:text-2xl font-bold text-white leading-none">
                 {t.shopTitle}
               </h2>
-              <p className="text-[11px] xl:text-xs text-emerald-200/85 mt-0.5 font-mono-tabular truncate">
+              <p className="text-[11px] xl:text-xs text-emerald-200/85 mt-0.5 font-mono-tabular leading-snug">
                 {tr('shop.walletSummary', { coins, interest: interestPreview })}
               </p>
+            </div>
+            <div
+              aria-label={`${coins} ${coinsShort}`}
+              className="px-3 py-1.5 rounded-xl bg-[#ffd700] border border-[#fef08a] text-slate-950 shadow-[0_3px_12px_rgba(255,215,0,0.35)] font-mono-tabular text-sm xl:text-base font-black inline-flex items-center gap-1.5 shrink-0"
+            >
+              <Coins className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>{coins} {coinsShort}</span>
             </div>
           </div>
 
@@ -2431,12 +2497,25 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                   const effectivePrice = getShopCardEffectivePrice(offer, activePerks);
                   const isDiscounted = effectivePrice < offer.price;
                   return (
-                    <div key={offer.offerId} className="flex flex-col gap-1.5 min-w-0">
-                      <div className="flex items-center justify-between text-[11px] font-mono-tabular px-0.5">
-                        <span className={`font-semibold truncate ${cardRarityTextClass(offer.rarity)}`}>
+                    <div
+                      key={offer.offerId}
+                      className={`flex flex-col gap-1.5 min-w-0 ${
+                        offer.sold ? 'grayscale opacity-40 pointer-events-none select-none' : ''
+                      }`}
+                    >
+                      <div className="flex items-center justify-between text-[11px] font-mono-tabular px-0.5 gap-1">
+                        <span
+                          className={`font-semibold leading-tight ${
+                            offer.sold ? 'text-slate-400' : cardRarityTextClass(offer.rarity)
+                          }`}
+                        >
                           {cardRarityLabel(offer.rarity)}
                         </span>
-                        <span className="inline-flex items-center gap-1 text-[#ffd700] font-bold shrink-0">
+                        <span
+                          className={`inline-flex items-center gap-1 font-bold shrink-0 ${
+                            offer.sold ? 'text-slate-400' : 'text-[#ffd700]'
+                          }`}
+                        >
                           <Coins className="w-3 h-3" aria-hidden="true" />
                           {isDiscounted && (
                             <span className="line-through text-slate-400 font-normal">
@@ -2448,18 +2527,29 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                       </div>
                       <button
                         type="button"
-                        onClick={() =>
-                          setInspectedItem({ kind: 'card', offerId: offer.offerId, orderIndex: idx })
-                        }
+                        disabled={offer.sold}
+                        tabIndex={offer.sold ? -1 : 0}
+                        onClick={() => {
+                          if (!offer.sold) {
+                            setInspectedItem({
+                              kind: 'card',
+                              offerId: offer.offerId,
+                              orderIndex: idx,
+                            });
+                          }
+                        }}
                         aria-label={tr('shop.inspectCardAria', { name: offer.card.name })}
-                        className={`text-left rounded-2xl cursor-pointer focus-visible:outline-2 focus-visible:outline-[#ffd700] transition-opacity ${
-                          offer.sold ? 'opacity-35' : 'hover:ring-2 hover:ring-[#ffd700]/70'
+                        className={`text-left rounded-2xl transition-opacity ${
+                          offer.sold
+                            ? 'cursor-default pointer-events-none'
+                            : 'cursor-pointer focus-visible:outline-2 focus-visible:outline-[#ffd700] hover:ring-2 hover:ring-[#ffd700]/70'
                         }`}
                       >
                         <PitchCollectibleCard
                           card={offer.card}
                           orderNumber={idx + 1}
                           isFinisher={false}
+                          disabled={offer.sold}
                           lang={activeLang}
                         />
                       </button>
@@ -2513,10 +2603,10 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                     className="px-2.5 py-1.5 rounded-xl bg-black/35 border border-white/12 hover:border-[#ffd700]/55 flex items-center justify-between gap-2 cursor-pointer transition-colors"
                   >
                     <div className="min-w-0">
-                      <div className="font-display text-sm xl:text-base font-bold text-white leading-tight truncate">
+                      <div className="font-display text-sm xl:text-base font-bold text-white leading-tight break-words">
                         {revText.name}
                       </div>
-                      <div className="text-[11px] text-slate-300 leading-tight line-clamp-1">
+                      <div className="text-[11px] text-slate-300 leading-snug break-words">
                         {revText.description}
                       </div>
                     </div>
@@ -2576,7 +2666,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                             <PerkIllustration perk={perk} className="w-full h-full" />
                           </div>
                           <div className="min-w-0 space-y-0.5">
-                            <div className="text-[11px] font-bold text-white leading-tight truncate">
+                            <div className="text-[11px] font-bold text-white leading-tight break-words">
                               {perkText.name}
                             </div>
                             <div className="flex flex-wrap items-center gap-1">
@@ -2684,7 +2774,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                           <div className="w-9 h-9 rounded-xl bg-slate-950/90 border border-white/20 flex items-center justify-center p-1 shrink-0 shadow-[0_4px_12px_rgba(0,0,0,0.45)]">
                             <PerkIllustration perk={perkOffer.perk} className="w-full h-full" />
                           </div>
-                          <div className="font-display text-base xl:text-lg font-bold text-white leading-tight line-clamp-2 min-w-0">
+                          <div className="font-display text-base xl:text-lg font-bold text-white leading-tight break-words min-w-0">
                             {perkText.name}
                           </div>
                         </div>
@@ -2763,7 +2853,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                     {t.packTitle}
                   </div>
                 </div>
-                <p className="text-[11px] xl:text-xs text-slate-300 leading-snug line-clamp-2">
+                <p className="text-[11px] xl:text-xs text-slate-300 leading-snug break-words">
                   {t.packDesc}
                 </p>
               </div>
@@ -2786,12 +2876,12 @@ export const MisterShop: React.FC<MisterShopProps> = ({
 
           {/* Columna Derecha (4 cols): Entrenamiento (+5 Calidad) a altura completa con scroll interno */}
           <div data-tutorial="shop-training" className="col-span-4 flex flex-col min-h-0 p-3 rounded-2xl bg-black/25 border border-white/12">
-            <div className="shrink-0 mb-2 flex items-center justify-between gap-2">
+            <div className="shrink-0 mb-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
               <h3 className="text-[11px] font-bold uppercase tracking-wider text-emerald-200 flex items-center gap-1.5 min-w-0">
                 <TrendingUp className="w-3.5 h-3.5 text-[#34d399] shrink-0" aria-hidden="true" />
-                <span className="truncate">{tr('shop.trainingDesktopHeading')}</span>
+                <span>{tr('shop.trainingDesktopHeading')}</span>
               </h3>
-              <span className="text-[10px] font-mono-tabular text-slate-300/80 shrink-0">
+              <span className="text-[10.5px] font-mono-tabular text-slate-200/90 shrink-0">
                 {tr('shop.trainingDesktopHint')}
               </span>
             </div>
@@ -2822,7 +2912,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                         >
                           {posLabel(card.position)}
                         </span>
-                        <span className="text-xs xl:text-sm font-semibold text-white truncate">
+                        <span className="text-xs xl:text-sm font-semibold text-white leading-tight break-words">
                           {card.name}
                         </span>
                       </div>

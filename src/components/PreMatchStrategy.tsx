@@ -410,10 +410,10 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
                 />
               </div>
               <div className="min-w-0 flex-1">
-                <div className="text-[11px] font-mono-tabular font-bold uppercase tracking-wider text-[#ffd700] truncate">
+                <div className="text-[11px] font-mono-tabular font-bold uppercase tracking-wider text-[#ffd700] leading-tight">
                   {previaHeaderLabel}
                 </div>
-                <h2 className="font-display text-lg font-black text-white leading-tight truncate">
+                <h2 className="font-display text-lg font-black text-white leading-tight break-words">
                   {displayRivalName}
                 </h2>
                 <p className="text-[11px] text-emerald-100/90 font-mono-tabular flex flex-wrap items-center gap-1 leading-tight">
@@ -441,35 +441,35 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
             {/* 3 tarjetas de datos en horizontal */}
             <div data-tutorial="prematch-rival" className="grid grid-cols-3 gap-1.5 shrink-0 items-stretch">
               <div className="p-2 rounded-xl bg-black/40 border border-white/15 flex flex-col justify-between gap-0.5 min-w-0">
-                <div className="text-[11px] font-semibold text-emerald-200 flex items-center gap-1 leading-tight">
+                <div className="text-[10.5px] font-semibold text-emerald-200 flex items-center gap-1 leading-tight">
                   <Swords className="w-3.5 h-3.5 text-[#ffd700] shrink-0" aria-hidden="true" />
-                  <span className="truncate">{t('prematch.barShort')}</span>
+                  <span className="break-words">{t('prematch.barShort')}</span>
                 </div>
                 <div className="font-display text-xl font-black tabular-nums text-[#ffd700] leading-none my-0.5">
                   {Math.round(matchState.barraRivalBase)}
                 </div>
-                <div className="text-[11px] text-emerald-100/75 font-mono-tabular leading-tight truncate">
+                <div className="text-[10.5px] text-emerald-100/75 font-mono-tabular leading-tight break-words">
                   {matchState.maletinApplied ? t('prematch.maletinShort') : t('prematch.varianceShort')}
                 </div>
               </div>
 
               <div className="p-2 rounded-xl bg-black/40 border border-white/15 flex flex-col justify-between gap-0.5 min-w-0">
-                <div className="text-[11px] font-semibold text-emerald-200 flex items-center gap-1 leading-tight">
+                <div className="text-[10.5px] font-semibold text-emerald-200 flex items-center gap-1 leading-tight">
                   <Shield className="w-3.5 h-3.5 text-[#ff6b6b] shrink-0" aria-hidden="true" />
-                  <span className="truncate">{t('prematch.goalsShort')}</span>
+                  <span className="break-words">{t('prematch.goalsShort')}</span>
                 </div>
                 <div className="font-display text-xl font-black tabular-nums text-[#ff6b6b] leading-none my-0.5">
                   {golesData.score}
                 </div>
-                <div className="text-[11px] text-emerald-100/75 font-mono-tabular leading-tight truncate">
+                <div className="text-[10.5px] text-emerald-100/75 font-mono-tabular leading-tight break-words">
                   {golesData.label || t('prematch.chancesShort', { count: regularChances })}
                 </div>
               </div>
 
               <div className="p-2 rounded-xl bg-black/40 border border-white/15 flex flex-col justify-between gap-0.5 min-w-0">
-                <div className="text-[11px] font-semibold text-emerald-200 flex items-center gap-1 leading-tight">
+                <div className="text-[10.5px] font-semibold text-emerald-200 flex items-center gap-1 leading-tight">
                   <Layers className="w-3.5 h-3.5 text-[#00f0ff] shrink-0" aria-hidden="true" />
-                  <span className="truncate">{xiTexts.title}</span>
+                  <span className="break-words">{xiTexts.title}</span>
                 </div>
                 <div className="grid grid-cols-2 gap-0.5 font-mono-tabular text-[11px] font-extrabold my-0.5">
                   <span className="px-0.5 py-0.5 rounded bg-yellow-400 text-slate-950 text-center leading-none">
@@ -485,7 +485,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
                     {countByPos.DEL}{t('prematch.pos.DEL.mini')}
                   </span>
                 </div>
-                <div className="text-[11px] text-emerald-100/75 font-mono-tabular leading-tight truncate">
+                <div className="text-[10.5px] text-emerald-100/75 font-mono-tabular leading-tight break-words">
                   {t('prematch.startingXI')}
                 </div>
               </div>
@@ -674,7 +674,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
               <div className="text-[10px] font-mono-tabular font-bold uppercase tracking-wider text-[#ffd700] leading-none">
                 {previaHeaderLabel}
               </div>
-              <h2 className="font-display text-lg sm:text-xl font-black text-white leading-tight truncate mt-0.5">
+              <h2 className="font-display text-lg sm:text-xl font-black text-white leading-tight break-words mt-0.5">
                 {displayRivalName}
               </h2>
               <p className="text-[11px] text-emerald-100/90 font-mono-tabular flex flex-wrap items-center gap-1 mt-0.5 leading-tight">
@@ -713,8 +713,8 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
                 <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
               </div>
               <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between gap-1">
-                  <span className="font-display text-xs font-bold text-[#ffd700] truncate">
+                <div className="flex flex-wrap items-center justify-between gap-1">
+                  <span className="font-display text-xs font-bold text-[#ffd700] leading-tight break-words">
                     {bossModText.title}
                   </span>
                   {opponent.bossModifier === 'BARRO_FISICO_60' && (
@@ -723,7 +723,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
                     </span>
                   )}
                 </div>
-                <p className="text-[11px] text-white/90 leading-tight line-clamp-2">
+                <p className="text-[11px] text-white/90 leading-snug break-words">
                   {bossModText.desc}
                 </p>
               </div>
@@ -738,9 +738,9 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
           <div data-tutorial="prematch-rival" className="grid grid-cols-3 gap-1.5 sm:gap-2 shrink-0 items-stretch">
             {/* Barra Rival */}
             <div className="p-2 rounded-xl bg-black/40 border border-white/15 flex flex-col justify-between gap-0.5 h-full min-w-0">
-              <div className="text-[11px] sm:text-xs font-semibold text-emerald-200 flex items-center gap-1 leading-tight">
+              <div className="text-[10.5px] sm:text-xs font-semibold text-emerald-200 flex items-center gap-1 leading-tight">
                 <Swords className="w-3.5 h-3.5 text-[#ffd700] shrink-0" aria-hidden="true" />
-                <span className="truncate">{t('prematch.barFull')}</span>
+                <span className="break-words">{t('prematch.barFull')}</span>
               </div>
               <div
                 className="font-display font-black tabular-nums text-[#ffd700] leading-tight my-auto whitespace-nowrap"
@@ -748,16 +748,16 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
               >
                 {Math.round(matchState.barraRivalBase)}
               </div>
-              <div className="text-[10px] sm:text-xs text-emerald-100/75 font-mono-tabular leading-tight truncate">
+              <div className="text-[10px] sm:text-xs text-emerald-100/75 font-mono-tabular leading-tight break-words">
                 {matchState.maletinApplied ? t('prematch.maletinApplied') : t('prematch.varianceFull')}
               </div>
             </div>
 
             {/* Goles Rival */}
             <div className="p-2 rounded-xl bg-black/40 border border-white/15 flex flex-col justify-between gap-0.5 h-full min-w-0">
-              <div className="text-[11px] sm:text-xs font-semibold text-emerald-200 flex items-center gap-1 leading-tight">
+              <div className="text-[10.5px] sm:text-xs font-semibold text-emerald-200 flex items-center gap-1 leading-tight">
                 <Shield className="w-3.5 h-3.5 text-[#ff6b6b] shrink-0" aria-hidden="true" />
-                <span className="truncate">{t('prematch.goalsFull')}</span>
+                <span className="break-words">{t('prematch.goalsFull')}</span>
               </div>
               <div className="flex flex-col gap-0.5 my-auto min-w-0">
                 <div
@@ -767,21 +767,21 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
                   {golesData.score}
                 </div>
                 {golesData.label && (
-                  <div className="text-[10px] sm:text-xs text-emerald-100/90 font-mono-tabular leading-tight truncate">
+                  <div className="text-[10px] sm:text-xs text-emerald-100/90 font-mono-tabular leading-tight break-words">
                     {golesData.label}
                   </div>
                 )}
               </div>
-              <div className="text-[10px] sm:text-xs text-emerald-100/75 font-mono-tabular leading-tight">
+              <div className="text-[10px] sm:text-xs text-emerald-100/75 font-mono-tabular leading-tight break-words">
                 {t('prematch.chancesShort', { count: regularChances })}
               </div>
             </div>
 
             {/* Tu Once */}
             <div className="p-2 rounded-xl bg-black/40 border border-white/15 flex flex-col justify-between gap-0.5 h-full min-w-0">
-              <div className="text-[11px] sm:text-xs font-semibold text-emerald-200 flex items-center gap-1 leading-tight">
+              <div className="text-[10.5px] sm:text-xs font-semibold text-emerald-200 flex items-center gap-1 leading-tight">
                 <Layers className="w-3.5 h-3.5 text-[#00f0ff] shrink-0" aria-hidden="true" />
-                <span className="truncate">{xiTexts.title}</span>
+                <span className="break-words">{xiTexts.title}</span>
               </div>
               <div className="grid grid-cols-2 gap-1 my-auto font-mono-tabular text-[10px] sm:text-xs font-extrabold">
                 <span className="px-1 py-0.5 rounded bg-yellow-400 text-slate-950 text-center leading-none">
@@ -939,13 +939,13 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
               />
             </div>
             <div className="min-w-0">
-              <div className="text-xs font-mono-tabular font-bold uppercase tracking-wider text-[#ffd700] truncate">
+              <div className="text-xs font-mono-tabular font-bold uppercase tracking-wider text-[#ffd700] leading-tight">
                 {previaHeaderLabel}
               </div>
-              <h2 className="font-display text-2xl pc:text-[clamp(1.35rem,2.4dvh,1.75rem)] font-bold text-white leading-tight truncate">
+              <h2 className="font-display text-2xl pc:text-[clamp(1.35rem,2.4dvh,1.75rem)] font-bold text-white leading-tight break-words">
                 {displayRivalName}
               </h2>
-              <p className="text-xs text-emerald-100/85 font-mono-tabular flex items-center gap-1.5 leading-tight truncate">
+              <p className="text-xs text-emerald-100/85 font-mono-tabular flex flex-wrap items-center gap-x-1.5 gap-y-0.5 leading-tight">
                 <span>{matchTypeLabel}</span>
                 <span aria-hidden="true">·</span>
                 <span style={{ color: rivalTheme.primaryColor }} className="font-bold">
@@ -1077,7 +1077,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
                 <span>{formationLockNotice}</span>
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1.5 text-xs font-mono-tabular text-emerald-200/85 truncate">
+              <span className="inline-flex items-center gap-1.5 text-xs font-mono-tabular text-emerald-200/85 leading-snug">
                 <Lock className="w-3.5 h-3.5 text-amber-300 shrink-0" aria-hidden="true" />
                 <span>
                   {formationLockedBadge}:{' '}
@@ -1120,7 +1120,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
                       </span>
                     )}
                   </div>
-                  <div className="text-xs font-bold text-[#00f0ff] mt-0.5 truncate">
+                  <div className="text-xs font-bold text-[#00f0ff] mt-0.5 leading-tight break-words">
                     {spec.label.replace(`${fId} `, '').replace(/[()]/g, '')}
                   </div>
                   <p className="text-[11.5px] pc:text-xs text-slate-300 mt-1 leading-snug">
@@ -1166,7 +1166,7 @@ export const PreMatchStrategy: React.FC<PreMatchStrategyProps> = ({
                 <AlertTriangle className="w-5 h-5" aria-hidden="true" />
               </div>
               <div className="min-w-0 flex-1">
-                <div className="font-display text-xl pc:text-[clamp(1.1rem,2dvh,1.35rem)] font-bold text-[#ffd700] leading-tight truncate">
+                <div className="font-display text-xl pc:text-[clamp(1.1rem,2dvh,1.35rem)] font-bold text-[#ffd700] leading-tight break-words">
                   {bossModText.title}
                 </div>
                 <p className="text-xs pc:text-[13px] font-semibold text-white leading-tight mt-0.5">

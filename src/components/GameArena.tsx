@@ -2343,7 +2343,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
             }`}
           >
             <Target className="w-5 h-5 shrink-0" aria-hidden="true" />
-            <span className="truncate">
+            <span className="leading-tight text-center">
               {shotPhase === 'cards'
                 ? t('arena.shootChaining')
                 : shotPhase === 'combo'
@@ -2400,12 +2400,12 @@ export const GameArena: React.FC<GameArenaProps> = ({
         }
       >
         <div
-          className={`mobile-play-header shrink-0 flex flex-nowrap ${
-            isMobileLandscape ? 'items-center justify-between gap-1.5 mb-0.5' : 'md:flex-wrap items-center justify-between gap-1.5 md:gap-1 pc:gap-2 mb-1 md:mb-1 pc:mb-1.5'
+          className={`mobile-play-header shrink-0 flex ${
+            isMobileLandscape ? 'flex-nowrap items-center justify-between gap-1.5 mb-0.5' : 'flex-wrap items-center justify-between gap-1.5 md:gap-1 pc:gap-2 mb-1 md:mb-1 pc:mb-1.5'
           }`}
         >
           <div className="flex items-center gap-1 pc:gap-2 min-w-0">
-            <span className="font-display text-[13px] min-[380px]:text-sm pc:text-xl font-bold text-white tracking-wide leading-none truncate min-w-0">
+            <span className="font-display text-[12.5px] min-[380px]:text-sm pc:text-xl font-bold text-white tracking-wide leading-tight break-words min-w-0">
               <span className={isMobileLandscape ? 'inline' : 'mobile-play-title-mobile md:hidden'}>
                 {matchState.status === 'EXTRA_TIME'
                   ? `${t('arena.goldenGoalShort')} · ${formationText.label}`
@@ -2480,15 +2480,15 @@ export const GameArena: React.FC<GameArenaProps> = ({
                   : 'bg-black/35 border-white/10 text-slate-300'
               }`}
             >
-              <div className="flex items-center gap-1.5 pc:gap-2 min-w-0">
+              <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 pc:gap-x-2 min-w-0">
                 <span className="px-1.5 py-0.2 rounded bg-slate-900 border border-[#00f0ff]/45 font-mono-tabular text-[9px] pc:text-[10.5px] font-extrabold text-[#00f0ff] shrink-0">
                   {matchState.config.formation}
                 </span>
-                <span className="font-semibold text-white truncate">
+                <span className="font-semibold text-white leading-tight">
                   {formationText.label.replace(`${matchState.config.formation} `, '')}
                 </span>
                 <span className="hidden xl:inline text-slate-400">·</span>
-                <span className="hidden xl:inline text-emerald-200/85 truncate">
+                <span className="hidden xl:inline text-emerald-200/85 leading-tight">
                   {formationText.summary}
                 </span>
               </div>
@@ -2511,8 +2511,8 @@ export const GameArena: React.FC<GameArenaProps> = ({
         >
         <div
           className={`mobile-combo-bar shrink-0 ${
-            isMobileLandscape ? 'h-[20px] justify-start' : 'h-[19px] md:h-[22px] justify-center'
-          } flex items-center overflow-hidden`}
+            isMobileLandscape ? 'min-h-[20px] justify-start' : 'min-h-[20px] md:min-h-[22px] justify-center'
+          } flex items-center`}
         >
           {liveCombos.length > 0 ? (
             (() => {
@@ -2546,9 +2546,9 @@ export const GameArena: React.FC<GameArenaProps> = ({
 
               return (
                 <div
-                  className={`gpu-layer inline-flex flex-nowrap max-w-full ${
-                    isMobileLandscape ? 'h-[20px] px-1.5' : 'h-[22px] px-2'
-                  } items-center justify-center gap-1 rounded-lg border font-display text-[11px] font-bold tracking-wide transition-transform duration-200 animate-goal-banner ${
+                  className={`gpu-layer inline-flex flex-wrap max-w-full ${
+                    isMobileLandscape ? 'min-h-[20px] px-1.5 py-0.5' : 'min-h-[22px] px-2 py-0.5'
+                  } items-center justify-center gap-1 rounded-lg border font-display text-[11px] font-bold tracking-wide leading-tight transition-transform duration-200 animate-goal-banner ${
                     shotPhase === 'combo'
                       ? 'scale-105 bg-gradient-to-r from-[#fde047] via-[#facc15] to-[#f59e0b] text-slate-950 border-white'
                       : 'bg-gradient-to-r from-[#042f38] via-emerald-950 to-[#042f38] text-[#00f0ff] border-[#00f0ff]'
@@ -2561,7 +2561,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                     aria-hidden="true"
                   />
                   <span
-                    className={`truncate min-w-0 ${
+                    className={`break-words text-center min-w-0 ${
                       shotPhase === 'combo' ? 'text-slate-950' : 'text-white'
                     }`}
                   >
@@ -2582,9 +2582,9 @@ export const GameArena: React.FC<GameArenaProps> = ({
               );
             })()
           ) : (
-            <div className="inline-flex items-center gap-1 text-[10.5px] mland:text-[11px] font-semibold text-emerald-200/65 truncate">
+            <div className="inline-flex items-center gap-1 text-[10.5px] mland:text-[11px] font-semibold text-emerald-200/65 leading-tight text-center">
               <Sparkles className="w-3 h-3 text-[#ffd700]/60 shrink-0" aria-hidden="true" />
-              <span className="truncate">
+              <span>
                 {isMobileLandscape
                   ? t('arena.comboHintLandscape')
                   : t('arena.comboHintMobile')}
@@ -2662,7 +2662,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                 );
               })
             ) : (
-              <span className="text-[10px] mland:text-[11px] font-mono-tabular text-slate-300/75 whitespace-nowrap truncate">
+              <span className="text-[10px] mland:text-[11px] font-mono-tabular text-slate-300/75 whitespace-nowrap">
                 {t('arena.seqHint')}
               </span>
             )}
@@ -2720,7 +2720,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
 
                 return (
                   <div
-                    className={`gpu-layer inline-flex flex-nowrap max-w-full items-center justify-center gap-2 px-3 py-1 rounded-xl border-2 font-display text-sm font-bold tracking-wide transition-transform duration-200 animate-goal-banner ${
+                    className={`gpu-layer inline-flex flex-wrap max-w-full items-center justify-center gap-x-2 gap-y-0.5 px-3 py-1 rounded-xl border-2 font-display text-sm font-bold tracking-wide leading-tight transition-transform duration-200 animate-goal-banner ${
                       shotPhase === 'combo'
                         ? 'scale-105 bg-gradient-to-r from-[#fde047] via-[#facc15] to-[#f59e0b] text-slate-950 border-white'
                         : 'bg-gradient-to-r from-[#042f38] via-emerald-950 to-[#042f38] text-[#00f0ff] border-[#00f0ff]'
@@ -2733,7 +2733,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                       aria-hidden="true"
                     />
                     <span
-                      className={`truncate min-w-0 ${
+                      className={`break-words text-center min-w-0 ${
                         shotPhase === 'combo' ? 'text-slate-950' : 'text-white'
                       }`}
                     >
@@ -3920,7 +3920,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                               {cardTexts.exhaustedFull}
                             </span>
                           ) : isSelected ? (
-                            <span className="font-mono-tabular text-[9.5px] font-extrabold bg-slate-950 text-[#ffd700] px-1 py-0.5 rounded truncate min-w-0">
+                            <span className="font-mono-tabular text-[9px] font-extrabold bg-slate-950 text-[#ffd700] px-1 py-0.5 rounded whitespace-nowrap shrink-0">
                               {selectionOrder === 1
                                 ? `${formatOrdinal(1, activeLang)} ${cardTexts.leadOutFull}`
                                 : selectedIds.length >= 2 &&
@@ -3929,7 +3929,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                                 : `${formatOrdinal(selectionOrder, activeLang)} ${cardTexts.passFull}`}
                             </span>
                           ) : editionLabel ? (
-                            <span className="font-mono-tabular text-[9px] font-bold opacity-90 truncate min-w-0">
+                            <span className="font-mono-tabular text-[9px] font-bold opacity-90 whitespace-nowrap shrink-0">
                               {editionLabel.split(' ')[0]}
                             </span>
                           ) : null}
@@ -3938,7 +3938,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                         <div className="p-2 space-y-1 min-w-0 flex-1 flex flex-col justify-between">
                           <div className="min-w-0 space-y-0.5">
                             <div
-                              className={`font-display text-sm font-bold leading-tight truncate ${
+                              className={`font-display text-sm font-bold leading-tight break-words ${
                                 isExhausted || isSelected
                                   ? 'text-white'
                                   : isMaldito

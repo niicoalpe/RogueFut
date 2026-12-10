@@ -305,6 +305,7 @@ interface PitchCollectibleCardProps {
   };
   showSlotChips?: boolean;
   reserveInfoCorner?: boolean;
+  disabled?: boolean;
   lang?: CardLang;
 }
 
@@ -330,6 +331,7 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
     compactStatusBadge,
     showSlotChips = false,
     reserveInfoCorner = false,
+    disabled = false,
     lang,
   }) => {
     const { lang: ctxLang } = useI18n();
@@ -360,17 +362,18 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
       statF: tr('arena.statF'),
     };
     const editionInfo = EDITION_META_I18N[activeLang][card.edition];
-    const isMaldito = card.edition === 'MALDITO';
-    const isHolo = card.edition === 'HOLOGRAFICO';
+    const isMaldito = card.edition === 'MALDITO' && !disabled;
+    const isHolo = card.edition === 'HOLOGRAFICO' && !disabled;
 
-    const cardSurfaceClass =
-      card.edition === 'FOIL'
-        ? 'edition-foil'
-        : card.edition === 'CANTERANO'
-        ? 'card-stock edition-canterano'
-        : card.edition === 'MALDITO'
-        ? 'edition-maldito'
-        : 'card-stock border border-black/15 shadow-[0_4px_10px_rgba(0,0,0,0.32)]';
+    const cardSurfaceClass = disabled
+      ? 'card-stock border border-slate-500/30 grayscale'
+      : card.edition === 'FOIL'
+      ? 'edition-foil'
+      : card.edition === 'CANTERANO'
+      ? 'card-stock edition-canterano'
+      : card.edition === 'MALDITO'
+      ? 'edition-maldito'
+      : 'card-stock border border-black/15 shadow-[0_4px_10px_rgba(0,0,0,0.32)]';
 
     const statusBadgeClass =
       compactStatusBadge?.tone === 'gold'
@@ -448,7 +451,7 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
           <div className="flex flex-col gap-1 min-w-0">
             {editionLabel && (
               <span
-                className={`font-display text-[10px] min-[380px]:text-[10.5px] mland:text-[11px] font-bold leading-none whitespace-nowrap truncate ${editionColorClass}`}
+                className={`font-display text-[10px] min-[380px]:text-[10.5px] mland:text-[11px] font-bold leading-tight break-words ${editionColorClass}`}
               >
                 {editionLabel}
               </span>
@@ -578,7 +581,7 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
         <div className="relative z-10 px-1.5 mland:px-1 py-[2px] mland:py-[1px] flex-1 flex flex-col justify-between gap-0.5 mland:gap-0 min-w-0">
           <div className="flex flex-col gap-[2px] min-w-0">
             <span
-              className={`font-display font-extrabold text-[11.5px] mland:text-[11px] leading-tight mland:leading-none truncate min-w-0 ${
+              className={`font-display font-extrabold text-[11px] min-[380px]:text-[11.5px] mland:text-[11px] leading-[1.1] break-words min-w-0 ${
                 isMaldito ? 'text-purple-50' : 'text-slate-950'
               }`}
             >
@@ -603,7 +606,7 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
                   return (
                     <span
                       key={`${chip.kind}-${chipIdx}-${chip.label}`}
-                      className={`inline-flex items-center px-1 py-[0.5px] rounded text-[11px] font-semibold leading-[1.15] truncate max-w-full min-w-0 ${chipClass}`}
+                      className={`inline-flex items-center px-1 py-[0.5px] rounded text-[9.5px] min-[380px]:text-[10px] font-semibold leading-[1.1] whitespace-normal break-words max-w-full min-w-0 ${chipClass}`}
                     >
                       {chip.label}
                     </span>
@@ -687,12 +690,16 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
 
     const innerCard = (
       <div
-        className={`@container gpu-layer relative rounded-xl overflow-hidden transition-transform duration-150 hover:-translate-y-1 flex flex-col justify-between h-full ${cardSurfaceClass} ${
+        className={`@container gpu-layer relative rounded-xl overflow-hidden ${
+          disabled
+            ? 'pointer-events-none select-none'
+            : 'transition-transform duration-150 hover:-translate-y-1'
+        } flex flex-col justify-between h-full ${cardSurfaceClass} ${
           blockedByBossModifier ? 'opacity-80' : ''
         }`}
       >
         {/* Efectos Visuales de Edición (100% GPU transform/opacity) */}
-        {card.edition === 'FOIL' && (
+        {!disabled && card.edition === 'FOIL' && (
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 overflow-hidden z-0"
@@ -700,7 +707,7 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
             <span className="gpu-layer animate-edition-shimmer absolute -inset-y-6 left-0 w-1/3 bg-gradient-to-r from-transparent via-[#00f0ff]/40 to-transparent" />
           </div>
         )}
-        {isHolo && (
+        {!disabled && isHolo && (
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 overflow-hidden z-0"
@@ -708,7 +715,7 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
             <span className="gpu-layer animate-edition-shimmer absolute -inset-y-6 left-0 w-2/5 bg-gradient-to-r from-transparent via-fuchsia-400/25 via-cyan-300/30 to-transparent" />
           </div>
         )}
-        {isMaldito && (
+        {!disabled && isMaldito && (
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 overflow-hidden z-0"
@@ -938,7 +945,11 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
     );
 
     const fullCard = isHolo ? (
-      <div className="gpu-layer edition-holo-frame p-[3px] rounded-[14px] h-full transition-transform duration-150 hover:-translate-y-1">
+      <div
+        className={`gpu-layer edition-holo-frame p-[3px] rounded-[14px] h-full ${
+          disabled ? '' : 'transition-transform duration-150 hover:-translate-y-1'
+        }`}
+      >
         {innerCard}
       </div>
     ) : (
