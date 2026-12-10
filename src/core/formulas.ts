@@ -663,7 +663,9 @@ export function evaluatePerksLeftToRight(
       case 'HORMIGON_ARMADO_RIVAL_PCT': {
         const cfg = PERK_BALANCE.HORMIGON_ARMADO;
         stepValue = cfg.rivalBarraPct;
-        rivalBarraPct = round2(rivalBarraPct + cfg.rivalBarraPct);
+        if (defPorCount >= cfg.minDefPor) {
+          rivalBarraPct = round2(rivalBarraPct + cfg.rivalBarraPct);
+        }
         break;
       }
 

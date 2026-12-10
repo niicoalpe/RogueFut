@@ -1977,13 +1977,24 @@ export function getUnitTestCases(): UnitTestCase[] {
   cases.push(
     defineTest(
       '40-perk-catalog-counts-and-sell',
-      'Catálogo completo de 56 Talentos (24 Comunes 6m, 22 Raros 9m, 10 Legendarios 14m) y venta al 50%',
+      'Catálogo completo de 56 Talentos (23 Comunes 6m, 23 Raros 9m, 10 Legendarios 14m) y venta al 50%',
       'Perks',
       () => {
         assert(PERK_CATALOG.length === 56, `Deben existir exactamente 56 talentos (hay ${PERK_CATALOG.length})`);
-        assert(PERK_CATALOG_STATS.comun === 24, `Comunes debe ser 24 (hay ${PERK_CATALOG_STATS.comun})`);
-        assert(PERK_CATALOG_STATS.rara === 22, `Raros debe ser 22 (hay ${PERK_CATALOG_STATS.rara})`);
+        assert(PERK_CATALOG_STATS.comun === 23, `Comunes debe ser 23 (hay ${PERK_CATALOG_STATS.comun})`);
+        assert(PERK_CATALOG_STATS.rara === 23, `Raros debe ser 23 (hay ${PERK_CATALOG_STATS.rara})`);
         assert(PERK_CATALOG_STATS.legendaria === 10, `Legendarios debe ser 10 (hay ${PERK_CATALOG_STATS.legendaria})`);
+
+        const maletin = PERK_CATALOG.find((p) => p.id === 'perk-el-maletin')!;
+        const presionAlta = PERK_CATALOG.find((p) => p.id === 'perk-presion-alta')!;
+        assert(
+          maletin.rarity === 'RARA' && getPerkPurchasePrice(maletin) === 9,
+          `El Maletín debe ser RARA (9 MON), obtenido ${maletin.rarity}`
+        );
+        assert(
+          presionAlta.rarity === 'RARA' && presionAlta.value === -0.18,
+          `Presión Alta debe ser RARA con -0.18, obtenido ${presionAlta.rarity} (${presionAlta.value})`
+        );
 
         const uniqueIds = new Set(PERK_CATALOG.map((p) => p.id));
         assert(uniqueIds.size === 56, 'Todos los 56 talentos deben tener id único');
@@ -4742,14 +4753,23 @@ export function getUnitTestCases(): UnitTestCase[] {
             muroHit.mult === PERK_BALANCE.BUS_DOS_PISOS.multFactor,
           `Muro Tanda 3 debe activar con 3 DEF/POR (fichas=${muroHit.fichas}, rival=${muroHit.rivalBarraPct}, mult=${muroHit.mult})`
         );
-        const muroMissBus = evaluatePerksLeftToRight([cerrojo, hormigon, bus], 100, 1.0, 0, {
+        const muroTwoDefPor = evaluatePerksLeftToRight([cerrojo, hormigon, bus], 100, 1.0, 0, {
+          chain: [def1, def2, med1],
+        });
+        assert(
+          muroTwoDefPor.fichas === 100 + 2 * PERK_BALANCE.DOBLE_CERROJO.chipsPerDefPor &&
+            muroTwoDefPor.rivalBarraPct === PERK_BALANCE.HORMIGON_ARMADO.rivalBarraPct &&
+            muroTwoDefPor.mult === 1.0,
+          'Con 2 DEF/POR debe activar Hormigón Armado (-22%) pero no Bus de Dos Pisos (>=3 DEF/POR)'
+        );
+        const muroOneDef = evaluatePerksLeftToRight([cerrojo, hormigon, bus], 100, 1.0, 0, {
           chain: [def1, med1],
         });
         assert(
-          muroMissBus.fichas === 100 + PERK_BALANCE.DOBLE_CERROJO.chipsPerDefPor &&
-            muroMissBus.rivalBarraPct === PERK_BALANCE.HORMIGON_ARMADO.rivalBarraPct &&
-            muroMissBus.mult === 1.0,
-          'Bus de Dos Pisos requiere >=3 DEF/POR mientras Hormigón Armado reduce siempre la barra rival'
+          muroOneDef.fichas === 100 + PERK_BALANCE.DOBLE_CERROJO.chipsPerDefPor &&
+            muroOneDef.rivalBarraPct === 0 &&
+            muroOneDef.mult === 1.0,
+          'Con solo 1 DEF/POR no deben activar ni Hormigón Armado (>=2 DEF/POR) ni Bus de Dos Pisos (>=3 DEF/POR)'
         );
 
         // 4. Estrellas: Ego Galáctico + Tridente Galáctico

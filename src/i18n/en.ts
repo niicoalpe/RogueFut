@@ -1169,7 +1169,7 @@ export const en: Record<TranslationKey, string> = {
   'album.synergy.dobleCerrojo':
     'Synergy: Stack DEF and GK in the chain (5-3-2 Defensive Wall) for +16 POWER per defender or keeper.',
   'album.synergy.hormigon':
-    'Synergy: Cuts the Rival Bar by {pct}% from the very first attack in any chance; stack with Briefcase and Tight Marking.',
+    'Synergy: Cuts the Rival Bar by {pct}% when playing at least 2 DEF/GK in the chance; stack with Briefcase and Tight Marking.',
   'album.synergy.busDosPisos':
     'Synergy: Play 3+ DEF/GK in the chain (Unbreakable Wall / 5-3-2) and place this Talent to the right of your +Mults.',
   'album.synergy.ojeador':

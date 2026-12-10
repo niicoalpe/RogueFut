@@ -1168,7 +1168,7 @@ export const es = {
   'album.synergy.dobleCerrojo':
     'Sinergia: Acumula DEF y POR en la cadena (5-3-2 Muro Defensivo) para sumar +16 PEGADA por cada defensa o portero.',
   'album.synergy.hormigon':
-    'Sinergia: Reduce un {pct}% la Barra Rival desde el primer ataque en cualquier ocasión; apílalo con El Maletín y Marcaje.',
+    'Sinergia: Reduce un {pct}% la Barra Rival al jugar al menos 2 DEF/POR en la ocasión; apílalo con El Maletín y Marcaje.',
   'album.synergy.busDosPisos':
     'Sinergia: Juega 3 o más DEF/POR en la cadena (Muro Infranqueable / 5-3-2) y coloca este Talento a la derecha de tus +Mult.',
   'album.synergy.ojeador':

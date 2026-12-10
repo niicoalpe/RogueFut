@@ -81,6 +81,7 @@ export const PERK_BALANCE = {
     rarity: 'RARA' as PerkRarity,
     archetype: 'MURO' as BuildArchetype,
     rivalBarraPct: -0.22,
+    minDefPor: 2,
   },
   BUS_DOS_PISOS: {
     rarity: 'LEGENDARIA' as PerkRarity,
@@ -171,7 +172,7 @@ export function getPerkSellPrice(perk: Pick<Perk, 'rarity'>): number {
 }
 
 /**
- * Catálogo completo de 56 Talentos (24 Comunes, 22 Raros, 10 Legendarios).
+ * Catálogo completo de 56 Talentos (23 Comunes, 23 Raros, 10 Legendarios).
  * Se conservan los índices base [0, 1, 2, 5, 11] por compatibilidad de inicio y pruebas.
  */
 export const PERK_CATALOG: readonly Perk[] = [
@@ -239,19 +240,19 @@ export const PERK_CATALOG: readonly Perk[] = [
   {
     id: 'perk-presion-alta',
     name: 'Presión Alta',
-    description: 'Reduce la Barra Rival un 14% (-0.14).',
+    description: 'Reduce la Barra Rival un 18%.',
     operation: 'rival_barra_pct',
-    value: -0.14,
+    value: -0.18,
     rarity: 'RARA',
     archetype: 'CONTRAGOLPE',
     i18n: {
       es: {
         name: 'Presión Alta',
-        description: 'Reduce la Barra Rival un 14% (-0.14).',
+        description: 'Reduce la Barra Rival un 18%.',
       },
       en: {
         name: 'High Press',
-        description: 'Reduces the Rival Bar by 14% (-0.14).',
+        description: 'Reduces the Rival Bar by 18%.',
       },
     },
   },
@@ -336,14 +337,14 @@ export const PERK_CATALOG: readonly Perk[] = [
       },
     },
   },
-  // [8] C4
+  // [8] R23
   {
     id: 'perk-el-maletin',
     name: 'El Maletín',
     description: 'Reduce un 15% la Barra de Defensa rival desde el pitido inicial.',
     operation: 'rival_barra_pct',
     value: -0.15,
-    rarity: 'COMUN',
+    rarity: 'RARA',
     archetype: 'FLEX',
     specialEffect: 'MALETIN_KICKOFF_15',
     i18n: {
@@ -1249,7 +1250,7 @@ export const PERK_CATALOG: readonly Perk[] = [
   {
     id: 'perk-hormigon-armado',
     name: 'Hormigón Armado',
-    description: `Reduce la Barra Rival un ${Math.round(Math.abs(PERK_BALANCE.HORMIGON_ARMADO.rivalBarraPct) * 100)}% en todas las ocasiones.`,
+    description: `Reduce la Barra Rival un ${Math.round(Math.abs(PERK_BALANCE.HORMIGON_ARMADO.rivalBarraPct) * 100)}% si juegas al menos ${PERK_BALANCE.HORMIGON_ARMADO.minDefPor} DEF/POR en la ocasión.`,
     operation: 'rival_barra_pct',
     value: PERK_BALANCE.HORMIGON_ARMADO.rivalBarraPct,
     rarity: PERK_BALANCE.HORMIGON_ARMADO.rarity,
@@ -1258,11 +1259,11 @@ export const PERK_CATALOG: readonly Perk[] = [
     i18n: {
       es: {
         name: 'Hormigón Armado',
-        description: `Reduce la Barra Rival un ${Math.round(Math.abs(PERK_BALANCE.HORMIGON_ARMADO.rivalBarraPct) * 100)}% en todas las ocasiones.`,
+        description: `Reduce la Barra Rival un ${Math.round(Math.abs(PERK_BALANCE.HORMIGON_ARMADO.rivalBarraPct) * 100)}% si juegas al menos ${PERK_BALANCE.HORMIGON_ARMADO.minDefPor} DEF/POR en la ocasión.`,
       },
       en: {
         name: 'Reinforced Concrete',
-        description: `Reduces the Rival Bar by ${Math.round(Math.abs(PERK_BALANCE.HORMIGON_ARMADO.rivalBarraPct) * 100)}% on every chance.`,
+        description: `Reduces the Rival Bar by ${Math.round(Math.abs(PERK_BALANCE.HORMIGON_ARMADO.rivalBarraPct) * 100)}% if you play at least ${PERK_BALANCE.HORMIGON_ARMADO.minDefPor} DEF/GK in the chance.`,
       },
     },
   },
