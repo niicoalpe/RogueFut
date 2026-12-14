@@ -1,11 +1,18 @@
 import React from 'react';
 import { AlertTriangle, CheckCircle2, Flame, Scale, XCircle, Zap } from 'lucide-react';
-import { resolveDuel } from '../core';
 import { resolveRivalTheme } from '../core/rivalThemes';
 import { DailyModifierId, DuelOutcome, MatchOpponentMeta } from '../core/types';
 import { RivalCrest, RivalCrestVector } from './RivalCrest';
 import { localizeElementLabel, localizeRivalName, useI18n } from '../i18n';
 import { useMobileLandscape } from '../utils/device';
+
+export type ShotBarBeat = 'idle' | 'base' | 'combo' | 'talents' | 'impact';
+
+export interface ShotBeatValues {
+  base: number;
+  combo: number;
+  final: number;
+}
 
 interface OpponentGoalProps {
   opponent: MatchOpponentMeta;
@@ -17,6 +24,9 @@ interface OpponentGoalProps {
   effectiveBarPreview: number | null;
   shotPeligro: number;
   shotStage: 'idle' | 'buildup' | 'impact';
+  shotBeat?: ShotBarBeat;
+  shotBeatValues?: ShotBeatValues | null;
+  selectedCardsCount?: number;
   outcome: DuelOutcome | null;
   currentChanceNumber?: number;
   chancesRegularTotal?: number;
@@ -95,6 +105,9 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
   effectiveBarPreview,
   shotPeligro,
   shotStage,
+  shotBeat = 'idle',
+  shotBeatValues = null,
+  selectedCardsCount = 0,
   outcome,
   currentChanceNumber = 1,
   chancesRegularTotal = 4,
@@ -123,64 +136,40 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
   const isPalo = shotStage === 'impact' && outcome === 'PALO';
   const isParada = shotStage === 'impact' && outcome === 'PARADA';
   const isImpactResolved = shotStage === 'impact' && effectiveBarPreview !== null;
+  const isBuildupActive = shotStage === 'buildup' && shotBeat !== 'idle';
 
-  // Barra rival sin ruido (e = 0) y umbrales reales calculados vía resolveDuel sin duplicar constantes
   const baseDefense = adjustedDefensePreview ?? barraRivalBase;
-  const minDuelBound = resolveDuel(shotPeligro, barraRivalBase, baseDefense, -Infinity);
-  const neutralDuelBound = resolveDuel(shotPeligro, barraRivalBase, baseDefense, 0);
-  const maxDuelBound = resolveDuel(shotPeligro, barraRivalBase, baseDefense, Infinity);
-
-  const minEffectiveBar = minDuelBound.barraEfectiva;
-  const neutralEffectiveBar = neutralDuelBound.barraEfectiva;
-  const maxEffectiveBar = maxDuelBound.barraEfectiva;
 
   const isBalonDePlomoBlocked =
     dailyModifierId === 'BALON_DE_PLOMO' &&
     typeof activeMult === 'number' &&
     activeMult < 2.0;
 
-  const preDuelZone: 'GOL_SEGURO' | 'EN_EL_ALAMBRE' | 'PALO_PLOMO' | 'FALLO' | null =
-    shotPeligro <= 0
-      ? null
-      : maxDuelBound.outcome === 'GOL'
-      ? isBalonDePlomoBlocked
-        ? 'PALO_PLOMO'
-        : 'GOL_SEGURO'
-      : minDuelBound.outcome === 'GOL'
-      ? isBalonDePlomoBlocked
-        ? 'PALO_PLOMO'
-        : 'EN_EL_ALAMBRE'
-      : 'FALLO';
-
   const defenseValue = isImpactResolved ? effectiveBarPreview : baseDefense;
-  const gaugeMax = isImpactResolved
-    ? Math.max(1, effectiveBarPreview)
-    : Math.max(1, maxEffectiveBar);
-  const ghostWidthPct = Math.min(100, Math.max(0, (shotPeligro / gaugeMax) * 100));
-  const minZonePct = Math.min(100, Math.max(0, (minEffectiveBar / gaugeMax) * 100));
-  const neutralZonePct = Math.min(100, Math.max(0, (neutralEffectiveBar / gaugeMax) * 100));
+  const displayedBeatPeligro = isImpactResolved
+    ? shotPeligro
+    : isBuildupActive && shotBeatValues
+    ? shotBeat === 'base'
+      ? shotBeatValues.base
+      : shotBeat === 'combo'
+      ? shotBeatValues.combo
+      : shotBeatValues.final
+    : 0;
+
+  const gaugeMax = Math.max(1, defenseValue);
+  // Sin barra fantasma antes de disparar: solo se llena durante los 3 golpes y el impacto
+  const fillWidthPct =
+    isImpactResolved || isBuildupActive
+      ? Math.min(100, Math.max(0, (displayedBeatPeligro / gaugeMax) * 100))
+      : 0;
   const remainingDefensePct = isGol
     ? 0
-    : Math.max(0, 100 - ghostWidthPct);
+    : Math.max(0, 100 - fillWidthPct);
 
-  const roundedPeligro = Math.round(shotPeligro);
+  const roundedPeligro = Math.round(displayedBeatPeligro);
   const roundedDefense = Math.round(defenseValue);
-  const roundedMaxBar = Math.round(maxEffectiveBar);
-  const roundedMinBar = Math.round(minEffectiveBar);
-  const surplusSafe = Math.max(0, roundedPeligro - roundedMaxBar);
-  const missingToSafe = Math.max(1, roundedMaxBar - roundedPeligro);
-  const missingToMin = Math.max(1, roundedMinBar - roundedPeligro);
-  const impactSurplus = Math.max(0, roundedPeligro - roundedDefense);
-  const impactMissing = Math.max(1, roundedDefense - roundedPeligro);
-
-  const formatBarThreshold = (value: number): string => {
-    const rounded = Math.round(value);
-    if (rounded >= 10000) {
-      const k = rounded / 1000;
-      return `${k >= 100 ? Math.round(k) : Number(k.toFixed(1))}k`;
-    }
-    return String(rounded);
-  };
+  const impactSurplus = Math.max(0, Math.round(shotPeligro) - roundedDefense);
+  const impactMissing = Math.max(1, roundedDefense - Math.round(shotPeligro));
 
   // Transformaciones del portero según fase del disparo (proporcionales al tamaño del portero)
   const keeperWrapperClass = isGol
@@ -295,7 +284,7 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
                   } items-center gap-1 min-w-0`}
                 >
                   <h2
-                    className={`font-display font-extrabold text-[13px] min-[380px]:text-sm leading-none tracking-wide truncate min-w-0 ${
+                    className={`font-display font-extrabold text-[12.5px] min-[380px]:text-sm leading-tight tracking-wide break-words min-w-0 ${
                       isBoss ? 'text-[#fde047]' : 'text-white'
                     }`}
                   >
@@ -329,7 +318,7 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
                   } min-w-0`}
                 >
                   <h2
-                    className={`font-display font-extrabold leading-none tracking-wide truncate text-sm pc:text-[clamp(1rem,2dvh,1.45rem)] ${
+                    className={`font-display font-extrabold leading-tight tracking-wide break-words text-sm pc:text-[clamp(0.95rem,1.9dvh,1.4rem)] ${
                       isBoss ? 'text-[#fde047]' : 'text-white'
                     }`}
                   >
@@ -378,7 +367,7 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
             ) : (
               <>
                 <h2
-                  className={`font-display font-extrabold leading-none tracking-wide truncate text-xl sm:text-3xl ${
+                  className={`font-display font-extrabold leading-tight tracking-wide break-words text-xl sm:text-3xl ${
                     isBoss ? 'text-[#fde047]' : 'text-white'
                   }`}
                 >
@@ -419,9 +408,9 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
           </div>
         </div>
 
-        {/* Estado de Amenaza del Disparo (3 zonas pre-duelo o resultado en impacto) */}
+        {/* Resultado solo tras resolver el impacto (sin spoiler previo de Gol seguro / En el alambre) */}
         <div className="flex items-center gap-2 text-xs font-mono-tabular font-bold shrink-0">
-          {isImpactResolved && outcome ? (
+          {isImpactResolved && outcome && (
             <span
               className={`inline-flex items-center gap-1 rounded-lg border whitespace-nowrap ${
                 compact
@@ -451,39 +440,6 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
                   ? t('goal.outcomePostLead')
                   : t('goal.outcomePost', { missing: impactMissing })
                 : t('goal.outcomeSave', { missing: impactMissing })}
-            </span>
-          ) : preDuelZone !== null && (
-            <span
-              className={`inline-flex items-center gap-1 rounded-lg border whitespace-nowrap ${
-                compact
-                  ? isMobileLandscape
-                    ? 'px-1.5 py-0.5 text-[11px]'
-                    : 'px-1.5 py-0.5 text-[11px] md:text-[9px] pc:text-xs pc:px-2.5 pc:py-1'
-                  : 'gap-1.5 px-2.5 py-1'
-              } ${
-                preDuelZone === 'GOL_SEGURO'
-                  ? 'bg-emerald-950/90 border-[#34d399] text-[#34d399]'
-                  : preDuelZone === 'EN_EL_ALAMBRE' || preDuelZone === 'PALO_PLOMO'
-                  ? 'bg-amber-950/90 border-[#ffd700] text-[#ffd700]'
-                  : 'bg-rose-950/90 border-rose-400/80 text-rose-300'
-              }`}
-            >
-              {preDuelZone === 'GOL_SEGURO' ? (
-                <CheckCircle2 className={compact ? 'w-3 h-3 pc:w-3.5 pc:h-3.5 shrink-0' : 'w-3.5 h-3.5 shrink-0'} aria-hidden="true" />
-              ) : preDuelZone === 'EN_EL_ALAMBRE' || preDuelZone === 'PALO_PLOMO' ? (
-                <Scale className={compact ? 'w-3 h-3 pc:w-3.5 pc:h-3.5 shrink-0' : 'w-3.5 h-3.5 shrink-0'} aria-hidden="true" />
-              ) : (
-                <XCircle className={compact ? 'w-3 h-3 pc:w-3.5 pc:h-3.5 shrink-0' : 'w-3.5 h-3.5 shrink-0'} aria-hidden="true" />
-              )}
-              {preDuelZone === 'GOL_SEGURO'
-                ? surplusSafe > 0
-                  ? t('goal.zoneSureGoalPlus', { surplus: formatBarThreshold(surplusSafe) })
-                  : t('goal.zoneSureGoal')
-                : preDuelZone === 'PALO_PLOMO'
-                ? t('goal.zonePostLead')
-                : preDuelZone === 'EN_EL_ALAMBRE'
-                ? t('goal.zoneWire')
-                : t('goal.zoneMiss', { missing: formatBarThreshold(missingToMin) })}
             </span>
           )}
         </div>
@@ -1432,11 +1388,14 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
                 </div>
 
                 <div className="flex items-center gap-1 pc:gap-1.5 shrink-0 whitespace-nowrap">
-                  <span className="text-[#00f0ff] font-bold">
-                    <span className={compact ? 'hidden pc:inline' : ''}>{t('goal.estDangerPrefix')}</span>
-                    {Math.round(shotPeligro)}
-                  </span>
-                  <span className="text-slate-500">/</span>
+                  {(isImpactResolved || isBuildupActive) && (
+                    <>
+                      <span className="text-[#00f0ff] font-extrabold">
+                        {roundedPeligro}
+                      </span>
+                      <span className="text-slate-400 text-[10px]">vs</span>
+                    </>
+                  )}
                   <span
                     className={`text-[#ffd700] font-extrabold ${
                       compact
@@ -1446,69 +1405,42 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
                         : 'text-xs sm:text-sm'
                     }`}
                   >
-                    {Math.round(defenseValue)}
+                    {roundedDefense}
                   </span>
-                  {!isImpactResolved && (
-                    <span className="hidden min-[380px]:inline text-amber-200/80 font-semibold">
-                      (±10%)
-                    </span>
-                  )}
                 </div>
               </div>
 
-              {/* Trinchera del peligrómetro con banda visual ±10% ("En el alambre") y escala GPU-only */}
-              <div className={`relative rounded-lg bg-[#090b10] border-2 border-slate-600/80 overflow-hidden ${compact ? 'mobile-goal-gauge-track h-[16px] min-[390px]:h-[18px] md:h-4 pc:h-[clamp(18px,2.3dvh,24px)]' : 'h-6 sm:h-7'}`}>
+              {/* Trinchera del peligrómetro: sin spoiler previo; llenado en 3 golpes al disparar */}
+              <div className={`relative rounded-lg bg-[#090b10] border-2 border-slate-600/80 overflow-hidden ${compact ? 'mobile-goal-gauge-track h-[18px] min-[390px]:h-[20px] md:h-4 pc:h-[clamp(20px,2.4dvh,26px)]' : 'h-6 sm:h-7'}`}>
                 {/* Núcleo de energía temático continuo en color primario del club rival */}
                 <div
-                  className="gpu-layer absolute inset-0 origin-right transition-[transform,opacity] duration-200 ease-out opacity-70"
+                  className="gpu-layer absolute inset-0 origin-right transition-[transform,opacity] duration-200 ease-out opacity-75"
                   style={{
                     transform: isGol
                       ? 'scaleX(0)'
                       : `scaleX(${remainingDefensePct / 100})`,
-                    opacity: isGol ? 0 : 0.7,
+                    opacity: isGol ? 0 : 0.75,
                     background: isGol ? undefined : theme.gaugeTrackGradient,
                   }}
                 />
 
-                {/* Franja ±10% ("En el alambre") previa al disparo */}
-                {!isImpactResolved && minZonePct < 100 && (
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-y-0 right-0 border-l-2 border-[#ffd700]/90 bg-amber-400/20"
-                    style={{
-                      left: `${minZonePct}%`,
-                      backgroundImage:
-                        'repeating-linear-gradient(-45deg, rgba(251,191,36,0.18) 0px, rgba(251,191,36,0.18) 4px, transparent 4px, transparent 8px)',
-                    }}
-                  />
-                )}
-
-                {/* Marca central de la Barra Rival nominal (sin ruido) */}
-                {!isImpactResolved && (
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-y-0 w-[2px] -translate-x-1/2 bg-white/75"
-                    style={{ left: `${neutralZonePct}%` }}
-                  />
-                )}
-
-                {/* Barra de Peligro estimado de la cadena actual (scaleX GPU-only) */}
-                {ghostWidthPct > 0 && (
+                {/* Barra de llenado animada en 3 golpes (Base → Combo → Talentos) e Impacto */}
+                {fillWidthPct > 0 && (
                   <div
                     className={`gpu-layer absolute inset-0 origin-left transition-transform duration-200 ease-out ${
                       isImpactResolved
                         ? isGol
                           ? 'bg-gradient-to-r from-[#00f0ff] via-[#34d399] to-[#fde047]'
                           : isPalo
-                          ? 'bg-gradient-to-r from-sky-500 via-[#00f0ff] to-[#fbbf24]'
+                          ? 'bg-gradient-to-r from-sky-500 via-[#fbbf24] to-[#f97316]'
                           : 'bg-gradient-to-r from-rose-600 via-sky-500 to-[#00f0ff]'
-                        : preDuelZone === 'GOL_SEGURO'
+                        : shotBeat === 'talents'
                         ? 'bg-gradient-to-r from-[#00f0ff] via-[#34d399] to-[#fde047]'
-                        : preDuelZone === 'EN_EL_ALAMBRE' || preDuelZone === 'PALO_PLOMO'
-                        ? 'bg-gradient-to-r from-sky-500 via-[#00f0ff] to-[#fbbf24] animate-ghost-pulse'
-                        : 'bg-gradient-to-r from-rose-600/85 via-sky-500 to-[#00f0ff] animate-ghost-pulse'
+                        : shotBeat === 'combo'
+                        ? 'bg-gradient-to-r from-sky-500 via-[#00f0ff] to-[#fbbf24]'
+                        : 'bg-gradient-to-r from-sky-600 to-[#00f0ff]'
                     }`}
-                    style={{ transform: `scaleX(${ghostWidthPct / 100})` }}
+                    style={{ transform: `scaleX(${fillWidthPct / 100})` }}
                   />
                 )}
 
@@ -1518,7 +1450,7 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
                   className="pointer-events-none absolute inset-x-0 top-0 h-2 bg-gradient-to-b from-white/25 to-transparent"
                 />
 
-                {/* Estado legible de la zona sobre la barra */}
+                {/* Estado legible sobre la barra */}
                 <div
                   className={`relative z-10 h-full px-2 pc:px-3 flex items-center justify-between gap-1.5 font-mono-tabular font-black uppercase tracking-wider ${
                     compact
@@ -1536,78 +1468,78 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
                         : isPalo
                         ? t('goal.trackPost')
                         : t('goal.trackSave')
-                      : shotPeligro <= 0
-                      ? t('goal.trackEmpty')
-                      : preDuelZone === 'GOL_SEGURO'
-                      ? t('goal.trackSureGoal')
-                      : preDuelZone === 'PALO_PLOMO'
-                      ? t('goal.trackPostLead')
-                      : preDuelZone === 'EN_EL_ALAMBRE'
-                      ? t('goal.trackWire')
-                      : t('goal.trackMiss')}
+                      : isBuildupActive
+                      ? shotBeat === 'base'
+                        ? `${t('goal.beatBase')} · ${roundedPeligro}`
+                        : shotBeat === 'combo'
+                        ? `${t('goal.beatBase')} → ${t('goal.beatCombo')} · ${roundedPeligro}`
+                        : `${t('goal.beatBase')} → ${t('goal.beatCombo')} → ${t('goal.beatTalents')} · ${roundedPeligro}`
+                      : selectedCardsCount > 0
+                      ? t('goal.trackReady')
+                      : t('goal.trackEmpty')}
                   </span>
                   <span className="text-white shrink-0 whitespace-nowrap">
                     {isImpactResolved
                       ? isGol
                         ? t('goal.trackOver', { surplus: impactSurplus })
                         : t('goal.trackLeft', { missing: impactMissing })
-                      : shotPeligro <= 0
-                      ? `${formatBarThreshold(minEffectiveBar)}–${formatBarThreshold(maxEffectiveBar)}`
-                      : preDuelZone === 'GOL_SEGURO'
-                      ? t('goal.trackMax', { surplus: formatBarThreshold(surplusSafe) })
-                      : preDuelZone === 'PALO_PLOMO'
-                      ? t('goal.trackNeedMult')
-                      : preDuelZone === 'EN_EL_ALAMBRE'
-                      ? t('goal.trackToSure', { missing: formatBarThreshold(missingToSafe) })
-                      : t('goal.trackToWire', { missing: formatBarThreshold(missingToMin) })}
+                      : isBuildupActive
+                      ? `${roundedPeligro} / ${roundedDefense}`
+                      : `${roundedDefense}`}
                   </span>
                 </div>
               </div>
 
-              {/* Leyenda compacta de los 3 umbrales calculados con resolveDuel */}
+              {/* Pie de barra: secuencia de 3 golpes al disparar / Barra efectiva en impacto / Info limpia pre-disparo */}
               <div
-                className={`mt-0.5 md:mt-1 pc:mt-1.5 flex items-center justify-between gap-1 font-mono-tabular leading-none ${
+                className={`mt-0.5 md:mt-1 pc:mt-1.5 flex items-center justify-between gap-1 font-mono-tabular leading-tight ${
                   compact
                     ? isMobileLandscape
                       ? 'mobile-goal-thresholds text-[11px]'
-                      : 'mobile-goal-thresholds pc:flex-wrap pc:gap-x-2 pc:gap-y-0.5 text-[9px] min-[390px]:text-[9.5px] md:text-[9px] pc:text-[10px] xl:text-[11px]'
+                      : 'mobile-goal-thresholds pc:flex-wrap pc:gap-x-2 pc:gap-y-0.5 text-[10px] md:text-[9.5px] pc:text-[11px]'
                     : 'text-[10px] sm:text-[11px]'
                 }`}
               >
                 {isImpactResolved ? (
-                  <span className="text-slate-300/90 font-semibold">
-                    {t('goal.effectiveBar', { value: Math.round(defenseValue) })}
-                  </span>
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 w-full">
+                    <span className="text-slate-200 font-semibold">
+                      {t('goal.beatBase')} → {t('goal.beatCombo')} → {t('goal.beatTalents')} ={' '}
+                      <strong className={isGol ? 'text-[#34d399]' : isPalo ? 'text-[#ffd700]' : 'text-[#00f0ff]'}>
+                        {Math.round(shotPeligro)}
+                      </strong>{' '}
+                      vs <strong className="text-[#ffd700]">{roundedDefense}</strong>
+                    </span>
+                    {isPalo && (
+                      <span className="text-[#fb923c] font-extrabold">
+                        {t('goal.paloNextWear')}
+                      </span>
+                    )}
+                  </div>
+                ) : isBuildupActive && shotBeatValues ? (
+                  <div className="flex items-center gap-1.5 w-full truncate">
+                    <span className={shotBeat === 'base' ? 'text-[#00f0ff] font-extrabold' : 'text-slate-300 font-semibold'}>
+                      {t('goal.beatBase')} {Math.round(shotBeatValues.base)}
+                    </span>
+                    <span className="text-slate-500">→</span>
+                    <span className={shotBeat === 'combo' ? 'text-[#ffd700] font-extrabold' : shotBeat === 'talents' ? 'text-slate-200 font-semibold' : 'text-slate-500'}>
+                      {t('goal.beatCombo')} {shotBeat === 'combo' || shotBeat === 'talents' ? Math.round(shotBeatValues.combo) : '…'}
+                    </span>
+                    <span className="text-slate-500">→</span>
+                    <span className={shotBeat === 'talents' ? 'text-[#34d399] font-extrabold' : 'text-slate-500'}>
+                      {t('goal.beatTalents')} {shotBeat === 'talents' ? Math.round(shotBeatValues.final) : '…'}
+                    </span>
+                  </div>
                 ) : (
-                  <>
-                    <span
-                      className={`whitespace-nowrap ${
-                        preDuelZone === 'FALLO'
-                          ? 'text-rose-300 font-extrabold underline decoration-rose-400/80 underline-offset-2'
-                          : 'text-rose-300/80 font-semibold'
-                      }`}
-                    >
-                      {t('goal.legendMiss', { value: formatBarThreshold(minEffectiveBar) })}
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 w-full">
+                    <span className="text-slate-300/90 font-semibold">
+                      {t('goal.rivalBarBase', { value: roundedDefense })}
                     </span>
-                    <span
-                      className={`whitespace-nowrap ${
-                        preDuelZone === 'EN_EL_ALAMBRE'
-                          ? 'text-[#ffd700] font-extrabold underline decoration-[#ffd700]/80 underline-offset-2'
-                          : 'text-amber-200/85 font-semibold'
-                      }`}
-                    >
-                      {isMobileLandscape ? t('goal.legendWireShort') : t('goal.legendWire')} {formatBarThreshold(minEffectiveBar)}–{formatBarThreshold(maxEffectiveBar)}
-                    </span>
-                    <span
-                      className={`whitespace-nowrap ${
-                        preDuelZone === 'GOL_SEGURO'
-                          ? 'text-[#34d399] font-extrabold underline decoration-[#34d399]/80 underline-offset-2'
-                          : 'text-emerald-300/85 font-semibold'
-                      }`}
-                    >
-                      {isMobileLandscape ? t('goal.legendGoalShort') : t('goal.legendGoal')} ≥{formatBarThreshold(maxEffectiveBar)}
-                    </span>
-                  </>
+                    {paloWearActive && (
+                      <span className="text-[#fb923c] font-extrabold">
+                        {t('goal.paloNextWear')}
+                      </span>
+                    )}
+                  </div>
                 )}
               </div>
             </div>

@@ -830,14 +830,14 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                         isMobileLandscape
                           ? 'text-xl'
                           : 'text-lg sm:text-2xl lg:text-[clamp(1.2rem,2.1vh,1.5rem)]'
-                      } font-black tracking-wide leading-tight text-[#052e16] truncate`}
+                      } font-black tracking-wide leading-tight text-[#052e16] whitespace-normal break-words`}
                     >
                       {t('menu.newRun.title')}
                     </div>
                     <div
                       className={`${
                         isMobileLandscape ? 'text-[11px]' : 'text-[10px] sm:text-[11px]'
-                      } font-mono-tabular font-bold text-[#064e3b] truncate`}
+                      } font-mono-tabular font-bold text-[#064e3b] whitespace-normal leading-snug`}
                     >
                       {t('menu.newRun.subtitle')}
                     </div>

@@ -108,7 +108,7 @@ export const GameOverSummary: React.FC<GameOverSummaryProps> = ({
   const totalMatchesInDiv = getMatchesInDivision(run.division);
   const rivalTheme = resolveRivalTheme(opponent);
 
-  const { headline, causeText, causeTitle } = useMemo(
+  const { headline, causeText, causeTitle, diagnosisText } = useMemo(
     () => resolveDefeatContext(run, activeLang),
     [run, activeLang]
   );
@@ -370,7 +370,7 @@ export const GameOverSummary: React.FC<GameOverSummaryProps> = ({
               idPrefix="gameover-rival"
               className="shrink-0"
             />
-            <span className="truncate max-w-[160px] sm:max-w-none">{opponent.rivalName}</span>
+            <span className="break-words">{opponent.rivalName}</span>
           </span>
           <span aria-hidden="true" className="text-slate-500">
             ·
@@ -396,6 +396,14 @@ export const GameOverSummary: React.FC<GameOverSummaryProps> = ({
         >
           <span>{causeText}</span>{' '}
           <strong className="text-white font-bold">{t('defeat.careerEnds')}</strong>
+        </p>
+
+        <p
+          style={staggerStyle(160)}
+          className={`mt-1.5 inline-flex flex-wrap items-center justify-center gap-1 px-2.5 py-1 rounded-lg bg-black/55 border border-amber-400/35 text-[11px] sm:text-xs font-mono-tabular text-amber-200 leading-snug ${staggerClass}`}
+        >
+          <strong className="text-[#ffd700]">{t('defeat.diagnosisLabel')}</strong>
+          <span>{diagnosisText}</span>
         </p>
       </div>
 

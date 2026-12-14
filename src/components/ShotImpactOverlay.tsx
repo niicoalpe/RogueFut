@@ -121,8 +121,7 @@ export const ShotImpactOverlay: React.FC<ShotImpactOverlayProps> = React.memo(
               </div>
 
               <div
-                onClick={(e) => e.stopPropagation()}
-                className="gpu-layer relative w-full max-h-[90dvh] overflow-y-auto overflow-x-hidden px-3.5 sm:px-7 py-3 sm:py-5 [@media(max-height:700px)]:py-2.5 mland:py-2 rounded-3xl bg-gradient-to-b from-[#fef08a] via-[#facc15] to-[#ca8a04] text-slate-950 border-4 border-white border-b-[6px] sm:border-b-[8px] border-b-[#854d0e] shadow-[0_12px_28px_rgba(0,0,0,0.65)] animate-elastic-drop cursor-default"
+                className="gpu-layer relative w-full max-h-[90dvh] overflow-y-auto overflow-x-hidden px-3.5 sm:px-7 py-3 sm:py-5 [@media(max-height:700px)]:py-2.5 mland:py-2 rounded-3xl bg-gradient-to-b from-[#fef08a] via-[#facc15] to-[#ca8a04] text-slate-950 border-4 border-white border-b-[6px] sm:border-b-[8px] border-b-[#854d0e] shadow-[0_12px_28px_rgba(0,0,0,0.65)] animate-elastic-drop cursor-pointer"
               >
                 {/* Rayos de Sol Radiantes Girando Detrás del Banner (recortados al borde del cartel) */}
                 <div
@@ -386,8 +385,7 @@ export const ShotImpactOverlay: React.FC<ShotImpactOverlayProps> = React.memo(
               impactRecord.duel.peligro >= impactRecord.duel.barraEfectiva;
             return (
               <div
-                onClick={(e) => e.stopPropagation()}
-                className="gpu-layer relative w-full max-h-[90dvh] overflow-y-auto overflow-x-hidden px-3.5 sm:px-7 py-3 sm:py-5 [@media(max-height:700px)]:py-2.5 mland:py-2 rounded-3xl bg-gradient-to-b from-[#451a03] via-[#7c2d12] to-[#270e05] text-white border-4 border-[#fdba74] border-b-[6px] sm:border-b-[8px] border-b-[#431407] shadow-[0_14px_32px_rgba(0,0,0,0.75)] animate-elastic-drop cursor-default"
+                className="gpu-layer relative w-full max-h-[90dvh] overflow-y-auto overflow-x-hidden px-3.5 sm:px-7 py-3 sm:py-5 [@media(max-height:700px)]:py-2.5 mland:py-2 rounded-3xl bg-gradient-to-b from-[#451a03] via-[#7c2d12] to-[#270e05] text-white border-4 border-[#fdba74] border-b-[6px] sm:border-b-[8px] border-b-[#431407] shadow-[0_14px_32px_rgba(0,0,0,0.75)] animate-elastic-drop cursor-pointer"
               >
                 {/* Anillos de velocidad y ondas de choque blanco-amarillas */}
                 <div
@@ -578,8 +576,7 @@ export const ShotImpactOverlay: React.FC<ShotImpactOverlayProps> = React.memo(
 
           {outcome === 'PARADA' && (
             <div
-              onClick={(e) => e.stopPropagation()}
-              className="gpu-layer relative w-full max-h-[90dvh] overflow-y-auto overflow-x-hidden px-3.5 sm:px-7 py-3 sm:py-5 [@media(max-height:700px)]:py-2.5 mland:py-2 rounded-3xl bg-gradient-to-b from-[#0f2942] via-[#0a1d30] to-[#06121f] text-white border-4 border-[#7dd3fc] border-b-[6px] sm:border-b-[8px] border-b-[#0c4a6e] shadow-[0_14px_32px_rgba(0,0,0,0.75)] animate-goal-banner cursor-default"
+              className="gpu-layer relative w-full max-h-[90dvh] overflow-y-auto overflow-x-hidden px-3.5 sm:px-7 py-3 sm:py-5 [@media(max-height:700px)]:py-2.5 mland:py-2 rounded-3xl bg-gradient-to-b from-[#0f2942] via-[#0a1d30] to-[#06121f] text-white border-4 border-[#7dd3fc] border-b-[6px] sm:border-b-[8px] border-b-[#0c4a6e] shadow-[0_14px_32px_rgba(0,0,0,0.75)] animate-goal-banner cursor-pointer"
             >
               {/* Ondas de choque del campo de fuerza azul eléctrico (compositor transform/opacity) */}
               <div

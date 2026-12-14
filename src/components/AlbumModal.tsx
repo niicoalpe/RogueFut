@@ -450,10 +450,10 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
                 <BookOpen className="w-4 h-4 sm:w-6 sm:h-6" aria-hidden="true" />
               </div>
               <div className="min-w-0 flex-1">
-                <h2 className="font-display text-lg mland:text-lg sm:text-3xl font-black tracking-wide text-[#ffd700] leading-none truncate">
+                <h2 className="font-display text-lg mland:text-lg sm:text-3xl font-black tracking-wide text-[#ffd700] leading-tight break-words">
                   {t('album.title')}
                 </h2>
-                <p className="text-[10px] mland:text-[11px] sm:text-xs text-emerald-100/85 mt-1 mland:mt-0.5 font-mono-tabular leading-tight truncate">
+                <p className="text-[10px] mland:text-[11px] sm:text-xs text-emerald-100/85 mt-1 mland:mt-0.5 font-mono-tabular leading-snug break-words">
                   {t('album.subtitle', { count: totalPerksCount })}
                 </p>
               </div>
@@ -527,7 +527,7 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
           data-tutorial="album-tabs"
           className="px-3 sm:px-6 py-2 mland:py-1.5 bg-black/45 border-b border-white/15 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2 mland:gap-1.5 shrink-0 overflow-x-hidden"
         >
-          <div className="flex items-center gap-1 bg-slate-950/90 p-1 rounded-xl border border-white/15 w-full sm:w-auto overflow-x-auto no-scrollbar">
+          <div className="flex flex-wrap items-center gap-1 bg-slate-950/90 p-1 rounded-xl border border-white/15 w-full sm:w-auto">
             <button
               type="button"
               onClick={() => setActiveTab('PERKS')}
@@ -567,7 +567,7 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
             <div
               role="group"
               aria-label={t('album.filtersAria')}
-              className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 w-full sm:w-auto max-w-full overflow-x-auto no-scrollbar"
+              className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto max-w-full"
             >
               {(
                 [
@@ -861,7 +861,7 @@ export const AlbumModal: React.FC<AlbumModalProps> = ({
                           {item.edition === 'MALDITO' && (
                             <Flame className="w-3.5 h-3.5 text-purple-300 shrink-0" aria-hidden="true" />
                           )}
-                          <span className="truncate">{editionTitle}</span>
+                          <span className="whitespace-normal leading-tight">{editionTitle}</span>
                         </span>
                         <span className="px-1.5 py-0.5 rounded bg-black/55 border border-white/15 text-[#ffd700] shrink-0">
                           {formatNumber(rule.shopRatePct, activeLang)}%

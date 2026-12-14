@@ -54,6 +54,74 @@ export interface DefeatContextInfo {
   headline: string;
   causeText: string;
   causeTitle: string;
+  diagnosisText: string;
+}
+
+export function resolveDefeatDiagnosis(
+  run: RunState,
+  lang: DefeatLang = 'es'
+): string {
+  const { matchState, opponent } = run;
+  const history = matchState.history ?? [];
+
+  if (opponent.bossModifier === 'PETRODOLARES_MIN_X2') {
+    const blockedMult = history.some(
+      (rec) =>
+        rec.calculation.cardContributions.some((c) => c.blockedMultByBossModifier) ||
+        rec.calculation.perkSteps.some((p) => p.blockedByBossModifier) ||
+        (rec.calculation.pokerCombos ?? []).some(
+          (c) => c.multFactor > 1 && c.multFactor < 2.0
+        )
+    );
+    if (blockedMult) {
+      return translate(lang, 'defeat.diagnosis.petrodolares');
+    }
+  }
+
+  if (opponent.bossModifier === 'BARRO_FISICO_60') {
+    const blockedCards = history.some((rec) =>
+      rec.calculation.cardContributions.some((c) => c.blockedByBossModifier)
+    );
+    if (blockedCards) {
+      return translate(lang, 'defeat.diagnosis.barro');
+    }
+  }
+
+  const lastChance = history.length > 0 ? history[history.length - 1] : null;
+  if (lastChance?.isExtraTime && lastChance.duel.outcome !== 'GOL') {
+    const missing = Math.max(
+      1,
+      Math.round(lastChance.duel.barraEfectiva - lastChance.duel.peligro)
+    );
+    return translate(lang, 'defeat.diagnosis.goldenGoal', { missing });
+  }
+
+  if (history.length > 0) {
+    const maxMult = history.reduce(
+      (max, rec) => Math.max(max, rec.calculation.finalMult ?? 1),
+      1
+    );
+    if (maxMult < 2.0) {
+      return translate(lang, 'defeat.diagnosis.lowMult', {
+        mult: maxMult.toFixed(2).replace(/\.?0+$/, ''),
+      });
+    }
+
+    if (lastChance && lastChance.duel.outcome !== 'GOL') {
+      const missing = Math.max(
+        1,
+        Math.round(lastChance.duel.barraEfectiva - lastChance.duel.peligro)
+      );
+      return translate(lang, 'defeat.diagnosis.lastChance', {
+        chance: lastChance.chanceNumber,
+        missing,
+      });
+    }
+  }
+
+  return translate(lang, 'defeat.diagnosis.generic', {
+    bar: Math.round(matchState.barraRivalBase),
+  });
 }
 
 export function resolveDefeatContext(
@@ -107,6 +175,7 @@ export function resolveDefeatContext(
     headline: translate(lang, pool[variantIdx]),
     causeText,
     causeTitle,
+    diagnosisText: resolveDefeatDiagnosis(run, lang),
   };
 }
 
@@ -361,7 +430,7 @@ export const DefeatScreen: React.FC<DefeatScreenProps> = ({
     () => resolveDefeatContext(run, activeLang),
     [run, activeLang]
   );
-  const { headline, causeText } = defeatContext;
+  const { headline, causeText, diagnosisText } = defeatContext;
 
   // Real peak peligro across the run (falls back to current match history max, never invented)
   const matchHistoryMaxPeligro = useMemo(
@@ -445,7 +514,7 @@ export const DefeatScreen: React.FC<DefeatScreenProps> = ({
                 idPrefix="defeat-rival"
                 className="shrink-0"
               />
-              <span className="truncate max-w-[160px] pc:max-w-none">
+              <span className="break-words">
                 {opponent.rivalName}
               </span>
             </span>
@@ -507,6 +576,11 @@ export const DefeatScreen: React.FC<DefeatScreenProps> = ({
           <p className="mt-1.5 pc:mt-1 text-xs [@media(min-height:740px)]:text-[13px] pc:text-sm text-rose-100/95 leading-snug">
             <span>{causeText}</span>{' '}
             <strong className="text-white font-bold">{t('defeat.careerEnds')}</strong>
+          </p>
+
+          <p className="mt-1.5 inline-flex flex-wrap items-center justify-center gap-1 px-2.5 py-1 rounded-lg bg-black/55 border border-amber-400/35 text-[11px] [@media(min-height:740px)]:text-xs font-mono-tabular text-amber-200 leading-snug">
+            <strong className="text-[#ffd700]">{t('defeat.diagnosisLabel')}</strong>
+            <span>{diagnosisText}</span>
           </p>
         </div>
 

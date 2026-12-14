@@ -595,7 +595,7 @@ export default function App() {
   const [managerProfileTarget, setManagerProfileTarget] =
     useState<ManagerProfilePreview | null>(null);
   const [dangerVignette, setDangerVignette] = useState(false);
-  const [coinHudPop, setCoinHudPop] = useState(false);
+  const [coinHudPop, setCoinHudPop] = useState<'up' | 'down' | null>(null);
   const [scoreHudPop, setScoreHudPop] = useState(false);
 
   const anyModalOpen =
@@ -1017,9 +1017,9 @@ export default function App() {
 
   useEffect(() => {
     let coinTimer: number | undefined;
-    if (headerCoins > prevCoinsRef.current) {
-      setCoinHudPop(true);
-      coinTimer = window.setTimeout(() => setCoinHudPop(false), 480);
+    if (headerCoins !== prevCoinsRef.current) {
+      setCoinHudPop(headerCoins > prevCoinsRef.current ? 'up' : 'down');
+      coinTimer = window.setTimeout(() => setCoinHudPop(null), 520);
     }
     prevCoinsRef.current = headerCoins;
     return () => {
@@ -1562,8 +1562,8 @@ export default function App() {
   }, []);
 
   const handleGoalCoinsBurst = useCallback(() => {
-    setCoinHudPop(true);
-    window.setTimeout(() => setCoinHudPop(false), 520);
+    setCoinHudPop('up');
+    window.setTimeout(() => setCoinHudPop(null), 520);
   }, []);
 
   const handleProceedPostMatch = () => {
@@ -1883,6 +1883,17 @@ export default function App() {
     (runState.matchState.selectedCardIds?.length ?? 0) === 0;
 
   const totalMatchesInDiv = getMatchesInDivision(runState.division);
+  const isInitialRivalAdvantage =
+    matchState.history.length === 0 &&
+    matchState.golesUsuario === 0 &&
+    matchState.golesRival > 0;
+  const coinsShortLabel = t('common.coinsShort');
+  const coinBadgePulseClass =
+    coinHudPop === 'up'
+      ? 'animate-coin-pop ring-2 ring-[#34d399] brightness-110'
+      : coinHudPop === 'down'
+      ? 'animate-coin-pop ring-2 ring-amber-200 brightness-110'
+      : '';
   const headerTexts = {
     settingsAria: t('app.header.settingsAria'),
     settingsTitle: t('app.header.settingsTitle'),
@@ -1891,7 +1902,10 @@ export default function App() {
     menuLabel: t('common.menu'),
     scoreUserLabel: t('common.you'),
     scoreRivalLabel: t('common.rival'),
-    scoreAria: (user: number, rival: number) => t('app.header.scoreAria', { user, rival }),
+    scoreAria: (user: number, rival: number) =>
+      isInitialRivalAdvantage
+        ? t('app.header.scoreRivalAdvantage', { user, rival })
+        : t('app.header.scoreAria', { user, rival }),
     coinsAria: (coins: number) => t('app.header.coinsAria', { coins }),
     divisionShort: (match: number, total: number) =>
       t('app.header.divisionShort', { tier: divisionTier, match, total }),
@@ -1945,12 +1959,11 @@ export default function App() {
 
           <div
             aria-label={headerTexts.coinsAria(headerCoins)}
-            className={`gpu-layer inline-flex items-center gap-1 px-2 h-9 rounded-lg bg-[#051d10]/90 border border-[#ffd700]/35 font-mono-tabular text-xs font-black text-[#ffd700] whitespace-nowrap shrink-0 ${
-              coinHudPop ? 'animate-coin-pop' : ''
-            }`}
+            className={`gpu-layer inline-flex items-center gap-1.5 px-2.5 h-9 rounded-xl bg-gradient-to-b from-[#fef08a] via-[#facc15] to-[#eab308] border-2 border-[#fffbeb]/85 shadow-[0_2px_10px_rgba(250,204,21,0.4)] font-mono-tabular text-sm font-black text-slate-950 whitespace-nowrap shrink-0 transition-all ${coinBadgePulseClass}`}
           >
-            <Coins className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <Coins className="w-4 h-4 text-amber-950 shrink-0" aria-hidden="true" />
             <span>{headerCoins}</span>
+            <span className="text-[10px] font-extrabold tracking-wide opacity-85">{coinsShortLabel}</span>
           </div>
 
           {activeDailyMod && (
@@ -2052,12 +2065,12 @@ export default function App() {
                 </div>
 
                 <div
-                  className={`gpu-layer inline-flex items-center gap-1 px-2 h-8 rounded-lg bg-[#051d10]/85 border border-[#ffd700]/35 font-mono-tabular text-xs font-black text-[#ffd700] whitespace-nowrap shrink-0 ${
-                    coinHudPop ? 'animate-coin-pop' : ''
-                  }`}
+                  aria-label={headerTexts.coinsAria(headerCoins)}
+                  className={`gpu-layer inline-flex items-center gap-1.5 px-2.5 h-8 rounded-xl bg-gradient-to-b from-[#fef08a] via-[#facc15] to-[#eab308] border-2 border-[#fffbeb]/85 shadow-[0_2px_10px_rgba(250,204,21,0.4)] font-mono-tabular text-sm font-black text-slate-950 whitespace-nowrap shrink-0 transition-all ${coinBadgePulseClass}`}
                 >
-                  <Coins className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <Coins className="w-4 h-4 text-amber-950 shrink-0" aria-hidden="true" />
                   <span>{headerCoins}</span>
+                  <span className="text-[10px] font-extrabold tracking-wide opacity-85">{coinsShortLabel}</span>
                 </div>
               </div>
 
@@ -2199,12 +2212,11 @@ export default function App() {
 
               <div
                 aria-label={headerTexts.coinsAria(headerCoins)}
-                className={`gpu-layer shrink-0 h-8 px-2.5 rounded-xl bg-[#051d10]/85 border border-[#ffd700]/35 flex items-center justify-center gap-1 font-mono-tabular text-xs font-black text-[#ffd700] whitespace-nowrap ${
-                  coinHudPop ? 'animate-coin-pop' : ''
-                }`}
+                className={`gpu-layer shrink-0 h-8 px-2.5 rounded-xl bg-gradient-to-b from-[#fef08a] via-[#facc15] to-[#eab308] border-2 border-[#fffbeb]/85 shadow-[0_2px_10px_rgba(250,204,21,0.4)] flex items-center justify-center gap-1 font-mono-tabular text-sm font-black text-slate-950 whitespace-nowrap transition-all ${coinBadgePulseClass}`}
               >
-                <Coins className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <Coins className="w-4 h-4 text-amber-950 shrink-0" aria-hidden="true" />
                 <span>{headerCoins}</span>
+                <span className="text-[10px] font-extrabold tracking-wide opacity-85">{coinsShortLabel}</span>
               </div>
 
               <div className="h-8 shrink-0 flex items-center overflow-visible">
@@ -2289,18 +2301,23 @@ export default function App() {
                     </span>
                   </span>
                   <span className="hidden lg:inline-flex items-center pl-2.5 ml-0.5 border-l border-[#ffd700]/35 font-mono-tabular text-xs font-extrabold text-[#ffd700] tracking-normal">
-                    {formatGoalTargetText(matchState.golesUsuario, matchState.golesRival, t)}
+                    {isInitialRivalAdvantage
+                      ? t('app.header.scoreRivalAdvantage', {
+                          user: matchState.golesUsuario,
+                          rival: matchState.golesRival,
+                        })
+                      : formatGoalTargetText(matchState.golesUsuario, matchState.golesRival, t)}
                   </span>
                 </div>
               )}
 
               <div
-                className={`gpu-layer inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-gradient-to-b from-[#facc15] to-[#eab308] text-slate-950 font-mono-tabular text-xs font-black whitespace-nowrap shrink-0 ${
-                  coinHudPop ? 'animate-coin-pop' : ''
-                }`}
+                aria-label={headerTexts.coinsAria(headerCoins)}
+                className={`gpu-layer inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-gradient-to-b from-[#fef08a] via-[#facc15] to-[#eab308] border-2 border-[#fffbeb]/85 shadow-[0_2px_12px_rgba(250,204,21,0.45)] text-slate-950 font-mono-tabular text-sm lg:text-base font-black whitespace-nowrap shrink-0 transition-all ${coinBadgePulseClass}`}
               >
-                <Coins className="w-3.5 h-3.5" aria-hidden="true" />
+                <Coins className="w-4 h-4 lg:w-4.5 lg:h-4.5 text-amber-950 shrink-0" aria-hidden="true" />
                 <span>{headerCoins}</span>
+                <span className="text-[11px] font-extrabold tracking-wide opacity-85">{coinsShortLabel}</span>
               </div>
 
               <div className="mobile-landscape-compact-perks hidden shrink-0">

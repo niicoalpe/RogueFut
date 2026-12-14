@@ -1,10 +1,11 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import {
   ArrowRight,
   ClipboardList,
   Compass,
   Flame,
   Handshake,
+  Lock,
   RefreshCw,
   Shield,
   Sparkles,
@@ -21,13 +22,21 @@ import {
   SYNERGY_TAG_ORDER,
   SYNERGY_TAG_RULES,
 } from '../core/rulesMetadata';
+import { PokerComboId } from '../core/types';
 import { useI18n } from '../i18n';
 import type { TranslationKey } from '../i18n/es';
+import {
+  isBasicCombo,
+  loadDiscoveredCombos,
+  PLAYBOOK_ID_TO_COMBO_ID,
+  TOTAL_DISCOVERABLE_COMBOS,
+} from '../utils/comboDiscovery';
 import { PegadaIcon } from './PegadaIcon';
 
 interface ComboPlaybookModalProps {
   open: boolean;
   lang?: RulesLang;
+  discoveredCombos?: readonly PokerComboId[];
   onClose: () => void;
 }
 
@@ -70,6 +79,7 @@ const MINI_CARD_STYLES: Record<MiniCardTone, string> = {
 };
 
 const PLAYBOOK_ENTRIES: PlaybookEntry[] = [
+  // 4 combos básicos visibles desde el inicio
   {
     id: 'jugada-pizarra',
     icon: <Compass className="w-4 h-4 text-[#ffd700]" aria-hidden="true" />,
@@ -91,16 +101,24 @@ const PLAYBOOK_ENTRIES: PlaybookEntry[] = [
     ],
   },
   {
-    id: 'pared-rapida',
+    id: 'pared-corta',
     icon: <Handshake className="w-4 h-4 text-[#00f0ff]" aria-hidden="true" />,
     accentBorder: 'border-[#00f0ff]/40 bg-cyan-950/20',
     cards: [
       { labelKey: 'playbook.card.mid', tone: 'MED' },
       { labelKey: 'playbook.card.mid', tone: 'MED' },
     ],
-    ordered: true,
-    linkedPairs: true,
   },
+  {
+    id: 'doble-delantero',
+    icon: <Swords className="w-4 h-4 text-rose-400" aria-hidden="true" />,
+    accentBorder: 'border-rose-400/35 bg-rose-950/20',
+    cards: [
+      { labelKey: 'playbook.card.fwd', tone: 'DEL' },
+      { labelKey: 'playbook.card.fwd', tone: 'DEL' },
+    ],
+  },
+  // 10 combos descubribles (ocultos como ??? hasta activarlos en partida)
   {
     id: 'tridente-ofensivo',
     icon: <Swords className="w-4 h-4 text-rose-400" aria-hidden="true" />,
@@ -174,8 +192,6 @@ const PLAYBOOK_ENTRIES: PlaybookEntry[] = [
 ];
 
 const SECONDARY_COMBO_IDS = [
-  'pared-corta',
-  'doble-delantero',
   'transicion-perfecta',
   'contragolpe-letal',
   'control-total',
@@ -188,9 +204,14 @@ const TOUCH_ORDER_KEYS: readonly TranslationKey[] = [
 ];
 
 export const ComboPlaybookModal: React.FC<ComboPlaybookModalProps> =
-  React.memo(({ open, lang, onClose }) => {
+  React.memo(({ open, lang, discoveredCombos, onClose }) => {
     const { t, lang: ctxLang } = useI18n();
     const activeLang = lang ?? ctxLang;
+    const effectiveDiscovered = useMemo(() => {
+      const list = discoveredCombos ?? loadDiscoveredCombos();
+      return new Set<PokerComboId>(list);
+    }, [discoveredCombos, open]);
+    const discoveredCount = effectiveDiscovered.size;
     useEffect(() => {
       if (!open) return;
       const handleKeyDown = (e: KeyboardEvent) => {
@@ -226,7 +247,7 @@ export const ComboPlaybookModal: React.FC<ComboPlaybookModalProps> =
         {/* Cabecera */}
         <div className="relative shrink-0 flex items-start justify-between gap-3 sm:gap-4 px-3.5 pt-3.5 pb-2.5 sm:px-7 sm:pt-6 sm:pb-4 mland:px-4 mland:pt-2.5 mland:pb-2 border-b border-white/15">
           <div className="space-y-1 mland:space-y-0.5 min-w-0">
-            <div className="inline-flex items-center gap-2 text-[#ffd700]">
+            <div className="flex flex-wrap items-center gap-2 text-[#ffd700]">
               <ClipboardList className="w-5 h-5 sm:w-6 sm:h-6 shrink-0" aria-hidden="true" />
               <h2
                 id="combo-playbook-title"
@@ -234,6 +255,12 @@ export const ComboPlaybookModal: React.FC<ComboPlaybookModalProps> =
               >
                 {t('playbook.title')}
               </h2>
+              <span className="px-2.5 py-0.5 rounded-lg bg-[#ffd700]/20 border border-[#ffd700]/70 font-mono-tabular text-xs font-extrabold text-[#ffd700] whitespace-nowrap">
+                {t('playbook.discoveredCounter', {
+                  discovered: discoveredCount,
+                  total: TOTAL_DISCOVERABLE_COMBOS,
+                })}
+              </span>
             </div>
             <p className="text-xs sm:text-sm mland:text-xs text-emerald-100/80">
               {t('playbook.subtitle')}
@@ -254,11 +281,51 @@ export const ComboPlaybookModal: React.FC<ComboPlaybookModalProps> =
         {/* Rejilla de Jugadas Ilustradas */}
         <div className="grid grid-cols-1 mland:grid-cols-2 md:grid-cols-2 gap-3.5 mland:gap-2.5">
           {PLAYBOOK_ENTRIES.map((entry) => {
+            const comboId = PLAYBOOK_ID_TO_COMBO_ID[entry.id];
+            const isDiscovered = !comboId || effectiveDiscovered.has(comboId);
+            const isBasic = Boolean(comboId && isBasicCombo(comboId));
             const rule = PLAYBOOK_COMBO_RULES[entry.id];
             const title = rule ? rule.title[activeLang] : entry.id;
             const requirement = rule ? rule.requirement[activeLang] : '';
             const pegadaText = rule?.pegadaText?.[activeLang];
             const multText = rule?.multText?.[activeLang];
+
+            if (!isDiscovered) {
+              return (
+                <div
+                  key={entry.id}
+                  className="rounded-2xl border border-white/15 bg-slate-950/65 p-3.5 sm:p-4 mland:p-2.5 flex flex-col justify-between gap-2.5"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <Lock className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
+                        <h3 className="font-display text-lg sm:text-xl mland:text-base font-bold text-slate-300 leading-tight">
+                          ???
+                        </h3>
+                      </div>
+                      <p className="text-xs text-slate-400 mt-1">
+                        {t('playbook.lockedComboHint')}
+                      </p>
+                    </div>
+                    <span className="px-2 py-0.5 rounded-lg bg-slate-900 border border-white/15 font-mono-tabular text-xs font-extrabold text-slate-400 shrink-0">
+                      ???
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5 pt-2 border-t border-white/10">
+                    {entry.cards.map((_, idx) => (
+                      <div
+                        key={`${entry.id}-locked-${idx}`}
+                        className="h-9 sm:h-10 min-w-[34px] px-2 rounded-lg border-2 border-slate-700/80 bg-slate-900/90 flex items-center justify-center font-display text-xs font-extrabold text-slate-500"
+                      >
+                        ?
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            }
+
             return (
               <div
                 key={entry.id}
@@ -266,11 +333,16 @@ export const ComboPlaybookModal: React.FC<ComboPlaybookModalProps> =
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       {entry.icon}
-                      <h3 className="font-display text-lg sm:text-xl mland:text-base font-bold text-white leading-tight truncate">
+                      <h3 className="font-display text-lg sm:text-xl mland:text-base font-bold text-white leading-tight break-words">
                         {title}
                       </h3>
+                      {isBasic && (
+                        <span className="px-1.5 py-0.5 rounded bg-emerald-950/90 border border-[#34d399]/50 font-mono-tabular text-[10px] font-bold text-[#34d399]">
+                          {t('playbook.basicBadge')}
+                        </span>
+                      )}
                     </div>
                     <p className="text-xs text-emerald-100/80 mt-0.5">
                       {requirement}
@@ -326,14 +398,18 @@ export const ComboPlaybookModal: React.FC<ComboPlaybookModalProps> =
               <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
               {t('playbook.otherCombosLabel')}
             </span>
-            {SECONDARY_COMBO_IDS.map((comboId, idx) => {
-              const c = PLAYBOOK_COMBO_RULES[comboId];
+            {SECONDARY_COMBO_IDS.map((playbookId, idx) => {
+              const mappedId = PLAYBOOK_ID_TO_COMBO_ID[playbookId];
+              const unlocked = !mappedId || effectiveDiscovered.has(mappedId);
+              const c = PLAYBOOK_COMBO_RULES[playbookId];
               const reward = c.pegadaText?.[activeLang] ?? c.multText?.[activeLang] ?? '';
               return (
-                <React.Fragment key={comboId}>
+                <React.Fragment key={playbookId}>
                   {idx > 0 && <span aria-hidden="true">·</span>}
-                  <span>
-                    {c.title[activeLang]} ({c.requirement[activeLang]}: {reward})
+                  <span className={unlocked ? '' : 'text-slate-400 font-mono-tabular'}>
+                    {unlocked
+                      ? `${c.title[activeLang]} (${c.requirement[activeLang]}: ${reward})`
+                      : '???'}
                   </span>
                 </React.Fragment>
               );
@@ -345,6 +421,11 @@ export const ComboPlaybookModal: React.FC<ComboPlaybookModalProps> =
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
               {SYNERGY_TAG_ORDER.map((tagKey) => {
                 const rule = SYNERGY_TAG_RULES[tagKey];
+                const assocComboId = rule.associatedCombo
+                  ? PLAYBOOK_ID_TO_COMBO_ID[rule.associatedCombo.id]
+                  : undefined;
+                const assocUnlocked =
+                  !assocComboId || effectiveDiscovered.has(assocComboId);
                 return (
                   <div key={tagKey} className="leading-snug text-emerald-100/85">
                     <strong className="text-white">{rule.label[activeLang]}:</strong>{' '}
@@ -352,8 +433,11 @@ export const ComboPlaybookModal: React.FC<ComboPlaybookModalProps> =
                     {rule.associatedCombo && (
                       <span className="text-[#ffd700] font-semibold">
                         {' '}
-                        ({t('playbook.stackNote')} {rule.associatedCombo.name[activeLang]}{' '}
-                        {rule.associatedCombo.effect[activeLang]})
+                        ({t('playbook.stackNote')}{' '}
+                        {assocUnlocked
+                          ? `${rule.associatedCombo.name[activeLang]} ${rule.associatedCombo.effect[activeLang]}`
+                          : '???'}
+                        )
                       </span>
                     )}
                   </div>

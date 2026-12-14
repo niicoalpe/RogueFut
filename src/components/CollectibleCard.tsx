@@ -306,6 +306,8 @@ interface PitchCollectibleCardProps {
   showSlotChips?: boolean;
   reserveInfoCorner?: boolean;
   disabled?: boolean;
+  inHand?: boolean;
+  showFis?: boolean;
   lang?: CardLang;
 }
 
@@ -332,6 +334,8 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
     showSlotChips = false,
     reserveInfoCorner = false,
     disabled = false,
+    inHand = false,
+    showFis = false,
     lang,
   }) => {
     const { lang: ctxLang } = useI18n();
@@ -409,7 +413,7 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
         >
           <div className="font-display text-[11px] font-extrabold tracking-wide leading-none inline-flex items-center gap-1 min-[380px]:gap-1.5 min-w-0">
             <span className="shrink-0">{posLabels.label}</span>
-            {card.nationalityCode && (
+            {!inHand && card.nationalityCode && (
               <span className="opacity-90 truncate">{card.nationalityCode}</span>
             )}
           </div>
@@ -451,15 +455,24 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
           <div className="flex flex-col gap-1 min-w-0">
             {editionLabel && (
               <span
-                className={`font-display text-[10px] min-[380px]:text-[10.5px] mland:text-[11px] font-bold leading-tight break-words ${editionColorClass}`}
+                className={`inline-flex items-center gap-0.5 font-display text-[10px] min-[380px]:text-[10.5px] mland:text-[11px] font-bold leading-tight whitespace-nowrap ${editionColorClass}`}
               >
-                {editionLabel}
+                {(card.edition === 'FOIL' || card.edition === 'HOLOGRAFICO') && (
+                  <Sparkles className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+                )}
+                {card.edition === 'CANTERANO' && (
+                  <Sprout className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+                )}
+                {card.edition === 'MALDITO' && (
+                  <Flame className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+                )}
+                <span>{editionLabel}</span>
               </span>
             )}
 
             <div className="flex items-center justify-between gap-1 min-w-0">
               <span
-                className={`font-display font-extrabold text-[11.5px] min-[380px]:text-[12px] leading-[1.15] break-words min-w-0 ${
+                className={`font-display font-extrabold text-[12px] min-[380px]:text-[12.5px] leading-[1.15] break-words min-w-0 ${
                   isMaldito ? 'text-purple-50' : 'text-slate-950'
                 }`}
               >
@@ -469,7 +482,7 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
 
             <CardMetaLine
               tags={filteredTags}
-              trait={card.trait}
+              trait={inHand ? undefined : card.trait}
               lang={activeLang}
               isMaldito={isMaldito}
               blockedByBossModifier={blockedByBossModifier}
@@ -477,12 +490,12 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
           </div>
 
           <div
-            className={`flex items-center justify-between gap-1 pt-[2px] border-t leading-none shrink-0 ${
+            className={`flex items-center justify-between gap-1 pt-[3px] border-t leading-none shrink-0 ${
               isMaldito ? 'border-purple-400/25' : 'border-black/15'
             }`}
           >
             <span
-              className={`inline-flex items-baseline gap-0.5 font-extrabold ${
+              className={`inline-flex items-baseline gap-1 font-extrabold ${
                 blockedByBossModifier
                   ? isMaldito
                     ? 'line-through text-rose-400'
@@ -492,31 +505,37 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
                   : 'text-sky-800'
               }`}
             >
-              <span className="font-display text-[10px] min-[380px]:text-[11px] mland:text-[11px] opacity-85 leading-none">
+              <span className="font-display text-[10px] min-[380px]:text-[11px] opacity-85 leading-none">
                 {ui.calLabel}
               </span>
-              <span className="font-mono-tabular text-[10.5px] min-[380px]:text-[11px] mland:text-[11px] leading-none">
+              <span
+                className={`font-mono-tabular leading-none ${
+                  inHand ? 'text-sm min-[380px]:text-[15px] font-black' : 'text-[10.5px] min-[380px]:text-[11px]'
+                }`}
+              >
                 {card.attributes.calidad}
               </span>
             </span>
-            <span
-              className={`inline-flex items-baseline gap-0.5 font-bold shrink-0 ${
-                blockedByBossModifier
-                  ? isMaldito
-                    ? 'text-rose-400'
-                    : 'text-rose-600'
-                  : isMaldito
-                  ? 'text-purple-100'
-                  : 'text-slate-800'
-              }`}
-            >
-              <span className="font-display text-[10px] min-[380px]:text-[11px] mland:text-[11px] opacity-85 leading-none">
-                {ui.fisLabel}
+            {(!inHand || showFis) && (
+              <span
+                className={`inline-flex items-baseline gap-0.5 font-bold shrink-0 ${
+                  blockedByBossModifier
+                    ? isMaldito
+                      ? 'text-rose-400'
+                      : 'text-rose-600'
+                    : isMaldito
+                    ? 'text-purple-100'
+                    : 'text-slate-800'
+                }`}
+              >
+                <span className="font-display text-[10px] min-[380px]:text-[11px] mland:text-[11px] opacity-85 leading-none">
+                  {ui.fisLabel}
+                </span>
+                <span className="font-mono-tabular text-[10.5px] min-[380px]:text-[11px] mland:text-[11px] leading-none">
+                  {card.attributes.fisico}
+                </span>
               </span>
-              <span className="font-mono-tabular text-[10.5px] min-[380px]:text-[11px] mland:text-[11px] leading-none">
-                {card.attributes.fisico}
-              </span>
-            </span>
+            )}
           </div>
         </div>
       </div>
@@ -532,7 +551,7 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
 
     const slotChips: Array<{ label: string; kind: 'trait' | 'tag' }> = [];
     if (showSlotChips) {
-      if (card.trait && card.trait.trim()) {
+      if (!inHand && card.trait && card.trait.trim()) {
         slotChips.push({ label: abbreviateTrait(card.trait), kind: 'trait' });
       }
       for (const tag of filteredTags) {
@@ -648,33 +667,35 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
                 {card.attributes.calidad}
               </span>
             </span>
-            <span
-              className={`inline-flex items-baseline gap-0.5 mland:gap-0 font-bold shrink-0 ${
-                blockedByBossModifier
-                  ? isMaldito
-                    ? 'text-rose-400'
-                    : 'text-rose-600'
-                  : isMaldito
-                  ? 'text-purple-100'
-                  : 'text-slate-800'
-              }`}
-            >
+            {(!inHand || showFis) && (
               <span
-                className={`font-display ${
-                  showSlotChips ? 'text-[10px]' : 'text-[9px]'
-                } mland:text-[11px] opacity-85 leading-none`}
+                className={`inline-flex items-baseline gap-0.5 mland:gap-0 font-bold shrink-0 ${
+                  blockedByBossModifier
+                    ? isMaldito
+                      ? 'text-rose-400'
+                      : 'text-rose-600'
+                    : isMaldito
+                    ? 'text-purple-100'
+                    : 'text-slate-800'
+                }`}
               >
-                <span className="mland:hidden">{ui.fisLabel}</span>
-                <span className="hidden mland:inline">{ui.statF}</span>
+                <span
+                  className={`font-display ${
+                    showSlotChips ? 'text-[10px]' : 'text-[9px]'
+                  } mland:text-[11px] opacity-85 leading-none`}
+                >
+                  <span className="mland:hidden">{ui.fisLabel}</span>
+                  <span className="hidden mland:inline">{ui.statF}</span>
+                </span>
+                <span
+                  className={`font-mono-tabular ${
+                    showSlotChips ? 'text-[10.5px]' : 'text-[9.5px]'
+                  } mland:text-[11px] leading-none`}
+                >
+                  {card.attributes.fisico}
+                </span>
               </span>
-              <span
-                className={`font-mono-tabular ${
-                  showSlotChips ? 'text-[10.5px]' : 'text-[9.5px]'
-                } mland:text-[11px] leading-none`}
-              >
-                {card.attributes.fisico}
-              </span>
-            </span>
+            )}
           </div>
         </div>
       </div>
@@ -736,7 +757,7 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
             <span className="hidden @[220px]:inline truncate">
               · {posLabels.fullName}
             </span>
-            {card.nationalityCode && (
+            {!inHand && card.nationalityCode && (
               <span className="opacity-90 shrink-0 text-[10px] mland:text-[11px] @[175px]:text-xs">{card.nationalityCode}</span>
             )}
           </div>
@@ -806,7 +827,7 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
               <div className="mt-1 space-y-1 min-w-0">
                 <CardMetaLine
                   tags={filteredTags}
-                  trait={card.trait}
+                  trait={inHand ? undefined : card.trait}
                   lang={activeLang}
                   isMaldito={isMaldito}
                   blockedByBossModifier={blockedByBossModifier}
@@ -815,7 +836,65 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
             )}
           </div>
 
-          {/* Atributos CAL / FIS / MEN */}
+          {/* Atributos: en mano solo CAL (+ FIS si jefe Barro), en vista completa CAL / FIS / MEN */}
+          {inHand ? (
+            <div
+              className={`flex items-center ${
+                showFis ? 'justify-between' : 'justify-center'
+              } gap-2 rounded-lg px-2 py-1 border ${
+                isMaldito
+                  ? 'bg-purple-950/60 border-purple-400/30'
+                  : 'bg-slate-900/5 border-slate-900/10'
+              }`}
+            >
+              <div className="inline-flex items-baseline gap-1" title={ui.calTitle}>
+                <span
+                  className={`text-[9px] @[165px]:text-[10px] font-bold uppercase tracking-wider ${
+                    isMaldito ? 'text-purple-200' : 'text-slate-500'
+                  }`}
+                >
+                  {ui.calLabel}
+                </span>
+                <span
+                  className={`font-mono-tabular text-base @[165px]:text-lg font-black leading-none ${
+                    blockedByBossModifier
+                      ? isMaldito
+                        ? 'line-through text-rose-400'
+                        : 'line-through text-rose-600'
+                      : isMaldito
+                      ? 'text-[#00f0ff]'
+                      : 'text-sky-700'
+                  }`}
+                >
+                  {card.attributes.calidad}
+                </span>
+              </div>
+              {showFis && (
+                <div className="inline-flex items-baseline gap-1" title={ui.fisTitle}>
+                  <span
+                    className={`text-[9px] @[165px]:text-[10px] font-bold uppercase tracking-wider ${
+                      isMaldito ? 'text-purple-200' : 'text-slate-500'
+                    }`}
+                  >
+                    {ui.fisLabel}
+                  </span>
+                  <span
+                    className={`font-mono-tabular text-sm font-bold leading-none ${
+                      blockedByBossModifier
+                        ? isMaldito
+                          ? 'text-rose-400'
+                          : 'text-rose-600'
+                        : isMaldito
+                        ? 'text-purple-100'
+                        : 'text-slate-800'
+                    }`}
+                  >
+                    {card.attributes.fisico}
+                  </span>
+                </div>
+              )}
+            </div>
+          ) : (
           <div
             className={`grid grid-cols-3 gap-0.5 @[165px]:gap-1 rounded-lg p-1 @[175px]:p-1.5 border ${
               isMaldito
@@ -884,12 +963,13 @@ export const PitchCollectibleCard: React.FC<PitchCollectibleCardProps> = React.m
               </div>
             </div>
           </div>
+          )}
 
           {/* Sello de Edición y Aporte */}
           <div className="flex flex-wrap items-center justify-between gap-x-1 gap-y-0.5 pt-0.5 @[175px]:pt-1 border-t border-current/10 text-[9.5px] @[165px]:text-[10.5px] @[220px]:text-[11px] mland:text-[11px] mland:@[165px]:text-[11px] font-mono-tabular min-w-0">
             {editionLabel ? (
               <span
-                className={`inline-flex items-center gap-1 font-bold shrink-0 ${
+                className={`inline-flex items-center gap-1 font-bold shrink-0 whitespace-nowrap ${
                   EDITION_META[card.edition].sealColor
                 }`}
               >

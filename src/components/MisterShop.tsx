@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
@@ -131,7 +131,26 @@ export const MisterShop: React.FC<MisterShopProps> = ({
   const [activeTab, setActiveTab] = useState<ShopTab>('cards');
   const [mobilePortraitTab, setMobilePortraitTab] = useState<'market' | 'training'>('market');
   const [inspectedItem, setInspectedItem] = useState<InspectedShopItem | null>(null);
+  const [coinPulse, setCoinPulse] = useState<'up' | 'down' | null>(null);
+  const prevCoinsRef = useRef<number>(coins);
   const isMobileLandscape = useMobileLandscape();
+
+  useEffect(() => {
+    if (coins !== prevCoinsRef.current) {
+      setCoinPulse(coins > prevCoinsRef.current ? 'up' : 'down');
+      const timer = window.setTimeout(() => setCoinPulse(null), 520);
+      prevCoinsRef.current = coins;
+      return () => window.clearTimeout(timer);
+    }
+    return undefined;
+  }, [coins]);
+
+  const shopCoinPulseClass =
+    coinPulse === 'up'
+      ? 'animate-coin-pop ring-2 ring-[#34d399] brightness-110'
+      : coinPulse === 'down'
+      ? 'animate-coin-pop ring-2 ring-amber-200 brightness-110'
+      : '';
 
   useEffect(() => {
     if (!inspectedItem) return;
@@ -422,10 +441,11 @@ export const MisterShop: React.FC<MisterShopProps> = ({
 
         <div
           aria-label={`${coins} ${coinsShort}`}
-          className="px-2 py-1 rounded-lg bg-[#ffd700] text-slate-950 border border-[#fef08a] shadow-[0_2px_10px_rgba(255,215,0,0.35)] font-mono-tabular text-xs font-black inline-flex items-center gap-1 shrink-0"
+          className={`gpu-layer px-2.5 py-1.5 rounded-xl bg-gradient-to-b from-[#fef08a] via-[#facc15] to-[#eab308] text-slate-950 border-2 border-[#fffbeb]/85 shadow-[0_3px_12px_rgba(250,204,21,0.45)] font-mono-tabular text-sm font-black inline-flex items-center gap-1 shrink-0 transition-all ${shopCoinPulseClass}`}
         >
-          <Coins className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <Coins className="w-4 h-4 text-amber-950 shrink-0" aria-hidden="true" />
           <span>{coins}</span>
+          <span className="text-[10px] font-extrabold opacity-85">{coinsShort}</span>
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
@@ -1006,9 +1026,9 @@ export const MisterShop: React.FC<MisterShopProps> = ({
 
           <div
             aria-label={`${coins} ${coinsShort}`}
-            className="px-2.5 py-1 rounded-lg bg-[#ffd700] border border-[#fef08a] text-slate-950 shadow-[0_2px_10px_rgba(255,215,0,0.35)] font-mono-tabular text-xs font-black inline-flex items-center gap-1 shrink-0"
+            className={`gpu-layer px-3 py-1.5 rounded-xl bg-gradient-to-b from-[#fef08a] via-[#facc15] to-[#eab308] border-2 border-[#fffbeb]/85 text-slate-950 shadow-[0_3px_12px_rgba(250,204,21,0.45)] font-mono-tabular text-sm font-black inline-flex items-center gap-1.5 shrink-0 transition-all ${shopCoinPulseClass}`}
           >
-            <Coins className="w-3.5 h-3.5" aria-hidden="true" />
+            <Coins className="w-4 h-4 text-amber-950 shrink-0" aria-hidden="true" />
             <span>{coins} {coinsShort}</span>
           </div>
         </div>
@@ -1542,9 +1562,9 @@ export const MisterShop: React.FC<MisterShopProps> = ({
         <div className="flex items-center gap-1 min-[740px]:gap-1.5 shrink-0">
           <div
             aria-label={`${coins} ${coinsShort}`}
-            className="px-2.5 py-1 min-h-[36px] rounded-xl bg-[#ffd700] text-slate-950 border border-[#fef08a] shadow-[0_2px_10px_rgba(255,215,0,0.35)] font-mono-tabular text-xs font-black inline-flex items-center gap-1 shrink-0"
+            className={`gpu-layer px-3 py-1 min-h-[38px] rounded-xl bg-gradient-to-b from-[#fef08a] via-[#facc15] to-[#eab308] text-slate-950 border-2 border-[#fffbeb]/85 shadow-[0_3px_12px_rgba(250,204,21,0.45)] font-mono-tabular text-sm font-black inline-flex items-center gap-1.5 shrink-0 transition-all ${shopCoinPulseClass}`}
           >
-            <Coins className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <Coins className="w-4 h-4 text-amber-950 shrink-0" aria-hidden="true" />
             <span>{coins} {coinsShort}</span>
           </div>
 
@@ -2422,9 +2442,9 @@ export const MisterShop: React.FC<MisterShopProps> = ({
             </div>
             <div
               aria-label={`${coins} ${coinsShort}`}
-              className="px-3 py-1.5 rounded-xl bg-[#ffd700] border border-[#fef08a] text-slate-950 shadow-[0_3px_12px_rgba(255,215,0,0.35)] font-mono-tabular text-sm xl:text-base font-black inline-flex items-center gap-1.5 shrink-0"
+              className={`gpu-layer px-3.5 py-1.5 rounded-xl bg-gradient-to-b from-[#fef08a] via-[#facc15] to-[#eab308] border-2 border-[#fffbeb]/85 text-slate-950 shadow-[0_3px_14px_rgba(250,204,21,0.45)] font-mono-tabular text-base xl:text-lg font-black inline-flex items-center gap-1.5 shrink-0 transition-all ${shopCoinPulseClass}`}
             >
-              <Coins className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <Coins className="w-5 h-5 text-amber-950 shrink-0" aria-hidden="true" />
               <span>{coins} {coinsShort}</span>
             </div>
           </div>

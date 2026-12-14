@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { createPortal } from 'react-dom';
 import {
   ArrowRight,
+  ChevronRight,
   ClipboardList,
   Droplets,
   Flame,
@@ -10,6 +11,7 @@ import {
   Plus,
   RotateCcw,
   Sparkles,
+  Sprout,
   Syringe,
   Target,
   Trophy,
@@ -34,6 +36,7 @@ import {
   ChanceRecord,
   PendingChance,
   PlayerCard,
+  PokerComboId,
   Position,
   RunState,
 } from '../core/types';
@@ -70,10 +73,14 @@ import {
 } from './CollectibleCard';
 import { ComboPlaybookModal } from './ComboPlaybookModal';
 import { GoldenGoalCelebration } from './GoldenGoalOverlay';
-import { OpponentGoal } from './OpponentGoal';
+import { OpponentGoal, ShotBarBeat, ShotBeatValues } from './OpponentGoal';
 import { PegadaIcon } from './PegadaIcon';
 import { PerksMedalRack } from './PerksMedalRack';
 import { ShotImpactOverlay } from './ShotImpactOverlay';
+import {
+  loadDiscoveredCombos,
+  markCombosDiscovered,
+} from '../utils/comboDiscovery';
 
 interface GameArenaProps {
   run: RunState;
@@ -125,23 +132,23 @@ interface DragSession {
   hoverTarget: DragHoverTarget | null;
 }
 
-// Constante única de ritmo para la secuencia de combinaciones y multiplicadores (1.0 = base; 1.2 = +20%)
-const COMBO_PACE = 1.2;
+// Constante única de ritmo ágil para la secuencia de 3 golpes (Base → Combo → Talentos)
+const COMBO_PACE = 0.85;
 
-// Tiempos base (ms) de cada paso y pausa de la secuencia (escalados por COMBO_PACE, salvo reduced-motion)
-const BASE_CARD_STEP_MS = 175;
-const BASE_COMBO_PRE_GAP_MS = 40;
-const BASE_NO_COMBO_GAP_MS = 75;
-const BASE_COMBO_DURATION_MS = 350;
-const BASE_PERK_STEP_MS = 190;
-const BASE_POST_COMBO_PAUSE_MS = 140;
+// Tiempos base (ms) rápidos y emocionantes (3 golpes legibles ~900ms total)
+const BASE_CARD_STEP_MS = 75;
+const BASE_COMBO_PRE_GAP_MS = 30;
+const BASE_NO_COMBO_GAP_MS = 60;
+const BASE_COMBO_DURATION_MS = 280;
+const BASE_PERK_STEP_MS = 95;
+const BASE_POST_COMBO_PAUSE_MS = 90;
 
 // Constantes ajustables de la cámara al chutar en PC y tablet horizontal (>= 1024px)
 const PC_CAMERA_BREAKPOINT_PX = 1024;
-const PC_CAMERA_TO_COMBOS_MS = 500;
-const PC_CAMERA_HOLD_COMBOS_MS = 220;
-const PC_CAMERA_TO_GOAL_MS = 600;
-const PC_CAMERA_RETURN_MS = 500;
+const PC_CAMERA_TO_COMBOS_MS = 160;
+const PC_CAMERA_HOLD_COMBOS_MS = 120;
+const PC_CAMERA_TO_GOAL_MS = 200;
+const PC_CAMERA_RETURN_MS = 260;
 const PC_CAMERA_CARDS_START_MS = PC_CAMERA_TO_COMBOS_MS;
 
 function easeInOutCubic(t: number): number {
@@ -312,6 +319,11 @@ export const GameArena: React.FC<GameArenaProps> = ({
   const [revivingKind, setRevivingKind] = useState<'inyeccion' | 'suero' | null>(null);
   const [revivePicks, setRevivePicks] = useState<string[]>([]);
   const [playbookOpen, setPlaybookOpen] = useState(false);
+  const [discoveredCombos, setDiscoveredCombos] = useState<PokerComboId[]>(() =>
+    loadDiscoveredCombos()
+  );
+  const [newComboToast, setNewComboToast] = useState<string[] | null>(null);
+  const newComboToastTimerRef = useRef<number | null>(null);
   const [dragSession, setDragSession] = useState<DragSession | null>(null);
   const [showSquadBottomFade, setShowSquadBottomFade] = useState(false);
   const [showSquadRightFade, setShowSquadRightFade] = useState(false);
@@ -597,6 +609,9 @@ export const GameArena: React.FC<GameArenaProps> = ({
       if (suppressClickTimerRef.current !== null) {
         window.clearTimeout(suppressClickTimerRef.current);
       }
+      if (newComboToastTimerRef.current !== null) {
+        window.clearTimeout(newComboToastTimerRef.current);
+      }
       stopCameraSequence();
       stopReturnScroll();
       for (const id of flipCleanupTimersRef.current) {
@@ -648,13 +663,12 @@ export const GameArena: React.FC<GameArenaProps> = ({
         : null,
     [shotPhase, shotSnapshot]
   );
-  const displayedExhaustedSet = useMemo(
-    () =>
-      shotChainIdSet
-        ? new Set(exhaustedIds.filter((id) => !shotChainIdSet.has(id)))
-        : exhaustedSet,
-    [shotChainIdSet, exhaustedIds, exhaustedSet]
-  );
+  const displayedExhaustedSet = useMemo(() => {
+    if (!shotChainIdSet) return exhaustedSet;
+    const merged = new Set(exhaustedSet);
+    shotChainIdSet.forEach((id) => merged.add(id));
+    return merged;
+  }, [shotChainIdSet, exhaustedSet]);
 
   // Firma estable del estado de agotadas para reordenar solo cuando cambia (nunca al seleccionar cartas)
   const exhaustedSignature = useMemo(
@@ -776,6 +790,37 @@ export const GameArena: React.FC<GameArenaProps> = ({
   const activeFichas = livePreviewCalc ? livePreviewCalc.finalFichas : 0;
   const activeMult = livePreviewCalc ? livePreviewCalc.finalMult : 1;
   const activePeligro = livePreviewCalc ? livePreviewCalc.peligro : 0;
+  const isBossBarro = opponent.bossModifier === 'BARRO_FISICO_60';
+  const discoveredComboSet = useMemo(
+    () => new Set<PokerComboId>(discoveredCombos),
+    [discoveredCombos]
+  );
+  const baseCalSum = useMemo(
+    () => displayCards.reduce((sum, c) => sum + c.attributes.calidad, 0),
+    [displayCards]
+  );
+  const shotBeatValues = useMemo<ShotBeatValues | null>(() => {
+    const calc = impactRecord?.calculation ?? shotSnapshot?.calculation ?? null;
+    if (!calc) return null;
+    const baseVal = calc.chain.reduce((sum, c) => sum + c.attributes.calidad, 0);
+    const comboVal = round2(calc.baseFichasBeforePerks * calc.baseMultBeforePerks);
+    const finalVal = impactRecord?.duel.peligro ?? calc.peligro;
+    return {
+      base: Math.min(baseVal, comboVal),
+      combo: comboVal,
+      final: finalVal,
+    };
+  }, [impactRecord, shotSnapshot]);
+  const shotBeat: ShotBarBeat =
+    shotPhase === 'impact'
+      ? 'impact'
+      : shotPhase === 'perks'
+      ? 'talents'
+      : shotPhase === 'combo'
+      ? 'combo'
+      : shotPhase === 'cards'
+      ? 'base'
+      : 'idle';
 
   const canShoot =
     shotPhase === 'idle' &&
@@ -1389,6 +1434,26 @@ export const GameArena: React.FC<GameArenaProps> = ({
       playShotKickFx(soundEnabled);
       const record = onExecuteDuel();
       if (record) {
+        const activatedCombos = record.calculation.pokerCombos ?? [];
+        if (activatedCombos.length > 0) {
+          const { discoveredIds, newlyDiscovered } = markCombosDiscovered(
+            activatedCombos.map((c) => c.id)
+          );
+          if (newlyDiscovered.length > 0) {
+            setDiscoveredCombos(discoveredIds);
+            const names = activatedCombos
+              .filter((c) => newlyDiscovered.includes(c.id))
+              .map((c) => localizeComboName(c, activeLang));
+            setNewComboToast(names);
+            if (newComboToastTimerRef.current !== null) {
+              window.clearTimeout(newComboToastTimerRef.current);
+            }
+            newComboToastTimerRef.current = window.setTimeout(() => {
+              setNewComboToast(null);
+              newComboToastTimerRef.current = null;
+            }, 3200);
+          }
+        }
         setImpactRecord(record);
         setShotPhase('impact');
 
@@ -1950,6 +2015,12 @@ export const GameArena: React.FC<GameArenaProps> = ({
         squadScrollRef.current.scrollLeft = 0;
         squadScrollRef.current.scrollTop = 0;
         lastScrollRatioRef.current = 0;
+        window.requestAnimationFrame(() => {
+          if (squadScrollRef.current) {
+            squadScrollRef.current.scrollLeft = 0;
+            updateSquadScrollFade();
+          }
+        });
       }
     }
     updateSquadScrollFade();
@@ -2113,6 +2184,21 @@ export const GameArena: React.FC<GameArenaProps> = ({
           : `gpu-layer relative h-full flex-1 min-h-0 flex flex-col justify-start mobile-arena-stack pc-screen-lock pc:grid pc:grid-cols-12 pc:grid-rows-[auto_minmax(0,1fr)] pc:gap-x-[clamp(10px,1.2vw,16px)] pc:gap-y-[clamp(6px,1dvh,10px)] pc:overflow-visible ${arenaShakeClass}`
       }
     >
+      {/* Aviso breve al descubrir un combo nuevo */}
+      {newComboToast && newComboToast.length > 0 && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="pointer-events-none fixed top-14 sm:top-16 left-1/2 -translate-x-1/2 z-[80] px-3.5 py-2 rounded-2xl bg-gradient-to-r from-[#fef08a] via-[#facc15] to-[#eab308] text-slate-950 border-2 border-white shadow-[0_8px_24px_rgba(250,204,21,0.55)] flex items-center gap-2 font-display text-xs sm:text-sm font-black tracking-wide animate-goal-banner whitespace-nowrap"
+        >
+          <Sparkles className="w-4 h-4 text-amber-950 shrink-0" aria-hidden="true" />
+          <span>{t('arena.newComboDiscovered')}</span>
+          <span className="px-2 py-0.5 rounded-lg bg-slate-950/90 text-[#ffd700] font-mono-tabular text-[11px]">
+            {newComboToast.join(' + ')}
+          </span>
+        </div>
+      )}
+
       {/* Destello Blanco -> Esmeralda a Pantalla Completa en ¡¡GOLAZO!! (Portal fuera de .gpu-layer) */}
       {isGolImpact &&
         !isGoldenGoalWin &&
@@ -2239,6 +2325,9 @@ export const GameArena: React.FC<GameArenaProps> = ({
           }
           shotPeligro={impactRecord ? impactRecord.duel.peligro : activePeligro}
           shotStage={goalStage}
+          shotBeat={shotBeat}
+          shotBeatValues={shotBeatValues}
+          selectedCardsCount={liveSelectedCards.length}
           outcome={impactRecord?.duel.outcome ?? null}
           currentChanceNumber={currentChanceDisplay}
           chancesRegularTotal={matchState.chancesRegularTotal}
@@ -2252,55 +2341,88 @@ export const GameArena: React.FC<GameArenaProps> = ({
 
       {/* CIFRAS DE POTENCIA Y BOTONES EN COLUMNA IZQUIERDA (SOLO PC >= 1024px) */}
       <div className={`${isMobileLandscape ? 'hidden' : 'hidden pc:flex'} pc:flex-col pc:gap-[clamp(8px,1.2dvh,12px)] pc:shrink-0 w-full min-w-0 relative`}>
-        {/* Marcador de potencia (PEGADA × MULT = PELIGRO) en PC */}
+        {/* Marcador de potencia en PC: pre-disparo solo CAL base + Combo descubierto (sin spoiler de PELIGRO); al disparar muestra PEGADA × MULT = PELIGRO */}
         <div
           ref={powerBarRef}
-          className={`dugout-shelf w-full min-w-0 rounded-2xl border-2 border-white/15 px-1.5 xl:px-3 py-[clamp(8px,1.4dvh,16px)] flex flex-nowrap items-center justify-center gap-1 xl:gap-2 ${getPcFocusClass('combos')}`}
+          className={`dugout-shelf w-full min-w-0 rounded-2xl border-2 border-white/15 px-2 xl:px-3 py-[clamp(8px,1.4dvh,16px)] flex flex-nowrap items-center justify-center gap-1.5 xl:gap-2 ${getPcFocusClass('combos')}`}
         >
-          <div className="flex items-center gap-1 xl:gap-1.5 px-2 xl:px-3 py-[clamp(6px,1dvh,11px)] rounded-xl bg-[#042f38] border-2 border-[#00f0ff] shrink-0 min-w-0">
-            <PegadaIcon className="w-3.5 h-3.5 xl:w-4 xl:h-4 text-[#00f0ff] shrink-0" />
-            <div className="flex items-baseline gap-1">
-              <span className="font-display text-[clamp(1.05rem,2.35dvh,1.8rem)] font-extrabold tabular-nums text-[#00f0ff] leading-none">
-                {activeFichas.toFixed(activeFichas % 1 === 0 ? 0 : 1)}
-              </span>
-              <span className="font-display text-[10px] xl:text-xs font-extrabold uppercase tracking-wider text-[#00f0ff]/90 leading-none">
-                {t('common.powerShort')}
-              </span>
-            </div>
-          </div>
+          {shotPhase === 'idle' ? (
+            <>
+              <div className="flex items-center gap-1.5 px-2.5 xl:px-3.5 py-[clamp(6px,1dvh,11px)] rounded-xl bg-[#042f38] border-2 border-[#00f0ff] shrink-0 min-w-0">
+                <PegadaIcon className="w-4 h-4 text-[#00f0ff] shrink-0" />
+                <div className="flex items-baseline gap-1.5">
+                  <span className="font-display text-[clamp(1.05rem,2.35dvh,1.75rem)] font-extrabold tabular-nums text-[#00f0ff] leading-none">
+                    {baseCalSum}
+                  </span>
+                  <span className="font-display text-[10px] xl:text-xs font-extrabold uppercase tracking-wider text-[#00f0ff]/90 leading-none">
+                    {t('arena.baseCalLabel')}
+                  </span>
+                </div>
+              </div>
 
-          <span className="font-display text-base xl:text-lg font-bold text-white shrink-0">×</span>
-
-          <div className="flex items-center gap-1 xl:gap-1.5 px-2 xl:px-3 py-[clamp(6px,1dvh,11px)] rounded-xl bg-[#3b0a0a] border-2 border-[#ff3838] shrink-0 min-w-0">
-            <Flame className="w-3.5 h-3.5 xl:w-4 xl:h-4 text-[#ff3838] shrink-0" aria-hidden="true" />
-            <div className="flex items-baseline gap-1">
-              <span className="font-display text-[clamp(1.05rem,2.35dvh,1.8rem)] font-extrabold tabular-nums text-[#ff6b6b] leading-none">
-                {activeMult.toFixed(2)}
-              </span>
-              <span className="font-display text-[10px] xl:text-xs font-extrabold uppercase tracking-wider text-rose-200/90 leading-none">
-                {t('common.mult')}
-              </span>
-            </div>
-          </div>
-
-          <span className="font-display text-base xl:text-lg font-bold text-white shrink-0">=</span>
-
-          <div className="flex items-center gap-1 xl:gap-1.5 px-2 xl:px-3.5 py-[clamp(6px,1dvh,11px)] rounded-xl bg-gradient-to-b from-[#422006] to-[#1e1003] border-2 border-[#ffd700] shrink-0 min-w-0">
-            <Trophy className="w-3.5 h-3.5 xl:w-4 xl:h-4 text-[#ffd700] shrink-0" aria-hidden="true" />
-            <div className="flex items-baseline gap-1 min-w-0">
-              <span className="font-display text-[clamp(1.05rem,2.35dvh,1.8rem)] font-extrabold tabular-nums text-[#ffd700] leading-none">
-                {Math.round(activePeligro)}
-              </span>
-              <span className="font-display text-[10px] xl:text-xs font-extrabold uppercase tracking-wider text-amber-200/95 leading-none">
-                {t('common.dangerUpper')}
-              </span>
-              {livePreviewCalc?.softCapApplied && (
-                <span className="ml-0.5 px-1 py-0.5 rounded bg-[#00f0ff]/20 border border-[#00f0ff]/60 font-mono-tabular text-[9px] font-bold text-[#00f0ff]">
-                  CAP
+              <div className="flex-1 min-w-0 flex items-center justify-center gap-1.5 px-2.5 xl:px-3.5 py-[clamp(6px,1dvh,11px)] rounded-xl bg-slate-950/75 border-2 border-[#ffd700]/50">
+                <Trophy className="w-4 h-4 text-[#ffd700] shrink-0" aria-hidden="true" />
+                <span className="font-display text-xs xl:text-sm font-extrabold tracking-wide text-white truncate">
+                  {liveCombos.length > 0
+                    ? liveCombos
+                        .map((c) =>
+                          discoveredComboSet.has(c.id)
+                            ? localizeComboName(c, activeLang)
+                            : '???'
+                        )
+                        .join(' + ')
+                    : t('arena.noComboYet')}
                 </span>
-              )}
-            </div>
-          </div>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="flex items-center gap-1 xl:gap-1.5 px-2 xl:px-3 py-[clamp(6px,1dvh,11px)] rounded-xl bg-[#042f38] border-2 border-[#00f0ff] shrink-0 min-w-0">
+                <PegadaIcon className="w-3.5 h-3.5 xl:w-4 xl:h-4 text-[#00f0ff] shrink-0" />
+                <div className="flex items-baseline gap-1">
+                  <span className="font-display text-[clamp(1.05rem,2.35dvh,1.8rem)] font-extrabold tabular-nums text-[#00f0ff] leading-none">
+                    {activeFichas.toFixed(activeFichas % 1 === 0 ? 0 : 1)}
+                  </span>
+                  <span className="font-display text-[10px] xl:text-xs font-extrabold uppercase tracking-wider text-[#00f0ff]/90 leading-none">
+                    {t('common.powerShort')}
+                  </span>
+                </div>
+              </div>
+
+              <span className="font-display text-base xl:text-lg font-bold text-white shrink-0">×</span>
+
+              <div className="flex items-center gap-1 xl:gap-1.5 px-2 xl:px-3 py-[clamp(6px,1dvh,11px)] rounded-xl bg-[#3b0a0a] border-2 border-[#ff3838] shrink-0 min-w-0">
+                <Flame className="w-3.5 h-3.5 xl:w-4 xl:h-4 text-[#ff3838] shrink-0" aria-hidden="true" />
+                <div className="flex items-baseline gap-1">
+                  <span className="font-display text-[clamp(1.05rem,2.35dvh,1.8rem)] font-extrabold tabular-nums text-[#ff6b6b] leading-none">
+                    {activeMult.toFixed(2)}
+                  </span>
+                  <span className="font-display text-[10px] xl:text-xs font-extrabold uppercase tracking-wider text-rose-200/90 leading-none">
+                    {t('common.mult')}
+                  </span>
+                </div>
+              </div>
+
+              <span className="font-display text-base xl:text-lg font-bold text-white shrink-0">=</span>
+
+              <div className="flex items-center gap-1 xl:gap-1.5 px-2 xl:px-3.5 py-[clamp(6px,1dvh,11px)] rounded-xl bg-gradient-to-b from-[#422006] to-[#1e1003] border-2 border-[#ffd700] shrink-0 min-w-0">
+                <Trophy className="w-3.5 h-3.5 xl:w-4 xl:h-4 text-[#ffd700] shrink-0" aria-hidden="true" />
+                <div className="flex items-baseline gap-1 min-w-0">
+                  <span className="font-display text-[clamp(1.05rem,2.35dvh,1.8rem)] font-extrabold tabular-nums text-[#ffd700] leading-none">
+                    {Math.round(activePeligro)}
+                  </span>
+                  <span className="font-display text-[10px] xl:text-xs font-extrabold uppercase tracking-wider text-amber-200/95 leading-none">
+                    {t('common.dangerUpper')}
+                  </span>
+                  {livePreviewCalc?.softCapApplied && (
+                    <span className="ml-0.5 px-1 py-0.5 rounded bg-[#00f0ff]/20 border border-[#00f0ff]/60 font-mono-tabular text-[9px] font-bold text-[#00f0ff]">
+                      CAP
+                    </span>
+                  )}
+                </div>
+              </div>
+            </>
+          )}
         </div>
 
         {/* Bandeja flotante de Revulsivos en PC (sin expandir altura de página) */}
@@ -2404,6 +2526,8 @@ export const GameArena: React.FC<GameArenaProps> = ({
                 : liveSelectedCards.length < minRequired
                 ? minRequired < 2
                   ? t('arena.shootPickOne')
+                  : minRequired === maxPossible
+                  ? t('arena.shootPickExact', { count: minRequired })
                   : t('arena.shootPickRangeFull', { min: minRequired, max: maxPossible })
                 : t('arena.shootCta')}
             </span>
@@ -2582,14 +2706,20 @@ export const GameArena: React.FC<GameArenaProps> = ({
               const totalComboMult =
                 rawComboMult > 1 ? applyComboSoftCap(rawComboMult) : 1;
               const comboNames = liveCombos
-                .map((c) => localizeComboName(c, activeLang))
+                .map((c) =>
+                  shotPhase !== 'idle' || discoveredComboSet.has(c.id)
+                    ? localizeComboName(c, activeLang)
+                    : '???'
+                )
                 .join(' + ');
               const bonusParts: string[] = [];
-              if (totalComboPegada > 0) bonusParts.push(`+${totalComboPegada} ${t('common.powerAbbr')}`);
-              if (totalComboMult > 1) {
-                bonusParts.push(
-                  `x${totalComboMult.toFixed(2).replace(/(\.\d)0$/, '$1')}`
-                );
+              if (shotPhase !== 'idle') {
+                if (totalComboPegada > 0) bonusParts.push(`+${totalComboPegada} ${t('common.powerAbbr')}`);
+                if (totalComboMult > 1) {
+                  bonusParts.push(
+                    `x${totalComboMult.toFixed(2).replace(/(\.\d)0$/, '$1')}`
+                  );
+                }
               }
               const combinedLabel = bonusParts.join(' · ');
 
@@ -2756,14 +2886,20 @@ export const GameArena: React.FC<GameArenaProps> = ({
                 const totalComboMult =
                   rawComboMult > 1 ? applyComboSoftCap(rawComboMult) : 1;
                 const comboNames = liveCombos
-                .map((c) => localizeComboName(c, activeLang))
+                .map((c) =>
+                  shotPhase !== 'idle' || discoveredComboSet.has(c.id)
+                    ? localizeComboName(c, activeLang)
+                    : '???'
+                )
                 .join(' + ');
                 const bonusParts: string[] = [];
-                if (totalComboPegada > 0) bonusParts.push(`+${totalComboPegada} ${t('common.powerShort')}`);
-                if (totalComboMult > 1) {
-                  bonusParts.push(
-                    `x${totalComboMult.toFixed(2).replace(/(\.\d)0$/, '$1')} Mult`
-                  );
+                if (shotPhase !== 'idle') {
+                  if (totalComboPegada > 0) bonusParts.push(`+${totalComboPegada} ${t('common.powerShort')}`);
+                  if (totalComboMult > 1) {
+                    bonusParts.push(
+                      `x${totalComboMult.toFixed(2).replace(/(\.\d)0$/, '$1')} Mult`
+                    );
+                  }
                 }
                 const combinedLabel = bonusParts.join(' · ');
 
@@ -3222,6 +3358,8 @@ export const GameArena: React.FC<GameArenaProps> = ({
                                     compactLayout="slot"
                                     showSlotChips={isMobileVertical}
                                     reserveInfoCorner={isMobileVertical}
+                                    inHand
+                                    showFis={isBossBarro}
                                     lang={activeLang}
                                   />
                                 </div>
@@ -3452,6 +3590,8 @@ export const GameArena: React.FC<GameArenaProps> = ({
                                     }
                                     compact
                                     compactLayout="slot"
+                                    inHand
+                                    showFis={isBossBarro}
                                     lang={activeLang}
                                   />
                                 </div>
@@ -3468,70 +3608,103 @@ export const GameArena: React.FC<GameArenaProps> = ({
           )}
         </div>
 
-        {/* MARCADOR DE POTENCIA ([PEGADA] × [MULT] = [PELIGRO]) EN < pc (Móvil / Tablet vertical / Móvil horizontal) */}
+        {/* MARCADOR DE POTENCIA EN < pc: pre-disparo solo CAL base + Combo descubierto; al disparar muestra PEGADA × MULT = PELIGRO */}
         <div
-          className={`mobile-power-bar ${isMobileLandscape ? 'mt-0.5' : 'pc:hidden mt-1 md:mt-1'} shrink-0 flex flex-nowrap items-center justify-center gap-1`}
+          className={`mobile-power-bar ${isMobileLandscape ? 'mt-0.5' : 'pc:hidden mt-1 md:mt-1'} shrink-0 flex flex-nowrap items-center justify-center gap-1.5`}
         >
-          <div className="flex items-center gap-1 pc:gap-2 px-1.5 pc:px-4 py-0.5 pc:py-2 rounded-lg pc:rounded-xl bg-[#042f38] border-2 border-[#00f0ff] shrink-0">
-            <PegadaIcon className="w-3 h-3 pc:w-6 pc:h-6 text-[#00f0ff] shrink-0" />
-            <div className="flex items-baseline gap-0.5 pc:gap-1.5">
-              <span className="font-display text-sm pc:text-3xl font-extrabold tabular-nums text-[#00f0ff] leading-none">
-                {activeFichas.toFixed(activeFichas % 1 === 0 ? 0 : 1)}
-              </span>
-              <span
-                className={`font-display text-[11px] ${
-                  isMobileLandscape ? '' : 'md:text-[9px]'
-                } pc:text-base font-extrabold uppercase tracking-wide pc:tracking-wider text-[#00f0ff]/90 leading-none`}
-              >
-                {t('common.powerShort')}
-              </span>
-            </div>
-          </div>
+          {shotPhase === 'idle' ? (
+            <>
+              <div className="flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#042f38] border-2 border-[#00f0ff] shrink-0">
+                <PegadaIcon className="w-3 h-3 text-[#00f0ff] shrink-0" />
+                <div className="flex items-baseline gap-1">
+                  <span className="font-display text-sm font-extrabold tabular-nums text-[#00f0ff] leading-none">
+                    {baseCalSum}
+                  </span>
+                  <span className="font-display text-[10.5px] font-extrabold uppercase tracking-wide text-[#00f0ff]/90 leading-none">
+                    {t('arena.baseCalLabel')}
+                  </span>
+                </div>
+              </div>
 
-          <span className="font-display text-sm pc:text-2xl font-bold text-white shrink-0">×</span>
-
-          <div className="flex items-center gap-1 pc:gap-2 px-1.5 pc:px-4 py-0.5 pc:py-2 rounded-lg pc:rounded-xl bg-[#3b0a0a] border-2 border-[#ff3838] shrink-0">
-            <Flame className="w-3 h-3 pc:w-5 pc:h-5 text-[#ff3838] shrink-0" aria-hidden="true" />
-            <div className="flex items-baseline gap-0.5 pc:gap-1.5">
-              <span className="font-display text-sm pc:text-3xl font-extrabold tabular-nums text-[#ff6b6b] leading-none">
-                {activeMult.toFixed(2)}
-              </span>
-              <span
-                className={`font-display text-[11px] ${
-                  isMobileLandscape ? '' : 'md:text-[9px]'
-                } pc:text-base font-extrabold uppercase tracking-wide pc:tracking-wider text-rose-200/90 leading-none`}
-              >
-                {t('common.mult')}
-              </span>
-            </div>
-          </div>
-
-          <span className="font-display text-sm pc:text-2xl font-bold text-white shrink-0">=</span>
-
-          <div className="flex items-center gap-1 pc:gap-2 px-1.5 pc:px-5 py-0.5 pc:py-2 rounded-lg pc:rounded-xl bg-gradient-to-b from-[#422006] to-[#1e1003] border-2 border-[#ffd700] shrink-0">
-            <Trophy className="w-3 h-3 pc:w-5 pc:h-5 text-[#ffd700] shrink-0" aria-hidden="true" />
-            <div className="flex items-baseline gap-0.5 pc:gap-1.5">
-              <span className="font-display text-sm pc:text-3xl font-extrabold tabular-nums text-[#ffd700] leading-none">
-                {Math.round(activePeligro)}
-              </span>
-              <span
-                className={`font-display text-[11px] ${
-                  isMobileLandscape ? '' : 'md:text-[9px]'
-                } pc:text-base font-extrabold uppercase tracking-wide pc:tracking-wider text-amber-200/95 leading-none`}
-              >
-                {t('common.dangerUpper')}
-              </span>
-              {livePreviewCalc?.softCapApplied && (
-                <span
-                  className={`ml-0.5 pc:ml-1 px-1 py-0.5 pc:px-1.5 rounded bg-[#00f0ff]/20 border border-[#00f0ff]/60 font-mono-tabular ${
-                    isMobileLandscape ? 'text-[11px]' : 'text-[10px] md:text-[8px]'
-                  } pc:text-[10px] font-bold text-[#00f0ff]`}
-                >
-                  CAP
+              <div className="flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-950/75 border border-[#ffd700]/55 min-w-0 max-w-[60%]">
+                <Trophy className="w-3 h-3 text-[#ffd700] shrink-0" aria-hidden="true" />
+                <span className="font-display text-[11px] font-extrabold text-white truncate leading-none">
+                  {liveCombos.length > 0
+                    ? liveCombos
+                        .map((c) =>
+                          discoveredComboSet.has(c.id)
+                            ? localizeComboName(c, activeLang)
+                            : '???'
+                        )
+                        .join(' + ')
+                    : t('arena.noComboYet')}
                 </span>
-              )}
-            </div>
-          </div>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="flex items-center gap-1 pc:gap-2 px-1.5 pc:px-4 py-0.5 pc:py-2 rounded-lg pc:rounded-xl bg-[#042f38] border-2 border-[#00f0ff] shrink-0">
+                <PegadaIcon className="w-3 h-3 pc:w-6 pc:h-6 text-[#00f0ff] shrink-0" />
+                <div className="flex items-baseline gap-0.5 pc:gap-1.5">
+                  <span className="font-display text-sm pc:text-3xl font-extrabold tabular-nums text-[#00f0ff] leading-none">
+                    {activeFichas.toFixed(activeFichas % 1 === 0 ? 0 : 1)}
+                  </span>
+                  <span
+                    className={`font-display text-[11px] ${
+                      isMobileLandscape ? '' : 'md:text-[9px]'
+                    } pc:text-base font-extrabold uppercase tracking-wide pc:tracking-wider text-[#00f0ff]/90 leading-none`}
+                  >
+                    {t('common.powerShort')}
+                  </span>
+                </div>
+              </div>
+
+              <span className="font-display text-sm pc:text-2xl font-bold text-white shrink-0">×</span>
+
+              <div className="flex items-center gap-1 pc:gap-2 px-1.5 pc:px-4 py-0.5 pc:py-2 rounded-lg pc:rounded-xl bg-[#3b0a0a] border-2 border-[#ff3838] shrink-0">
+                <Flame className="w-3 h-3 pc:w-5 pc:h-5 text-[#ff3838] shrink-0" aria-hidden="true" />
+                <div className="flex items-baseline gap-0.5 pc:gap-1.5">
+                  <span className="font-display text-sm pc:text-3xl font-extrabold tabular-nums text-[#ff6b6b] leading-none">
+                    {activeMult.toFixed(2)}
+                  </span>
+                  <span
+                    className={`font-display text-[11px] ${
+                      isMobileLandscape ? '' : 'md:text-[9px]'
+                    } pc:text-base font-extrabold uppercase tracking-wide pc:tracking-wider text-rose-200/90 leading-none`}
+                  >
+                    {t('common.mult')}
+                  </span>
+                </div>
+              </div>
+
+              <span className="font-display text-sm pc:text-2xl font-bold text-white shrink-0">=</span>
+
+              <div className="flex items-center gap-1 pc:gap-2 px-1.5 pc:px-5 py-0.5 pc:py-2 rounded-lg pc:rounded-xl bg-gradient-to-b from-[#422006] to-[#1e1003] border-2 border-[#ffd700] shrink-0">
+                <Trophy className="w-3 h-3 pc:w-5 pc:h-5 text-[#ffd700] shrink-0" aria-hidden="true" />
+                <div className="flex items-baseline gap-0.5 pc:gap-1.5">
+                  <span className="font-display text-sm pc:text-3xl font-extrabold tabular-nums text-[#ffd700] leading-none">
+                    {Math.round(activePeligro)}
+                  </span>
+                  <span
+                    className={`font-display text-[11px] ${
+                      isMobileLandscape ? '' : 'md:text-[9px]'
+                    } pc:text-base font-extrabold uppercase tracking-wide pc:tracking-wider text-amber-200/95 leading-none`}
+                  >
+                    {t('common.dangerUpper')}
+                  </span>
+                  {livePreviewCalc?.softCapApplied && (
+                    <span
+                      className={`ml-0.5 pc:ml-1 px-1 py-0.5 pc:px-1.5 rounded bg-[#00f0ff]/20 border border-[#00f0ff]/60 font-mono-tabular ${
+                        isMobileLandscape ? 'text-[11px]' : 'text-[10px] md:text-[8px]'
+                      } pc:text-[10px] font-bold text-[#00f0ff]`}
+                    >
+                      CAP
+                    </span>
+                  )}
+                </div>
+              </div>
+            </>
+          )}
         </div>
 
         {/* BANDEJA DE REVULSIVOS EN < pc (flotante sobre el fondo para no causar scroll) */}
@@ -3963,22 +4136,21 @@ export const GameArena: React.FC<GameArenaProps> = ({
                           compactLayout="squad"
                           compactStatusBadge={mobileStatusBadge}
                           reserveInfoCorner={isMobileVertical || isMobileLandscape}
+                          inHand
+                          showFis={isBossBarro}
                           lang={activeLang}
                         />
                       </div>
 
-                      {/* Escritorio (pc >= 1024px): Franja de Posición + Cuerpo completo de Carta con CAL/FIS/MEN */}
+                      {/* Escritorio (pc >= 1024px): Carta limpia en mano con 3 datos clave (Pos+Nombre, CAL destacada, Edición+Sinergia) */}
                       <div className={`${isMobileLandscape ? 'hidden' : 'hidden pc:flex'} pc:flex-col pc:justify-between pc:h-full pc:w-full min-w-0`}>
                         <div
-                          title={`${posLabels.label} (${posLabels.fullName})${card.nationalityCode ? ` · ${card.nationalityCode}` : ''}`}
+                          title={`${posLabels.label} (${posLabels.fullName})`}
                           className={`${pos.bg} ${pos.text} px-2 py-1 pr-6 flex items-center justify-between gap-1 border-b ${pos.border} min-w-0`}
                         >
-                          <div className="font-display text-xs font-bold tracking-wider leading-none inline-flex items-center gap-1 shrink-0">
-                            <span>{posLabels.label}</span>
-                            {card.nationalityCode && (
-                              <span className="opacity-90 text-[10px]">{card.nationalityCode}</span>
-                            )}
-                          </div>
+                          <span className="font-display text-xs font-extrabold tracking-wider leading-none shrink-0">
+                            {posLabels.label}
+                          </span>
                           {isReviveCandidate ? (
                             <span className="inline-flex items-center gap-0.5 font-mono-tabular text-[9px] font-extrabold bg-emerald-950 text-[#34d399] px-1 py-0.5 rounded shrink-0">
                               <Syringe className="w-2.5 h-2.5" aria-hidden="true" />
@@ -4000,15 +4172,11 @@ export const GameArena: React.FC<GameArenaProps> = ({
                                 ? `${formatOrdinal(selectionOrder, activeLang)} ${cardTexts.finisherFull}`
                                 : `${formatOrdinal(selectionOrder, activeLang)} ${cardTexts.passFull}`}
                             </span>
-                          ) : editionLabel ? (
-                            <span className="font-mono-tabular text-[9px] font-bold opacity-90 whitespace-nowrap shrink-0">
-                              {editionLabel.split(' ')[0]}
-                            </span>
                           ) : null}
                         </div>
 
-                        <div className="p-2 space-y-1 min-w-0 flex-1 flex flex-col justify-between">
-                          <div className="min-w-0 space-y-0.5">
+                        <div className="p-2 space-y-1.5 min-w-0 flex-1 flex flex-col justify-between">
+                          <div className="min-w-0 space-y-1">
                             <div
                               className={`font-display text-sm font-bold leading-tight break-words ${
                                 isExhausted || isSelected
@@ -4028,55 +4196,85 @@ export const GameArena: React.FC<GameArenaProps> = ({
                                   : cardTexts.noEnergyMatch}
                               </div>
                             ) : (
-                              <CardMetaLine
-                                tags={filteredTags}
-                                trait={card.trait}
-                                lang={activeLang}
-                                isMaldito={isMaldito}
-                                isDarkSurface={isSelected}
-                                blockedByBossModifier={blockedByBarro}
-                              />
+                              <div className="flex flex-wrap items-center gap-1 min-w-0">
+                                {editionLabel && (
+                                  <span
+                                    className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-mono-tabular font-extrabold whitespace-nowrap ${
+                                      isMaldito
+                                        ? 'bg-purple-900/90 text-purple-100 border border-purple-300/60'
+                                        : isHolo
+                                        ? 'bg-fuchsia-950/90 text-fuchsia-200 border border-fuchsia-400/70'
+                                        : isFoil
+                                        ? 'bg-cyan-950/90 text-[#00f0ff] border border-[#00f0ff]/60'
+                                        : 'bg-emerald-950/90 text-emerald-200 border border-emerald-400/60'
+                                    }`}
+                                  >
+                                    {(isFoil || isHolo) && (
+                                      <Sparkles className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+                                    )}
+                                    {isCanterano && (
+                                      <Sprout className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+                                    )}
+                                    {isMaldito && (
+                                      <Flame className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+                                    )}
+                                    <span>{editionLabel}</span>
+                                  </span>
+                                )}
+                                <CardMetaLine
+                                  tags={filteredTags}
+                                  lang={activeLang}
+                                  isMaldito={isMaldito}
+                                  isDarkSurface={isSelected}
+                                  blockedByBossModifier={blockedByBarro}
+                                />
+                              </div>
                             )}
                           </div>
 
-                          <div className="grid grid-cols-3 gap-0.5 pt-1 border-t border-current/15 font-mono-tabular text-[10px] text-center">
+                          <div
+                            className={`flex items-baseline ${
+                              isBossBarro ? 'justify-between' : 'justify-start'
+                            } gap-2 pt-1 border-t border-current/15 font-mono-tabular`}
+                          >
                             <span
-                              className={
+                              className={`inline-flex items-baseline gap-1 ${
                                 blockedByBarro
                                   ? isMaldito || isSelected
                                     ? 'line-through text-rose-400 font-bold'
                                     : 'line-through text-rose-600 font-bold'
                                   : isExhausted
-                                  ? 'text-slate-300'
+                                  ? 'text-slate-300 font-bold'
                                   : isSelected || isMaldito
-                                  ? 'text-[#00f0ff] font-extrabold'
-                                  : 'text-sky-700 font-extrabold'
-                              }
+                                  ? 'text-[#00f0ff] font-black'
+                                  : 'text-sky-800 font-black'
+                              }`}
                             >
-                              {card.attributes.calidad} {t('arena.statC')}
+                              <span className="text-[10px] font-bold opacity-80">
+                                {t('common.quaShort')}
+                              </span>
+                              <span className="text-base leading-none">
+                                {card.attributes.calidad}
+                              </span>
                             </span>
-                            <span
-                              className={
-                                blockedByBarro
-                                  ? isMaldito || isSelected
-                                    ? 'text-rose-400 font-bold'
-                                    : 'text-rose-600 font-bold'
-                                  : isExhausted || isSelected || isMaldito
-                                  ? 'text-slate-300'
-                                  : 'text-slate-700'
-                              }
-                            >
-                              {card.attributes.fisico} {t('arena.statF')}
-                            </span>
-                            <span
-                              className={
-                                isExhausted || isSelected || isMaldito
-                                  ? 'text-slate-300'
-                                  : 'text-slate-600'
-                              }
-                            >
-                              {card.attributes.mentalidad} {t('arena.statM')}
-                            </span>
+                            {isBossBarro && (
+                              <span
+                                className={`inline-flex items-baseline gap-0.5 text-xs font-bold ${
+                                  blockedByBarro
+                                    ? isMaldito || isSelected
+                                      ? 'text-rose-400'
+                                      : 'text-rose-600'
+                                    : isExhausted || isSelected || isMaldito
+                                    ? 'text-slate-200'
+                                    : 'text-slate-700'
+                                }`}
+                              >
+                                <span className="text-[10px] opacity-80">
+                                  {t('common.phyShort')}
+                                </span>
+                                <span>{card.attributes.fisico}</span>
+                              </span>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -4113,14 +4311,18 @@ export const GameArena: React.FC<GameArenaProps> = ({
             )}
           </div>
 
-          {/* Degradado derecho en móvil vertical (< 768px) indicando scroll horizontal */}
+          {/* Degradado derecho + indicador sutil de scroll en móvil vertical (< 768px) */}
           {!isMobileLandscape && (
             <div
               aria-hidden="true"
-              className={`mobile-landscape-hide-right-fade md:hidden pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-[#0b141a] via-[#0b141a]/80 to-transparent transition-opacity duration-200 z-10 rounded-r-lg ${
+              className={`mobile-landscape-hide-right-fade md:hidden pointer-events-none absolute inset-y-0 right-0 w-12 bg-gradient-to-l from-[#0b141a] via-[#0b141a]/80 to-transparent transition-opacity duration-200 z-10 rounded-r-lg flex items-center justify-end pr-1 ${
                 showSquadRightFade ? 'opacity-100' : 'opacity-0'
               }`}
-            />
+            >
+              <span className="w-6 h-6 rounded-full bg-slate-950/85 border border-[#ffd700]/60 text-[#ffd700] flex items-center justify-center shadow-md">
+                <ChevronRight className="w-4 h-4" />
+              </span>
+            </div>
           )}
 
           {/* Degradado suave inferior en móvil horizontal, tablet y PC indicando scroll vertical interno */}
@@ -4171,6 +4373,8 @@ export const GameArena: React.FC<GameArenaProps> = ({
               : liveSelectedCards.length < minRequired
               ? minRequired < 2
                 ? t('arena.shootPickOne')
+                : minRequired === maxPossible
+                ? t('arena.shootPickExact', { count: minRequired })
                 : t('arena.shootPickRangeShort', { min: minRequired, max: maxPossible })
               : t('arena.shootCta')}
           </span>
@@ -4220,6 +4424,8 @@ export const GameArena: React.FC<GameArenaProps> = ({
               isFinisher={false}
               compact
               compactLayout={dragSession.source === 'play' ? 'slot' : 'squad'}
+              inHand
+              showFis={isBossBarro}
               lang={activeLang}
             />
           </div>
@@ -4229,6 +4435,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
       <ComboPlaybookModal
         open={playbookOpen}
         lang={activeLang}
+        discoveredCombos={discoveredCombos}
         onClose={handleClosePlaybook}
       />
 
