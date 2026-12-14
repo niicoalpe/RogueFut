@@ -454,6 +454,7 @@ export interface ChanceCalculation {
   softCapApplied?: boolean;
   totalRivalBarraPctModifier: number;
   adjustedBarraRival: number;
+  paloWearApplied?: boolean;
   bossModifier?: BossModifierId;
   dailyModifierId?: DailyModifierId | null;
   chanceNumber?: number;
@@ -534,6 +535,7 @@ export interface MatchState {
   inyeccionUsedThisMatch?: boolean;
   sueroUsedThisMatch?: boolean;
   manoDeDiosUsedThisMatch?: boolean;
+  paloWearActive?: boolean;
   pendingChance: PendingChance | null;
   history: ChanceRecord[];
   canteranoUpgradedThisMatch: boolean;
@@ -589,6 +591,7 @@ export interface ShopState {
   packPrice: number;
   packBought: boolean;
   hasPurchased?: boolean;
+  trainingUsed?: boolean;
   rerollCount: number;
   rerollCost: number;
   skipChoices: SkipShopReward[];

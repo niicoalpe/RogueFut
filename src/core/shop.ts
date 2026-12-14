@@ -35,6 +35,7 @@ export const REVULSIVO_RESTOCK_COST = 3;
 export const BOOSTER_PACK_COST = 5;
 export const BASE_REROLL_COST = 2;
 export const SHOP_PERK_OFFERS_COUNT = 2;
+export const SKIP_SHOP_BONUS_COINS = 4;
 
 export const SHOP_PERK_RARITY_WEIGHTS_D1: Record<PerkRarity, number> = {
   COMUN: 0.7,
@@ -300,19 +301,27 @@ export function getCardLevelUpCost(
   return applyMutatorShopPrice(baseCost, mutatorRules);
 }
 
-export function rollCardEdition(roll: number): CardEdition {
-  if (roll < 0.75) return 'NORMAL'; // 75%
-  if (roll < 0.9) return 'FOIL'; // 15%
-  if (roll < 0.96) return 'HOLOGRAFICO'; // 6%
-  if (roll < 0.99) return 'CANTERANO'; // 3%
-  return 'MALDITO'; // 1%
+export function rollCardEdition(roll: number, division = 2): CardEdition {
+  if (division <= 1) {
+    // D1: 90% NORMAL, 6% CANTERANO, 4% FOIL, 0% HOLO/MALDITO
+    if (roll < 0.9) return 'NORMAL';
+    if (roll < 0.96) return 'CANTERANO';
+    return 'FOIL';
+  }
+  // D2+: 80% NORMAL, 8% FOIL, 6% CANTERANO, 4% HOLOGRAFICO, 2% MALDITO
+  if (roll < 0.8) return 'NORMAL';
+  if (roll < 0.88) return 'FOIL';
+  if (roll < 0.94) return 'CANTERANO';
+  if (roll < 0.98) return 'HOLOGRAFICO';
+  return 'MALDITO';
 }
 
 export function generateProceduralCard(
   rng: RogueFutRng,
   streamName: RngStreamName,
   rarity: CardRarity,
-  idSuffix: string
+  idSuffix: string,
+  division = 2
 ): PlayerCard {
   const s = rng.stream(streamName);
   const useIntlPool = s.next() < 0.75;
@@ -340,7 +349,7 @@ export function generateProceduralCard(
       ? s.nextInt(65, 90)
       : s.nextInt(56, 78);
 
-  const edition: CardEdition = rollCardEdition(s.next());
+  const edition: CardEdition = rollCardEdition(s.next(), division);
 
   const tag1 = s.pick(SYNERGY_TAGS);
   const tag2Candidate = s.pick(SYNERGY_TAGS);
@@ -377,15 +386,28 @@ function generateDistinctProceduralCard(
   rarity: CardRarity,
   idSuffix: string,
   excludedNames: Set<string>,
-  excludedIds: Set<string>
+  excludedIds: Set<string>,
+  division = 2
 ): PlayerCard {
-  let candidate = generateProceduralCard(rng, streamName, rarity, idSuffix);
+  let candidate = generateProceduralCard(
+    rng,
+    streamName,
+    rarity,
+    idSuffix,
+    division
+  );
   let attempts = 1;
   while (
     (excludedNames.has(candidate.name) || excludedIds.has(candidate.id)) &&
     attempts < MAX_DISTINCT_CARD_ATTEMPTS
   ) {
-    candidate = generateProceduralCard(rng, streamName, rarity, idSuffix);
+    candidate = generateProceduralCard(
+      rng,
+      streamName,
+      rarity,
+      idSuffix,
+      division
+    );
     attempts++;
   }
   excludedNames.add(candidate.name);
@@ -413,7 +435,8 @@ export function generateBoosterPack(
       slot1Rarity,
       `${idPrefix}-1`,
       usedNames,
-      usedIds
+      usedIds,
+      division
     ),
     generateDistinctProceduralCard(
       rng,
@@ -421,7 +444,8 @@ export function generateBoosterPack(
       slot2Rarity,
       `${idPrefix}-2`,
       usedNames,
-      usedIds
+      usedIds,
+      division
     ),
     generateDistinctProceduralCard(
       rng,
@@ -429,7 +453,8 @@ export function generateBoosterPack(
       slot3Rarity,
       `${idPrefix}-3`,
       usedNames,
-      usedIds
+      usedIds,
+      division
     ),
   ];
   return { source, cards };
@@ -516,8 +541,8 @@ export function generateSkipShopChoices(): SkipShopReward[] {
     {
       id: 'skip-bonus-coins',
       type: 'BONUS_COINS',
-      title: '+8 MON',
-      description: 'Inyección directa de +8 MON para tu hucha.',
+      title: `+${SKIP_SHOP_BONUS_COINS} MON`,
+      description: `Inyección directa de +${SKIP_SHOP_BONUS_COINS} MON para tu hucha.`,
     },
     {
       id: 'skip-foil-upgrade',
@@ -564,6 +589,7 @@ export function generateShopState(
       packPrice: applyMutatorShopPrice(BOOSTER_PACK_COST, rules),
       packBought: true,
       hasPurchased: false,
+      trainingUsed: false,
       rerollCount,
       rerollCost: applyMutatorShopPrice(BASE_REROLL_COST + rerollCount, rules),
       skipChoices: rules.disableSkipRewards ? [] : generateSkipShopChoices(),
@@ -585,7 +611,8 @@ export function generateShopState(
     slot1Rarity,
     `${tag}-c1`,
     usedCardNames,
-    usedCardIds
+    usedCardIds,
+    division
   );
   const slot2Card = generateDistinctProceduralCard(
     rng,
@@ -593,7 +620,8 @@ export function generateShopState(
     slot2Rarity,
     `${tag}-c2`,
     usedCardNames,
-    usedCardIds
+    usedCardIds,
+    division
   );
 
   let cards: ShopCardOffer[] = [
@@ -661,6 +689,7 @@ export function generateShopState(
       packPrice: applyMutatorShopPrice(BOOSTER_PACK_COST, rules),
       packBought: Boolean(rules.disablePack),
       hasPurchased: false,
+      trainingUsed: false,
       rerollCount,
       rerollCost: applyMutatorShopPrice(BASE_REROLL_COST + rerollCount, rules),
       skipChoices: rules.disableSkipRewards ? [] : generateSkipShopChoices(),
@@ -674,6 +703,7 @@ export function generateShopState(
     packPrice: BOOSTER_PACK_COST,
     packBought: false,
     hasPurchased: false,
+    trainingUsed: false,
     rerollCount,
     rerollCost: BASE_REROLL_COST + rerollCount,
     skipChoices: generateSkipShopChoices(),

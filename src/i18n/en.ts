@@ -619,14 +619,14 @@ export const en: Record<TranslationKey, string> = {
   'arena.oneTwoUpper': 'ONE-TWO +30',
   'arena.allExhaustedTitle': 'Your entire squad is exhausted!',
   'arena.allExhaustedInyeccion':
-    'Use Last Breath to recover 2 players for free, or activate Miracle Injection to pick which 2 to revive.',
+    'Use Last Breath to recover 3 players for free, or activate Miracle Injection to pick which 2 to revive.',
   'arena.allExhaustedSuero':
-    'Use Last Breath to recover 2 players for free, or activate Saline Drip to pick 1 player to revive.',
+    'Use Last Breath to recover 3 players for free, or activate Saline Drip to pick 1 player to revive.',
   'arena.allExhaustedEmergency':
-    'Emergency rally 2 tired players to launch this final attack.',
+    'Emergency rally 3 tired players to launch this final attack.',
   'arena.btnUseInyeccion': 'Use Miracle Injection (Revive 2)',
   'arena.btnUseSuero': 'Use Saline Drip (Revive 1)',
-  'arena.btnLastBreath': 'Last Breath (Recover 2 Players)',
+  'arena.btnLastBreath': 'Last Breath (Recover 3 Players)',
   'arena.slot6Def': '6th DEF',
   'arena.slot1Build': '1st Build',
   'arena.slot2Finish': '2nd Finish',
@@ -721,10 +721,11 @@ export const en: Record<TranslationKey, string> = {
   'shop.restockShort': 'Restock',
   'shop.restockFor': 'Restock ({cost} COINS)',
   'shop.trainingSection': 'Training',
-  'shop.trainingDesktopHeading': 'Training (+5 QUA)',
+  'shop.trainingDesktopHeading': 'Training (+5 QUA · 1/visit)',
   'shop.trainingDesktopHint': '5 COINS (<35 QUA) · 8 COINS (≥35)',
-  'shop.trainingShortHint': '+5 QUA · 5 or 8 COINS',
-  'shop.trainingHint': '5 COINS (<35 QUA) · 8 COINS (≥35)',
+  'shop.trainingShortHint': '+5 QUA · 1 per shop',
+  'shop.trainingHint': '1 training per shop · 5 COINS (<35 QUA) · 8 COINS (≥35)',
+  'shop.trainingUsed': 'Training used (1/1)',
   'shop.maxed': 'MAX',
   'shop.levelUpShort': '+5 QUA',
   'shop.levelUpFor': '+5 QUA ({cost} COINS)',
@@ -1110,7 +1111,7 @@ export const en: Record<TranslationKey, string> = {
   'album.formationTip.4-3-3':
     'Starting deck 1 GK · 4 DEF · 3 MID · 3 FWD. Attacking Trident (3 FWDs in the play) is available from the start without False 9: each FWD also adds +12 POWER.',
   'album.formationTip.3-5-2':
-    'Starting deck 1 GK · 3 DEF · 5 MID · 2 FWD. Scales Multiplier (+0.14 per MID) alongside Short Wall and Total Control.',
+    'Starting deck 1 GK · 3 DEF · 5 MID · 2 FWD. Scales Multiplier (+0.08 per MID) alongside Short Wall and Total Control.',
   'album.synergy.maletin':
     'Synergy: Ideal against defensive Bosses or alongside Hooligans to collapse the rival bar.',
   'album.synergy.home':
@@ -1257,8 +1258,8 @@ export const en: Record<TranslationKey, string> = {
   // Skip Shop rewards
   'shop.skip.FREE_PACK.title': 'Free Pack',
   'shop.skip.FREE_PACK.desc': 'Open a 3-card pack for free and sign 1 player.',
-  'shop.skip.BONUS_COINS.title': '+8 COINS',
-  'shop.skip.BONUS_COINS.desc': 'Instant +8 COINS boost for your wallet.',
+  'shop.skip.BONUS_COINS.title': '+4 COINS',
+  'shop.skip.BONUS_COINS.desc': 'Instant +4 COINS boost for your wallet.',
   'shop.skip.FOIL_UPGRADE.title': 'Foil Upgrade',
   'shop.skip.FOIL_UPGRADE.desc':
     'Upgrade one card in your XI to FOIL edition (+20 POWER).',
@@ -1270,7 +1271,9 @@ export const en: Record<TranslationKey, string> = {
   'card.false9Title': 'False 9: counts as FWD (+25% base POWER)',
   'card.finisher50Title': 'Finishing Bonus: FWD finisher (+50% Quality)',
   'card.finisher25Title': 'Finisher (+25% base POWER)',
-  'card.canteranoTitle': 'Academy Wax Seal (+5 QUA on win)',
+  'card.canteranoTitle': 'Academy Edition (+3 QUA on win if played)',
+  'goal.paloWearShort': 'Post wear! -10% Defense',
+  'impact.postWearBonus': 'Woodwork wear! −10% Rival Bar on the next chance',
   'card.blockedBadge': 'NO POWER (PHY < 60)',
   'card.blockedZero': '0 POWER',
   'card.finisherBonusTitle': 'Finishing / Striker Bonus',

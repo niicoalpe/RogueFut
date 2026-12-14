@@ -497,26 +497,31 @@ const PERK_BALANCE = {
 		rarity: "COMUN",
 		archetype: "TIKI_TAKA",
 		initialChips: 10,
-		stepChips: 12
+		stepChips: 12,
+		maxChips: 120
 	},
 	CAZAGOLES_CONTRA: {
 		rarity: "RARA",
 		archetype: "CONTRAGOLPE",
 		initialMult: 0,
-		multPerGoal: .07
+		multPerGoal: .07,
+		maxMult: 2
 	},
 	FORTIN_INEXPUGNABLE: {
 		rarity: "RARA",
 		archetype: "MURO",
 		initialChips: 15,
 		stepChips: 12,
-		minDefInPlay: 2
+		minDefInPlay: 2,
+		maxChips: 120
 	},
 	CLAUSULA_RESCISION: {
 		rarity: "RARA",
 		archetype: "ESTRELLAS",
 		initialMult: 0,
-		stepMult: .15
+		stepMult: .1,
+		maxMult: 2,
+		maxStacks: 20
 	},
 	METRONOMO_CENTRO: {
 		rarity: "RARA",
@@ -597,10 +602,10 @@ const PERK_BALANCE = {
 function getScaledPerkValue(perk, totalRunGoals = 0) {
 	const stacks = Math.max(0, perk.scalingStacks ?? 0);
 	switch (perk.specialEffect) {
-		case "RONDO_ETERNO_PARED_CONTROL": return PERK_BALANCE.RONDO_ETERNO.initialChips + stacks * PERK_BALANCE.RONDO_ETERNO.stepChips;
-		case "CAZAGOLES_CONTRA_GOALS_MULT": return Math.round((PERK_BALANCE.CAZAGOLES_CONTRA.initialMult + Math.max(0, totalRunGoals) * PERK_BALANCE.CAZAGOLES_CONTRA.multPerGoal + Number.EPSILON) * 100) / 100;
-		case "FORTIN_INEXPUGNABLE_2DEF_WIN": return PERK_BALANCE.FORTIN_INEXPUGNABLE.initialChips + stacks * PERK_BALANCE.FORTIN_INEXPUGNABLE.stepChips;
-		case "CLAUSULA_RESCISION_SHOP_MULT": return Math.round((PERK_BALANCE.CLAUSULA_RESCISION.initialMult + stacks * PERK_BALANCE.CLAUSULA_RESCISION.stepMult + Number.EPSILON) * 100) / 100;
+		case "RONDO_ETERNO_PARED_CONTROL": return Math.min(PERK_BALANCE.RONDO_ETERNO.maxChips, PERK_BALANCE.RONDO_ETERNO.initialChips + stacks * PERK_BALANCE.RONDO_ETERNO.stepChips);
+		case "CAZAGOLES_CONTRA_GOALS_MULT": return Math.min(PERK_BALANCE.CAZAGOLES_CONTRA.maxMult, Math.round((PERK_BALANCE.CAZAGOLES_CONTRA.initialMult + Math.max(0, totalRunGoals) * PERK_BALANCE.CAZAGOLES_CONTRA.multPerGoal + Number.EPSILON) * 100) / 100);
+		case "FORTIN_INEXPUGNABLE_2DEF_WIN": return Math.min(PERK_BALANCE.FORTIN_INEXPUGNABLE.maxChips, PERK_BALANCE.FORTIN_INEXPUGNABLE.initialChips + stacks * PERK_BALANCE.FORTIN_INEXPUGNABLE.stepChips);
+		case "CLAUSULA_RESCISION_SHOP_MULT": return Math.min(PERK_BALANCE.CLAUSULA_RESCISION.maxMult, Math.round((PERK_BALANCE.CLAUSULA_RESCISION.initialMult + stacks * PERK_BALANCE.CLAUSULA_RESCISION.stepMult + Number.EPSILON) * 100) / 100);
 		default: return perk.value;
 	}
 }
@@ -1411,7 +1416,7 @@ const PERK_CATALOG = [
 	{
 		id: "perk-rondo-eterno",
 		name: "Rondo Eterno",
-		description: `Empieza en +${PERK_BALANCE.RONDO_ETERNO.initialChips} PEGADA y gana +${PERK_BALANCE.RONDO_ETERNO.stepChips} PEGADA permanente cada vez que se activa Pared Rápida o el combo Control Total.`,
+		description: `Empieza en +${PERK_BALANCE.RONDO_ETERNO.initialChips} PEGADA y gana +${PERK_BALANCE.RONDO_ETERNO.stepChips} PEGADA permanente cada vez que se activa Pared Rápida o el combo Control Total (máx. +${PERK_BALANCE.RONDO_ETERNO.maxChips} PEGADA).`,
 		operation: "+fichas",
 		value: PERK_BALANCE.RONDO_ETERNO.initialChips,
 		rarity: PERK_BALANCE.RONDO_ETERNO.rarity,
@@ -1420,18 +1425,18 @@ const PERK_CATALOG = [
 		i18n: {
 			es: {
 				name: "Rondo Eterno",
-				description: `Empieza en +${PERK_BALANCE.RONDO_ETERNO.initialChips} PEGADA y gana +${PERK_BALANCE.RONDO_ETERNO.stepChips} PEGADA permanente cada vez que se activa Pared Rápida o el combo Control Total.`
+				description: `Empieza en +${PERK_BALANCE.RONDO_ETERNO.initialChips} PEGADA y gana +${PERK_BALANCE.RONDO_ETERNO.stepChips} PEGADA permanente cada vez que se activa Pared Rápida o el combo Control Total (máx. +${PERK_BALANCE.RONDO_ETERNO.maxChips} PEGADA).`
 			},
 			en: {
 				name: "Eternal Rondo",
-				description: `Starts at +${PERK_BALANCE.RONDO_ETERNO.initialChips} POWER and gains +${PERK_BALANCE.RONDO_ETERNO.stepChips} permanent POWER whenever Quick One-Two or Total Control triggers.`
+				description: `Starts at +${PERK_BALANCE.RONDO_ETERNO.initialChips} POWER and gains +${PERK_BALANCE.RONDO_ETERNO.stepChips} permanent POWER whenever Quick One-Two or Total Control triggers (max +${PERK_BALANCE.RONDO_ETERNO.maxChips} POWER).`
 			}
 		}
 	},
 	{
 		id: "perk-cazagoles-contra",
 		name: "Cazagoles de Contra",
-		description: `+${PERK_BALANCE.CAZAGOLES_CONTRA.multPerGoal.toFixed(2)} Mult por cada gol marcado en esta run.`,
+		description: `+${PERK_BALANCE.CAZAGOLES_CONTRA.multPerGoal.toFixed(2)} Mult por cada gol marcado en esta run (máx. +${PERK_BALANCE.CAZAGOLES_CONTRA.maxMult.toFixed(2)} Mult).`,
 		operation: "+mult",
 		value: PERK_BALANCE.CAZAGOLES_CONTRA.initialMult,
 		rarity: PERK_BALANCE.CAZAGOLES_CONTRA.rarity,
@@ -1440,18 +1445,18 @@ const PERK_CATALOG = [
 		i18n: {
 			es: {
 				name: "Cazagoles de Contra",
-				description: `+${PERK_BALANCE.CAZAGOLES_CONTRA.multPerGoal.toFixed(2)} Mult por cada gol marcado en esta run.`
+				description: `+${PERK_BALANCE.CAZAGOLES_CONTRA.multPerGoal.toFixed(2)} Mult por cada gol marcado en esta run (máx. +${PERK_BALANCE.CAZAGOLES_CONTRA.maxMult.toFixed(2)} Mult).`
 			},
 			en: {
 				name: "Counter Poacher",
-				description: `+${PERK_BALANCE.CAZAGOLES_CONTRA.multPerGoal.toFixed(2)} Mult for every goal scored in this run.`
+				description: `+${PERK_BALANCE.CAZAGOLES_CONTRA.multPerGoal.toFixed(2)} Mult for every goal scored in this run (max +${PERK_BALANCE.CAZAGOLES_CONTRA.maxMult.toFixed(2)} Mult).`
 			}
 		}
 	},
 	{
 		id: "perk-fortin-inexpugnable",
 		name: "Fortín Inexpugnable",
-		description: `Empieza en +${PERK_BALANCE.FORTIN_INEXPUGNABLE.initialChips} PEGADA y gana +${PERK_BALANCE.FORTIN_INEXPUGNABLE.stepChips} PEGADA permanente cada vez que ganas un partido habiendo usado al menos ${PERK_BALANCE.FORTIN_INEXPUGNABLE.minDefInPlay} DEF en alguna jugada.`,
+		description: `Empieza en +${PERK_BALANCE.FORTIN_INEXPUGNABLE.initialChips} PEGADA y gana +${PERK_BALANCE.FORTIN_INEXPUGNABLE.stepChips} PEGADA permanente cada vez que ganas un partido habiendo usado al menos ${PERK_BALANCE.FORTIN_INEXPUGNABLE.minDefInPlay} DEF en alguna jugada (máx. +${PERK_BALANCE.FORTIN_INEXPUGNABLE.maxChips} PEGADA).`,
 		operation: "+fichas",
 		value: PERK_BALANCE.FORTIN_INEXPUGNABLE.initialChips,
 		rarity: PERK_BALANCE.FORTIN_INEXPUGNABLE.rarity,
@@ -1460,18 +1465,18 @@ const PERK_CATALOG = [
 		i18n: {
 			es: {
 				name: "Fortín Inexpugnable",
-				description: `Empieza en +${PERK_BALANCE.FORTIN_INEXPUGNABLE.initialChips} PEGADA y gana +${PERK_BALANCE.FORTIN_INEXPUGNABLE.stepChips} PEGADA permanente cada vez que ganas un partido habiendo usado al menos ${PERK_BALANCE.FORTIN_INEXPUGNABLE.minDefInPlay} DEF en alguna jugada.`
+				description: `Empieza en +${PERK_BALANCE.FORTIN_INEXPUGNABLE.initialChips} PEGADA y gana +${PERK_BALANCE.FORTIN_INEXPUGNABLE.stepChips} PEGADA permanente cada vez que ganas un partido habiendo usado al menos ${PERK_BALANCE.FORTIN_INEXPUGNABLE.minDefInPlay} DEF en alguna jugada (máx. +${PERK_BALANCE.FORTIN_INEXPUGNABLE.maxChips} PEGADA).`
 			},
 			en: {
 				name: "Impregnable Fortress",
-				description: `Starts at +${PERK_BALANCE.FORTIN_INEXPUGNABLE.initialChips} POWER and gains +${PERK_BALANCE.FORTIN_INEXPUGNABLE.stepChips} permanent POWER whenever you win a match after playing ${PERK_BALANCE.FORTIN_INEXPUGNABLE.minDefInPlay}+ DEF in a chain.`
+				description: `Starts at +${PERK_BALANCE.FORTIN_INEXPUGNABLE.initialChips} POWER and gains +${PERK_BALANCE.FORTIN_INEXPUGNABLE.stepChips} permanent POWER whenever you win a match after playing ${PERK_BALANCE.FORTIN_INEXPUGNABLE.minDefInPlay}+ DEF in a chain (max +${PERK_BALANCE.FORTIN_INEXPUGNABLE.maxChips} POWER).`
 			}
 		}
 	},
 	{
 		id: "perk-clausula-rescision",
 		name: "Cláusula de Rescisión",
-		description: `Gana +${PERK_BALANCE.CLAUSULA_RESCISION.stepMult.toFixed(2)} Mult permanente cada vez que fichas, entrenas o mejoras a Foil un cromo en la tienda.`,
+		description: `Gana +${PERK_BALANCE.CLAUSULA_RESCISION.stepMult.toFixed(2)} Mult permanente cada vez que fichas, entrenas o mejoras a Foil un cromo en la tienda (máx. +${PERK_BALANCE.CLAUSULA_RESCISION.maxMult.toFixed(2)} Mult).`,
 		operation: "+mult",
 		value: PERK_BALANCE.CLAUSULA_RESCISION.initialMult,
 		rarity: PERK_BALANCE.CLAUSULA_RESCISION.rarity,
@@ -1480,11 +1485,11 @@ const PERK_CATALOG = [
 		i18n: {
 			es: {
 				name: "Cláusula de Rescisión",
-				description: `Gana +${PERK_BALANCE.CLAUSULA_RESCISION.stepMult.toFixed(2)} Mult permanente cada vez que fichas, entrenas o mejoras a Foil un cromo en la tienda.`
+				description: `Gana +${PERK_BALANCE.CLAUSULA_RESCISION.stepMult.toFixed(2)} Mult permanente cada vez que fichas, entrenas o mejoras a Foil un cromo en la tienda (máx. +${PERK_BALANCE.CLAUSULA_RESCISION.maxMult.toFixed(2)} Mult).`
 			},
 			en: {
 				name: "Release Clause",
-				description: `Gains +${PERK_BALANCE.CLAUSULA_RESCISION.stepMult.toFixed(2)} permanent Mult every time you sign, train, or upgrade a card to Foil in the shop.`
+				description: `Gains +${PERK_BALANCE.CLAUSULA_RESCISION.stepMult.toFixed(2)} permanent Mult every time you sign, train, or upgrade a card to Foil in the shop (max +${PERK_BALANCE.CLAUSULA_RESCISION.maxMult.toFixed(2)} Mult).`
 			}
 		}
 	},
@@ -1730,51 +1735,52 @@ const PERK_CATALOG = [
 	}
 ];
 PERK_CATALOG.length, PERK_CATALOG.filter((p) => p.rarity === "COMUN").length, PERK_CATALOG.filter((p) => p.rarity === "RARA").length, PERK_CATALOG.filter((p) => p.rarity === "LEGENDARIA").length;
-// src/core/formulas.ts
-const B0 = 121.5;
 const GROWTH_FACTOR_G = 2.2;
+const MALDITO_BAR_MULTIPLIER = 1.2;
+const MIN_RIVAL_BAR_FLOOR_RATIO = .25;
+const PALO_WEAR_RIVAL_BARRA_PCT = -.1;
 const FACTOR_TIPO = {
 	normal: 1,
 	"mini-jefe": 1.25,
-	jefe: 1.5
+	jefe: 1.4
 };
 const DIVISIONS = [
 	{
 		id: 1,
 		name: "Liga del Barro",
 		tierLabel: "3ª División",
-		b0: B0
+		b0: 140
 	},
 	{
 		id: 2,
 		name: "Copa de Cemento",
 		tierLabel: "2ª División",
-		b0: B0
+		b0: 140
 	},
 	{
 		id: 3,
 		name: "Superliga de Plata",
 		tierLabel: "1ª División",
-		b0: B0
+		b0: 140
 	},
 	{
 		id: 4,
 		name: "Olimpo Continental",
 		tierLabel: "División de Élite",
-		b0: B0
+		b0: 140
 	},
 	{
 		id: 5,
 		name: "Modo Infinito · Élite",
 		tierLabel: "Élite Infinita",
-		b0: B0
+		b0: 140
 	}
 ];
 const BOSS_FACTOR_BY_DIVISION = {
-	1: 1.5,
-	2: 1.7,
-	3: 2,
-	4: 2.5
+	1: 1.4,
+	2: 1.55,
+	3: 1.8,
+	4: 2.15
 };
 function getMatchesInDivision(division) {
 	return division <= 1 ? 3 : 4;
@@ -1784,11 +1790,11 @@ function getInfiniteSeason(division) {
 }
 function getMatchFactor(division, matchType) {
 	if (matchType !== "jefe") return FACTOR_TIPO[matchType];
-	return BOSS_FACTOR_BY_DIVISION[division] ?? 2.5;
+	return BOSS_FACTOR_BY_DIVISION[division] ?? 2.15;
 }
-/** Formation bonus tuning (v2.8.0 initial values, to be measured in the simulator). */
+/** Formation bonus tuning. */
 const FORMATION_442_BALANCED_MULT = .2;
-const FORMATION_352_MULT_PER_MED = .14;
+const FORMATION_352_MULT_PER_MED = .08;
 function hasFourFourTwoBalancedBonus(chain) {
 	return new Set(chain.map((c) => c.position)).size >= 3;
 }
@@ -1805,7 +1811,7 @@ function getDivisionInfo(division) {
 			id: division,
 			name: season === 1 ? "Modo Infinito · Élite" : `Modo Infinito · Temporada ${season}`,
 			tierLabel: season === 1 ? "Élite Infinita" : `Élite Infinita T${season}`,
-			b0: B0
+			b0: 140
 		};
 	}
 	return DIVISIONS[Math.max(1, Math.min(4, division)) - 1];
@@ -1862,10 +1868,10 @@ function computeBarraRival(division, matchNumber, matchType) {
 	const factor = getMatchFactor(d, matchType);
 	if (d >= 5) {
 		const season = getInfiniteSeason(d);
-		const raw = B0 * Math.pow(GROWTH_FACTOR_G, 4) * (1 + .15 * (k - 1)) * factor * Math.pow(2.5, season - 1);
+		const raw = 140 * Math.pow(GROWTH_FACTOR_G, 4) * (1 + .15 * (k - 1)) * factor * Math.pow(2.5, season - 1);
 		return Number.isFinite(raw) ? round2(raw) : computeSoftCapThreshold(season);
 	}
-	return round2(B0 * Math.pow(GROWTH_FACTOR_G, d - 1) * (1 + .15 * (k - 1)) * factor);
+	return round2(140 * Math.pow(GROWTH_FACTOR_G, d - 1) * (1 + .15 * (k - 1)) * factor);
 }
 /**
 * Duel resolution:
@@ -2513,7 +2519,7 @@ function evaluatePokerCombos(chain, options = {}) {
 * Synergies, High-Tier Poker Combos, Left-to-Right Perks, Boss Modifiers, Soft-Cap, and optional Revulsivo.
 */
 function calculateChance(input) {
-	const { chain, formation, formationChainBonusApplied, perks, revulsivo, barraRivalBase, isExtraTime, bossModifier = "NONE", dailyModifierId = null, mutatorOverride = null, division = 1, matchNumber = 1, matchSeed = "NO-SEED", enablePokerCombos = false, enableTacticalOrder = false, isHomeGame = true, chanceNumber = 1, chancesRegularTotal = 4, infiniteSeason = 0, totalRunGoals = 0 } = input;
+	const { chain, formation, formationChainBonusApplied, perks, revulsivo, barraRivalBase, kickoffBarraOriginal, paloWearActive = false, isExtraTime, bossModifier = "NONE", dailyModifierId = null, mutatorOverride = null, division = 1, matchNumber = 1, matchSeed = "NO-SEED", enablePokerCombos = false, enableTacticalOrder = false, isHomeGame = true, chanceNumber = 1, chancesRegularTotal = 4, infiniteSeason = 0, totalRunGoals = 0 } = input;
 	if (chain.length === 0) throw new Error("Cannot calculate chance with an empty card chain");
 	const finisherCard = chain[chain.length - 1];
 	const falso9CardId = findFalso9CardId(chain, perks);
@@ -2524,7 +2530,7 @@ function calculateChance(input) {
 	const cardContributions = [];
 	let fichas = 0;
 	let mult = 1;
-	let malditoRivalPct = 0;
+	let malditoCount = 0;
 	for (let i = 0; i < chain.length; i++) {
 		const card = chain[i];
 		const isFinisher = i === chain.length - 1;
@@ -2553,11 +2559,11 @@ function calculateChance(input) {
 				break;
 			case "MALDITO":
 				editionMultFactor = 2;
-				editionRivalBarraPct = .15;
+				editionRivalBarraPct = round2(.19999999999999996);
+				malditoCount += 1;
 		}
 		fichas = round2(fichas + effectiveCalidad + finisherBonusChips + editionChips);
 		mult = round2(mult * editionMultFactor);
-		malditoRivalPct = round2(malditoRivalPct + editionRivalBarraPct);
 		cardContributions.push({
 			cardId: card.id,
 			cardName: card.name,
@@ -2641,9 +2647,11 @@ function calculateChance(input) {
 			if (typeof preMutatorResult.rivalBarraPct === "number") preMutatorRivalPct = round2(preMutatorResult.rivalBarraPct);
 		}
 	}
+	const malditoBarMultiplier = Math.pow(MALDITO_BAR_MULTIPLIER, malditoCount);
+	const malditoRivalPct = round2(malditoBarMultiplier - 1);
 	const baseFichasBeforePerks = fichas;
 	const baseMultBeforePerks = mult;
-	const perkEval = evaluatePerksLeftToRight(perks, baseFichasBeforePerks, baseMultBeforePerks, round2(malditoRivalPct + synergyRivalPct + preMutatorRivalPct), {
+	const perkEval = evaluatePerksLeftToRight(perks, baseFichasBeforePerks, baseMultBeforePerks, round2(synergyRivalPct + preMutatorRivalPct), {
 		isHomeGame,
 		bossModifier,
 		chain,
@@ -2655,7 +2663,7 @@ function calculateChance(input) {
 	});
 	let finalFichas = perkEval.fichas;
 	let finalMult = perkEval.mult;
-	let totalRivalBarraPctModifier = perkEval.rivalBarraPct;
+	let nonMalditoRivalPct = perkEval.rivalBarraPct;
 	if (revulsivo) switch (revulsivo.operation) {
 		case "+fichas":
 			finalFichas = round2(finalFichas + revulsivo.value);
@@ -2666,10 +2674,18 @@ function calculateChance(input) {
 		case "x_mult":
 			if (!(bossModifier === "PETRODOLARES_MIN_X2" && revulsivo.value < 2)) finalMult = round2(finalMult * revulsivo.value);
 			break;
-		case "rival_barra_pct": totalRivalBarraPctModifier = round2(totalRivalBarraPctModifier + revulsivo.value);
+		case "rival_barra_pct": nonMalditoRivalPct = round2(nonMalditoRivalPct + revulsivo.value);
 	}
-	if (bossModifier === "GALACTICOS_LAST_CHANCE_25" && (chanceNumber >= Math.max(1, chancesRegularTotal) || isExtraTime)) totalRivalBarraPctModifier = round2(totalRivalBarraPctModifier + .25);
-	let adjustedBarraRival = round2(barraRivalBase * Math.max(.25, 1 + totalRivalBarraPctModifier));
+	if (paloWearActive) nonMalditoRivalPct = round2(nonMalditoRivalPct + PALO_WEAR_RIVAL_BARRA_PCT);
+	if (bossModifier === "GALACTICOS_LAST_CHANCE_25" && (chanceNumber >= Math.max(1, chancesRegularTotal) || isExtraTime)) nonMalditoRivalPct = round2(nonMalditoRivalPct + .25);
+	const minBarraFloor = round2(Math.max(barraRivalBase, kickoffBarraOriginal ?? barraRivalBase) * MIN_RIVAL_BAR_FLOOR_RATIO);
+	const computeAdjustedBarra = (pct) => {
+		const baseFactor = Math.max(MIN_RIVAL_BAR_FLOOR_RATIO, 1 + pct);
+		const scaled = round2(barraRivalBase * baseFactor * malditoBarMultiplier);
+		return round2(Math.max(minBarraFloor, scaled));
+	};
+	let totalRivalBarraPctModifier = round2((1 + nonMalditoRivalPct) * malditoBarMultiplier - 1);
+	let adjustedBarraRival = computeAdjustedBarra(nonMalditoRivalPct);
 	let rawPeligroBeforeSoftCap = round2(Math.max(0, finalFichas) * Math.max(.1, finalMult));
 	const softCapThreshold = infiniteSeason >= 1 ? computeSoftCapThreshold(infiniteSeason) : null;
 	let peligro = computePeligro(finalFichas, finalMult, infiniteSeason);
@@ -2698,8 +2714,9 @@ function calculateChance(input) {
 				recalcPeligro = true;
 			}
 			if (typeof postMutatorResult.rivalBarraPct === "number") {
-				totalRivalBarraPctModifier = round2(totalRivalBarraPctModifier + postMutatorResult.rivalBarraPct);
-				adjustedBarraRival = round2(barraRivalBase * Math.max(.25, 1 + totalRivalBarraPctModifier));
+				nonMalditoRivalPct = round2(nonMalditoRivalPct + postMutatorResult.rivalBarraPct);
+				totalRivalBarraPctModifier = round2((1 + nonMalditoRivalPct) * malditoBarMultiplier - 1);
+				adjustedBarraRival = computeAdjustedBarra(nonMalditoRivalPct);
 			}
 			if (recalcPeligro) {
 				rawPeligroBeforeSoftCap = round2(Math.max(0, finalFichas) * Math.max(.1, finalMult));
@@ -2736,6 +2753,7 @@ function calculateChance(input) {
 		softCapApplied,
 		totalRivalBarraPctModifier,
 		adjustedBarraRival,
+		paloWearApplied: Boolean(paloWearActive),
 		bossModifier,
 		dailyModifierId,
 		chanceNumber
@@ -2769,6 +2787,16 @@ function createDefaultRevulsivos() {
 			used: false
 		}
 	];
+}
+/**
+* Starting bench for a fresh run: 0 available revulsivos (all 3 slots start empty/used
+* and can be purchased in the shop).
+*/
+function createStartingRevulsivos() {
+	return createDefaultRevulsivos().map((rev) => ({
+		...rev,
+		used: true
+	}));
 }
 const INTERNATIONAL_PLAYER_POOLS = [
 	{
@@ -3236,17 +3264,12 @@ function createProceduralStartingSquad(rng, formation = "4-4-2") {
 		const calidadRange = position === "DEL" ? [29, 37] : position === "MED" ? [26, 34] : position === "POR" ? [22, 29] : [21, 29];
 		const fisicoRange = position === "DEF" ? [68, 84] : position === "DEL" ? [64, 80] : position === "POR" ? [62, 78] : [55, 76];
 		const mentalidadRange = [60, 84];
-		const edRoll = s.next();
-		let edition = "NORMAL";
-		if (edRoll >= .96) edition = "MALDITO";
-		else if (edRoll >= .9) edition = "HOLOGRAFICO";
-		else if (edRoll >= .8) edition = "FOIL";
-		else if (edRoll >= .65) edition = "CANTERANO";
+		const edition = "NORMAL";
 		const posBlueprints = STARTER_TAG_BLUEPRINTS_BY_POSITION[position];
 		const blueprint = posBlueprints[positionSeen[position]++ % posBlueprints.length] ?? ["Canterano"];
 		const primaryTag = blueprint[0];
 		const secondaryCandidate = s.next() < .72 ? blueprint[1] ?? s.pick(CORE_SYNERGY_TAGS) : s.pick(CORE_SYNERGY_TAGS);
-		const rawTags = edition === "CANTERANO" && primaryTag !== "Canterano" ? ["Canterano", primaryTag] : secondaryCandidate && secondaryCandidate !== primaryTag && s.next() < .82 ? [primaryTag, secondaryCandidate] : [primaryTag];
+		const rawTags = secondaryCandidate && secondaryCandidate !== primaryTag && s.next() < .82 ? [primaryTag, secondaryCandidate] : [primaryTag];
 		const tags = Array.from(new Set(rawTags)).slice(0, 2);
 		const trait = s.pick(TRAITS_BY_POSITION[position]);
 		return {
@@ -3270,27 +3293,18 @@ function createProceduralStartingSquad(rng, formation = "4-4-2") {
 /**
 * Samples GolesRival deterministically from the 'partido' stream
 * if no explicit override is provided:
-* - Division 1 Match 1 (normal): 0-1
-* - Division 1 Match 2 (mini-jefe): 1-2
-* - Division 1 Match 3 (jefe): base (0-2) + 1 -> 1-3
-* - Division 2+ (normal / mini-jefe): 0-3
-* - Division 2+ (jefe, incluido REGIMEN_PENALTIES_2): max(BOSS_MIN_GOALS, golesRival - BOSS_GOALS_REDUCTION) -> 1-2
+* - Normal / mini-jefe (all divisions & Infinite Mode): 0-1 goals (max 1)
+* - Boss (all divisions & Infinite Mode): 0-2 goals (max 2; REGIMEN_PENALTIES_2: 1-2)
 */
 function rollGolesRival(rng, division, matchType = "normal", bossModifier = "NONE") {
 	const r = rng.stream("partido").next();
-	let golesRival;
-	if (bossModifier === "REGIMEN_PENALTIES_2") golesRival = (r < .5 ? 0 : 1) + 2;
-	else if (division <= 1) {
-		if (matchType === "normal") golesRival = r < .45 ? 0 : 1;
-		else if (matchType === "mini-jefe") golesRival = r < .5 ? 1 : 2;
-		else golesRival = Math.min(3, (r < .35 ? 0 : r < .85 ? 1 : 2) + 1);
-	} else if (matchType === "jefe") golesRival = Math.min(3, (r < .35 ? 1 : 2) + 1);
-	else if (r < .15) golesRival = 0;
-	else if (r < .55) golesRival = 1;
-	else if (r < .9) golesRival = 2;
-	else golesRival = 3;
-	if (matchType === "jefe" && division >= 2) golesRival = Math.max(1, golesRival - 1);
-	return golesRival;
+	if (bossModifier === "REGIMEN_PENALTIES_2") return r < .35 ? 1 : 2;
+	if (matchType === "jefe") {
+		if (division <= 1) return r < .25 ? 0 : r < .7 ? 1 : 2;
+		return r < .15 ? 0 : r < .55 ? 1 : 2;
+	}
+	if (matchType === "mini-jefe") return r < .3 ? 0 : 1;
+	return r < .45 ? 0 : 1;
 }
 function createMatchState(config, squad, perks, revulsivos, rng, lives = 1) {
 	if (squad.length !== 11) throw new Error(`Match requires exactly 11 cards in squad`);
@@ -3364,6 +3378,7 @@ function createMatchState(config, squad, perks, revulsivos, rng, lives = 1) {
 		inyeccionUsedThisMatch: false,
 		sueroUsedThisMatch: false,
 		manoDeDiosUsedThisMatch: false,
+		paloWearActive: false,
 		pendingChance: null,
 		history: [],
 		canteranoUpgradedThisMatch: false
@@ -3459,6 +3474,8 @@ function buildActivePlayPendingChance(state, selectedCardIds, revulsivoSlotIndex
 		perks: state.perks.slice(0, state.config.maxPerkSlots),
 		revulsivo,
 		barraRivalBase: state.barraRivalBase,
+		kickoffBarraOriginal: state.kickoffBarraOriginal ?? state.barraRivalBase,
+		paloWearActive: Boolean(state.paloWearActive),
 		isExtraTime,
 		bossModifier: state.config.bossModifier ?? "NONE",
 		dailyModifierId: state.config.dailyModifierId ?? null,
@@ -3567,14 +3584,14 @@ function activateSueroFisiologico(state, targetCardId) {
 	};
 }
 /**
-* Emergency fallback when 0 available players remain in Attack 4 / Extra Time
-* and no Inyección Milagrosa is available: recovers up to 2 exhausted players.
+* Emergency fallback when 0 available players remain in Attack 4 / Extra Time (Golden Goal)
+* and no Inyección Milagrosa is available: recovers up to 3 exhausted players.
 */
 function emergencyLastBreathRevive(state) {
 	if (getAvailableSquadCount(state) > 0) return state;
 	const exhaustedIds = state.exhaustedCardIds ?? [];
 	if (exhaustedIds.length === 0) return state;
-	const toRevive = new Set(exhaustedIds.slice(0, 2));
+	const toRevive = new Set(exhaustedIds.slice(0, 3));
 	return {
 		...state,
 		exhaustedCardIds: exhaustedIds.filter((id) => !toRevive.has(id))
@@ -3621,6 +3638,8 @@ function selectRevulsivoForPendingChance(state, slotIndex) {
 		perks: state.perks.slice(0, state.config.maxPerkSlots),
 		revulsivo: chosenRevulsivo,
 		barraRivalBase: state.barraRivalBase,
+		kickoffBarraOriginal: state.kickoffBarraOriginal ?? state.barraRivalBase,
+		paloWearActive: Boolean(state.paloWearActive),
 		isExtraTime: state.pendingChance.isExtraTime,
 		bossModifier: state.config.bossModifier ?? "NONE",
 		dailyModifierId: state.config.dailyModifierId ?? null,
@@ -3661,6 +3680,8 @@ function recalculatePendingChance(state) {
 		perks: state.perks.slice(0, state.config.maxPerkSlots),
 		revulsivo,
 		barraRivalBase: state.barraRivalBase,
+		kickoffBarraOriginal: state.kickoffBarraOriginal ?? state.barraRivalBase,
+		paloWearActive: Boolean(state.paloWearActive),
 		isExtraTime: state.pendingChance.isExtraTime,
 		bossModifier: state.config.bossModifier ?? "NONE",
 		dailyModifierId: state.config.dailyModifierId ?? null,
@@ -3685,10 +3706,13 @@ function recalculatePendingChance(state) {
 	};
 }
 /**
-* Applies +5 Calidad to all CANTERANO edition cards after a won match (capped at 99).
+* Applies +3 Calidad to CANTERANO edition cards after a won match (capped at 99).
+* When `participatedCardIds` is provided, only cards that played in the match grow.
 */
-function applyCanteranoMatchGrowth(squad, wonMatch = true) {
+function applyCanteranoMatchGrowth(squad, wonMatch = true, participatedCardIds) {
+	const playedSet = participatedCardIds === void 0 ? null : participatedCardIds instanceof Set ? participatedCardIds : new Set(participatedCardIds);
 	return squad.map((card) => {
+		if (!(playedSet === null || playedSet.has(card.id))) return { ...card };
 		const matchesPlayed = (card.matchesPlayed ?? 0) + 1;
 		if (!wonMatch || card.edition !== "CANTERANO") return {
 			...card,
@@ -3699,7 +3723,7 @@ function applyCanteranoMatchGrowth(squad, wonMatch = true) {
 			matchesPlayed,
 			attributes: {
 				...card.attributes,
-				calidad: clampAttribute(card.attributes.calidad + 5)
+				calidad: clampAttribute(card.attributes.calidad + 3)
 			}
 		};
 	});
@@ -3904,7 +3928,9 @@ function resolvePendingDuel(state, rng) {
 		}
 	}
 	if ((nextStatus === "VICTORIA" || nextStatus === "DERROTA") && !canteranoUpgraded) {
-		nextSquad = applyCanteranoMatchGrowth(nextSquad, nextStatus === "VICTORIA");
+		const playedCardIds = /* @__PURE__ */ new Set();
+		for (const rec of nextHistory) for (const c of rec.chain) playedCardIds.add(c.id);
+		nextSquad = applyCanteranoMatchGrowth(nextSquad, nextStatus === "VICTORIA", playedCardIds);
 		canteranoUpgraded = true;
 	}
 	const rondoTriggered = Boolean(pending.calculation.tacticalSequence?.paredRapidaActive || pending.calculation.pokerCombos?.some((c) => c.id === "CONTROL_TOTAL"));
@@ -3934,6 +3960,7 @@ function resolvePendingDuel(state, rng) {
 		selectedCardIds: [],
 		exhaustedCardIds: nextExhaustedIds,
 		manoDeDiosUsedThisMatch: nextManoDeDiosUsed,
+		paloWearActive: duel.outcome === "PALO",
 		pendingChance: null,
 		history: nextHistory,
 		canteranoUpgradedThisMatch: canteranoUpgraded,
@@ -4152,14 +4179,19 @@ function applyMutatorShopPrice(basePrice, rules) {
 function getCardLevelUpCost(card, mutatorRules) {
 	return applyMutatorShopPrice(card.attributes.calidad < 35 ? 5 : 8, mutatorRules);
 }
-function rollCardEdition(roll) {
-	if (roll < .75) return "NORMAL";
-	if (roll < .9) return "FOIL";
-	if (roll < .96) return "HOLOGRAFICO";
-	if (roll < .99) return "CANTERANO";
+function rollCardEdition(roll, division = 2) {
+	if (division <= 1) {
+		if (roll < .9) return "NORMAL";
+		if (roll < .96) return "CANTERANO";
+		return "FOIL";
+	}
+	if (roll < .8) return "NORMAL";
+	if (roll < .88) return "FOIL";
+	if (roll < .94) return "CANTERANO";
+	if (roll < .98) return "HOLOGRAFICO";
 	return "MALDITO";
 }
-function generateProceduralCard(rng, streamName, rarity, idSuffix) {
+function generateProceduralCard(rng, streamName, rarity, idSuffix, division = 2) {
 	const s = rng.stream(streamName);
 	const useIntlPool = s.next() < .75;
 	const intlPool = s.pick(INTERNATIONAL_PLAYER_POOLS);
@@ -4169,7 +4201,7 @@ function generateProceduralCard(rng, streamName, rarity, idSuffix) {
 	const calidad = rarity === "LEGENDARIA" ? s.nextInt(51, 65) : rarity === "RARA" ? s.nextInt(36, 50) : s.nextInt(25, 35);
 	const fisico = rarity === "LEGENDARIA" ? s.nextInt(74, 95) : rarity === "RARA" ? s.nextInt(62, 88) : s.nextInt(54, 78);
 	const mentalidad = rarity === "LEGENDARIA" ? s.nextInt(76, 96) : rarity === "RARA" ? s.nextInt(65, 90) : s.nextInt(56, 78);
-	const edition = rollCardEdition(s.next());
+	const edition = rollCardEdition(s.next(), division);
 	const tag1 = s.pick(SYNERGY_TAGS);
 	const tag2Candidate = s.pick(SYNERGY_TAGS);
 	const tags = tag2Candidate !== tag1 && s.next() < .65 ? [tag1, tag2Candidate] : [tag1];
@@ -4193,11 +4225,11 @@ function generateProceduralCard(rng, streamName, rarity, idSuffix) {
 	};
 }
 const MAX_DISTINCT_CARD_ATTEMPTS = 24;
-function generateDistinctProceduralCard(rng, streamName, rarity, idSuffix, excludedNames, excludedIds) {
-	let candidate = generateProceduralCard(rng, streamName, rarity, idSuffix);
+function generateDistinctProceduralCard(rng, streamName, rarity, idSuffix, excludedNames, excludedIds, division = 2) {
+	let candidate = generateProceduralCard(rng, streamName, rarity, idSuffix, division);
 	let attempts = 1;
 	while ((excludedNames.has(candidate.name) || excludedIds.has(candidate.id)) && attempts < MAX_DISTINCT_CARD_ATTEMPTS) {
-		candidate = generateProceduralCard(rng, streamName, rarity, idSuffix);
+		candidate = generateProceduralCard(rng, streamName, rarity, idSuffix, division);
 		attempts++;
 	}
 	excludedNames.add(candidate.name);
@@ -4214,9 +4246,9 @@ function generateBoosterPack(rng, source, idPrefix, division = 1, excludedSquadN
 	return {
 		source,
 		cards: [
-			generateDistinctProceduralCard(rng, "sobres", slot1Rarity, `${idPrefix}-1`, usedNames, usedIds),
-			generateDistinctProceduralCard(rng, "sobres", slot2Rarity, `${idPrefix}-2`, usedNames, usedIds),
-			generateDistinctProceduralCard(rng, "sobres", slot3Rarity, `${idPrefix}-3`, usedNames, usedIds)
+			generateDistinctProceduralCard(rng, "sobres", slot1Rarity, `${idPrefix}-1`, usedNames, usedIds, division),
+			generateDistinctProceduralCard(rng, "sobres", slot2Rarity, `${idPrefix}-2`, usedNames, usedIds, division),
+			generateDistinctProceduralCard(rng, "sobres", slot3Rarity, `${idPrefix}-3`, usedNames, usedIds, division)
 		]
 	};
 }
@@ -4268,8 +4300,8 @@ function generateSkipShopChoices() {
 		{
 			id: "skip-bonus-coins",
 			type: "BONUS_COINS",
-			title: "+8 MON",
-			description: "Inyección directa de +8 MON para tu hucha."
+			title: `+4 MON`,
+			description: `Inyección directa de +4 MON para tu hucha.`
 		},
 		{
 			id: "skip-foil-upgrade",
@@ -4293,6 +4325,7 @@ function generateShopState(rng, ownedPerkIds, rerollCount = 0, division = 1, mut
 		packPrice: applyMutatorShopPrice(5, rules),
 		packBought: true,
 		hasPurchased: false,
+		trainingUsed: false,
 		rerollCount,
 		rerollCost: applyMutatorShopPrice(2 + rerollCount, rules),
 		skipChoices: rules.disableSkipRewards ? [] : generateSkipShopChoices(),
@@ -4304,8 +4337,8 @@ function generateShopState(rng, ownedPerkIds, rerollCount = 0, division = 1, mut
 	const slot2Rarity = rollShopCardRarity(s.next(), division, 2);
 	const usedCardNames = new Set(shopContext?.excludedSquadNames ?? []);
 	const usedCardIds = /* @__PURE__ */ new Set();
-	const slot1Card = generateDistinctProceduralCard(rng, "tienda", slot1Rarity, `${tag}-c1`, usedCardNames, usedCardIds);
-	const slot2Card = generateDistinctProceduralCard(rng, "tienda", slot2Rarity, `${tag}-c2`, usedCardNames, usedCardIds);
+	const slot1Card = generateDistinctProceduralCard(rng, "tienda", slot1Rarity, `${tag}-c1`, usedCardNames, usedCardIds, division);
+	const slot2Card = generateDistinctProceduralCard(rng, "tienda", slot2Rarity, `${tag}-c2`, usedCardNames, usedCardIds, division);
 	let cards = [{
 		offerId: `offer-card-1-${tag}`,
 		card: slot1Card,
@@ -4354,6 +4387,7 @@ function generateShopState(rng, ownedPerkIds, rerollCount = 0, division = 1, mut
 			packPrice: applyMutatorShopPrice(5, rules),
 			packBought: Boolean(rules.disablePack),
 			hasPurchased: false,
+			trainingUsed: false,
 			rerollCount,
 			rerollCost: applyMutatorShopPrice(2 + rerollCount, rules),
 			skipChoices: rules.disableSkipRewards ? [] : generateSkipShopChoices(),
@@ -4366,6 +4400,7 @@ function generateShopState(rng, ownedPerkIds, rerollCount = 0, division = 1, mut
 		packPrice: 5,
 		packBought: false,
 		hasPurchased: false,
+		trainingUsed: false,
 		rerollCount,
 		rerollCost: 2 + rerollCount,
 		skipChoices: generateSkipShopChoices()
@@ -4718,7 +4753,7 @@ function getOpponentMeta(division, matchNumber, runSeed) {
 	};
 	if (division === 1) {
 		if (matchNumber === 1) return rollNonBossFromPool(1, "Atlético Chabisque", "normal", "0 - 1 goles");
-		if (matchNumber === 2) return rollNonBossFromPool(1, "Rayo Polígono", "mini-jefe", "1 - 2 goles");
+		if (matchNumber === 2) return rollNonBossFromPool(1, "Rayo Polígono", "mini-jefe", "0 - 1 goles");
 		return {
 			division: 1,
 			matchNumber: 3,
@@ -4728,7 +4763,7 @@ function getOpponentMeta(division, matchNumber, runSeed) {
 			bossModifier: "BARRO_FISICO_60",
 			bossModifierTitle: "Modificador de Jefe: Barrizal Extremo",
 			bossModifierDescription: "Solo aportan PEGADA los cromos con Físico >= 60.",
-			golesRivalHint: "1 - 3 goles (+1)"
+			golesRivalHint: "0 - 2 goles"
 		};
 	}
 	const matchType = matchNumber === 2 ? "mini-jefe" : isBossMatch ? "jefe" : "normal";
@@ -4737,7 +4772,7 @@ function getOpponentMeta(division, matchNumber, runSeed) {
 			1: "Unión Comarcal",
 			2: "Deportivo Sierra",
 			3: "Real Metrópoli"
-		}[matchNumber] ?? "Unión Comarcal", matchType, "0 - 3 goles");
+		}[matchNumber] ?? "Unión Comarcal", matchType, "0 - 1 goles");
 		return {
 			division: 2,
 			matchNumber,
@@ -4747,7 +4782,7 @@ function getOpponentMeta(division, matchNumber, runSeed) {
 			bossModifier: "PETRODOLARES_MIN_X2",
 			bossModifierTitle: "Modificador de Jefe: Chequera Galáctica",
 			bossModifierDescription: "Anula multiplicadores individuales < x2.0 (incl. Holográfico x1.5 y Chilena x1.5), no el Mult total.",
-			golesRivalHint: "1 - 2 goles"
+			golesRivalHint: "0 - 2 goles"
 		};
 	}
 	if (division === 3) {
@@ -4755,7 +4790,7 @@ function getOpponentMeta(division, matchNumber, runSeed) {
 			1: "Atlético Puerto",
 			2: "Muralla Acero F.C.",
 			3: "Sporting Hierro"
-		}[matchNumber] ?? "Atlético Puerto", matchType, "0 - 3 goles");
+		}[matchNumber] ?? "Atlético Puerto", matchType, "0 - 1 goles");
 		return {
 			division: 3,
 			matchNumber,
@@ -4773,7 +4808,7 @@ function getOpponentMeta(division, matchNumber, runSeed) {
 			1: "Furia Roja C.F.",
 			2: "Centella Azul",
 			3: "Imperio Dorado"
-		}[matchNumber] ?? "Furia Roja C.F.", matchType, "0 - 3 goles");
+		}[matchNumber] ?? "Furia Roja C.F.", matchType, "0 - 1 goles");
 		return {
 			division: 4,
 			matchNumber,
@@ -4783,7 +4818,7 @@ function getOpponentMeta(division, matchNumber, runSeed) {
 			bossModifier: "GALACTICOS_LAST_CHANCE_25",
 			bossModifierTitle: "GRAN FINAL: Galácticos Continentales",
 			bossModifierDescription: "La barra rival gana +25% de defensa en la última ocasión.",
-			golesRivalHint: "1 - 2 goles"
+			golesRivalHint: "0 - 2 goles"
 		};
 	}
 	const season = getInfiniteSeason(division);
@@ -4796,7 +4831,7 @@ function getOpponentMeta(division, matchNumber, runSeed) {
 	const isBoss = matchNumber >= 4;
 	const bossConfig = INFINITE_BOSS_ROTATION[(season - 1) % INFINITE_BOSS_ROTATION.length];
 	return {
-		...rollNonBossFromPool((season + matchNumber) % 4 + 1, infiniteNames[matchNumber] ?? `Club Infinito T${season}-${matchNumber}`, matchType, isBoss && bossConfig.modifier === "REGIMEN_PENALTIES_2" ? "1 - 2 goles (penalti)" : isBoss ? "1 - 2 goles" : "0 - 3 goles"),
+		...rollNonBossFromPool((season + matchNumber) % 4 + 1, infiniteNames[matchNumber] ?? `Club Infinito T${season}-${matchNumber}`, matchType, isBoss && bossConfig.modifier === "REGIMEN_PENALTIES_2" ? "1 - 2 goles (penalti)" : isBoss ? "0 - 2 goles" : "0 - 1 goles"),
 		bossModifier: isBoss ? bossConfig.modifier : "NONE",
 		bossModifierTitle: isBoss ? bossConfig.title : null,
 		bossModifierDescription: isBoss ? bossConfig.description : null
@@ -4880,12 +4915,12 @@ function createInitialRun(runSeed = createRandomRunSeed()) {
 	const formation = DEFAULT_STARTER_FORMATION;
 	const squad = createProceduralStartingSquad(new RogueFutRng(`${runSeed}-SQUAD`), formation);
 	const perks = [];
-	const starterPerkOffers = generateStarterPerkChoices(runSeed);
-	const revulsivos = createDefaultRevulsivos();
+	const starterPerkOffers = null;
+	const revulsivos = createStartingRevulsivos();
 	const { config, opponent } = buildMatchConfigForRun(runSeed, division, matchNumber, retryCount, formation, maxPerkSlots, null);
 	return {
 		runSeed,
-		phase: "STARTER_PICK",
+		phase: "PRE_MATCH",
 		division,
 		matchNumber,
 		retryCount,
@@ -4929,12 +4964,12 @@ function createDailyRun(dateKeyOrSeed = getDailyDateKeyUtc(), forcedModifierId) 
 	const formation = getDailyFormationForSeed(runSeed);
 	const squad = createProceduralStartingSquad(new RogueFutRng(`${runSeed}-SQUAD`), formation).map((c) => applyDailyModifierToCard(c, dailyMeta.modifierId));
 	const perks = [];
-	const starterPerkOffers = generateStarterPerkChoices(runSeed);
-	const revulsivos = createDefaultRevulsivos();
+	const starterPerkOffers = null;
+	const revulsivos = createStartingRevulsivos();
 	const { config, opponent } = buildMatchConfigForRun(runSeed, division, matchNumber, retryCount, formation, maxPerkSlots, dailyMeta.modifierId);
 	return {
 		runSeed,
-		phase: "STARTER_PICK",
+		phase: "PRE_MATCH",
 		division,
 		matchNumber,
 		retryCount,
@@ -5249,7 +5284,8 @@ function rerollShopInRun(run, runRng) {
 			excludedSquadNames: run.squad.map((c) => c.name)
 		}),
 		hasPurchased: Boolean(run.shop.hasPurchased),
-		packBought: Boolean(run.shop.packBought)
+		packBought: Boolean(run.shop.packBought),
+		trainingUsed: Boolean(run.shop.trainingUsed)
 	};
 	return {
 		...run,
@@ -5361,7 +5397,7 @@ function restockRevulsivoInShop(run, slotIndex) {
 	};
 }
 function levelUpCardInShop(run, squadIndex) {
-	if (!run.shop || run.shop.mutatorRules?.closed || run.shop.mutatorRules?.disableTraining) return run;
+	if (!run.shop || run.shop.mutatorRules?.closed || run.shop.mutatorRules?.disableTraining || run.shop.trainingUsed) return run;
 	const card = run.squad[squadIndex];
 	if (!card || card.attributes.calidad >= 99) return run;
 	const cost = getCardLevelUpCost(card, run.shop.mutatorRules);
@@ -5381,7 +5417,8 @@ function levelUpCardInShop(run, squadIndex) {
 		perks: nextPerks,
 		shop: {
 			...run.shop,
-			hasPurchased: true
+			hasPurchased: true,
+			trainingUsed: true
 		}
 	};
 }
@@ -5389,8 +5426,8 @@ function applySkipShopReward(run, rewardType, runRng, foilTargetSquadIndex) {
 	if (run.phase !== "SHOP" || !canSkipShop(run.shop)) return run;
 	if (rewardType === "BONUS_COINS") return advanceFromShopToNextMatch({
 		...run,
-		coins: run.coins + 8,
-		totalCoinsEarned: run.totalCoinsEarned + 8
+		coins: run.coins + 4,
+		totalCoinsEarned: run.totalCoinsEarned + 4
 	});
 	if (rewardType === "FREE_PACK") {
 		const pack = generateBoosterPack(runRng, "SKIP_REWARD", `skip-d${run.division}-p${run.matchNumber}`, run.division, run.squad.map((c) => c.name));
@@ -5628,7 +5665,7 @@ function verifyRun(payload) {
 			divisionesSuperadas: 0,
 			peligroAcumulado: 0,
 			golesTotales: 0,
-			faseFinal: "STARTER_PICK"
+			faseFinal: "PRE_MATCH"
 		};
 		return {
 			valida: false,
@@ -5819,7 +5856,7 @@ function verifyRun(payload) {
 			case "ENTRENAR_CROMO": {
 				if (!Number.isInteger(accion.squadIndex) || accion.squadIndex < 0 || accion.squadIndex >= run.squad.length) return buildInvalid(`Decisión #${i + 1}: índice de cromo inválido para entrenar.`, i, run);
 				const card = run.squad[accion.squadIndex];
-				if (run.phase !== "SHOP" || !run.shop || run.shop.mutatorRules?.closed || run.shop.mutatorRules?.disableTraining || !card || card.attributes.calidad >= 99 || run.coins < getCardLevelUpCost(card, run.shop.mutatorRules)) return buildInvalid(`Decisión #${i + 1}: entrenamiento de cromo inválido.`, i, run);
+				if (run.phase !== "SHOP" || !run.shop || run.shop.mutatorRules?.closed || run.shop.mutatorRules?.disableTraining || run.shop.trainingUsed || !card || card.attributes.calidad >= 99 || run.coins < getCardLevelUpCost(card, run.shop.mutatorRules)) return buildInvalid(`Decisión #${i + 1}: entrenamiento de cromo inválido.`, i, run);
 				run = levelUpCardInShop(run, accion.squadIndex);
 				break;
 			}

@@ -1,6 +1,6 @@
 import {
-  createDefaultRevulsivos,
   createProceduralStartingSquad,
+  createStartingRevulsivos,
   getPerkArchetype,
   getPerkSellPrice,
   PERK_CATALOG,
@@ -47,6 +47,7 @@ import {
   getShopCardEffectivePrice,
   restockRevulsivoSlot,
   REVULSIVO_RESTOCK_COST,
+  SKIP_SHOP_BONUS_COINS,
 } from './shop';
 import {
   BossModifierId,
@@ -301,7 +302,7 @@ export function getOpponentMeta(
       return rollNonBossFromPool(1, 'Atlético Chabisque', 'normal', '0 - 1 goles');
     }
     if (matchNumber === 2) {
-      return rollNonBossFromPool(1, 'Rayo Polígono', 'mini-jefe', '1 - 2 goles');
+      return rollNonBossFromPool(1, 'Rayo Polígono', 'mini-jefe', '0 - 1 goles');
     }
     return {
       division: 1,
@@ -313,7 +314,7 @@ export function getOpponentMeta(
       bossModifierTitle: 'Modificador de Jefe: Barrizal Extremo',
       bossModifierDescription:
         'Solo aportan PEGADA los cromos con Físico >= 60.',
-      golesRivalHint: '1 - 3 goles (+1)',
+      golesRivalHint: '0 - 2 goles',
     };
   }
 
@@ -332,7 +333,7 @@ export function getOpponentMeta(
         2,
         defaults[matchNumber] ?? 'Unión Comarcal',
         matchType,
-        '0 - 3 goles'
+        '0 - 1 goles'
       );
     }
     return {
@@ -345,7 +346,7 @@ export function getOpponentMeta(
       bossModifierTitle: 'Modificador de Jefe: Chequera Galáctica',
       bossModifierDescription:
         'Anula multiplicadores individuales < x2.0 (incl. Holográfico x1.5 y Chilena x1.5), no el Mult total.',
-      golesRivalHint: '1 - 2 goles',
+      golesRivalHint: '0 - 2 goles',
     };
   }
 
@@ -361,7 +362,7 @@ export function getOpponentMeta(
         3,
         defaults[matchNumber] ?? 'Atlético Puerto',
         matchType,
-        '0 - 3 goles'
+        '0 - 1 goles'
       );
     }
     return {
@@ -390,7 +391,7 @@ export function getOpponentMeta(
         4,
         defaults[matchNumber] ?? 'Furia Roja C.F.',
         matchType,
-        '0 - 3 goles'
+        '0 - 1 goles'
       );
     }
     return {
@@ -403,7 +404,7 @@ export function getOpponentMeta(
       bossModifierTitle: 'GRAN FINAL: Galácticos Continentales',
       bossModifierDescription:
         'La barra rival gana +25% de defensa en la última ocasión.',
-      golesRivalHint: '1 - 2 goles',
+      golesRivalHint: '0 - 2 goles',
     };
   }
 
@@ -426,8 +427,8 @@ export function getOpponentMeta(
     isBoss && bossConfig.modifier === 'REGIMEN_PENALTIES_2'
       ? '1 - 2 goles (penalti)'
       : isBoss
-      ? '1 - 2 goles'
-      : '0 - 3 goles'
+      ? '0 - 2 goles'
+      : '0 - 1 goles'
   );
 
   return {
@@ -534,6 +535,18 @@ export function getDailyFormationForSeed(dailySeed: string): FormationId {
     rng.nextInt(0, STARTER_FORMATION_OPTIONS.length - 1)
   ];
 }
+/**
+ * Returns the exact cumulative goals scored in the run without double-counting
+ * match goals once `runResolveDuel` has committed them in POST_MATCH.
+ */
+export function getLiveTotalRunGoals(
+  run: Pick<RunState, 'phase' | 'totalGoalsScored' | 'matchState'>
+): number {
+  return run.phase === 'IN_MATCH'
+    ? Math.max(0, run.totalGoalsScored + run.matchState.golesUsuario)
+    : Math.max(0, run.totalGoalsScored);
+}
+
 export function createInitialRun(runSeed = createRandomRunSeed()): RunState {
   const division = 1;
   const matchNumber = 1;
@@ -548,8 +561,8 @@ export function createInitialRun(runSeed = createRandomRunSeed()): RunState {
     formation
   );
   const perks: Perk[] = [];
-  const starterPerkOffers = generateStarterPerkChoices(runSeed);
-  const revulsivos = createDefaultRevulsivos();
+  const starterPerkOffers = null;
+  const revulsivos = createStartingRevulsivos();
 
   const { config, opponent } = buildMatchConfigForRun(
     runSeed,
@@ -572,7 +585,7 @@ export function createInitialRun(runSeed = createRandomRunSeed()): RunState {
 
   return {
     runSeed,
-    phase: 'STARTER_PICK',
+    phase: 'PRE_MATCH',
     division,
     matchNumber,
     retryCount,
@@ -630,8 +643,8 @@ export function createDailyRun(
     applyDailyModifierToCard(c, dailyMeta.modifierId)
   );
   const perks: Perk[] = [];
-  const starterPerkOffers = generateStarterPerkChoices(runSeed);
-  const revulsivos = createDefaultRevulsivos();
+  const starterPerkOffers = null;
+  const revulsivos = createStartingRevulsivos();
 
   const { config, opponent } = buildMatchConfigForRun(
     runSeed,
@@ -654,7 +667,7 @@ export function createDailyRun(
 
   return {
     runSeed,
-    phase: 'STARTER_PICK',
+    phase: 'PRE_MATCH',
     division,
     matchNumber,
     retryCount,
@@ -1185,6 +1198,7 @@ export function rerollShopInRun(run: RunState, runRng: RogueFutRng): RunState {
     ),
     hasPurchased: Boolean(run.shop.hasPurchased),
     packBought: Boolean(run.shop.packBought),
+    trainingUsed: Boolean(run.shop.trainingUsed),
   };
   return {
     ...run,
@@ -1387,7 +1401,8 @@ export function levelUpCardInShop(run: RunState, squadIndex: number): RunState {
   if (
     !run.shop ||
     run.shop.mutatorRules?.closed ||
-    run.shop.mutatorRules?.disableTraining
+    run.shop.mutatorRules?.disableTraining ||
+    run.shop.trainingUsed
   ) {
     return run;
   }
@@ -1419,6 +1434,7 @@ export function levelUpCardInShop(run: RunState, squadIndex: number): RunState {
     shop: {
       ...run.shop,
       hasPurchased: true,
+      trainingUsed: true,
     },
   };
 }
@@ -1434,8 +1450,8 @@ export function applySkipShopReward(
   if (rewardType === 'BONUS_COINS') {
     const rewarded: RunState = {
       ...run,
-      coins: run.coins + 8,
-      totalCoinsEarned: run.totalCoinsEarned + 8,
+      coins: run.coins + SKIP_SHOP_BONUS_COINS,
+      totalCoinsEarned: run.totalCoinsEarned + SKIP_SHOP_BONUS_COINS,
     };
     return advanceFromShopToNextMatch(rewarded);
   }

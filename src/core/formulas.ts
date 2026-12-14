@@ -25,14 +25,17 @@ import {
   TacticalSequenceSummary,
 } from './types';
 
-export const B0 = 121.5;
+export const B0 = 140;
 export const GROWTH_FACTOR_G = 2.2;
 export const COMBO_SOFTCAP_K = 3;
+export const MALDITO_BAR_MULTIPLIER = 1.2;
+export const MIN_RIVAL_BAR_FLOOR_RATIO = 0.25;
+export const PALO_WEAR_RIVAL_BARRA_PCT = -0.1;
 
 export const FACTOR_TIPO: Record<MatchType, number> = {
   normal: 1.0,
   'mini-jefe': 1.25,
-  jefe: 1.5,
+  jefe: 1.4,
 };
 
 export const DIVISIONS: readonly DivisionInfo[] = [
@@ -44,10 +47,10 @@ export const DIVISIONS: readonly DivisionInfo[] = [
 ] as const;
 
 export const BOSS_FACTOR_BY_DIVISION: Record<number, number> = {
-  1: 1.5,
-  2: 1.7,
-  3: 2.0,
-  4: 2.5,
+  1: 1.4,
+  2: 1.55,
+  3: 1.8,
+  4: 2.15,
 };
 
 export function getMatchesInDivision(division: number): number {
@@ -62,13 +65,13 @@ export function getMatchFactor(division: number, matchType: MatchType): number {
   if (matchType !== 'jefe') {
     return FACTOR_TIPO[matchType];
   }
-  return BOSS_FACTOR_BY_DIVISION[division] ?? 2.5;
+  return BOSS_FACTOR_BY_DIVISION[division] ?? 2.15;
 }
 
-/** Formation bonus tuning (v2.8.0 initial values, to be measured in the simulator). */
+/** Formation bonus tuning. */
 export const FORMATION_442_BALANCED_MULT = 0.2;
 export const FORMATION_433_CHIPS_PER_DEL = 12;
-export const FORMATION_352_MULT_PER_MED = 0.14;
+export const FORMATION_352_MULT_PER_MED = 0.08;
 export const FORMATION_532_CHIPS_PER_DEF = 12;
 
 export const FORMATIONS: Record<FormationId, FormationDefinition> = {
@@ -130,17 +133,17 @@ export const FORMATIONS: Record<FormationId, FormationDefinition> = {
     id: '3-5-2',
     label: '3-5-2 Tiki-Taka',
     summary:
-      '+0.14 Mult por cada MED que participe en la jugada.',
+      '+0.08 Mult por cada MED que participe en la jugada.',
     i18n: {
       es: {
         label: '3-5-2 Tiki-Taka',
         summary:
-          '+0.14 Mult por cada MED que participe en la jugada.',
+          '+0.08 Mult por cada MED que participe en la jugada.',
       },
       en: {
         label: '3-5-2 Tiki-Taka',
         summary:
-          '+0.14 Mult for each MID in the play.',
+          '+0.08 Mult for each MID in the play.',
       },
     },
   },
@@ -1237,6 +1240,8 @@ export interface CalculateChanceInput {
   perks: readonly Perk[];
   revulsivo: Revulsivo | null;
   barraRivalBase: number;
+  kickoffBarraOriginal?: number;
+  paloWearActive?: boolean;
   isExtraTime: boolean;
   bossModifier?: BossModifierId;
   dailyModifierId?: DailyModifierId | null;
@@ -1266,6 +1271,8 @@ export function calculateChance(input: CalculateChanceInput): ChanceCalculation 
     perks,
     revulsivo,
     barraRivalBase,
+    kickoffBarraOriginal,
+    paloWearActive = false,
     isExtraTime,
     bossModifier = 'NONE',
     dailyModifierId = null,
@@ -1295,7 +1302,7 @@ export function calculateChance(input: CalculateChanceInput): ChanceCalculation 
 
   let fichas = 0;
   let mult = 1.0;
-  let malditoRivalPct = 0;
+  let malditoCount = 0;
 
   for (let i = 0; i < chain.length; i++) {
     const card = chain[i];
@@ -1342,7 +1349,8 @@ export function calculateChance(input: CalculateChanceInput): ChanceCalculation 
         break;
       case 'MALDITO':
         editionMultFactor = 2.0;
-        editionRivalBarraPct = 0.15;
+        editionRivalBarraPct = round2(MALDITO_BAR_MULTIPLIER - 1);
+        malditoCount += 1;
         break;
       case 'CANTERANO':
       case 'NORMAL':
@@ -1351,7 +1359,6 @@ export function calculateChance(input: CalculateChanceInput): ChanceCalculation 
 
     fichas = round2(fichas + effectiveCalidad + finisherBonusChips + editionChips);
     mult = round2(mult * editionMultFactor);
-    malditoRivalPct = round2(malditoRivalPct + editionRivalBarraPct);
 
     cardContributions.push({
       cardId: card.id,
@@ -1483,10 +1490,13 @@ export function calculateChance(input: CalculateChanceInput): ChanceCalculation 
     }
   }
 
+  const malditoBarMultiplier = Math.pow(MALDITO_BAR_MULTIPLIER, malditoCount);
+  const malditoRivalPct = round2(malditoBarMultiplier - 1);
+
   const baseFichasBeforePerks = fichas;
   const baseMultBeforePerks = mult;
   const baseRivalPctBeforePerks = round2(
-    malditoRivalPct + synergyRivalPct + preMutatorRivalPct
+    synergyRivalPct + preMutatorRivalPct
   );
 
   // Left-to-right active perks evaluation
@@ -1509,7 +1519,7 @@ export function calculateChance(input: CalculateChanceInput): ChanceCalculation 
 
   let finalFichas = perkEval.fichas;
   let finalMult = perkEval.mult;
-  let totalRivalBarraPctModifier = perkEval.rivalBarraPct;
+  let nonMalditoRivalPct = perkEval.rivalBarraPct;
 
   // Optional single-use Revulsivo before duel
   if (revulsivo) {
@@ -1526,11 +1536,14 @@ export function calculateChance(input: CalculateChanceInput): ChanceCalculation 
         }
         break;
       case 'rival_barra_pct':
-        totalRivalBarraPctModifier = round2(
-          totalRivalBarraPctModifier + revulsivo.value
-        );
+        nonMalditoRivalPct = round2(nonMalditoRivalPct + revulsivo.value);
         break;
     }
+  }
+
+  // Recompensa «¡Al palo!»: desgaste de -10% a la Barra rival en la siguiente ocasión
+  if (paloWearActive) {
+    nonMalditoRivalPct = round2(nonMalditoRivalPct + PALO_WEAR_RIVAL_BARRA_PCT);
   }
 
   // Galácticos Continentales: +25% rival defense in final occasion (last regular chance or extra time)
@@ -1538,12 +1551,26 @@ export function calculateChance(input: CalculateChanceInput): ChanceCalculation 
     bossModifier === 'GALACTICOS_LAST_CHANCE_25' &&
     (chanceNumber >= Math.max(1, chancesRegularTotal) || isExtraTime)
   ) {
-    totalRivalBarraPctModifier = round2(totalRivalBarraPctModifier + 0.25);
+    nonMalditoRivalPct = round2(nonMalditoRivalPct + 0.25);
   }
 
-  let adjustedBarraRival = round2(
-    barraRivalBase * Math.max(0.25, 1 + totalRivalBarraPctModifier)
+  const effectiveKickoffOriginal = Math.max(
+    barraRivalBase,
+    kickoffBarraOriginal ?? barraRivalBase
   );
+  const minBarraFloor = round2(
+    effectiveKickoffOriginal * MIN_RIVAL_BAR_FLOOR_RATIO
+  );
+  const computeAdjustedBarra = (pct: number): number => {
+    const baseFactor = Math.max(MIN_RIVAL_BAR_FLOOR_RATIO, 1 + pct);
+    const scaled = round2(barraRivalBase * baseFactor * malditoBarMultiplier);
+    return round2(Math.max(minBarraFloor, scaled));
+  };
+
+  let totalRivalBarraPctModifier = round2(
+    (1 + nonMalditoRivalPct) * malditoBarMultiplier - 1
+  );
+  let adjustedBarraRival = computeAdjustedBarra(nonMalditoRivalPct);
   let rawPeligroBeforeSoftCap = round2(
     Math.max(0, finalFichas) * Math.max(0.1, finalMult)
   );
@@ -1583,12 +1610,13 @@ export function calculateChance(input: CalculateChanceInput): ChanceCalculation 
         recalcPeligro = true;
       }
       if (typeof postMutatorResult.rivalBarraPct === 'number') {
+        nonMalditoRivalPct = round2(
+          nonMalditoRivalPct + postMutatorResult.rivalBarraPct
+        );
         totalRivalBarraPctModifier = round2(
-          totalRivalBarraPctModifier + postMutatorResult.rivalBarraPct
+          (1 + nonMalditoRivalPct) * malditoBarMultiplier - 1
         );
-        adjustedBarraRival = round2(
-          barraRivalBase * Math.max(0.25, 1 + totalRivalBarraPctModifier)
-        );
+        adjustedBarraRival = computeAdjustedBarra(nonMalditoRivalPct);
       }
       if (recalcPeligro) {
         rawPeligroBeforeSoftCap = round2(
@@ -1631,6 +1659,7 @@ export function calculateChance(input: CalculateChanceInput): ChanceCalculation 
     softCapApplied,
     totalRivalBarraPctModifier,
     adjustedBarraRival,
+    paloWearApplied: Boolean(paloWearActive),
     bossModifier,
     dailyModifierId,
     chanceNumber,

@@ -81,15 +81,14 @@ export function extractFromCircularQueue(
 
 export const BOSS_GOALS_REDUCTION = 1;
 export const BOSS_MIN_GOALS = 1;
+export const LAST_BREATH_REVIVE_COUNT = 3;
+export const CANTERANO_MATCH_WIN_GROWTH = 3;
 
 /**
  * Samples GolesRival deterministically from the 'partido' stream
  * if no explicit override is provided:
- * - Division 1 Match 1 (normal): 0-1
- * - Division 1 Match 2 (mini-jefe): 1-2
- * - Division 1 Match 3 (jefe): base (0-2) + 1 -> 1-3
- * - Division 2+ (normal / mini-jefe): 0-3
- * - Division 2+ (jefe, incluido REGIMEN_PENALTIES_2): max(BOSS_MIN_GOALS, golesRival - BOSS_GOALS_REDUCTION) -> 1-2
+ * - Normal / mini-jefe (all divisions & Infinite Mode): 0-1 goals (max 1)
+ * - Boss (all divisions & Infinite Mode): 0-2 goals (max 2; REGIMEN_PENALTIES_2: 1-2)
  */
 export function rollGolesRival(
   rng: RogueFutRng,
@@ -99,39 +98,24 @@ export function rollGolesRival(
 ): number {
   const r = rng.stream('partido').next();
 
-  let golesRival: number;
-  // Equipo del Régimen: +2 goles de penalti desde el inicio (2-3 goles antes de reducción de jefe)
+  // Equipo del Régimen: ventaja arbitral estandarizada (1-2 goles)
   if (bossModifier === 'REGIMEN_PENALTIES_2') {
-    const base = r < 0.5 ? 0 : 1;
-    golesRival = base + 2;
-  } else if (division <= 1) {
-    if (matchType === 'normal') {
-      golesRival = r < 0.45 ? 0 : 1;
-    } else if (matchType === 'mini-jefe') {
-      golesRival = r < 0.5 ? 1 : 2;
-    } else {
-      // Jefe D1: GolesRival + 1 (1..3)
-      const base = r < 0.35 ? 0 : r < 0.85 ? 1 : 2;
-      golesRival = Math.min(3, base + 1);
+    return r < 0.35 ? 1 : 2;
+  }
+
+  if (matchType === 'jefe') {
+    if (division <= 1) {
+      return r < 0.25 ? 0 : r < 0.7 ? 1 : 2;
     }
-  } else if (matchType === 'jefe') {
-    const base = r < 0.35 ? 1 : 2;
-    golesRival = Math.min(3, base + 1);
-  } else if (r < 0.15) {
-    golesRival = 0;
-  } else if (r < 0.55) {
-    golesRival = 1;
-  } else if (r < 0.9) {
-    golesRival = 2;
-  } else {
-    golesRival = 3;
+    return r < 0.15 ? 0 : r < 0.55 ? 1 : 2;
   }
 
-  if (matchType === 'jefe' && division >= 2) {
-    golesRival = Math.max(BOSS_MIN_GOALS, golesRival - BOSS_GOALS_REDUCTION);
+  if (matchType === 'mini-jefe') {
+    return r < 0.3 ? 0 : 1;
   }
 
-  return golesRival;
+  // normal
+  return r < 0.45 ? 0 : 1;
 }
 
 export function createMatchState(
@@ -262,6 +246,7 @@ export function createMatchState(
     inyeccionUsedThisMatch: false,
     sueroUsedThisMatch: false,
     manoDeDiosUsedThisMatch: false,
+    paloWearActive: false,
     pendingChance: null,
     history: [],
     canteranoUpgradedThisMatch: false,
@@ -303,6 +288,8 @@ export function generateNextChance(
     perks: state.perks.slice(0, state.config.maxPerkSlots),
     revulsivo: null,
     barraRivalBase: state.barraRivalBase,
+    kickoffBarraOriginal: state.kickoffBarraOriginal ?? state.barraRivalBase,
+    paloWearActive: Boolean(state.paloWearActive),
     isExtraTime,
     bossModifier: state.config.bossModifier ?? 'NONE',
     dailyModifierId: state.config.dailyModifierId ?? null,
@@ -501,6 +488,8 @@ function buildActivePlayPendingChance(
     perks: state.perks.slice(0, state.config.maxPerkSlots),
     revulsivo,
     barraRivalBase: state.barraRivalBase,
+    kickoffBarraOriginal: state.kickoffBarraOriginal ?? state.barraRivalBase,
+    paloWearActive: Boolean(state.paloWearActive),
     isExtraTime,
     bossModifier: state.config.bossModifier ?? 'NONE',
     dailyModifierId: state.config.dailyModifierId ?? null,
@@ -808,15 +797,15 @@ export function activateSueroFisiologico(
 }
 
 /**
- * Emergency fallback when 0 available players remain in Attack 4 / Extra Time
- * and no Inyección Milagrosa is available: recovers up to 2 exhausted players.
+ * Emergency fallback when 0 available players remain in Attack 4 / Extra Time (Golden Goal)
+ * and no Inyección Milagrosa is available: recovers up to 3 exhausted players.
  */
 export function emergencyLastBreathRevive(state: MatchState): MatchState {
   if (getAvailableSquadCount(state) > 0) return state;
   const exhaustedIds = state.exhaustedCardIds ?? [];
   if (exhaustedIds.length === 0) return state;
 
-  const toRevive = new Set(exhaustedIds.slice(0, 2));
+  const toRevive = new Set(exhaustedIds.slice(0, LAST_BREATH_REVIVE_COUNT));
   return {
     ...state,
     exhaustedCardIds: exhaustedIds.filter((id) => !toRevive.has(id)),
@@ -889,6 +878,8 @@ export function selectRevulsivoForPendingChance(
     perks: state.perks.slice(0, state.config.maxPerkSlots),
     revulsivo: chosenRevulsivo,
     barraRivalBase: state.barraRivalBase,
+    kickoffBarraOriginal: state.kickoffBarraOriginal ?? state.barraRivalBase,
+    paloWearActive: Boolean(state.paloWearActive),
     isExtraTime: state.pendingChance.isExtraTime,
     bossModifier: state.config.bossModifier ?? 'NONE',
     dailyModifierId: state.config.dailyModifierId ?? null,
@@ -941,6 +932,8 @@ export function recalculatePendingChance(state: MatchState): MatchState {
     perks: state.perks.slice(0, state.config.maxPerkSlots),
     revulsivo,
     barraRivalBase: state.barraRivalBase,
+    kickoffBarraOriginal: state.kickoffBarraOriginal ?? state.barraRivalBase,
+    paloWearActive: Boolean(state.paloWearActive),
     isExtraTime: state.pendingChance.isExtraTime,
     bossModifier: state.config.bossModifier ?? 'NONE',
     dailyModifierId: state.config.dailyModifierId ?? null,
@@ -968,13 +961,26 @@ export function recalculatePendingChance(state: MatchState): MatchState {
 }
 
 /**
- * Applies +5 Calidad to all CANTERANO edition cards after a won match (capped at 99).
+ * Applies +3 Calidad to CANTERANO edition cards after a won match (capped at 99).
+ * When `participatedCardIds` is provided, only cards that played in the match grow.
  */
 export function applyCanteranoMatchGrowth(
   squad: readonly PlayerCard[],
-  wonMatch = true
+  wonMatch = true,
+  participatedCardIds?: ReadonlySet<string> | readonly string[]
 ): PlayerCard[] {
+  const playedSet =
+    participatedCardIds === undefined
+      ? null
+      : participatedCardIds instanceof Set
+      ? participatedCardIds
+      : new Set(participatedCardIds);
+
   return squad.map((card) => {
+    const participated = playedSet === null || playedSet.has(card.id);
+    if (!participated) {
+      return { ...card };
+    }
     const matchesPlayed = (card.matchesPlayed ?? 0) + 1;
     if (!wonMatch || card.edition !== 'CANTERANO') {
       return { ...card, matchesPlayed };
@@ -984,7 +990,9 @@ export function applyCanteranoMatchGrowth(
       matchesPlayed,
       attributes: {
         ...card.attributes,
-        calidad: clampAttribute(card.attributes.calidad + 5),
+        calidad: clampAttribute(
+          card.attributes.calidad + CANTERANO_MATCH_WIN_GROWTH
+        ),
       },
     };
   });
@@ -1308,7 +1316,17 @@ export function resolvePendingDuel(
     (nextStatus === 'VICTORIA' || nextStatus === 'DERROTA') &&
     !canteranoUpgraded
   ) {
-    nextSquad = applyCanteranoMatchGrowth(nextSquad, nextStatus === 'VICTORIA');
+    const playedCardIds = new Set<string>();
+    for (const rec of nextHistory) {
+      for (const c of rec.chain) {
+        playedCardIds.add(c.id);
+      }
+    }
+    nextSquad = applyCanteranoMatchGrowth(
+      nextSquad,
+      nextStatus === 'VICTORIA',
+      playedCardIds
+    );
     canteranoUpgraded = true;
   }
 
@@ -1353,6 +1371,7 @@ export function resolvePendingDuel(
     selectedCardIds: [],
     exhaustedCardIds: nextExhaustedIds,
     manoDeDiosUsedThisMatch: nextManoDeDiosUsed,
+    paloWearActive: duel.outcome === 'PALO',
     pendingChance: null,
     history: nextHistory,
     canteranoUpgradedThisMatch: canteranoUpgraded,

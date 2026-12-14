@@ -298,7 +298,7 @@ export const CARD_EDITION_RULES: Record<CardEdition, CardEditionRuleMeta> = {
       es: 'Puedes mejorarlo a Foil con la recompensa de Saltar Tienda o subir su Calidad +5 en Entrenamiento.',
       en: 'Upgrade it to Foil via Skip Shop rewards or train it for +5 Quality in the Shop.',
     },
-    shopRatePct: 75,
+    shopRatePct: 80,
   },
   FOIL: {
     edition: 'FOIL',
@@ -312,7 +312,7 @@ export const CARD_EDITION_RULES: Record<CardEdition, CardEditionRuleMeta> = {
       es: 'Ideal en jugadas con muchos multiplicadores (3-5-2 o Jugada de Pizarra) y activa Ego Galáctico / Tridente Galáctico.',
       en: 'Great in high-multiplier plays (3-5-2 or Set-Piece) and triggers Galactic Ego / Galactic Trident.',
     },
-    shopRatePct: 15,
+    shopRatePct: 8,
   },
   HOLOGRAFICO: {
     edition: 'HOLOGRAFICO',
@@ -326,35 +326,35 @@ export const CARD_EDITION_RULES: Record<CardEdition, CardEditionRuleMeta> = {
       es: 'Escala de maravilla junto a cromos con alta Calidad y Talentos de +Mult.',
       en: 'Scales great alongside high-Quality cards and +Mult Talents.',
     },
-    shopRatePct: 6,
+    shopRatePct: 4,
   },
   CANTERANO: {
     edition: 'CANTERANO',
     label: { es: 'Canterano', en: 'Academy' },
-    shortEffect: { es: '+5 CAL (victoria)', en: '+5 QUA (win)' },
+    shortEffect: { es: '+3 CAL (victoria si juega)', en: '+3 QUA (win if played)' },
     fullDescription: {
-      es: 'Promesa de la Academia. Gana +5 de Calidad permanente tras cada partido ganado (hasta 99) y cuenta para la sinergia y combo Canterano.',
-      en: 'Academy prospect. Gains +5 permanent Quality after every match won (up to 99) and counts toward Academy synergy and combo.',
+      es: 'Promesa de la Academia. Solo la edición Canterano (no la etiqueta) gana +3 de Calidad permanente tras cada victoria en la que haya jugado (hasta 99). También cuenta para la sinergia y combo Canterano.',
+      en: 'Academy prospect. Only the Academy edition (not the tag) gains +3 permanent Quality after every win in which the card played (up to 99). Also counts toward Academy synergy and combo.',
     },
     synergyTip: {
-      es: 'Fíchalo en Divisiones 1–2 para que escale toda la temporada y combínalo con La Masía.',
-      en: 'Sign it in Divisions 1–2 so it scales all season and pair it with Academy Talents.',
+      es: 'Fíchalo en Divisiones 1–2 y alinéalo en cada victoria para escalar su Calidad; la etiqueta Canterano sola no sube Calidad.',
+      en: 'Sign it in Divisions 1–2 and field it in wins to grow Quality; the Academy tag alone does not grant Quality growth.',
     },
-    shopRatePct: 3,
+    shopRatePct: 6,
   },
   MALDITO: {
     edition: 'MALDITO',
     label: { es: 'Maldito', en: 'Cursed' },
-    shortEffect: { es: 'x2.0 Mult · +15% rival', en: 'x2.0 Mult · +15% rival' },
+    shortEffect: { es: 'x2.0 Mult · ×1.20 rival', en: 'x2.0 Mult · ×1.20 rival' },
     fullDescription: {
-      es: 'Aura oscura de alto riesgo. Duplica tu Mult (x2.0, inmune al bloqueo de Petrodólares), pero refuerza la Barra Rival un +15% en esa ocasión.',
-      en: 'High-risk dark aura. Doubles your Mult (x2.0, immune to Petrodollars block), but boosts Rival Bar by +15% on that chance.',
+      es: 'Aura oscura de alto riesgo. Duplica tu Mult (x2.0, inmune al bloqueo de Petrodólares), pero multiplica la Barra Rival por ×1.20 por cada cromo Maldito en la jugada.',
+      en: 'High-risk dark aura. Doubles your Mult (x2.0, immune to Petrodollars block), but multiplies the Rival Bar by ×1.20 for each Cursed card in the play.',
     },
     synergyTip: {
-      es: 'Compensa el +15% rival con Muros (−8% Barra), El Maletín o Presión Alta.',
-      en: 'Offset the +15% rival boost with Walls (−8% Bar), Briefcase, or High Press.',
+      es: 'Apilar varios Malditos dispara la Barra rival de forma multiplicativa (×1.20ⁿ); compénsalo con Muros o Presión Alta.',
+      en: 'Stacking multiple Cursed cards scales the Rival Bar multiplicatively (×1.20ⁿ); offset it with Walls or High Press.',
     },
-    shopRatePct: 1,
+    shopRatePct: 2,
   },
 };
 

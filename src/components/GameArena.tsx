@@ -23,6 +23,7 @@ import {
   evaluatePokerCombos,
   evaluateTacticalSequence,
   findFalso9CardId,
+  getLiveTotalRunGoals,
   getLocalizedFormationText,
   getMaxCardsAllowedForAttack,
   getMinCardsRequiredForAttack,
@@ -725,7 +726,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
   const liveChanceNumber =
     matchState.history.length + 1;
 
-  const totalRunGoals = run.totalGoalsScored + matchState.golesUsuario;
+  const totalRunGoals = getLiveTotalRunGoals(run);
 
   const livePreviewCalc =
     activeCalc ??
@@ -737,6 +738,9 @@ export const GameArena: React.FC<GameArenaProps> = ({
           perks: activePerks,
           revulsivo: null,
           barraRivalBase: matchState.barraRivalBase,
+          kickoffBarraOriginal:
+            matchState.kickoffBarraOriginal ?? matchState.barraRivalBase,
+          paloWearActive: Boolean(matchState.paloWearActive),
           isExtraTime: matchState.status === 'EXTRA_TIME',
           bossModifier: opponent.bossModifier ?? 'NONE',
           dailyModifierId: matchState.config.dailyModifierId ?? null,
@@ -2209,13 +2213,26 @@ export const GameArena: React.FC<GameArenaProps> = ({
           barraRivalBase={matchState.barraRivalBase}
           kickoffBarraOriginal={matchState.kickoffBarraOriginal}
           maletinApplied={Boolean(matchState.maletinApplied)}
+          paloWearActive={Boolean(matchState.paloWearActive)}
           adjustedDefensePreview={
             livePreviewCalc?.adjustedBarraRival ??
-            (opponent.bossModifier === 'GALACTICOS_LAST_CHANCE_25' &&
-            (liveChanceNumber >= Math.max(1, matchState.chancesRegularTotal) ||
-              matchState.status === 'EXTRA_TIME')
-              ? round2(matchState.barraRivalBase * 1.25)
-              : null)
+            (() => {
+              let pct = 0;
+              if (matchState.paloWearActive) pct -= 0.1;
+              if (
+                opponent.bossModifier === 'GALACTICOS_LAST_CHANCE_25' &&
+                (liveChanceNumber >= Math.max(1, matchState.chancesRegularTotal) ||
+                  matchState.status === 'EXTRA_TIME')
+              ) {
+                pct += 0.25;
+              }
+              if (pct === 0) return null;
+              const orig =
+                matchState.kickoffBarraOriginal ?? matchState.barraRivalBase;
+              return round2(
+                Math.max(orig * 0.25, matchState.barraRivalBase * (1 + pct))
+              );
+            })()
           }
           effectiveBarPreview={
             impactRecord ? impactRecord.duel.barraEfectiva : null

@@ -616,14 +616,14 @@ export const es = {
   'arena.oneTwoUpper': 'PARED +30',
   'arena.allExhaustedTitle': '¡Toda la plantilla está agotada!',
   'arena.allExhaustedInyeccion':
-    'Usa Último Aliento para recuperar 2 jugadores gratis, o activa tu Inyección Milagrosa para elegir a cuáles 2 revivir.',
+    'Usa Último Aliento para recuperar 3 jugadores gratis, o activa tu Inyección Milagrosa para elegir a cuáles 2 revivir.',
   'arena.allExhaustedSuero':
-    'Usa Último Aliento para recuperar 2 jugadores gratis, o activa tu Suero Fisiológico para elegir a 1 jugador.',
+    'Usa Último Aliento para recuperar 3 jugadores gratis, o activa tu Suero Fisiológico para elegir a 1 jugador.',
   'arena.allExhaustedEmergency':
-    'Reagrupa de emergencia a 2 jugadores cansados para lanzar este último ataque.',
+    'Reagrupa de emergencia a 3 jugadores cansados para lanzar este último ataque.',
   'arena.btnUseInyeccion': 'Usar Inyección Milagrosa (Revivir 2)',
   'arena.btnUseSuero': 'Usar Suero Fisiológico (Revivir 1)',
-  'arena.btnLastBreath': 'Último Aliento (Recuperar 2 Jugadores)',
+  'arena.btnLastBreath': 'Último Aliento (Recuperar 3 Jugadores)',
   'arena.slot6Def': '6º DEF',
   'arena.slot1Build': '1º Salida',
   'arena.slot2Finish': '2º Remate',
@@ -718,10 +718,11 @@ export const es = {
   'shop.restockShort': 'Reponer',
   'shop.restockFor': 'Reponer ({cost} MON)',
   'shop.trainingSection': 'Entrenamiento',
-  'shop.trainingDesktopHeading': 'Entrenamiento (+5 CAL)',
+  'shop.trainingDesktopHeading': 'Entrenamiento (+5 CAL · 1/visita)',
   'shop.trainingDesktopHint': '5 MON (<35 CAL) · 8 MON (≥35)',
-  'shop.trainingShortHint': '+5 CAL · 5 u 8 MON',
-  'shop.trainingHint': '5 MON (<35 CAL) · 8 MON (≥35)',
+  'shop.trainingShortHint': '+5 CAL · 1 por tienda',
+  'shop.trainingHint': '1 entrenamiento por tienda · 5 MON (<35 CAL) · 8 MON (≥35)',
+  'shop.trainingUsed': 'Entreno usado (1/1)',
   'shop.maxed': 'MÁX',
   'shop.levelUpShort': '+5 CAL',
   'shop.levelUpFor': '+5 CAL ({cost} MON)',
@@ -1109,7 +1110,7 @@ export const es = {
   'album.formationTip.4-3-3':
     'Mazo inicial 1 POR · 4 DEF · 3 MED · 3 DEL. El Tridente Ofensivo (3 DEL en la jugada) es accesible de serie, sin Falso 9: cada DEL aporta además +12 PEGADA.',
   'album.formationTip.3-5-2':
-    'Mazo inicial 1 POR · 3 DEF · 5 MED · 2 DEL. Escala el Multiplicador (+0.14 por cada MED) junto a Pared Corta y Control Total.',
+    'Mazo inicial 1 POR · 3 DEF · 5 MED · 2 DEL. Escala el Multiplicador (+0.08 por cada MED) junto a Pared Corta y Control Total.',
   'album.synergy.maletin':
     'Sinergia: Ideal contra Jefes defensivos o junto a Hooligans para desplomar la barra rival.',
   'album.synergy.home':
@@ -1256,8 +1257,8 @@ export const es = {
   // Skip Shop rewards
   'shop.skip.FREE_PACK.title': 'Sobre Gratis',
   'shop.skip.FREE_PACK.desc': 'Abre un sobre de 3 cromos sin coste y ficha a 1.',
-  'shop.skip.BONUS_COINS.title': '+8 MON',
-  'shop.skip.BONUS_COINS.desc': 'Inyección directa de +8 MON para tu hucha.',
+  'shop.skip.BONUS_COINS.title': '+4 MON',
+  'shop.skip.BONUS_COINS.desc': 'Inyección directa de +4 MON para tu hucha.',
   'shop.skip.FOIL_UPGRADE.title': 'Mejora Foil / Brillante',
   'shop.skip.FOIL_UPGRADE.desc':
     'Convierte un cromo de tu once a edición FOIL (+20 PEGADA).',
@@ -1269,7 +1270,9 @@ export const es = {
   'card.false9Title': 'Falso 9: actúa como DEL (+25% PEGADA base)',
   'card.finisher50Title': 'Bonus de Definición: rematador DEL (+50% Calidad)',
   'card.finisher25Title': 'Rematador (+25% PEGADA base)',
-  'card.canteranoTitle': 'Sello de Lacre de la Cantera (+5 CAL al ganar)',
+  'card.canteranoTitle': 'Edición Canterano (+3 CAL al ganar si juega)',
+  'goal.paloWearShort': '¡Al palo! -10% Defensa',
+  'impact.postWearBonus': '¡Desgaste al palo! −10% Barra Rival en la siguiente ocasión',
   'card.blockedBadge': 'SIN PEGADA (FÍS < 60)',
   'card.blockedZero': '0 PEGADA',
   'card.finisherBonusTitle': 'Bonus de Definición / Rematador',

@@ -32,6 +32,7 @@ import {
   getDailyDateKeyUtc,
   getDailyModifierTexts,
   getDivisionInfo,
+  getLiveTotalRunGoals,
   getMatchesInDivision,
   getMsUntilNextUtcMidnight,
   INITIAL_DAILY_STREAK_STATE,
@@ -1972,7 +1973,7 @@ export default function App() {
             inyeccionUsed={Boolean(matchState.inyeccionUsedThisMatch)}
             sueroUsed={Boolean(matchState.sueroUsedThisMatch)}
             exhaustedCount={matchState.exhaustedCardIds?.length ?? 0}
-            totalRunGoals={runState.totalGoalsScored + (inGameArena ? matchState.golesUsuario : 0)}
+            totalRunGoals={getLiveTotalRunGoals(runState)}
             onTriggerInyeccion={handleActivateInyeccion}
             onTriggerSuero={handleActivateSuero}
             onReorderPerks={handleShopMovePerk}
@@ -2070,7 +2071,7 @@ export default function App() {
                   inyeccionUsed={Boolean(matchState.inyeccionUsedThisMatch)}
                   sueroUsed={Boolean(matchState.sueroUsedThisMatch)}
                   exhaustedCount={matchState.exhaustedCardIds?.length ?? 0}
-                  totalRunGoals={runState.totalGoalsScored + (inGameArena ? matchState.golesUsuario : 0)}
+                  totalRunGoals={getLiveTotalRunGoals(runState)}
                   onTriggerInyeccion={handleActivateInyeccion}
                   onTriggerSuero={handleActivateSuero}
                   onReorderPerks={handleShopMovePerk}
@@ -2217,7 +2218,7 @@ export default function App() {
                   inyeccionUsed={Boolean(matchState.inyeccionUsedThisMatch)}
                   sueroUsed={Boolean(matchState.sueroUsedThisMatch)}
                   exhaustedCount={matchState.exhaustedCardIds?.length ?? 0}
-                  totalRunGoals={runState.totalGoalsScored + (inGameArena ? matchState.golesUsuario : 0)}
+                  totalRunGoals={getLiveTotalRunGoals(runState)}
                   onTriggerInyeccion={handleActivateInyeccion}
                   onTriggerSuero={handleActivateSuero}
                   onReorderPerks={handleShopMovePerk}
@@ -2312,7 +2313,7 @@ export default function App() {
                   inyeccionUsed={Boolean(matchState.inyeccionUsedThisMatch)}
                   sueroUsed={Boolean(matchState.sueroUsedThisMatch)}
                   exhaustedCount={matchState.exhaustedCardIds?.length ?? 0}
-                  totalRunGoals={runState.totalGoalsScored + (inGameArena ? matchState.golesUsuario : 0)}
+                  totalRunGoals={getLiveTotalRunGoals(runState)}
                   onTriggerInyeccion={handleActivateInyeccion}
                   onTriggerSuero={handleActivateSuero}
                   onReorderPerks={handleShopMovePerk}

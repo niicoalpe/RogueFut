@@ -213,7 +213,7 @@ export function verifyRun(
           divisionesSuperadas: 0,
           peligroAcumulado: 0,
           golesTotales: 0,
-          faseFinal: 'STARTER_PICK',
+          faseFinal: 'PRE_MATCH',
         };
     const digestInput = JSON.stringify({
       versionContenido,
@@ -850,6 +850,7 @@ export function verifyRun(
           !run.shop ||
           run.shop.mutatorRules?.closed ||
           run.shop.mutatorRules?.disableTraining ||
+          run.shop.trainingUsed ||
           !card ||
           card.attributes.calidad >= 99 ||
           run.coins < getCardLevelUpCost(card, run.shop.mutatorRules)

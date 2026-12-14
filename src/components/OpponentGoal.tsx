@@ -12,6 +12,7 @@ interface OpponentGoalProps {
   barraRivalBase: number;
   kickoffBarraOriginal?: number;
   maletinApplied?: boolean;
+  paloWearActive?: boolean;
   adjustedDefensePreview?: number | null;
   effectiveBarPreview: number | null;
   shotPeligro: number;
@@ -89,6 +90,7 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
   barraRivalBase,
   kickoffBarraOriginal,
   maletinApplied = false,
+  paloWearActive = false,
   adjustedDefensePreview = null,
   effectiveBarPreview,
   shotPeligro,
@@ -313,6 +315,11 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
                       {t('goal.maletinShort')}
                     </span>
                   )}
+                  {isMobileLandscape && paloWearActive && (
+                    <span className="text-[11px] text-[#fb923c] font-bold shrink-0 whitespace-nowrap">
+                      {t('goal.paloWearShort')}
+                    </span>
+                  )}
                 </div>
 
                 {/* Tablet (md:) y PC (pc:): diseño de 2 líneas optimizado */}
@@ -346,6 +353,14 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
                             from: Math.round(kickoffBarraOriginal),
                             to: Math.round(barraRivalBase),
                           })}
+                        </span>
+                      </>
+                    )}
+                    {paloWearActive && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="text-[#fb923c] font-bold">
+                          {t('goal.paloWearShort')}
                         </span>
                       </>
                     )}
@@ -387,6 +402,14 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
                           from: Math.round(kickoffBarraOriginal),
                           to: Math.round(barraRivalBase),
                         })}
+                      </span>
+                    </>
+                  )}
+                  {paloWearActive && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="text-[#fb923c] font-bold">
+                        {t('goal.paloWearShort')}
                       </span>
                     </>
                   )}

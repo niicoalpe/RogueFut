@@ -255,8 +255,9 @@ export const MisterShop: React.FC<MisterShopProps> = ({
   const isPackDisabled = Boolean(
     shopMutatorRules?.closed || shopMutatorRules?.disablePack
   );
+  const isTrainingUsed = Boolean(shop.trainingUsed);
   const isTrainingDisabled = Boolean(
-    shopMutatorRules?.closed || shopMutatorRules?.disableTraining
+    shopMutatorRules?.closed || shopMutatorRules?.disableTraining || isTrainingUsed
   );
   const isRevulsivosDisabled = Boolean(
     shopMutatorRules?.closed || shopMutatorRules?.disableRevulsivos
@@ -956,7 +957,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                       }}
                       className="arcade-btn-emerald px-2.5 py-1.5 min-h-[40px] text-[11px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none cursor-pointer shrink-0 whitespace-nowrap"
                     >
-                      {maxed ? t.maxed : t.levelUpFor(cost)}
+                      {maxed ? t.maxed : isTrainingUsed ? tr('shop.trainingUsed') : t.levelUpFor(cost)}
                     </button>
                   </div>
                 );
@@ -1491,7 +1492,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                         }}
                         className="arcade-btn-emerald px-2 py-1 min-h-[40px] text-[10px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none cursor-pointer shrink-0"
                       >
-                        {maxed ? t.maxed : t.levelUpShort}
+                        {maxed ? t.maxed : isTrainingUsed ? tr('shop.trainingUsed') : t.levelUpShort}
                       </button>
                     </div>
                   </div>
@@ -1999,7 +2000,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                       }}
                       className="arcade-btn-emerald px-2.5 min-h-[40px] text-[11px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none cursor-pointer shrink-0 whitespace-nowrap"
                     >
-                      {maxed ? t.maxed : `${t.levelUpShort} (${cost})`}
+                      {maxed ? t.maxed : isTrainingUsed ? tr('shop.trainingUsed') : `${t.levelUpShort} (${cost})`}
                     </button>
                   </div>
                 );
@@ -2379,7 +2380,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                     }}
                     className="arcade-btn-emerald w-full min-h-[44px] py-2.5 px-4 text-xs font-bold rounded-xl disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
                   >
-                    {maxed ? t.maxed : t.levelUpFor(cost)}
+                    {maxed ? t.maxed : isTrainingUsed ? tr('shop.trainingUsed') : t.levelUpFor(cost)}
                   </button>
                 </>
               );
@@ -2934,7 +2935,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                       }}
                       className="tablet-touch-target arcade-btn-emerald px-2.5 py-1.5 text-[11px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none shrink-0 cursor-pointer"
                     >
-                      {maxed ? t.maxed : t.levelUpFor(cost)}
+                      {maxed ? t.maxed : isTrainingUsed ? tr('shop.trainingUsed') : t.levelUpFor(cost)}
                     </button>
                   </div>
                 );

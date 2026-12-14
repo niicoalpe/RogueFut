@@ -553,6 +553,11 @@ export const ShotImpactOverlay: React.FC<ShotImpactOverlayProps> = React.memo(
                     </span>
                   </div>
 
+                  {/* Desgaste al palo: -10% Barra Rival en la siguiente ocasión */}
+                  <div className="mt-2 px-3 py-1 rounded-full bg-emerald-950/90 border border-emerald-400/65 text-[#6ee7b7] font-mono-tabular text-[11px] sm:text-xs font-black tracking-wide">
+                    {t('impact.postWearBonus')}
+                  </div>
+
                   <div className="mt-2.5 sm:mt-4 [@media(max-height:700px)]:mt-2 mland:mt-1.5 flex justify-center">
                     <button
                       type="button"

@@ -154,6 +154,14 @@ export function createDefaultRevulsivos(): Revulsivo[] {
   ];
 }
 
+/**
+ * Starting bench for a fresh run: 0 available revulsivos (all 3 slots start empty/used
+ * and can be purchased in the shop).
+ */
+export function createStartingRevulsivos(): Revulsivo[] {
+  return createDefaultRevulsivos().map((rev) => ({ ...rev, used: true }));
+}
+
 export interface NationalityPoolEntry {
   country: string;
   code: string;
@@ -392,13 +400,8 @@ export function createProceduralStartingSquad(
         : [55, 76];
     const mentalidadRange = [60, 84];
 
-    // Weighted starter edition roll: ~65% Normal, 15% Canterano, 10% Foil, 6% Holo, 4% Maldito
-    const edRoll = s.next();
-    let edition: PlayerCard['edition'] = 'NORMAL';
-    if (edRoll >= 0.96) edition = 'MALDITO';
-    else if (edRoll >= 0.9) edition = 'HOLOGRAFICO';
-    else if (edRoll >= 0.8) edition = 'FOIL';
-    else if (edRoll >= 0.65) edition = 'CANTERANO';
+    // Clean start: every starting XI card begins with NORMAL edition (special editions are acquired in shop/packs).
+    const edition: PlayerCard['edition'] = 'NORMAL';
 
     const posBlueprints = STARTER_TAG_BLUEPRINTS_BY_POSITION[position];
     const blueprint: StarterTagBlueprint =
@@ -407,9 +410,7 @@ export function createProceduralStartingSquad(
     const secondaryCandidate =
       s.next() < 0.72 ? blueprint[1] ?? s.pick(CORE_SYNERGY_TAGS) : s.pick(CORE_SYNERGY_TAGS);
     const rawTags: PlayerCard['tags'] =
-      edition === 'CANTERANO' && primaryTag !== 'Canterano'
-        ? ['Canterano', primaryTag]
-        : secondaryCandidate && secondaryCandidate !== primaryTag && s.next() < 0.82
+      secondaryCandidate && secondaryCandidate !== primaryTag && s.next() < 0.82
         ? [primaryTag, secondaryCandidate]
         : [primaryTag];
     const tags = Array.from(new Set(rawTags)).slice(0, 2);

@@ -12,12 +12,14 @@ export const PERK_BALANCE = {
     archetype: 'TIKI_TAKA' as BuildArchetype,
     initialChips: 10,
     stepChips: 12,
+    maxChips: 120,
   },
   CAZAGOLES_CONTRA: {
     rarity: 'RARA' as PerkRarity,
     archetype: 'CONTRAGOLPE' as BuildArchetype,
     initialMult: 0,
     multPerGoal: 0.07,
+    maxMult: 2.0,
   },
   FORTIN_INEXPUGNABLE: {
     rarity: 'RARA' as PerkRarity,
@@ -25,12 +27,15 @@ export const PERK_BALANCE = {
     initialChips: 15,
     stepChips: 12,
     minDefInPlay: 2,
+    maxChips: 120,
   },
   CLAUSULA_RESCISION: {
     rarity: 'RARA' as PerkRarity,
     archetype: 'ESTRELLAS' as BuildArchetype,
     initialMult: 0,
-    stepMult: 0.15,
+    stepMult: 0.1,
+    maxMult: 2.0,
+    maxStacks: 20,
   },
   METRONOMO_CENTRO: {
     rarity: 'RARA' as PerkRarity,
@@ -125,12 +130,14 @@ export function getScaledPerkValue(
   const stacks = Math.max(0, perk.scalingStacks ?? 0);
   switch (perk.specialEffect) {
     case 'RONDO_ETERNO_PARED_CONTROL':
-      return (
+      return Math.min(
+        PERK_BALANCE.RONDO_ETERNO.maxChips,
         PERK_BALANCE.RONDO_ETERNO.initialChips +
-        stacks * PERK_BALANCE.RONDO_ETERNO.stepChips
+          stacks * PERK_BALANCE.RONDO_ETERNO.stepChips
       );
     case 'CAZAGOLES_CONTRA_GOALS_MULT':
-      return (
+      return Math.min(
+        PERK_BALANCE.CAZAGOLES_CONTRA.maxMult,
         Math.round(
           (PERK_BALANCE.CAZAGOLES_CONTRA.initialMult +
             Math.max(0, totalRunGoals) *
@@ -140,12 +147,14 @@ export function getScaledPerkValue(
         ) / 100
       );
     case 'FORTIN_INEXPUGNABLE_2DEF_WIN':
-      return (
+      return Math.min(
+        PERK_BALANCE.FORTIN_INEXPUGNABLE.maxChips,
         PERK_BALANCE.FORTIN_INEXPUGNABLE.initialChips +
-        stacks * PERK_BALANCE.FORTIN_INEXPUGNABLE.stepChips
+          stacks * PERK_BALANCE.FORTIN_INEXPUGNABLE.stepChips
       );
     case 'CLAUSULA_RESCISION_SHOP_MULT':
-      return (
+      return Math.min(
+        PERK_BALANCE.CLAUSULA_RESCISION.maxMult,
         Math.round(
           (PERK_BALANCE.CLAUSULA_RESCISION.initialMult +
             stacks * PERK_BALANCE.CLAUSULA_RESCISION.stepMult +
@@ -1017,7 +1026,7 @@ export const PERK_CATALOG: readonly Perk[] = [
   {
     id: 'perk-rondo-eterno',
     name: 'Rondo Eterno',
-    description: `Empieza en +${PERK_BALANCE.RONDO_ETERNO.initialChips} PEGADA y gana +${PERK_BALANCE.RONDO_ETERNO.stepChips} PEGADA permanente cada vez que se activa Pared Rápida o el combo Control Total.`,
+    description: `Empieza en +${PERK_BALANCE.RONDO_ETERNO.initialChips} PEGADA y gana +${PERK_BALANCE.RONDO_ETERNO.stepChips} PEGADA permanente cada vez que se activa Pared Rápida o el combo Control Total (máx. +${PERK_BALANCE.RONDO_ETERNO.maxChips} PEGADA).`,
     operation: '+fichas',
     value: PERK_BALANCE.RONDO_ETERNO.initialChips,
     rarity: PERK_BALANCE.RONDO_ETERNO.rarity,
@@ -1026,11 +1035,11 @@ export const PERK_CATALOG: readonly Perk[] = [
     i18n: {
       es: {
         name: 'Rondo Eterno',
-        description: `Empieza en +${PERK_BALANCE.RONDO_ETERNO.initialChips} PEGADA y gana +${PERK_BALANCE.RONDO_ETERNO.stepChips} PEGADA permanente cada vez que se activa Pared Rápida o el combo Control Total.`,
+        description: `Empieza en +${PERK_BALANCE.RONDO_ETERNO.initialChips} PEGADA y gana +${PERK_BALANCE.RONDO_ETERNO.stepChips} PEGADA permanente cada vez que se activa Pared Rápida o el combo Control Total (máx. +${PERK_BALANCE.RONDO_ETERNO.maxChips} PEGADA).`,
       },
       en: {
         name: 'Eternal Rondo',
-        description: `Starts at +${PERK_BALANCE.RONDO_ETERNO.initialChips} POWER and gains +${PERK_BALANCE.RONDO_ETERNO.stepChips} permanent POWER whenever Quick One-Two or Total Control triggers.`,
+        description: `Starts at +${PERK_BALANCE.RONDO_ETERNO.initialChips} POWER and gains +${PERK_BALANCE.RONDO_ETERNO.stepChips} permanent POWER whenever Quick One-Two or Total Control triggers (max +${PERK_BALANCE.RONDO_ETERNO.maxChips} POWER).`,
       },
     },
   },
@@ -1038,7 +1047,7 @@ export const PERK_CATALOG: readonly Perk[] = [
   {
     id: 'perk-cazagoles-contra',
     name: 'Cazagoles de Contra',
-    description: `+${PERK_BALANCE.CAZAGOLES_CONTRA.multPerGoal.toFixed(2)} Mult por cada gol marcado en esta run.`,
+    description: `+${PERK_BALANCE.CAZAGOLES_CONTRA.multPerGoal.toFixed(2)} Mult por cada gol marcado en esta run (máx. +${PERK_BALANCE.CAZAGOLES_CONTRA.maxMult.toFixed(2)} Mult).`,
     operation: '+mult',
     value: PERK_BALANCE.CAZAGOLES_CONTRA.initialMult,
     rarity: PERK_BALANCE.CAZAGOLES_CONTRA.rarity,
@@ -1047,11 +1056,11 @@ export const PERK_CATALOG: readonly Perk[] = [
     i18n: {
       es: {
         name: 'Cazagoles de Contra',
-        description: `+${PERK_BALANCE.CAZAGOLES_CONTRA.multPerGoal.toFixed(2)} Mult por cada gol marcado en esta run.`,
+        description: `+${PERK_BALANCE.CAZAGOLES_CONTRA.multPerGoal.toFixed(2)} Mult por cada gol marcado en esta run (máx. +${PERK_BALANCE.CAZAGOLES_CONTRA.maxMult.toFixed(2)} Mult).`,
       },
       en: {
         name: 'Counter Poacher',
-        description: `+${PERK_BALANCE.CAZAGOLES_CONTRA.multPerGoal.toFixed(2)} Mult for every goal scored in this run.`,
+        description: `+${PERK_BALANCE.CAZAGOLES_CONTRA.multPerGoal.toFixed(2)} Mult for every goal scored in this run (max +${PERK_BALANCE.CAZAGOLES_CONTRA.maxMult.toFixed(2)} Mult).`,
       },
     },
   },
@@ -1059,7 +1068,7 @@ export const PERK_CATALOG: readonly Perk[] = [
   {
     id: 'perk-fortin-inexpugnable',
     name: 'Fortín Inexpugnable',
-    description: `Empieza en +${PERK_BALANCE.FORTIN_INEXPUGNABLE.initialChips} PEGADA y gana +${PERK_BALANCE.FORTIN_INEXPUGNABLE.stepChips} PEGADA permanente cada vez que ganas un partido habiendo usado al menos ${PERK_BALANCE.FORTIN_INEXPUGNABLE.minDefInPlay} DEF en alguna jugada.`,
+    description: `Empieza en +${PERK_BALANCE.FORTIN_INEXPUGNABLE.initialChips} PEGADA y gana +${PERK_BALANCE.FORTIN_INEXPUGNABLE.stepChips} PEGADA permanente cada vez que ganas un partido habiendo usado al menos ${PERK_BALANCE.FORTIN_INEXPUGNABLE.minDefInPlay} DEF en alguna jugada (máx. +${PERK_BALANCE.FORTIN_INEXPUGNABLE.maxChips} PEGADA).`,
     operation: '+fichas',
     value: PERK_BALANCE.FORTIN_INEXPUGNABLE.initialChips,
     rarity: PERK_BALANCE.FORTIN_INEXPUGNABLE.rarity,
@@ -1068,11 +1077,11 @@ export const PERK_CATALOG: readonly Perk[] = [
     i18n: {
       es: {
         name: 'Fortín Inexpugnable',
-        description: `Empieza en +${PERK_BALANCE.FORTIN_INEXPUGNABLE.initialChips} PEGADA y gana +${PERK_BALANCE.FORTIN_INEXPUGNABLE.stepChips} PEGADA permanente cada vez que ganas un partido habiendo usado al menos ${PERK_BALANCE.FORTIN_INEXPUGNABLE.minDefInPlay} DEF en alguna jugada.`,
+        description: `Empieza en +${PERK_BALANCE.FORTIN_INEXPUGNABLE.initialChips} PEGADA y gana +${PERK_BALANCE.FORTIN_INEXPUGNABLE.stepChips} PEGADA permanente cada vez que ganas un partido habiendo usado al menos ${PERK_BALANCE.FORTIN_INEXPUGNABLE.minDefInPlay} DEF en alguna jugada (máx. +${PERK_BALANCE.FORTIN_INEXPUGNABLE.maxChips} PEGADA).`,
       },
       en: {
         name: 'Impregnable Fortress',
-        description: `Starts at +${PERK_BALANCE.FORTIN_INEXPUGNABLE.initialChips} POWER and gains +${PERK_BALANCE.FORTIN_INEXPUGNABLE.stepChips} permanent POWER whenever you win a match after playing ${PERK_BALANCE.FORTIN_INEXPUGNABLE.minDefInPlay}+ DEF in a chain.`,
+        description: `Starts at +${PERK_BALANCE.FORTIN_INEXPUGNABLE.initialChips} POWER and gains +${PERK_BALANCE.FORTIN_INEXPUGNABLE.stepChips} permanent POWER whenever you win a match after playing ${PERK_BALANCE.FORTIN_INEXPUGNABLE.minDefInPlay}+ DEF in a chain (max +${PERK_BALANCE.FORTIN_INEXPUGNABLE.maxChips} POWER).`,
       },
     },
   },
@@ -1080,7 +1089,7 @@ export const PERK_CATALOG: readonly Perk[] = [
   {
     id: 'perk-clausula-rescision',
     name: 'Cláusula de Rescisión',
-    description: `Gana +${PERK_BALANCE.CLAUSULA_RESCISION.stepMult.toFixed(2)} Mult permanente cada vez que fichas, entrenas o mejoras a Foil un cromo en la tienda.`,
+    description: `Gana +${PERK_BALANCE.CLAUSULA_RESCISION.stepMult.toFixed(2)} Mult permanente cada vez que fichas, entrenas o mejoras a Foil un cromo en la tienda (máx. +${PERK_BALANCE.CLAUSULA_RESCISION.maxMult.toFixed(2)} Mult).`,
     operation: '+mult',
     value: PERK_BALANCE.CLAUSULA_RESCISION.initialMult,
     rarity: PERK_BALANCE.CLAUSULA_RESCISION.rarity,
@@ -1089,11 +1098,11 @@ export const PERK_CATALOG: readonly Perk[] = [
     i18n: {
       es: {
         name: 'Cláusula de Rescisión',
-        description: `Gana +${PERK_BALANCE.CLAUSULA_RESCISION.stepMult.toFixed(2)} Mult permanente cada vez que fichas, entrenas o mejoras a Foil un cromo en la tienda.`,
+        description: `Gana +${PERK_BALANCE.CLAUSULA_RESCISION.stepMult.toFixed(2)} Mult permanente cada vez que fichas, entrenas o mejoras a Foil un cromo en la tienda (máx. +${PERK_BALANCE.CLAUSULA_RESCISION.maxMult.toFixed(2)} Mult).`,
       },
       en: {
         name: 'Release Clause',
-        description: `Gains +${PERK_BALANCE.CLAUSULA_RESCISION.stepMult.toFixed(2)} permanent Mult every time you sign, train, or upgrade a card to Foil in the shop.`,
+        description: `Gains +${PERK_BALANCE.CLAUSULA_RESCISION.stepMult.toFixed(2)} permanent Mult every time you sign, train, or upgrade a card to Foil in the shop (max +${PERK_BALANCE.CLAUSULA_RESCISION.maxMult.toFixed(2)} Mult).`,
       },
     },
   },

@@ -19,6 +19,7 @@ import {
   BOSS_GOALS_REDUCTION,
   BOSS_MIN_GOALS,
   createMatchState,
+  emergencyLastBreathRevive,
   extractFromCircularQueue,
   generateNextChance,
   getAvailableSquadCount,
@@ -95,6 +96,7 @@ import {
   dismissBoosterPack,
   enterShopAfterPromotion,
   generateStarterPerkChoices,
+  getLiveTotalRunGoals,
   getOpponentMeta,
   levelUpCardInShop,
   pickCardFromBoosterPack,
@@ -470,7 +472,7 @@ export function getUnitTestCases(): UnitTestCase[] {
           'Fichas combinadas (incl. +6 por Físico >= 70)'
         );
         assertClose(calc.finalMult, 1.0 * 1.5 * 2.0 + 0.2, 0.01, 'Mult combinado (incl. +0.20 por 4-4-2 equilibrada)');
-        assertClose(calc.adjustedBarraRival, 115, 0.01, 'Maldito +15% barra rival');
+        assertClose(calc.adjustedBarraRival, 120, 0.01, 'Maldito x1.20 barra rival');
         assertClose(
           calc.peligro,
           computePeligro(calc.finalFichas, calc.finalMult),
@@ -482,11 +484,11 @@ export function getUnitTestCases(): UnitTestCase[] {
         const canteranoBefore = squad[2].attributes.calidad;
         const canteranoAfter = grown[2].attributes.calidad;
         assert(
-          canteranoAfter === canteranoBefore + 5,
+          canteranoAfter === canteranoBefore + 3,
           `Falló subida de Canterano: ${canteranoBefore} -> ${canteranoAfter}`
         );
 
-        return `Fichas=${calc.finalFichas}, Mult=${calc.finalMult}x, Barra=${calc.adjustedBarraRival}, Canterano +5`;
+        return `Fichas=${calc.finalFichas}, Mult=${calc.finalMult}x, Barra=${calc.adjustedBarraRival}, Canterano +3`;
       }
     )
   );
@@ -707,9 +709,8 @@ export function getUnitTestCases(): UnitTestCase[] {
       'Cola',
       () => {
         const rng = new RogueFutRng('SHOP-TWO-PERKS-SEED');
-        let run = createInitialRun('SHOP-TWO-PERKS-SEED');
-        run = chooseStarterPerk(run, run.starterPerkOffers![0].id);
-        const starterId = run.perks[0].id;
+        const run = createInitialRun('SHOP-TWO-PERKS-SEED');
+        const starterId = PERK_CATALOG[0].id;
 
         // (a) Múltiples semillas y refrescos generan siempre 2 talentos distintos sin duplicar equipados
         for (let rr = 0; rr < 5; rr++) {
@@ -766,10 +767,6 @@ export function getUnitTestCases(): UnitTestCase[] {
           const simRunRng = new RogueFutRng(simSeed);
           let simRun = createInitialRun(simSeed);
           const decisiones: AccionJugador[] = [];
-
-          const pickId = simRun.starterPerkOffers![0].id;
-          simRun = chooseStarterPerk(simRun, pickId);
-          decisiones.push({ tipo: 'ELEGIR_PERK_INICIAL', perkId: pickId });
 
           simRun = startRunMatch(simRun);
           decisiones.push({ tipo: 'INICIAR_PARTIDO' });
@@ -982,12 +979,12 @@ export function getUnitTestCases(): UnitTestCase[] {
           shop: baseShop,
         };
 
-        // Sin compras -> se puede saltar y da +8 MON
+        // Sin compras -> se puede saltar y da +4 MON
         assert(canSkipShop(baseRun.shop) === true, 'Sin compras se debe poder saltar');
         const skippedClean = applySkipShopReward(baseRun, 'BONUS_COINS', rng);
         assert(
-          skippedClean.phase === 'PRE_MATCH' && skippedClean.coins === 38,
-          'Saltar sin compras debe dar +8 MON y avanzar'
+          skippedClean.phase === 'PRE_MATCH' && skippedClean.coins === 34,
+          'Saltar sin compras debe dar +4 MON y avanzar'
         );
 
         // Tras comprar un cromo
@@ -1036,7 +1033,7 @@ export function getUnitTestCases(): UnitTestCase[] {
         });
         assert(forgedSkip.valida === false, 'verifyRun debe rechazar acciones ilegales de tienda');
 
-        return `Sin compra: +8 MON OK · Tras cromo/perk/sobre/entreno/revulsivo (+refresco): salto bloqueado`;
+        return `Sin compra: +4 MON OK · Tras cromo/perk/sobre/entreno/revulsivo (+refresco): salto bloqueado`;
       }
     )
   );
@@ -1797,32 +1794,27 @@ export function getUnitTestCases(): UnitTestCase[] {
   cases.push(
     defineTest(
       'boss-goals-d2-plus-reduction',
-      'Jefes D2+ marcan 1-2 goles (2-3 con Fiebre de Goles) y jefes D1 mantienen 1-3 goles',
+      'Ventaja inicial rival estandarizada: 0-1 en normales/mini-jefes y 0-2 en jefes (sin salidas 0-3)',
       'Partido',
       () => {
-        assert(
-          BOSS_GOALS_REDUCTION === 1 && BOSS_MIN_GOALS === 1,
-          `Se esperaban constantes BOSS_GOALS_REDUCTION=1 y BOSS_MIN_GOALS=1`
-        );
-
-        // D1 Jefe no cambia (1..3)
-        const rngD1 = new RogueFutRng('BOSS-GOALS-D1');
-        let minD1 = Infinity;
-        let maxD1 = -Infinity;
-        for (let i = 0; i < 80; i++) {
-          const g = rollGolesRival(rngD1, 1, 'jefe', 'BARRO_FISICO_60');
-          assert(g >= 1 && g <= 3, `Jefe D1 fuera de rango 1..3: ${g}`);
-          minD1 = Math.min(minD1, g);
-          maxD1 = Math.max(maxD1, g);
+        // Normales y mini-jefes en todas las divisiones y T1 Infinito: 0..1
+        for (const div of [1, 2, 3, 4, 5]) {
+          for (const mt of ['normal', 'mini-jefe'] as const) {
+            const rng = new RogueFutRng(`STD-GOALS-D${div}-${mt}`);
+            for (let i = 0; i < 60; i++) {
+              const g = rollGolesRival(rng, div, mt, 'NONE');
+              assert(g >= 0 && g <= 1, `D${div} ${mt} fuera de rango 0..1: ${g}`);
+            }
+          }
         }
-        assert(minD1 === 1 && maxD1 === 3, `Jefe D1 debe cubrir [1,3], obtuvo [${minD1},${maxD1}]`);
 
-        // D2, D3 (Régimen), D4 y D5+ Jefes: mínimo 1, máximo 2
-        const bossConfigs: Array<{ div: number; mod: MatchConfig['bossModifier'] }> = [
-          { div: 2, mod: 'PETRODOLARES_MIN_X2' },
-          { div: 3, mod: 'REGIMEN_PENALTIES_2' },
-          { div: 4, mod: 'GALACTICOS_LAST_CHANCE_25' },
-          { div: 5, mod: 'NONE' },
+        // Jefes D1..D5: máximo 2 goles (0..2; Régimen 1..2), nunca 3
+        const bossConfigs: Array<{ div: number; mod: MatchConfig['bossModifier']; minExpected: number }> = [
+          { div: 1, mod: 'BARRO_FISICO_60', minExpected: 0 },
+          { div: 2, mod: 'PETRODOLARES_MIN_X2', minExpected: 0 },
+          { div: 3, mod: 'REGIMEN_PENALTIES_2', minExpected: 1 },
+          { div: 4, mod: 'GALACTICOS_LAST_CHANCE_25', minExpected: 0 },
+          { div: 5, mod: 'NONE', minExpected: 0 },
         ];
         for (const cfg of bossConfigs) {
           const rng = new RogueFutRng(`BOSS-GOALS-D${cfg.div}`);
@@ -1830,13 +1822,13 @@ export function getUnitTestCases(): UnitTestCase[] {
           let maxG = -Infinity;
           for (let i = 0; i < 80; i++) {
             const g = rollGolesRival(rng, cfg.div, 'jefe', cfg.mod);
-            assert(g >= 1 && g <= 2, `Jefe D${cfg.div} fuera de rango 1..2: ${g}`);
+            assert(g >= cfg.minExpected && g <= 2, `Jefe D${cfg.div} fuera de rango ${cfg.minExpected}..2: ${g}`);
             minG = Math.min(minG, g);
             maxG = Math.max(maxG, g);
           }
           assert(
-            minG === 1 && maxG === 2,
-            `Jefe D${cfg.div} debe cubrir [1,2], obtuvo [${minG},${maxG}]`
+            minG >= cfg.minExpected && maxG === 2,
+            `Jefe D${cfg.div} debe cubrir [${cfg.minExpected},2], obtuvo [${minG},${maxG}]`
           );
         }
 
@@ -1884,15 +1876,15 @@ export function getUnitTestCases(): UnitTestCase[] {
             `Fiebre de Goles debe aplicarse tras la reducción de jefe (${baseMatch.golesRival} -> ${fiebreMatch.golesRival})`
           );
           assert(
-            fiebreMatch.golesRival >= 2 && fiebreMatch.golesRival <= 3,
-            `Jefe D2 con Fiebre de Goles debe estar en 2..3, obtuvo ${fiebreMatch.golesRival}`
+            fiebreMatch.golesRival >= 1 && fiebreMatch.golesRival <= 3,
+            `Jefe D2 con Fiebre de Goles debe estar en 1..3, obtuvo ${fiebreMatch.golesRival}`
           );
           minFiebre = Math.min(minFiebre, fiebreMatch.golesRival);
           maxFiebre = Math.max(maxFiebre, fiebreMatch.golesRival);
         }
         assert(
-          minFiebre === 2 && maxFiebre === 3,
-          `Jefe D2 con Fiebre de Goles debe cubrir [2,3], obtuvo [${minFiebre},${maxFiebre}]`
+          minFiebre === 1 && maxFiebre === 3,
+          `Jefe D2 con Fiebre de Goles debe cubrir [1,3], obtuvo [${minFiebre},${maxFiebre}]`
         );
 
         // Consistencia de extracciones RNG (exactamente 1 extracción de 'partido')
@@ -1904,7 +1896,7 @@ export function getUnitTestCases(): UnitTestCase[] {
         const actualNext = rngBoss.stream('partido').next();
         assert(actualNext === expectedNext, 'rollGolesRival debe consumir exactamente 1 valor del stream partido');
 
-        return `D1 jefe [1..3] intacto · D2+ jefe [1..2] · con Fiebre de Goles [2..3] · 1 extracción RNG`;
+        return `Normales/mini-jefes [0..1] · Jefes [0..2] (Régimen 1..2) · con Fiebre de Goles [1..3] · 1 extracción RNG`;
       }
     )
   );
@@ -1916,7 +1908,7 @@ export function getUnitTestCases(): UnitTestCase[] {
       'Fórmulas',
       () => {
         const barraEliteP1Normal = B0 * Math.pow(2.2, 4) * 1.0 * 1.0;
-        const barraEliteP4Jefe = B0 * Math.pow(2.2, 4) * 1.45 * 2.5;
+        const barraEliteP4Jefe = B0 * Math.pow(2.2, 4) * 1.45 * 2.15;
 
         assertClose(
           computeBarraRival(5, 1, 'normal'),
@@ -2186,15 +2178,10 @@ export function getUnitTestCases(): UnitTestCase[] {
           );
         }
 
-        // Carrera: en STARTER_PICK aún no se cambia; se elige en PRE_MATCH del Partido 1 (D1-P1)
+        // Carrera: arranca directamente en PRE_MATCH del Partido 1 (D1-P1) sin STARTER_PICK
         let run = createInitialRun('CAREER-FORM-LOCK');
         assert(run.formation === '4-4-2', 'La Carrera arranca por defecto en 4-4-2');
-        assert(
-          chooseStarterFormation(run, '5-3-2').formation === '4-4-2',
-          'En STARTER_PICK chooseStarterFormation no debe aplicarse todavía'
-        );
-        run = chooseStarterPerk(run, run.starterPerkOffers![0].id);
-        assert(run.phase === 'PRE_MATCH' && run.division === 1 && run.matchNumber === 1, 'Tras Talento pasa a Previa D1-P1');
+        assert(run.phase === 'PRE_MATCH' && run.division === 1 && run.matchNumber === 1, 'La run arranca directo en Previa D1-P1');
         run = chooseStarterFormation(run, '5-3-2');
         assert(run.formation === '5-3-2', 'chooseStarterFormation debe fijar 5-3-2 en Previa D1-P1');
         assert(
@@ -2218,14 +2205,13 @@ export function getUnitTestCases(): UnitTestCase[] {
         assert(synced.formation === '5-3-2', 'syncPreMatchEdits no cambia la formación');
 
         // Diario: determinista por semilla, sin elección posible ni en Previa D1-P1
-        let dA = createDailyRun('DAILY-2026-12-01');
+        const dA = createDailyRun('DAILY-2026-12-01');
         const dB = createDailyRun('DAILY-2026-12-01');
         assert(
           dA.formation === dB.formation &&
             dA.formation === getDailyFormationForSeed(dA.runSeed),
           'La formación del Diario debe ser determinista por semilla'
         );
-        dA = chooseStarterPerk(dA, dA.starterPerkOffers![0].id);
         assert(
           chooseStarterFormation(dA, dA.formation === '4-3-3' ? '3-5-2' : '4-3-3').formation ===
             dA.formation,
@@ -2239,18 +2225,15 @@ export function getUnitTestCases(): UnitTestCase[] {
         }
         assert(seenFormations.size >= 3, 'La semilla diaria debe variar entre formaciones');
 
-        // verifyRun: formación inicial válida en PRE_MATCH D1-P1 (tras Talento y antes de INICIAR_PARTIDO),
-        // rechazada en STARTER_PICK, tras INICIAR_PARTIDO, y siempre en Diario
+        // verifyRun: formación inicial válida en PRE_MATCH D1-P1 (antes de INICIAR_PARTIDO),
+        // rechazada tras INICIAR_PARTIDO y siempre en Diario
         const verSeed = 'CAREER-FORM-VERIFY';
-        const base = createInitialRun(verSeed);
-        const perkId = base.starterPerkOffers![0].id;
         const okRes = verifyRun({
           versionContenido: CONTENT_VERSION,
           versionReglas: RULES_VERSION,
           semilla: verSeed,
           esRetoDiario: false,
           decisiones: [
-            { tipo: 'ELEGIR_PERK_INICIAL', perkId },
             { tipo: 'ELEGIR_FORMACION_INICIAL', formacion: '3-5-2' },
             { tipo: 'INICIAR_PARTIDO' },
           ],
@@ -2259,24 +2242,12 @@ export function getUnitTestCases(): UnitTestCase[] {
           okRes.valida && okRes.finalRunState?.formation === '3-5-2',
           `verifyRun debe aceptar la formación inicial en Previa D1-P1 (${okRes.motivoInvalidez})`
         );
-        const earlyRes = verifyRun({
-          versionContenido: CONTENT_VERSION,
-          versionReglas: RULES_VERSION,
-          semilla: verSeed,
-          esRetoDiario: false,
-          decisiones: [
-            { tipo: 'ELEGIR_FORMACION_INICIAL', formacion: '3-5-2' },
-            { tipo: 'ELEGIR_PERK_INICIAL', perkId },
-          ],
-        });
-        assert(!earlyRes.valida, 'verifyRun debe rechazar elegir formación en STARTER_PICK');
         const lateRes = verifyRun({
           versionContenido: CONTENT_VERSION,
           versionReglas: RULES_VERSION,
           semilla: verSeed,
           esRetoDiario: false,
           decisiones: [
-            { tipo: 'ELEGIR_PERK_INICIAL', perkId },
             { tipo: 'INICIAR_PARTIDO' },
             { tipo: 'ELEGIR_FORMACION_INICIAL', formacion: '3-5-2' },
           ],
@@ -2288,20 +2259,17 @@ export function getUnitTestCases(): UnitTestCase[] {
           semilla: verSeed,
           esRetoDiario: false,
           decisiones: [
-            { tipo: 'ELEGIR_PERK_INICIAL', perkId },
             { tipo: 'CAMBIAR_FORMACION', formacion: '4-3-3' } as unknown as AccionJugador,
           ],
         });
         assert(!legacyRes.valida, 'verifyRun debe invalidar CAMBIAR_FORMACION (ya no existe)');
         const dailySeed = 'DAILY-2026-12-01';
-        const dailyBase = createDailyRun(dailySeed);
         const dailyRes = verifyRun({
           versionContenido: CONTENT_VERSION,
           versionReglas: RULES_VERSION,
           semilla: dailySeed,
           esRetoDiario: true,
           decisiones: [
-            { tipo: 'ELEGIR_PERK_INICIAL', perkId: dailyBase.starterPerkOffers![0].id },
             { tipo: 'ELEGIR_FORMACION_INICIAL', formacion: '4-3-3' },
           ],
         });
@@ -2314,7 +2282,7 @@ export function getUnitTestCases(): UnitTestCase[] {
   cases.push(
     defineTest(
       'formations-prematch-capacity',
-      'Formaciones Tácticas: 5-3-2 (+1 hueco hasta 6 y +12 PEGADA/DEF), 4-3-3 (+12/DEL) y 3-5-2 (+0.14 Mult/MED)',
+      'Formaciones Tácticas: 5-3-2 (+1 hueco hasta 6 y +12 PEGADA/DEF), 4-3-3 (+12/DEL) y 3-5-2 (+0.08 Mult/MED)',
       'Fórmulas',
       () => {
         const squad = createDefaultSquad();
@@ -2381,7 +2349,7 @@ export function getUnitTestCases(): UnitTestCase[] {
           `4-3-3 con 2 DEL debe otorgar +24 PEGADA (${calc433.formationChipsBonus})`
         );
 
-        // 3-5-2: +0.14 Mult por cada MED (2 MED -> +0.28 Mult)
+        // 3-5-2: +0.08 Mult por cada MED (2 MED -> +0.16 Mult)
         const calc352 = calculateChance({
           chain: [med1, med2],
           formation: '3-5-2',
@@ -2391,8 +2359,8 @@ export function getUnitTestCases(): UnitTestCase[] {
           barraRivalBase: 100,
           isExtraTime: false,
         });
-        assertClose(calc352.formationMultBonus, 0.28, 0.01, '3-5-2 con 2 MED debe sumar +0.28 Mult');
-        assertClose(calc352.finalMult, 2.08, 0.01, '3-5-2 con [Santi, Nico Holo+Crack] debe dar 2.08x');
+        assertClose(calc352.formationMultBonus, 0.16, 0.01, '3-5-2 con 2 MED debe sumar +0.16 Mult');
+        assertClose(calc352.finalMult, 1.96, 0.01, '3-5-2 con [Santi, Nico Holo+Crack] debe dar 1.96x');
 
         return `5-3-2 6 cartas=${match532.selectedCardIds!.length} (+12 PG) · 4-3-3=+${calc433.formationChipsBonus} PG · 3-5-2=+${calc352.formationMultBonus} (${calc352.finalMult}x)`;
       }
@@ -2402,10 +2370,29 @@ export function getUnitTestCases(): UnitTestCase[] {
   cases.push(
     defineTest(
       'edition-probabilities-and-canterano-win-only',
-      'Probabilidades de Edición en Tienda/Sobres (75/15/6/3/1) y Canterano +5 CAL solo al ganar',
+      'Probabilidades de Edición progresivas (D1: 90/6/4/0/0, D2+: 80/8/6/4/2) y Canterano +3 CAL solo si juega y gana',
       'Perks',
       () => {
-        const rng = new RogueFutRng('EDITION-PROB-DIST');
+        const N = 4000;
+        const rngD1 = new RogueFutRng('EDITION-PROB-DIST-D1');
+        const countsD1: Record<CardEdition, number> = {
+          NORMAL: 0,
+          FOIL: 0,
+          HOLOGRAFICO: 0,
+          CANTERANO: 0,
+          MALDITO: 0,
+        };
+        const streamD1 = rngD1.stream('tienda');
+        for (let i = 0; i < N; i++) {
+          countsD1[rollCardEdition(streamD1.next(), 1)] += 1;
+        }
+        const pctD1 = (ed: CardEdition) => (countsD1[ed] / N) * 100;
+        assert(pctD1('NORMAL') >= 87 && pctD1('NORMAL') <= 93, `D1 NORMAL ~90%, got ${pctD1('NORMAL').toFixed(1)}%`);
+        assert(pctD1('CANTERANO') >= 4 && pctD1('CANTERANO') <= 8.5, `D1 CANTERANO ~6%, got ${pctD1('CANTERANO').toFixed(1)}%`);
+        assert(pctD1('FOIL') >= 2.5 && pctD1('FOIL') <= 6, `D1 FOIL ~4%, got ${pctD1('FOIL').toFixed(1)}%`);
+        assert(countsD1.HOLOGRAFICO === 0 && countsD1.MALDITO === 0, 'D1 debe tener 0% HOLO y 0% MALDITO');
+
+        const rngD2 = new RogueFutRng('EDITION-PROB-DIST-D2');
         const counts: Record<CardEdition, number> = {
           NORMAL: 0,
           FOIL: 0,
@@ -2413,33 +2400,38 @@ export function getUnitTestCases(): UnitTestCase[] {
           CANTERANO: 0,
           MALDITO: 0,
         };
-        const N = 4000;
-        const stream = rng.stream('tienda');
+        const stream = rngD2.stream('tienda');
         for (let i = 0; i < N; i++) {
-          const ed = rollCardEdition(stream.next());
+          const ed = rollCardEdition(stream.next(), 2);
           counts[ed] += 1;
         }
         const pct = (ed: CardEdition) => (counts[ed] / N) * 100;
-        assert(pct('NORMAL') >= 71 && pct('NORMAL') <= 79, `NORMAL ~75%, got ${pct('NORMAL').toFixed(1)}%`);
-        assert(pct('FOIL') >= 12 && pct('FOIL') <= 18, `FOIL ~15%, got ${pct('FOIL').toFixed(1)}%`);
-        assert(pct('HOLOGRAFICO') >= 4 && pct('HOLOGRAFICO') <= 8.5, `HOLO ~6%, got ${pct('HOLOGRAFICO').toFixed(1)}%`);
-        assert(pct('CANTERANO') >= 1.5 && pct('CANTERANO') <= 5, `CANTERANO ~3%, got ${pct('CANTERANO').toFixed(1)}%`);
-        assert(counts.MALDITO > 0 && pct('MALDITO') <= 2.5, `MALDITO ~1%, got ${pct('MALDITO').toFixed(1)}%`);
+        assert(pct('NORMAL') >= 76 && pct('NORMAL') <= 84, `D2+ NORMAL ~80%, got ${pct('NORMAL').toFixed(1)}%`);
+        assert(pct('FOIL') >= 5.5 && pct('FOIL') <= 10.5, `D2+ FOIL ~8%, got ${pct('FOIL').toFixed(1)}%`);
+        assert(pct('CANTERANO') >= 4 && pct('CANTERANO') <= 8.5, `D2+ CANTERANO ~6%, got ${pct('CANTERANO').toFixed(1)}%`);
+        assert(pct('HOLOGRAFICO') >= 2.5 && pct('HOLOGRAFICO') <= 6, `D2+ HOLO ~4%, got ${pct('HOLOGRAFICO').toFixed(1)}%`);
+        assert(counts.MALDITO > 0 && pct('MALDITO') <= 3.5, `D2+ MALDITO ~2%, got ${pct('MALDITO').toFixed(1)}%`);
 
         const squad = createDefaultSquad();
         const baseCanteranoCal = squad[2].attributes.calidad;
-        const afterLoss = applyCanteranoMatchGrowth(squad, false);
+        const baseCanterano2Cal = squad[10].attributes.calidad;
+        const afterLoss = applyCanteranoMatchGrowth(squad, false, [squad[2].id]);
         assert(
           afterLoss[2].attributes.calidad === baseCanteranoCal,
           'Canterano NO debe subir Calidad si se pierde el partido'
         );
-        const afterWin = applyCanteranoMatchGrowth(squad, true);
+        // Solo jugó squad[2] (no squad[10]): solo squad[2] debe subir +3 CAL
+        const afterWin = applyCanteranoMatchGrowth(squad, true, [squad[2].id]);
         assert(
-          afterWin[2].attributes.calidad === baseCanteranoCal + 5,
-          'Canterano debe subir +5 Calidad al ganar el partido'
+          afterWin[2].attributes.calidad === baseCanteranoCal + 3,
+          'Canterano que jugó debe subir +3 Calidad al ganar'
+        );
+        assert(
+          afterWin[10].attributes.calidad === baseCanterano2Cal,
+          'Canterano que NO jugó en el partido no debe subir Calidad'
         );
 
-        return `N=${pct('NORMAL').toFixed(1)}% F=${pct('FOIL').toFixed(1)}% H=${pct('HOLOGRAFICO').toFixed(1)}% C=${pct('CANTERANO').toFixed(1)}% M=${pct('MALDITO').toFixed(1)}%`;
+        return `D1 N=${pctD1('NORMAL').toFixed(1)}% · D2+ N=${pct('NORMAL').toFixed(1)}% F=${pct('FOIL').toFixed(1)}% C=${pct('CANTERANO').toFixed(1)}% H=${pct('HOLOGRAFICO').toFixed(1)}% M=${pct('MALDITO').toFixed(1)}%`;
       }
     )
   );
@@ -2670,15 +2662,11 @@ export function getUnitTestCases(): UnitTestCase[] {
         let simRun = createDailyRun(seed);
         const decisiones: AccionJugador[] = [];
 
-        // Paso 0: elegir talento inicial en STARTER_PICK
-        const starterId = simRun.starterPerkOffers![0].id;
-        decisiones.push({ tipo: 'ELEGIR_PERK_INICIAL', perkId: starterId });
-        simRun = chooseStarterPerk(simRun, starterId);
-
-        // Paso 1: en el Diario la formación es fija por semilla (sin decisión de formación)
+        // Paso 1: en el Diario la formación es fija por semilla (sin decisión de formación ni STARTER_PICK)
         assert(
-          simRun.formation === getDailyFormationForSeed(simRun.runSeed),
-          'La formación del Diario debe derivarse de la semilla del día'
+          simRun.phase === 'PRE_MATCH' &&
+            simRun.formation === getDailyFormationForSeed(simRun.runSeed),
+          'La formación del Diario debe derivarse de la semilla del día y arrancar en PRE_MATCH'
         );
 
         // Paso 2: iniciar partido
@@ -2833,7 +2821,6 @@ export function getUnitTestCases(): UnitTestCase[] {
           semilla: seed,
           esRetoDiario: true,
           decisiones: [
-            { tipo: 'ELEGIR_PERK_INICIAL', perkId: starterId },
             { tipo: 'INICIAR_PARTIDO' },
             firstAttack!,
             {
@@ -2864,10 +2851,6 @@ export function getUnitTestCases(): UnitTestCase[] {
     let simRun = createDailyRun(`DAILY-${dateKey}`);
     const runRng = new RogueFutRng(simRun.runSeed);
     const decisiones: AccionJugador[] = [];
-
-    const starterId = simRun.starterPerkOffers![0].id;
-    decisiones.push({ tipo: 'ELEGIR_PERK_INICIAL', perkId: starterId });
-    simRun = chooseStarterPerk(simRun, starterId);
 
     let outerGuard = 0;
     while (simRun.phase !== 'GAME_OVER') {
@@ -3421,14 +3404,12 @@ export function getUnitTestCases(): UnitTestCase[] {
         );
 
         // 4. Guardas Number.isInteger en verifyRun (NaN y decimales)
-        const starterId = createInitialRun(seed).starterPerkOffers![0].id;
         const nanMove = verifyRun({
           versionContenido: CONTENT_VERSION,
           versionReglas: RULES_VERSION,
           semilla: seed,
           esRetoDiario: false,
           decisiones: [
-            { tipo: 'ELEGIR_PERK_INICIAL', perkId: starterId },
             { tipo: 'MOVER_CROMO_PLANTILLA', desde: Number.NaN, hasta: 1 },
           ],
         });
@@ -3442,7 +3423,6 @@ export function getUnitTestCases(): UnitTestCase[] {
           semilla: seed,
           esRetoDiario: false,
           decisiones: [
-            { tipo: 'ELEGIR_PERK_INICIAL', perkId: starterId },
             { tipo: 'VENDER_PERK', hueco: 0.5 },
           ],
         });
@@ -3456,7 +3436,6 @@ export function getUnitTestCases(): UnitTestCase[] {
           semilla: seed,
           esRetoDiario: false,
           decisiones: [
-            { tipo: 'ELEGIR_PERK_INICIAL', perkId: starterId },
             { tipo: 'REORDENAR_PERKS', desde: Number.NaN, hasta: 0 },
           ],
         });
@@ -4197,9 +4176,17 @@ export function getUnitTestCases(): UnitTestCase[] {
           perks: [{ ...clausulaCatalog, scalingStacks: 0 }, { ...rondoCatalog, scalingStacks: 3 }],
         };
 
-        // Entrenar dos veces -> Cláusula sube a 2 stacks
+        // Entrenar 1 vez (máx 1/tienda) y fichar 1 cromo -> Cláusula sube a 2 stacks
         run = levelUpCardInShop(run, 0);
-        run = levelUpCardInShop(run, 1);
+        const secondTrainIgnored = levelUpCardInShop(run, 1);
+        assert(
+          secondTrainIgnored.perks[0].scalingStacks === 1 &&
+            secondTrainIgnored.coins === run.coins,
+          'Un segundo entrenamiento en la misma tienda debe quedar bloqueado'
+        );
+        const buyOffer = run.shop!.cards[0];
+        const replaceIdx = run.squad.findIndex((c) => c.position === buyOffer.card.position);
+        run = buyShopCardAndReplace(run, buyOffer.offerId, replaceIdx);
         assert(
           run.perks[0].scalingStacks === 2,
           `Cláusula debía tener 2 stacks antes de vender (tuvo ${run.perks[0].scalingStacks})`
@@ -4259,12 +4246,7 @@ export function getUnitTestCases(): UnitTestCase[] {
           const simRunRng = new RogueFutRng(simRun.runSeed);
           const decisions: AccionJugador[] = [];
 
-          // Elección inicial en STARTER_PICK
-          const starterId = simRun.starterPerkOffers![0].id;
-          simRun = chooseStarterPerk(simRun, starterId);
-          decisions.push({ tipo: 'ELEGIR_PERK_INICIAL', perkId: starterId });
-
-          // Partido 1
+          // Partido 1 (inicio limpio sin STARTER_PICK)
           simRun = startRunMatch(simRun);
           decisions.push({ tipo: 'INICIAR_PARTIDO' });
           let simMatchRng = new RogueFutRng(simRun.matchState.config.seed);
@@ -4447,19 +4429,18 @@ export function getUnitTestCases(): UnitTestCase[] {
           `Los 3 Talentos iniciales deben tener arquetipos distintos (${archetypes.join(', ')})`
         );
 
-        // En Reto Diario, todos los jugadores con la misma fecha reciben las mismas 3 opciones
+        // En Reto Diario, arranca limpio en PRE_MATCH sin STARTER_PICK (mismo mazo/formación por fecha)
         const dailyA = createDailyRun('2026-11-29');
         const dailyB = createDailyRun('DAILY-2026-11-29');
-        const dailyIdsA = (dailyA.starterPerkOffers ?? []).map((p) => p.id).join('|');
-        const dailyIdsB = (dailyB.starterPerkOffers ?? []).map((p) => p.id).join('|');
         assert(
-          dailyA.phase === 'STARTER_PICK' &&
-            dailyA.starterPerkOffers?.length === 3 &&
-            dailyIdsA === dailyIdsB,
-          'En el Reto Diario, todos los jugadores deben recibir las mismas 3 opciones iniciales'
+          dailyA.phase === 'PRE_MATCH' &&
+            dailyA.starterPerkOffers === null &&
+            dailyA.perks.length === 0 &&
+            dailyA.formation === dailyB.formation,
+          'En el Reto Diario, todas las runs deben arrancar limpias en PRE_MATCH sin STARTER_PICK'
         );
 
-        return `3 opciones (${archetypes.join(' / ')}) · Solo COMUN/RARA · Diario idéntico (${offersA.map((p) => p.name).join(', ')})`;
+        return `generateStarterPerkChoices determinista (${archetypes.join(' / ')}) · Diario arranca limpio en PRE_MATCH`;
       }
     )
   );
@@ -4467,46 +4448,33 @@ export function getUnitTestCases(): UnitTestCase[] {
   cases.push(
     defineTest(
       'starter-perk-equip-and-advance',
-      'Elegir 1 de los 3 Talentos iniciales lo equipa en run.perks[0], limpia ofertas y avanza a PRE_MATCH',
+      'Inicio limpio sin STARTER_PICK: arranca directo en PRE_MATCH con perks=[], plantilla NORMAL y 0 revulsivos',
       'Perks',
       () => {
         const initial = createInitialRun('STARTER-FLOW-TEST');
         assert(
-          initial.phase === 'STARTER_PICK' &&
+          initial.phase === 'PRE_MATCH' &&
             initial.perks.length === 0 &&
-            initial.starterPerkOffers?.length === 3,
-          `La nueva run debe arrancar en STARTER_PICK con perks=[] y 3 ofertas (fase=${initial.phase})`
+            initial.starterPerkOffers === null,
+          `La nueva run debe arrancar directo en PRE_MATCH sin STARTER_PICK (fase=${initial.phase})`
+        );
+        assert(
+          initial.squad.every((c) => c.edition === 'NORMAL'),
+          'Toda la plantilla inicial debe arrancar con edition NORMAL'
+        );
+        assert(
+          initial.revulsivos.every((r) => r.used === true),
+          'La nueva run debe arrancar con 0 revulsivos disponibles (todos comprables en tienda)'
         );
 
-        const chosenOffer = initial.starterPerkOffers![1];
-        const afterPick = chooseStarterPerk(initial, chosenOffer.id);
-
+        // Iniciar partido 1 directamente funciona sin paso previo
+        const started = startRunMatch(initial);
         assert(
-          afterPick.phase === 'PRE_MATCH',
-          `Elegir el talento inicial debe avanzar a PRE_MATCH (fue ${afterPick.phase})`
-        );
-        assert(
-          afterPick.perks.length === 1 && afterPick.perks[0].id === chosenOffer.id,
-          `El talento elegido debe equiparse en run.perks[0] (${afterPick.perks[0]?.id} !== ${chosenOffer.id})`
-        );
-        assert(
-          afterPick.matchState.perks.length === 1 &&
-            afterPick.matchState.perks[0].id === chosenOffer.id,
-          'matchState.perks debe quedar sincronizado con el talento inicial'
-        );
-        assert(
-          afterPick.starterPerkOffers === null,
-          'Las ofertas iniciales deben limpiarse tras elegir'
+          started.phase === 'IN_MATCH' && started.matchState.perks.length === 0,
+          'Debe poder iniciarse el partido 1 directamente desde PRE_MATCH'
         );
 
-        // Intentar iniciar partido tras la elección funciona con normalidad
-        const started = startRunMatch(afterPick);
-        assert(
-          started.phase === 'IN_MATCH' && started.matchState.perks[0].id === chosenOffer.id,
-          'Tras elegir el talento inicial debe poder iniciarse el partido 1'
-        );
-
-        return `STARTER_PICK -> ${chosenOffer.name} equipado en hueco 0 -> PRE_MATCH -> IN_MATCH OK`;
+        return `Inicio limpio OK: PRE_MATCH directo · 11/11 NORMAL · 0 revulsivos · 0 perks`;
       }
     )
   );
@@ -4514,15 +4482,30 @@ export function getUnitTestCases(): UnitTestCase[] {
   cases.push(
     defineTest(
       'starter-perk-verify-run-anticheat',
-      'verifyRun exige elección inicial válida de los 3 ofrecidos y rechaza selecciones manipuladas o saltadas',
+      'verifyRun permite iniciar Partido 1 directo desde PRE_MATCH y rechaza ELEGIR_PERK_INICIAL obsoleto',
       'Perks',
       () => {
         const seed = 'STARTER-ANTICHEAT-SEED';
         const offers = generateStarterPerkChoices(seed);
         const validChoice = offers[0];
 
-        // 1. Elección válida + INICIAR_PARTIDO -> válido
-        const validVerif = verifyRun({
+        // 1. INICIAR_PARTIDO directo como decisión #1 -> válido
+        const directVerif = verifyRun({
+          versionContenido: CONTENT_VERSION,
+          versionReglas: RULES_VERSION,
+          semilla: seed,
+          esRetoDiario: false,
+          decisiones: [{ tipo: 'INICIAR_PARTIDO' }],
+        });
+        assert(
+          directVerif.valida === true &&
+            directVerif.finalRunState?.perks.length === 0 &&
+            directVerif.finalRunState?.phase === 'IN_MATCH',
+          `verifyRun debe validar inicio directo en Partido 1 (${directVerif.motivoInvalidez ?? 'ok'})`
+        );
+
+        // 2. Intentar inyectar ELEGIR_PERK_INICIAL -> rechazado (ya no existe fase STARTER_PICK)
+        const legacyStarterVerif = verifyRun({
           versionContenido: CONTENT_VERSION,
           versionReglas: RULES_VERSION,
           semilla: seed,
@@ -4533,47 +4516,11 @@ export function getUnitTestCases(): UnitTestCase[] {
           ],
         });
         assert(
-          validVerif.valida === true &&
-            validVerif.finalRunState?.perks[0]?.id === validChoice.id &&
-            validVerif.finalRunState?.phase === 'IN_MATCH',
-          `verifyRun debe validar una elección inicial legítima (${validVerif.motivoInvalidez ?? 'ok'})`
+          legacyStarterVerif.valida === false,
+          `verifyRun debe rechazar ELEGIR_PERK_INICIAL al no existir STARTER_PICK`
         );
 
-        // 2. Elección manipulada (perk legendario no ofrecido) -> rechazado
-        const offerIds = new Set(offers.map((p) => p.id));
-        const forgedPerkId = !offerIds.has('perk-balon-oro')
-          ? 'perk-balon-oro'
-          : 'perk-contraataque';
-        const forgedVerif = verifyRun({
-          versionContenido: CONTENT_VERSION,
-          versionReglas: RULES_VERSION,
-          semilla: seed,
-          esRetoDiario: false,
-          decisiones: [
-            { tipo: 'ELEGIR_PERK_INICIAL', perkId: forgedPerkId },
-            { tipo: 'INICIAR_PARTIDO' },
-          ],
-        });
-        assert(
-          forgedVerif.valida === false &&
-            Boolean(forgedVerif.motivoInvalidez?.includes('opciones válidas')),
-          `verifyRun debe rechazar un talento inicial manipulado (${forgedVerif.motivoInvalidez})`
-        );
-
-        // 3. Intentar iniciar el partido 1 saltándose STARTER_PICK -> rechazado
-        const skippedVerif = verifyRun({
-          versionContenido: CONTENT_VERSION,
-          versionReglas: RULES_VERSION,
-          semilla: seed,
-          esRetoDiario: false,
-          decisiones: [{ tipo: 'INICIAR_PARTIDO' }],
-        });
-        assert(
-          skippedVerif.valida === false,
-          'verifyRun debe rechazar INICIAR_PARTIDO sin elegir talento inicial antes'
-        );
-
-        return `Válido (${validChoice.id}) OK · Manipulado (${forgedPerkId}) rechazado · Salto STARTER_PICK rechazado`;
+        return `Inicio directo INICIAR_PARTIDO OK · ELEGIR_PERK_INICIAL rechazado`;
       }
     )
   );
@@ -4830,7 +4777,6 @@ export function getUnitTestCases(): UnitTestCase[] {
 
         // 1. Caja B de la Masía: victoria con Pared Rápida activa -> +4 MON extra
         let run = createInitialRun('TANDA3-ECON-CAJAB');
-        run = chooseStarterPerk(run, run.starterPerkOffers![0].id);
         run = { ...run, perks: [{ ...cajaB }], coins: 0 };
         run = startRunMatch(run);
         const meds = run.squad.filter((c) => c.position === 'MED').slice(0, 2);
@@ -4971,16 +4917,10 @@ export function getUnitTestCases(): UnitTestCase[] {
         let expectedRun: RunState | null = null;
         let starterId = '';
 
-        for (let attempt = 1; attempt <= 60 && !foundSeed; attempt++) {
+        for (let attempt = 1; attempt <= 120 && !foundSeed; attempt++) {
           const seed = `TANDA3-VERIFY-${attempt}`;
-          const offers = generateStarterPerkChoices(seed);
-          const matchOffer = offers.find((p) => tanda3TargetIds.has(p.id));
-          if (!matchOffer) continue;
-
           let sim = createInitialRun(seed);
           const rec: AccionJugador[] = [];
-          sim = chooseStarterPerk(sim, matchOffer.id);
-          rec.push({ tipo: 'ELEGIR_PERK_INICIAL', perkId: matchOffer.id });
           sim = startRunMatch(sim);
           rec.push({ tipo: 'INICIAR_PARTIDO' });
           const mRng = new RogueFutRng(sim.matchState.config.seed);
@@ -5009,31 +4949,21 @@ export function getUnitTestCases(): UnitTestCase[] {
             sim = proceedAfterPostMatch(sim, rRng);
             rec.push({ tipo: 'AVANZAR_POST_PARTIDO' });
             if (sim.phase === 'SHOP' && sim.shop) {
-              const rareOffer = sim.shop.cards.find((o) => o.rarity === 'RARA');
-              const replaceIdx = rareOffer
-                ? sim.squad.findIndex((c) => c.position === rareOffer.card.position)
-                : -1;
-              if (
-                rareOffer &&
-                replaceIdx >= 0 &&
-                sim.coins >=
-                  getShopCardEffectivePrice(
-                    rareOffer,
-                    sim.perks.slice(0, sim.maxPerkSlots)
-                  )
-              ) {
-                sim = buyShopCardAndReplace(sim, rareOffer.offerId, replaceIdx);
-                rec.push({
-                  tipo: 'COMPRAR_CROMO_TIENDA',
-                  offerId: rareOffer.offerId,
-                  replaceSquadIndex: replaceIdx,
-                });
-              }
+              const tanda3Offer = sim.shop.perks.find(
+                (o) => tanda3TargetIds.has(o.perk.id) && sim.coins >= o.price
+              );
+              if (!tanda3Offer) continue;
+              sim = buyShopPerk(sim, tanda3Offer.offerId, null);
+              rec.push({
+                tipo: 'COMPRAR_PERK_TIENDA',
+                offerId: tanda3Offer.offerId,
+                replaceSlotIndex: null,
+              });
+              foundSeed = seed;
+              decisions = rec;
+              expectedRun = sim;
+              starterId = tanda3Offer.perk.id;
             }
-            foundSeed = seed;
-            decisions = rec;
-            expectedRun = sim;
-            starterId = matchOffer.id;
           }
         }
 
@@ -5164,8 +5094,6 @@ export function getUnitTestCases(): UnitTestCase[] {
         // Reproducción determinista en verifyRun
         const seed = 'VERIFY-442-BALANCED';
         let run = createInitialRun(seed);
-        const starterId = run.starterPerkOffers![0].id;
-        run = chooseStarterPerk(run, starterId);
         run = startRunMatch(run);
         const defCard = run.squad.find((c) => c.position === 'DEF')!;
         const medCard = run.squad.find((c) => c.position === 'MED')!;
@@ -5185,7 +5113,6 @@ export function getUnitTestCases(): UnitTestCase[] {
           semilla: seed,
           esRetoDiario: false,
           decisiones: [
-            { tipo: 'ELEGIR_PERK_INICIAL', perkId: starterId },
             { tipo: 'INICIAR_PARTIDO' },
             { tipo: 'EJECUTAR_ATAQUE', indiceAtaque: 1, cardIds: attackIds, revulsivoSlot: null },
           ],
@@ -5308,9 +5235,7 @@ export function getUnitTestCases(): UnitTestCase[] {
         for (let i = 0; i < 40 && !foundSeed; i++) {
           const seed = `VERIFY-SHOP-WEIGHT-${i}`;
           let sim = createInitialRun(seed);
-          const starterId = sim.starterPerkOffers![0].id;
-          const decisions: AccionJugador[] = [{ tipo: 'ELEGIR_PERK_INICIAL', perkId: starterId }];
-          sim = chooseStarterPerk(sim, starterId);
+          const decisions: AccionJugador[] = [];
           sim = startRunMatch(sim);
           decisions.push({ tipo: 'INICIAR_PARTIDO' });
           const mRng = new RogueFutRng(sim.matchState.config.seed);
@@ -5383,11 +5308,6 @@ export function getUnitTestCases(): UnitTestCase[] {
           let runA = createInitialRun(seed);
           let runB = createInitialRun(seed);
           const decisiones: AccionJugador[] = [];
-
-          const starterId = runA.starterPerkOffers![0].id;
-          decisiones.push({ tipo: 'ELEGIR_PERK_INICIAL', perkId: starterId });
-          runA = chooseStarterPerk(runA, starterId);
-          runB = chooseStarterPerk(runB, starterId);
 
           decisiones.push({ tipo: 'INICIAR_PARTIDO' });
           runA = startRunMatch(runA);
@@ -5866,8 +5786,7 @@ export function getUnitTestCases(): UnitTestCase[] {
         );
 
         // Run con Bancarrota Total: tras victoria normal salta SHOP directo a PRE_MATCH del partido 2 sin bonus de salto
-        const forcedRun = createDailyRun('2026-11-29', 'BANCARROTA_TOTAL');
-        const pickedRun = chooseStarterPerk(forcedRun, forcedRun.starterPerkOffers![0].id);
+        const pickedRun = createDailyRun('2026-11-29', 'BANCARROTA_TOTAL');
         const postWinRun: RunState = {
           ...pickedRun,
           phase: 'POST_MATCH',
@@ -5935,8 +5854,7 @@ export function getUnitTestCases(): UnitTestCase[] {
         );
 
         // Sin mutador: la tienda abre normalmente con ofertas y skipChoices
-        const normalRun = createInitialRun('NO-MUT-SHOP-CHECK');
-        const normalPicked = chooseStarterPerk(normalRun, normalRun.starterPerkOffers![0].id);
+        const normalPicked = createInitialRun('NO-MUT-SHOP-CHECK');
         const normalPostWin: RunState = {
           ...normalPicked,
           phase: 'POST_MATCH',
@@ -6543,6 +6461,187 @@ export function getUnitTestCases(): UnitTestCase[] {
         );
 
         return `N=${posTotal} cromos sin duplicados · Pos ${(porPct * 100).toFixed(1)}%/${(defPct * 100).toFixed(1)}%/${(medPct * 100).toFixed(1)}%/${(delPct * 100).toFixed(1)}% · D2/D4 Leg tienda ${shopStatsByDiv[2].legendaries}/${shopStatsByDiv[4].legendaries}`;
+      }
+    )
+  );
+
+  cases.push(
+    defineTest(
+      'rebalance-stacker-caps-and-header-goals',
+      'Topes de los 4 stackers (Rondo/Fortín +120, Cazagoles/Cláusula +2.00 Mult) y sin desfase de goles en cabecera',
+      'Perks',
+      () => {
+        const rondo = PERK_CATALOG.find((p) => p.id === 'perk-rondo-eterno')!;
+        const fortin = PERK_CATALOG.find((p) => p.id === 'perk-fortin-inexpugnable')!;
+        const cazagoles = PERK_CATALOG.find((p) => p.id === 'perk-cazagoles-contra')!;
+        const clausula = PERK_CATALOG.find((p) => p.id === 'perk-clausula-rescision')!;
+
+        assert(getScaledPerkValue({ ...rondo, scalingStacks: 50 }, 0) === 120, 'Rondo Eterno debe topar en +120 PEGADA');
+        assert(getScaledPerkValue({ ...fortin, scalingStacks: 50 }, 0) === 120, 'Fortín Inexpugnable debe topar en +120 PEGADA');
+        assertClose(getScaledPerkValue(cazagoles, 100), 2.0, 0.001, 'Cazagoles de Contra debe topar en +2.00 Mult');
+        assertClose(getScaledPerkValue({ ...clausula, scalingStacks: 1 }, 0), 0.1, 0.001, 'Cláusula debe sumar +0.10 por acción');
+        assertClose(getScaledPerkValue({ ...clausula, scalingStacks: 20 }, 0), 2.0, 0.001, 'Cláusula debe alcanzar +2.00 en 20 stacks');
+        assertClose(getScaledPerkValue({ ...clausula, scalingStacks: 50 }, 0), 2.0, 0.001, 'Cláusula debe topar en +2.00 Mult');
+
+        // Verificar que las descripciones ES/EN indican el tope máximo
+        for (const p of [rondo, fortin, cazagoles, clausula]) {
+          assert(
+            p.i18n!.es.description.includes('máx.') && p.i18n!.en.description.includes('max'),
+            `Descripción ES/EN de ${p.id} debe indicar el tope máximo`
+          );
+        }
+
+        // getLiveTotalRunGoals no duplica goles al entrar en POST_MATCH (evita desfase +0.21/+0.28)
+        const baseRun = createInitialRun('HEADER-GOALS-SYNC');
+        const inMatchRun: RunState = {
+          ...baseRun,
+          phase: 'IN_MATCH',
+          totalGoalsScored: 5,
+          matchState: { ...baseRun.matchState, golesUsuario: 3 },
+        };
+        const postMatchRun: RunState = {
+          ...baseRun,
+          phase: 'POST_MATCH',
+          totalGoalsScored: 8,
+          matchState: { ...baseRun.matchState, golesUsuario: 3 },
+        };
+        assert(getLiveTotalRunGoals(inMatchRun) === 8, 'En IN_MATCH debe sumar goles previos + goles del partido');
+        assert(getLiveTotalRunGoals(postMatchRun) === 8, 'En POST_MATCH no debe volver a sumar matchState.golesUsuario');
+
+        return `Topes OK (120/120/+2.00/+2.00) · getLiveTotalRunGoals sincronizado (8/8)`;
+      }
+    )
+  );
+
+  cases.push(
+    defineTest(
+      'rebalance-bar-floor-25-maldito-and-palo-wear',
+      'Suelo estricto 25% Barra (con El Maletín), Maldito multiplicativo (x1.20^n), Gol de Oro 3 cartas y desgaste -10% tras Palo',
+      'Fórmulas',
+      () => {
+        const squad = createDefaultSquad();
+        const maletin = PERK_CATALOG.find((p) => p.specialEffect === 'MALETIN_KICKOFF_15')!;
+        const hooligans = PERK_CATALOG.find((p) => p.specialEffect === 'HOOLIGANS_HOME_25')!;
+        const presion = PERK_CATALOG.find((p) => p.id === 'perk-presion-alta')!;
+        const hormigon = PERK_CATALOG.find((p) => p.specialEffect === 'HORMIGON_ARMADO_RIVAL_PCT')!;
+        const silbato = PERK_CATALOG.find((p) => p.id === 'perk-silbato-casero')!;
+
+        // 1. Suelo estricto 25% de kickoffBarraOriginal incluso con El Maletín (-15%) + 4 reducciones + desgaste Al Palo (-10%)
+        const matchRng = new RogueFutRng('FLOOR-25-TEST');
+        const matchWithMaletin = createMatchState(
+          {
+            seed: 'FLOOR-25-TEST',
+            division: 2,
+            matchNumber: 1,
+            matchType: 'normal',
+            golesRivalOverride: 1,
+            formation: '4-4-2',
+            maxPerkSlots: 5,
+            isHomeGame: true,
+          },
+          squad,
+          [maletin, hooligans, presion, hormigon, silbato],
+          createDefaultRevulsivos(),
+          matchRng
+        );
+        const origBar = matchWithMaletin.kickoffBarraOriginal!;
+        const calcFloor = calculateChance({
+          chain: [squad[1], squad[2], squad[10]],
+          formation: '4-4-2',
+          formationChainBonusApplied: false,
+          perks: [maletin, hooligans, presion, hormigon, silbato],
+          revulsivo: null,
+          barraRivalBase: matchWithMaletin.barraRivalBase,
+          kickoffBarraOriginal: origBar,
+          paloWearActive: true,
+          isExtraTime: false,
+          isHomeGame: true,
+        });
+        assertClose(
+          calcFloor.adjustedBarraRival,
+          round2(origBar * 0.25),
+          0.02,
+          'Suelo estricto 25% de kickoffBarraOriginal con El Maletín + reducciones + Al palo'
+        );
+
+        // 2. Maldito multiplicativo: 2 malditos -> x1.44 (1.20^2), 3 malditos -> x1.728 (1.20^3)
+        const mCard1: PlayerCard = { ...squad[9], id: 'm1', edition: 'MALDITO', tags: [] };
+        const mCard2: PlayerCard = { ...squad[10], id: 'm2', edition: 'MALDITO', tags: [] };
+        const mCard3: PlayerCard = { ...squad[5], id: 'm3', edition: 'MALDITO', tags: [] };
+        const calc2Maldito = calculateChance({
+          chain: [mCard1, mCard2],
+          formation: '4-4-2',
+          formationChainBonusApplied: false,
+          perks: [],
+          revulsivo: null,
+          barraRivalBase: 100,
+          isExtraTime: false,
+        });
+        const calc3Maldito = calculateChance({
+          chain: [mCard1, mCard2, mCard3],
+          formation: '4-4-2',
+          formationChainBonusApplied: false,
+          perks: [],
+          revulsivo: null,
+          barraRivalBase: 100,
+          isExtraTime: false,
+        });
+        assertClose(calc2Maldito.adjustedBarraRival, 144, 0.01, '2 Malditos deben multiplicar Barra x1.44');
+        assertClose(calc3Maldito.adjustedBarraRival, 172.8, 0.01, '3 Malditos deben multiplicar Barra x1.728');
+
+        // 3. Gol de Oro / Último Aliento recupera 3 cartas en lugar de 2
+        const exhaustedAllState: MatchState = {
+          ...matchWithMaletin,
+          status: 'EXTRA_TIME',
+          exhaustedCardIds: squad.map((c) => c.id),
+        };
+        const revivedState = emergencyLastBreathRevive(exhaustedAllState);
+        assert(
+          squad.length - (revivedState.exhaustedCardIds?.length ?? 0) === 3,
+          `Gol de Oro debe recuperar 3 cartas (recuperó ${squad.length - (revivedState.exhaustedCardIds?.length ?? 0)})`
+        );
+
+        // 4. Desgaste de -10% tras ¡Al palo! en la siguiente ocasión del partido
+        const ruleta = PERK_CATALOG.find((p) => p.specialEffect === 'RULETA_X3_OR_PALO')!;
+        let paloState = createMatchState(
+          {
+            seed: 'PALO-WEAR-TEST',
+            division: 1,
+            matchNumber: 1,
+            matchType: 'normal',
+            golesRivalOverride: 1,
+            formation: '4-4-2',
+            maxPerkSlots: 3,
+          },
+          squad,
+          [ruleta],
+          createDefaultRevulsivos(),
+          new RogueFutRng('PALO-WEAR-TEST')
+        );
+        // Forzar un tiro al PALO encontrando semilla de duelo donde Ruleta da PALO_FORZADO
+        let gotPalo = false;
+        for (let attempt = 0; attempt < 20 && !gotPalo; attempt++) {
+          let s = toggleActiveHandCard(paloState, squad[1].id);
+          s = toggleActiveHandCard(s, squad[5].id);
+          const resolved = resolvePendingDuel(s, new RogueFutRng(`PALO-DUEL-${attempt}`));
+          if (resolved.history[resolved.history.length - 1]?.duel.outcome === 'PALO') {
+            paloState = resolved;
+            gotPalo = true;
+          }
+        }
+        assert(gotPalo && paloState.paloWearActive === true, 'Tras un tiro al PALO, paloWearActive debe activarse');
+        let nextChanceState = toggleActiveHandCard(paloState, squad[6].id);
+        nextChanceState = toggleActiveHandCard(nextChanceState, squad[10].id);
+        const nextCalc = nextChanceState.pendingChance!.calculation;
+        assert(nextCalc.paloWearApplied === true, 'La siguiente ocasión debe marcar paloWearApplied=true');
+        assertClose(
+          nextCalc.adjustedBarraRival,
+          round2(paloState.barraRivalBase * 0.9),
+          0.02,
+          'La siguiente ocasión tras un PALO debe aplicar -10% a la Barra Rival'
+        );
+
+        return `Suelo 25%=${calcFloor.adjustedBarraRival}/${origBar} · Maldito 2=${calc2Maldito.adjustedBarraRival} 3=${calc3Maldito.adjustedBarraRival} · Gol de Oro=3 cartas · Palo -10% OK`;
       }
     )
   );
