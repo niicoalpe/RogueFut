@@ -1210,7 +1210,7 @@ const PERK_CATALOG = [
 	},
 	{
 		id: "perk-catenaccio-roto",
-		name: "Catenaçço Roto",
+		name: "Catenaccio Roto",
 		description: "Cadenas con >= 2 DEF otorgan x2.00 Mult en este hueco.",
 		operation: "x_mult",
 		value: 2,
@@ -1219,7 +1219,7 @@ const PERK_CATALOG = [
 		specialEffect: "CATENACCIO_ROTO_2DEF_X2",
 		i18n: {
 			es: {
-				name: "Catenaçço Roto",
+				name: "Catenaccio Roto",
 				description: "Cadenas con >= 2 DEF otorgan x2.00 Mult en este hueco."
 			},
 			en: {
@@ -3222,10 +3222,15 @@ function createProceduralStartingSquad(rng, formation = "4-4-2") {
 		let pool = s.pick(INTERNATIONAL_PLAYER_POOLS);
 		let fullName = `${s.pick(pool.firstNames)} ${s.pick(pool.lastNames)}`;
 		let guard = 0;
-		while (usedNames.has(fullName) && guard < 16) {
+		while (usedNames.has(fullName) && guard < 64) {
 			pool = s.pick(INTERNATIONAL_PLAYER_POOLS);
 			fullName = `${s.pick(pool.firstNames)} ${s.pick(pool.lastNames)}`;
 			guard++;
+		}
+		if (usedNames.has(fullName)) {
+			let suffix = 2;
+			while (usedNames.has(`${fullName} ${suffix}`)) suffix++;
+			fullName = `${fullName} ${suffix}`;
 		}
 		usedNames.add(fullName);
 		const calidadRange = position === "DEL" ? [29, 37] : position === "MED" ? [26, 34] : position === "POR" ? [22, 29] : [21, 29];
@@ -3418,6 +3423,9 @@ function getMaxCardsAllowedForAttack(state, candidateCardId, overrideSelectedIds
 function getTotalRunGoalsForMatch(state) {
 	return Math.max(0, (state.config.runGoalsBeforeMatch ?? 0) + state.golesUsuario);
 }
+function isRevulsivoBlockedByBoss(rev, bossModifier) {
+	return Boolean(rev && bossModifier === "PETRODOLARES_MIN_X2" && rev.operation === "x_mult" && rev.value < 2);
+}
 function buildActivePlayPendingChance(state, selectedCardIds, revulsivoSlotIndex) {
 	const minRequired = getMinCardsRequiredForAttack(state);
 	const maxAllowed = getMaxCardsAllowedForAttack(state, void 0, selectedCardIds);
@@ -3440,7 +3448,8 @@ function buildActivePlayPendingChance(state, selectedCardIds, revulsivoSlotIndex
 			for (const reqId of filter.requiredCardIds) if (!exhaustedSet.has(reqId) && !disabledSet.has(reqId) && !selectedSet.has(reqId)) return null;
 		}
 	}
-	const revulsivo = revulsivoSlotIndex !== null && state.revulsivos[revulsivoSlotIndex] && !state.revulsivos[revulsivoSlotIndex].used ? state.revulsivos[revulsivoSlotIndex] : null;
+	const candidateRevulsivo = revulsivoSlotIndex !== null && state.revulsivos[revulsivoSlotIndex] && !state.revulsivos[revulsivoSlotIndex].used ? state.revulsivos[revulsivoSlotIndex] : null;
+	const revulsivo = candidateRevulsivo && !isRevulsivoBlockedByBoss(candidateRevulsivo, state.config.bossModifier) ? candidateRevulsivo : null;
 	const isExtraTime = state.status === "EXTRA_TIME";
 	const nextChanceNum = state.history.length + 1;
 	const calculation = calculateChance({
@@ -3599,7 +3608,7 @@ function selectRevulsivoForPendingChance(state, slotIndex) {
 	let nextSlotIndex = null;
 	if (slotIndex !== null && slotIndex >= 0 && slotIndex < state.revulsivos.length) {
 		const candidate = state.revulsivos[slotIndex];
-		if (!candidate.used) {
+		if (!candidate.used && !isRevulsivoBlockedByBoss(candidate, state.config.bossModifier)) {
 			chosenRevulsivo = candidate;
 			nextSlotIndex = slotIndex;
 		}
@@ -3642,7 +3651,8 @@ function selectRevulsivoForPendingChance(state, slotIndex) {
 function recalculatePendingChance(state) {
 	if (!state.pendingChance) return state;
 	const slotIdx = state.pendingChance.revulsivoSlotIndex;
-	const revulsivo = slotIdx !== null && state.revulsivos[slotIdx] && !state.revulsivos[slotIdx].used ? state.revulsivos[slotIdx] : null;
+	const candidateRev = slotIdx !== null && state.revulsivos[slotIdx] && !state.revulsivos[slotIdx].used ? state.revulsivos[slotIdx] : null;
+	const revulsivo = candidateRev && !isRevulsivoBlockedByBoss(candidateRev, state.config.bossModifier) ? candidateRev : null;
 	const enablePokerCombos = (state.selectedCardIds?.length ?? 0) >= 1;
 	const calculation = calculateChance({
 		chain: state.pendingChance.chain,
@@ -3738,7 +3748,7 @@ function resolvePendingDuel(state, rng) {
 	};
 	const hasPrimaPorGol = activePerks.some((p) => p.specialEffect === "PRIMA_POR_GOL_2");
 	const instantCoinsEarned = duel.outcome === "GOL" && hasPrimaPorGol ? 2 : 0;
-	const nextRevulsivos = state.revulsivos.map((rev, idx) => idx === pending.revulsivoSlotIndex ? {
+	const nextRevulsivos = state.revulsivos.map((rev, idx) => idx === pending.revulsivoSlotIndex && !isRevulsivoBlockedByBoss(rev, state.config.bossModifier) ? {
 		...rev,
 		used: true
 	} : rev);
@@ -4194,12 +4204,12 @@ function generateDistinctProceduralCard(rng, streamName, rarity, idSuffix, exclu
 	excludedIds.add(candidate.id);
 	return candidate;
 }
-function generateBoosterPack(rng, source, idPrefix, division = 1) {
+function generateBoosterPack(rng, source, idPrefix, division = 1, excludedSquadNames) {
 	const s = rng.stream("sobres");
 	const slot1Rarity = rollShopCardRarity(s.next(), division, 1);
 	const slot2Rarity = rollShopCardRarity(s.next(), division, 2);
 	const slot3Rarity = rollBoosterPackBonusRarity(s.next(), division);
-	const usedNames = /* @__PURE__ */ new Set();
+	const usedNames = new Set(excludedSquadNames ?? []);
 	const usedIds = /* @__PURE__ */ new Set();
 	return {
 		source,
@@ -4292,7 +4302,7 @@ function generateShopState(rng, ownedPerkIds, rerollCount = 0, division = 1, mut
 	const tag = `r${rerollCount}`;
 	const slot1Rarity = rollShopCardRarity(s.next(), division, 1);
 	const slot2Rarity = rollShopCardRarity(s.next(), division, 2);
-	const usedCardNames = /* @__PURE__ */ new Set();
+	const usedCardNames = new Set(shopContext?.excludedSquadNames ?? []);
 	const usedCardIds = /* @__PURE__ */ new Set();
 	const slot1Card = generateDistinctProceduralCard(rng, "tienda", slot1Rarity, `${tag}-c1`, usedCardNames, usedCardIds);
 	const slot2Card = generateDistinctProceduralCard(rng, "tienda", slot2Rarity, `${tag}-c2`, usedCardNames, usedCardIds);
@@ -4653,7 +4663,7 @@ const INFINITE_BOSS_ROTATION = [
 	{
 		modifier: "PETRODOLARES_MIN_X2",
 		title: "Modificador Élite: Chequera Galáctica",
-		description: "Multiplicadores menores a x2.0 no cuentan."
+		description: "Anula multiplicadores individuales < x2.0 (incl. Holográfico x1.5 y Chilena x1.5), no el Mult total."
 	},
 	{
 		modifier: "REGIMEN_PENALTIES_2",
@@ -4736,7 +4746,7 @@ function getOpponentMeta(division, matchNumber, runSeed) {
 			isHomeGame,
 			bossModifier: "PETRODOLARES_MIN_X2",
 			bossModifierTitle: "Modificador de Jefe: Chequera Galáctica",
-			bossModifierDescription: "Multiplicadores menores a x2.0 no cuentan.",
+			bossModifierDescription: "Anula multiplicadores individuales < x2.0 (incl. Holográfico x1.5 y Chilena x1.5), no el Mult total.",
 			golesRivalHint: "1 - 2 goles"
 		};
 	}
@@ -5171,7 +5181,8 @@ function proceedAfterPostMatch(run, runRng) {
 	const shop = generateShopState(runRng, run.perks.map((p) => p.id), 0, run.division, activeMutator, {
 		seed: run.runSeed,
 		matchNumber: run.matchNumber,
-		coins: nextCoins
+		coins: nextCoins,
+		excludedSquadNames: run.squad.map((c) => c.name)
 	});
 	const shopRun = {
 		...run,
@@ -5190,7 +5201,8 @@ function enterShopAfterPromotion(run, runRng) {
 	const shop = generateShopState(runRng, run.perks.map((p) => p.id), 0, nextDivision, activeMutator, {
 		seed: run.runSeed,
 		matchNumber: 1,
-		coins: run.coins
+		coins: run.coins,
+		excludedSquadNames: run.squad.map((c) => c.name)
 	});
 	const shopRun = {
 		...run,
@@ -5233,7 +5245,8 @@ function rerollShopInRun(run, runRng) {
 		...generateShopState(runRng, run.perks.map((p) => p.id), nextRerollCount, run.division, activeMutator, {
 			seed: run.runSeed,
 			matchNumber: run.matchNumber,
-			coins: remainingCoins
+			coins: remainingCoins,
+			excludedSquadNames: run.squad.map((c) => c.name)
 		}),
 		hasPurchased: Boolean(run.shop.hasPurchased),
 		packBought: Boolean(run.shop.packBought)
@@ -5293,7 +5306,7 @@ function buyShopPerk(run, offerId, replaceSlotIndex = null) {
 }
 function buyBoosterPackInRun(run, runRng) {
 	if (!run.shop || run.shop.mutatorRules?.closed || run.shop.mutatorRules?.disablePack || run.shop.packBought || run.coins < run.shop.packPrice) return run;
-	const pack = generateBoosterPack(runRng, "SHOP", `d${run.division}-p${run.matchNumber}-r${run.shop.rerollCount}`, run.division);
+	const pack = generateBoosterPack(runRng, "SHOP", `d${run.division}-p${run.matchNumber}-r${run.shop.rerollCount}`, run.division, run.squad.map((c) => c.name));
 	return {
 		...run,
 		coins: run.coins - run.shop.packPrice,
@@ -5380,7 +5393,7 @@ function applySkipShopReward(run, rewardType, runRng, foilTargetSquadIndex) {
 		totalCoinsEarned: run.totalCoinsEarned + 8
 	});
 	if (rewardType === "FREE_PACK") {
-		const pack = generateBoosterPack(runRng, "SKIP_REWARD", `skip-d${run.division}-p${run.matchNumber}`, run.division);
+		const pack = generateBoosterPack(runRng, "SKIP_REWARD", `skip-d${run.division}-p${run.matchNumber}`, run.division, run.squad.map((c) => c.name));
 		return {
 			...run,
 			activePack: pack
@@ -5399,6 +5412,17 @@ function applySkipShopReward(run, rewardType, runRng, foilTargetSquadIndex) {
 		});
 	}
 	return run;
+}
+function abandonRunToGameOver(run) {
+	if (run.phase === "GAME_OVER") return run;
+	return {
+		...run,
+		lives: 0,
+		phase: "GAME_OVER",
+		shop: null,
+		activePack: null,
+		lastRewards: null
+	};
 }
 function syncPreMatchEdits(run, squad, perks) {
 	const formation = run.formation;
@@ -5818,6 +5842,10 @@ function verifyRun(payload) {
 				matchRng = kicked.matchRng;
 				break;
 			}
+			case "ABANDONAR_RUN":
+				if (run.phase === "GAME_OVER" || run.matchesWon < 1) return buildInvalid(`Decisión #${i + 1}: ABANDONAR_RUN requiere >= 1 partido ganado y run activa.`, i, run);
+				run = abandonRunToGameOver(run);
+				break;
 			default: return buildInvalid(`Acción desconocida en decisión #${i + 1}.`, i, run);
 		}
 	}

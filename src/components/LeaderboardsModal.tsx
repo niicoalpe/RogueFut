@@ -22,6 +22,7 @@ import {
   PlayerProfile,
   RankingScope,
   RankingsResponse,
+  readCachedLocalProfileSync,
 } from '../services/backend';
 import {
   formatNumber as formatI18nNumber,
@@ -370,7 +371,9 @@ export const LeaderboardsModal: React.FC<LeaderboardsModalProps> = ({
   );
   const reducedMotion = usePrefersReducedMotion();
   const [activeTab, setActiveTab] = useState<RankingScope>(initialTab);
-  const [profile, setProfile] = useState<PlayerProfile | null>(null);
+  const [profile, setProfile] = useState<PlayerProfile | null>(() =>
+    readCachedLocalProfileSync()
+  );
   const [response, setResponse] = useState<RankingsResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);

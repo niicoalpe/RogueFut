@@ -362,10 +362,15 @@ export function createProceduralStartingSquad(
     let pool = s.pick(INTERNATIONAL_PLAYER_POOLS);
     let fullName = `${s.pick(pool.firstNames)} ${s.pick(pool.lastNames)}`;
     let guard = 0;
-    while (usedNames.has(fullName) && guard < 16) {
+    while (usedNames.has(fullName) && guard < 64) {
       pool = s.pick(INTERNATIONAL_PLAYER_POOLS);
       fullName = `${s.pick(pool.firstNames)} ${s.pick(pool.lastNames)}`;
       guard++;
+    }
+    if (usedNames.has(fullName)) {
+      let suffix = 2;
+      while (usedNames.has(`${fullName} ${suffix}`)) suffix++;
+      fullName = `${fullName} ${suffix}`;
     }
     usedNames.add(fullName);
 

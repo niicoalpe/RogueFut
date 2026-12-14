@@ -37,7 +37,6 @@ import {
 import {
   DefeatLang,
   resolveDefeatContext,
-  useAnimatedCounter,
   usePrefersReducedMotion,
 } from './DefeatScreen';
 import { RivalCrest } from './RivalCrest';
@@ -115,6 +114,8 @@ export const GameOverSummary: React.FC<GameOverSummaryProps> = ({
   );
 
   const isNewRecord = run.matchesWon > previousBestMatchesWon;
+  const isTiedRecord =
+    previousBestMatchesWon > 0 && run.matchesWon === previousBestMatchesWon;
   const matchesNeeded = Math.max(1, previousBestMatchesWon - run.matchesWon + 1);
 
   const soundEnabledRef = useRef(soundEnabled);
@@ -129,11 +130,11 @@ export const GameOverSummary: React.FC<GameOverSummaryProps> = ({
   const rawDivisionsCleared = run.divisionsCleared ?? 0;
   const rawTotalPeligro = Math.round(run.totalPeligro ?? 0);
 
-  // Contadores animados reutilizados de 3.3d (60 FPS, instantáneos si reduced-motion)
-  const animMatchesWon = useAnimatedCounter(run.matchesWon, 180, 420, reducedMotion);
-  const animDivisions = useAnimatedCounter(rawDivisionsCleared, 260, 380, reducedMotion);
-  const animTotalPeligro = useAnimatedCounter(rawTotalPeligro, 340, 500, reducedMotion);
-  const animGoalsScored = useAnimatedCounter(run.totalGoalsScored, 420, 420, reducedMotion);
+  // Mostrar cifras finales exactas sin contadores intermedios engañosos
+  const animMatchesWon = run.matchesWon;
+  const animDivisions = rawDivisionsCleared;
+  const animTotalPeligro = rawTotalPeligro;
+  const animGoalsScored = run.totalGoalsScored;
 
   const discoveryStats = useMemo(
     () => getPerkDiscoveryStats(discoveredPerkIds),
@@ -441,7 +442,7 @@ export const GameOverSummary: React.FC<GameOverSummaryProps> = ({
       >
         {/* Récord personal */}
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs sm:text-[13px]">
-          {isNewRecord ? (
+          {isNewRecord || careerSubmitStatus === 'NEW_PERSONAL_BEST' ? (
             <>
               <span
                 style={reducedMotion ? undefined : { animationDelay: '580ms' }}
@@ -475,12 +476,16 @@ export const GameOverSummary: React.FC<GameOverSummaryProps> = ({
                 ·
               </span>
               <span className="text-rose-200">
-                {t(
-                  matchesNeeded === 1
-                    ? 'gameOver.shortMissingOne'
-                    : 'gameOver.shortMissingMany',
-                  { count: matchesNeeded }
-                )}
+                {previousBestMatchesWon === 0
+                  ? t('defeat.recordZeroHint')
+                  : isTiedRecord
+                  ? t('defeat.recordTiedHint')
+                  : t(
+                      matchesNeeded === 1
+                        ? 'gameOver.shortMissingOne'
+                        : 'gameOver.shortMissingMany',
+                      { count: matchesNeeded }
+                    )}
               </span>
             </span>
           )}

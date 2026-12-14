@@ -425,6 +425,18 @@ function getTotalRunGoalsForMatch(state: MatchState): number {
   return Math.max(0, (state.config.runGoalsBeforeMatch ?? 0) + state.golesUsuario);
 }
 
+export function isRevulsivoBlockedByBoss(
+  rev: Revulsivo | null | undefined,
+  bossModifier?: BossModifierId
+): boolean {
+  return Boolean(
+    rev &&
+      bossModifier === 'PETRODOLARES_MIN_X2' &&
+      rev.operation === 'x_mult' &&
+      rev.value < 2.0
+  );
+}
+
 function buildActivePlayPendingChance(
   state: MatchState,
   selectedCardIds: string[],
@@ -468,11 +480,16 @@ function buildActivePlayPendingChance(
     }
   }
 
-  const revulsivo =
+  const candidateRevulsivo =
     revulsivoSlotIndex !== null &&
     state.revulsivos[revulsivoSlotIndex] &&
     !state.revulsivos[revulsivoSlotIndex].used
       ? state.revulsivos[revulsivoSlotIndex]
+      : null;
+  const revulsivo =
+    candidateRevulsivo &&
+    !isRevulsivoBlockedByBoss(candidateRevulsivo, state.config.bossModifier)
+      ? candidateRevulsivo
       : null;
 
   const isExtraTime = state.status === 'EXTRA_TIME';
@@ -854,7 +871,10 @@ export function selectRevulsivoForPendingChance(
 
   if (slotIndex !== null && slotIndex >= 0 && slotIndex < state.revulsivos.length) {
     const candidate = state.revulsivos[slotIndex];
-    if (!candidate.used) {
+    if (
+      !candidate.used &&
+      !isRevulsivoBlockedByBoss(candidate, state.config.bossModifier)
+    ) {
       chosenRevulsivo = candidate;
       nextSlotIndex = slotIndex;
     }
@@ -903,9 +923,13 @@ export function recalculatePendingChance(state: MatchState): MatchState {
   if (!state.pendingChance) return state;
 
   const slotIdx = state.pendingChance.revulsivoSlotIndex;
-  const revulsivo =
+  const candidateRev =
     slotIdx !== null && state.revulsivos[slotIdx] && !state.revulsivos[slotIdx].used
       ? state.revulsivos[slotIdx]
+      : null;
+  const revulsivo =
+    candidateRev && !isRevulsivoBlockedByBoss(candidateRev, state.config.bossModifier)
+      ? candidateRev
       : null;
 
   const enablePokerCombos = (state.selectedCardIds?.length ?? 0) >= 1;
@@ -1046,9 +1070,12 @@ export function resolvePendingDuel(
   const instantCoinsEarned =
     duel.outcome === 'GOL' && hasPrimaPorGol ? 2 : 0;
 
-  // Mark revulsivo as consumed if used
+  // Mark revulsivo as consumed if used (never consume silently if nullified by Chequera Galáctica)
   const nextRevulsivos = state.revulsivos.map((rev, idx) =>
-    idx === pending.revulsivoSlotIndex ? { ...rev, used: true } : rev
+    idx === pending.revulsivoSlotIndex &&
+    !isRevulsivoBlockedByBoss(rev, state.config.bossModifier)
+      ? { ...rev, used: true }
+      : rev
   );
 
   let nextGolesUsuario =

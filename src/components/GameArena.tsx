@@ -26,6 +26,8 @@ import {
   getLocalizedFormationText,
   getMaxCardsAllowedForAttack,
   getMinCardsRequiredForAttack,
+  isRevulsivoBlockedByBoss,
+  round2,
 } from '../core';
 import {
   ChanceRecord,
@@ -1747,6 +1749,8 @@ export const GameArena: React.FC<GameArenaProps> = ({
 
   const handleToggleRevulsivoSlot = (slotIdx: number) => {
     if (shotPhase !== 'idle' || !matchState.pendingChance) return;
+    const rev = matchState.revulsivos[slotIdx];
+    if (isRevulsivoBlockedByBoss(rev, opponent.bossModifier)) return;
     const isCurrentlySelected =
       matchState.pendingChance.revulsivoSlotIndex === slotIdx;
     onSelectRevulsivo(isCurrentlySelected ? null : slotIdx);
@@ -2205,7 +2209,14 @@ export const GameArena: React.FC<GameArenaProps> = ({
           barraRivalBase={matchState.barraRivalBase}
           kickoffBarraOriginal={matchState.kickoffBarraOriginal}
           maletinApplied={Boolean(matchState.maletinApplied)}
-          adjustedDefensePreview={livePreviewCalc?.adjustedBarraRival ?? null}
+          adjustedDefensePreview={
+            livePreviewCalc?.adjustedBarraRival ??
+            (opponent.bossModifier === 'GALACTICOS_LAST_CHANCE_25' &&
+            (liveChanceNumber >= Math.max(1, matchState.chancesRegularTotal) ||
+              matchState.status === 'EXTRA_TIME')
+              ? round2(matchState.barraRivalBase * 1.25)
+              : null)
+          }
           effectiveBarPreview={
             impactRecord ? impactRecord.duel.barraEfectiva : null
           }
@@ -2294,15 +2305,20 @@ export const GameArena: React.FC<GameArenaProps> = ({
               {matchState.revulsivos.map((rev, idx) => {
                 const isSelected =
                   matchState.pendingChance?.revulsivoSlotIndex === idx;
+                const isBlocked = isRevulsivoBlockedByBoss(rev, opponent.bossModifier);
                 const revText = localizeRevulsivo(rev, activeLang);
                 return (
                   <button
                     key={rev.id}
                     type="button"
-                    disabled={rev.used}
+                    disabled={rev.used || isBlocked}
                     onClick={() => handleToggleRevulsivoSlot(idx)}
-                    className={`tablet-touch-target p-2.5 rounded-xl border-2 text-left transition-colors cursor-pointer disabled:opacity-35 disabled:pointer-events-none ${
-                      isSelected
+                    className={`tablet-touch-target p-2.5 rounded-xl border-2 text-left transition-colors cursor-pointer disabled:pointer-events-none ${
+                      isBlocked && !rev.used
+                        ? 'bg-rose-950/60 border-rose-400/50 opacity-80'
+                        : rev.used
+                        ? 'bg-slate-900/90 border-white/15 opacity-35'
+                        : isSelected
                         ? 'bg-[#ffd700]/20 border-[#ffd700]'
                         : 'bg-slate-900/90 border-white/15 hover:border-[#00f0ff]'
                     }`}
@@ -2311,15 +2327,31 @@ export const GameArena: React.FC<GameArenaProps> = ({
                       <span className="font-display text-base font-bold text-white">
                         {revText.name}
                       </span>
-                      <span className="text-[10px] font-mono-tabular font-bold text-[#ffd700]">
+                      <span
+                        className={`text-[10px] font-mono-tabular font-bold ${
+                          isBlocked && !rev.used ? 'text-rose-300' : 'text-[#ffd700]'
+                        }`}
+                      >
                         {rev.used
                           ? t('arena.revUsed')
+                          : isBlocked
+                          ? t('arena.revNullifiedBadge')
                           : isSelected
                           ? t('arena.revActive')
                           : t('arena.revActivate')}
                       </span>
                     </div>
-                    <p className="text-xs text-slate-300 mt-0.5">{revText.description}</p>
+                    <p
+                      className={`text-xs mt-0.5 ${
+                        isBlocked && !rev.used ? 'text-rose-200/90' : 'text-slate-300'
+                      }`}
+                    >
+                      {isBlocked && !rev.used
+                        ? t('arena.revNullifiedDesc', {
+                            value: rev.value.toFixed(1),
+                          })
+                        : revText.description}
+                    </p>
                   </button>
                 );
               })}
@@ -2869,25 +2901,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                   ? t('arena.allExhaustedSuero')
                   : t('arena.allExhaustedEmergency')}
               </p>
-              {canUseInyeccion ? (
-                <button
-                  type="button"
-                  onClick={handleToggleInyeccionMode}
-                  className="arcade-btn-emerald inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold cursor-pointer"
-                >
-                  <Syringe className="w-4 h-4" aria-hidden="true" />
-                  {t('arena.btnUseInyeccion')}
-                </button>
-              ) : canUseSuero ? (
-                <button
-                  type="button"
-                  onClick={handleToggleSueroMode}
-                  className="arcade-btn-emerald inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold cursor-pointer"
-                >
-                  <Droplets className="w-4 h-4" aria-hidden="true" />
-                  {t('arena.btnUseSuero')}
-                </button>
-              ) : (
+              <div className="flex flex-wrap items-center justify-center gap-2">
                 <button
                   type="button"
                   onClick={() => {
@@ -2899,7 +2913,27 @@ export const GameArena: React.FC<GameArenaProps> = ({
                   <HeartPulse className="w-4 h-4" aria-hidden="true" />
                   {t('arena.btnLastBreath')}
                 </button>
-              )}
+                {canUseInyeccion && (
+                  <button
+                    type="button"
+                    onClick={handleToggleInyeccionMode}
+                    className="arcade-btn-emerald inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold cursor-pointer"
+                  >
+                    <Syringe className="w-4 h-4" aria-hidden="true" />
+                    {t('arena.btnUseInyeccion')}
+                  </button>
+                )}
+                {canUseSuero && (
+                  <button
+                    type="button"
+                    onClick={handleToggleSueroMode}
+                    className="arcade-btn-emerald inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold cursor-pointer"
+                  >
+                    <Droplets className="w-4 h-4" aria-hidden="true" />
+                    {t('arena.btnUseSuero')}
+                  </button>
+                )}
+              </div>
             </div>
           ) : (
             <>
@@ -3508,15 +3542,20 @@ export const GameArena: React.FC<GameArenaProps> = ({
               {matchState.revulsivos.map((rev, idx) => {
                 const isSelected =
                   matchState.pendingChance?.revulsivoSlotIndex === idx;
+                const isBlocked = isRevulsivoBlockedByBoss(rev, opponent.bossModifier);
                 const revText = localizeRevulsivo(rev, activeLang);
                 return (
                   <button
                     key={rev.id}
                     type="button"
-                    disabled={rev.used}
+                    disabled={rev.used || isBlocked}
                     onClick={() => handleToggleRevulsivoSlot(idx)}
-                    className={`min-h-[44px] p-2.5 rounded-xl border-2 text-left transition-colors cursor-pointer disabled:opacity-35 disabled:pointer-events-none ${
-                      isSelected
+                    className={`min-h-[44px] p-2.5 rounded-xl border-2 text-left transition-colors cursor-pointer disabled:pointer-events-none ${
+                      isBlocked && !rev.used
+                        ? 'bg-rose-950/60 border-rose-400/50 opacity-80'
+                        : rev.used
+                        ? 'bg-slate-900/90 border-white/15 opacity-35'
+                        : isSelected
                         ? 'bg-[#ffd700]/20 border-[#ffd700]'
                         : 'bg-slate-900/90 border-white/15 hover:border-[#00f0ff]'
                     }`}
@@ -3525,15 +3564,31 @@ export const GameArena: React.FC<GameArenaProps> = ({
                       <span className="font-display text-base font-bold text-white">
                         {revText.name}
                       </span>
-                      <span className="text-[11px] font-mono-tabular font-bold text-[#ffd700]">
+                      <span
+                        className={`text-[11px] font-mono-tabular font-bold ${
+                          isBlocked && !rev.used ? 'text-rose-300' : 'text-[#ffd700]'
+                        }`}
+                      >
                         {rev.used
                           ? t('arena.revUsed')
+                          : isBlocked
+                          ? t('arena.revNullifiedBadge')
                           : isSelected
                           ? t('arena.revActive')
                           : t('arena.revActivate')}
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-300 mt-0.5">{revText.description}</p>
+                    <p
+                      className={`text-[11px] mt-0.5 ${
+                        isBlocked && !rev.used ? 'text-rose-200/90' : 'text-slate-300'
+                      }`}
+                    >
+                      {isBlocked && !rev.used
+                        ? t('arena.revNullifiedDesc', {
+                            value: rev.value.toFixed(1),
+                          })
+                        : revText.description}
+                    </p>
                   </button>
                 );
               })}

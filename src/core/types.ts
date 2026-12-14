@@ -685,7 +685,8 @@ export type AccionJugador =
       rewardType: SkipRewardType;
       foilTargetSquadIndex?: number;
     }
-  | { tipo: 'SIGUIENTE_PARTIDO' };
+  | { tipo: 'SIGUIENTE_PARTIDO' }
+  | { tipo: 'ABANDONAR_RUN' };
 
 export interface RunClientSummary {
   partidosGanados: number;

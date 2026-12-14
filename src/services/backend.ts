@@ -2235,32 +2235,77 @@ export class SupabaseBackend implements RogueFutBackend {
       throw selectError;
     }
 
+    const localSeed = await this.fallback.getProfile();
+
     if (existing) {
-      return this.mapProfileRow(existing);
+      let resolvedRow = existing;
+      // Si el perfil remoto quedó con el apodo por defecto por un fallo previo de guardado,
+      // pero el jugador ya había guardado un apodo personalizado en local, sincronizarlo.
+      const remoteName = sanitizeNickname(existing.manager_name, DEFAULT_NICKNAME);
+      const localName = sanitizeNickname(localSeed.nickname, DEFAULT_NICKNAME);
+      const localCountry = normalizeCountryCode(localSeed.countryCode, DEFAULT_COUNTRY_CODE);
+      if (remoteName === DEFAULT_NICKNAME && localName !== DEFAULT_NICKNAME) {
+        const { data: syncedRow, error: syncError } = await this.client
+          .from('profiles')
+          .update({
+            manager_name: localName,
+            country: localCountry,
+          })
+          .eq('id', user.id)
+          .select('id, manager_name, country, created_at')
+          .single<SupabaseProfileRow>();
+        if (!syncError && syncedRow) {
+          resolvedRow = syncedRow;
+        }
+      }
+      const mapped = this.mapProfileRow(resolvedRow);
+      try {
+        await this.fallback.saveProfile({
+          nickname: mapped.nickname,
+          countryCode: mapped.countryCode,
+          countryFlag: mapped.countryFlag,
+        });
+      } catch {
+        // Ignorar errores de almacenamiento local
+      }
+      return mapped;
     }
 
-    const localSeed = await this.fallback.getProfile();
     const initialName = sanitizeNickname(localSeed.nickname, DEFAULT_NICKNAME);
     const initialCountry = normalizeCountryCode(
       localSeed.countryCode,
       DEFAULT_COUNTRY_CODE
     );
 
-    const { data: inserted, error: upsertError } = await this.client
+    // Usar INSERT (nunca UPSERT): authenticated tiene GRANT INSERT y GRANT UPDATE (manager_name, country),
+    // sin UPDATE sobre `id`, por lo que ON CONFLICT DO UPDATE falla con 42501 en PostgreSQL.
+    const { data: inserted, error: insertError } = await this.client
       .from('profiles')
-      .upsert(
-        {
-          id: user.id,
-          manager_name: initialName,
-          country: initialCountry,
-        },
-        { onConflict: 'id' }
-      )
+      .insert({
+        id: user.id,
+        manager_name: initialName,
+        country: initialCountry,
+      })
       .select('id, manager_name, country, created_at')
       .single<SupabaseProfileRow>();
 
-    if (upsertError || !inserted) {
-      throw upsertError ?? new Error('No se pudo inicializar el perfil en Supabase.');
+    if (insertError) {
+      // Condición de carrera: otro tab/petición creó el perfil justo antes
+      if (insertError.code === '23505') {
+        const { data: raced, error: raceErr } = await this.client
+          .from('profiles')
+          .select('id, manager_name, country, created_at')
+          .eq('id', user.id)
+          .single<SupabaseProfileRow>();
+        if (!raceErr && raced) {
+          return this.mapProfileRow(raced);
+        }
+      }
+      throw insertError;
+    }
+
+    if (!inserted) {
+      throw new Error('No se pudo inicializar el perfil en Supabase.');
     }
 
     return this.mapProfileRow(inserted);
@@ -2308,21 +2353,20 @@ export class SupabaseBackend implements RogueFutBackend {
           ? normalizeCountryCode(input.countryCode, current.countryCode)
           : current.countryCode;
 
-      const { data: savedRow, error: upsertError } = await this.client
+      // Usar UPDATE sobre las únicas columnas con GRANT UPDATE (manager_name, country)
+      // tras asegurar la fila vía ensureProfileForUser (INSERT).
+      const { data: savedRow, error: updateError } = await this.client
         .from('profiles')
-        .upsert(
-          {
-            id: user.id,
-            manager_name: nextNickname,
-            country: nextCountryCode,
-          },
-          { onConflict: 'id' }
-        )
+        .update({
+          manager_name: nextNickname,
+          country: nextCountryCode,
+        })
+        .eq('id', user.id)
         .select('id, manager_name, country, created_at')
         .single<SupabaseProfileRow>();
 
-      if (upsertError || !savedRow) {
-        throw upsertError ?? new Error('No se pudo guardar el perfil en Supabase.');
+      if (updateError || !savedRow) {
+        throw updateError ?? new Error('No se pudo guardar el perfil en Supabase.');
       }
 
       // La sincronización de manager_name y country hacia public.runs se realiza
@@ -2464,9 +2508,14 @@ export class SupabaseBackend implements RogueFutBackend {
           });
         }
 
+        const { data: sessionData } = await this.client.auth.getSession();
+        const accessToken = sessionData.session?.access_token;
         const { data: fnData, error: fnError } = await this.client.functions.invoke(
           'verify-career-run',
-          { body: { careerReplay: replay } }
+          {
+            body: { careerReplay: replay },
+            ...(accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : {}),
+          }
         );
         if (fnError) {
           const errCtx = (fnError as { context?: { json?: () => Promise<unknown> } })?.context;
@@ -2537,9 +2586,14 @@ export class SupabaseBackend implements RogueFutBackend {
           });
         }
 
+        const { data: sessionData } = await this.client.auth.getSession();
+        const accessToken = sessionData.session?.access_token;
         const { data: fnData, error: fnError } = await this.client.functions.invoke(
           'verify-daily-run',
-          { body: { dailyReplay: replay } }
+          {
+            body: { dailyReplay: replay },
+            ...(accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : {}),
+          }
         );
         if (fnError) {
           // Intentar extraer respuesta JSON estructurada de errores HTTP (p. ej. 400/401/413/500)
@@ -3210,6 +3264,42 @@ export function getLocalRankingsSnapshot(
 
 export function getLocalProfileSnapshot(): Promise<PlayerProfile> {
   return localFallbackBackend.getProfile();
+}
+
+/**
+ * Lee de forma síncrona el perfil guardado en localStorage (si existe) para evitar
+ * el parpadeo inicial de "Míster_Invitado" antes de que resuelva backend.getProfile().
+ */
+export function readCachedLocalProfileSync(): PlayerProfile | null {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return null;
+    const raw = window.localStorage.getItem(BACKEND_PROFILE_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<PlayerProfile> | null;
+    if (!parsed || typeof parsed !== 'object') return null;
+    const nickname = sanitizeNickname(parsed.nickname, DEFAULT_NICKNAME);
+    const countryCode = normalizeCountryCode(parsed.countryCode, DEFAULT_COUNTRY_CODE);
+    const guestId =
+      typeof parsed.guestId === 'string' && UUID_ANY_REGEX.test(parsed.guestId)
+        ? parsed.guestId
+        : '';
+    return {
+      guestId,
+      nickname,
+      countryCode,
+      countryFlag: countryCodeToFlagEmoji(countryCode),
+      createdAtIso:
+        typeof parsed.createdAtIso === 'string'
+          ? parsed.createdAtIso
+          : new Date().toISOString(),
+      updatedAtIso:
+        typeof parsed.updatedAtIso === 'string'
+          ? parsed.updatedAtIso
+          : new Date().toISOString(),
+    };
+  } catch {
+    return null;
+  }
 }
 
 export const backend: RogueFutBackend =

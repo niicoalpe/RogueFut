@@ -374,22 +374,12 @@ export const DefeatScreen: React.FC<DefeatScreenProps> = ({
   );
   const realBestPlayPeligro = Math.max(bestPlayPeligro, matchHistoryMaxPeligro);
 
-  // Animated counters (60 FPS RAF, skipped immediately on tap or reduced-motion)
-  const animMatchesWon = useAnimatedCounter(run.matchesWon, 920, 480, skipReveal);
+  // Mostrar cifras finales exactas sin contadores intermedios engañosos
+  const animMatchesWon = run.matchesWon;
   const divisionTarget = run.isInfiniteMode ? run.infiniteSeason : run.division;
-  const animDivisionNum = useAnimatedCounter(divisionTarget, 1120, 420, skipReveal);
-  const animBestPlay = useAnimatedCounter(
-    Math.round(realBestPlayPeligro),
-    1320,
-    560,
-    skipReveal
-  );
-  const animGoalsTotal = useAnimatedCounter(
-    run.totalGoalsScored,
-    1520,
-    480,
-    skipReveal
-  );
+  const animDivisionNum = divisionTarget;
+  const animBestPlay = Math.round(realBestPlayPeligro);
+  const animGoalsTotal = run.totalGoalsScored;
 
   // Record & Album retention data
   const isNewRecord = run.matchesWon > previousBestMatchesWon;

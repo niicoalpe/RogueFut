@@ -161,11 +161,15 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
     ? 0
     : Math.max(0, 100 - ghostWidthPct);
 
-  const surplusSafe = Math.floor(Math.max(0, shotPeligro - maxEffectiveBar));
-  const missingToSafe = Math.max(1, Math.ceil(maxEffectiveBar - shotPeligro));
-  const missingToMin = Math.max(1, Math.ceil(minEffectiveBar - shotPeligro));
-  const impactSurplus = Math.floor(Math.max(0, shotPeligro - defenseValue));
-  const impactMissing = Math.max(1, Math.ceil(defenseValue - shotPeligro));
+  const roundedPeligro = Math.round(shotPeligro);
+  const roundedDefense = Math.round(defenseValue);
+  const roundedMaxBar = Math.round(maxEffectiveBar);
+  const roundedMinBar = Math.round(minEffectiveBar);
+  const surplusSafe = Math.max(0, roundedPeligro - roundedMaxBar);
+  const missingToSafe = Math.max(1, roundedMaxBar - roundedPeligro);
+  const missingToMin = Math.max(1, roundedMinBar - roundedPeligro);
+  const impactSurplus = Math.max(0, roundedPeligro - roundedDefense);
+  const impactMissing = Math.max(1, roundedDefense - roundedPeligro);
 
   const formatBarThreshold = (value: number): string => {
     const rounded = Math.round(value);

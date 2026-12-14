@@ -6,6 +6,7 @@ import {
 import { round2 } from './formulas';
 import { RogueFutRng } from './rng';
 import {
+  abandonRunToGameOver,
   advanceFromShopToNextMatch,
   applySkipShopReward,
   buyBoosterPackInRun,
@@ -920,6 +921,18 @@ export function verifyRun(
         const kicked = kickoffMatchHeadless(run);
         run = kicked.readyRun;
         matchRng = kicked.matchRng;
+        break;
+      }
+
+      case 'ABANDONAR_RUN': {
+        if (run.phase === 'GAME_OVER' || run.matchesWon < 1) {
+          return buildInvalid(
+            `Decisión #${i + 1}: ABANDONAR_RUN requiere >= 1 partido ganado y run activa.`,
+            i,
+            run
+          );
+        }
+        run = abandonRunToGameOver(run);
         break;
       }
 

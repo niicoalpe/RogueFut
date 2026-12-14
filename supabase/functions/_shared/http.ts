@@ -6,7 +6,11 @@ const DEFAULT_ALLOWED_ORIGINS = [
   'http://127.0.0.1:3000',
   'http://localhost:4173',
   'http://127.0.0.1:4173',
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
 ];
+
+const PAGES_PREVIEW_ORIGIN_REGEX = /^https:\/\/[a-z0-9-]+\.roguefut\.pages\.dev$/i;
 
 function resolveAllowedOrigins(): string[] {
   const configured = Deno.env.get('ALLOWED_ORIGINS')?.trim();
@@ -20,10 +24,17 @@ function resolveAllowedOrigins(): string[] {
   return parsed.length > 0 ? parsed : DEFAULT_ALLOWED_ORIGINS;
 }
 
+function isOriginAllowed(origin: string, allowedOrigins: readonly string[]): boolean {
+  if (allowedOrigins.includes(origin)) return true;
+  if (PAGES_PREVIEW_ORIGIN_REGEX.test(origin)) return true;
+  return false;
+}
+
 export function getCorsHeaders(req?: Request): Record<string, string> {
   const allowedOrigins = resolveAllowedOrigins();
   const baseHeaders: Record<string, string> = {
-    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Headers':
+      'authorization, x-client-info, apikey, content-type, x-supabase-api-version, x-region, traceparent, tracestate, baggage',
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
   };
 
@@ -36,7 +47,7 @@ export function getCorsHeaders(req?: Request): Record<string, string> {
 
   const requestOrigin = req?.headers.get('origin')?.trim();
   const allowedOrigin =
-    requestOrigin && allowedOrigins.includes(requestOrigin)
+    requestOrigin && isOriginAllowed(requestOrigin, allowedOrigins)
       ? requestOrigin
       : allowedOrigins[0];
 

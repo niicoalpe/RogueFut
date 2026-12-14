@@ -300,9 +300,11 @@ export const en: Record<TranslationKey, string> = {
   'bossMod.BARRO_FISICO_60.banner': '⚠️ EXTREME MUD: Only cards with PHY >= 60 score',
   'bossMod.BARRO_FISICO_60.badge': 'HEAVY PITCH',
   'bossMod.PETRODOLARES_MIN_X2.title': 'GALACTIC CHECKBOOK',
-  'bossMod.PETRODOLARES_MIN_X2.desc': 'Multipliers below x2.0 do not count.',
-  'bossMod.PETRODOLARES_MIN_X2.banner': '⚠️ GALACTIC CHECKBOOK: Multipliers below x2.0 do not count',
-  'bossMod.PETRODOLARES_MIN_X2.badge': 'ONLY >= x2.0',
+  'bossMod.PETRODOLARES_MIN_X2.desc':
+    'Nullifies individual multipliers < x2.0 (incl. Holographic x1.5 & Bicycle Kick x1.5), not total Mult.',
+  'bossMod.PETRODOLARES_MIN_X2.banner':
+    '⚠️ GALACTIC CHECKBOOK: Nullifies individual multipliers < x2.0 (incl. Holo x1.5 & Bicycle Kick x1.5), not total Mult',
+  'bossMod.PETRODOLARES_MIN_X2.badge': 'INDIV. MULT >= x2.0',
   'bossMod.REGIMEN_PENALTIES_2.title': 'RIGGED REFEREE',
   'bossMod.REGIMEN_PENALTIES_2.desc': 'Rival starts with referee advantage (1–2 goals).',
   'bossMod.REGIMEN_PENALTIES_2.banner': '⚠️ RIGGED REF: Rival starts with referee advantage (1–2 goals)',
@@ -584,6 +586,9 @@ export const en: Record<TranslationKey, string> = {
   'arena.revUsed': 'USED',
   'arena.revActive': 'ACTIVE',
   'arena.revActivate': 'ACTIVATE',
+  'arena.revNullifiedBadge': 'NULLIFIED (< x2.0)',
+  'arena.revNullifiedDesc':
+    'Nullified by Galactic Checkbook (x{value} < x2.0). Cannot be used or consumed.',
   'arena.revBtn': 'Super-Sub ({count})',
   'arena.revBtnAriaActive': 'Super-Sub: {name}',
   'arena.revBtnAriaIdle': 'Play Super-Sub ({count})',
@@ -614,9 +619,9 @@ export const en: Record<TranslationKey, string> = {
   'arena.oneTwoUpper': 'ONE-TWO +30',
   'arena.allExhaustedTitle': 'Your entire squad is exhausted!',
   'arena.allExhaustedInyeccion':
-    'Activate Miracle Injection to revive up to 2 exhausted players and finish the attack.',
+    'Use Last Breath to recover 2 players for free, or activate Miracle Injection to pick which 2 to revive.',
   'arena.allExhaustedSuero':
-    'Activate Saline Drip to recover 1 exhausted player.',
+    'Use Last Breath to recover 2 players for free, or activate Saline Drip to pick 1 player to revive.',
   'arena.allExhaustedEmergency':
     'Emergency rally 2 tired players to launch this final attack.',
   'arena.btnUseInyeccion': 'Use Miracle Injection (Revive 2)',
@@ -1243,7 +1248,7 @@ export const en: Record<TranslationKey, string> = {
 
   // Revulsivos (Super-Subs)
   'revulsivo.sprintFinal.name': 'Final Sprint',
-  'revulsivo.sprintFinal.desc': 'Single use: +35 POWER for this duel.',
+  'revulsivo.sprintFinal.desc': 'Single use: +{value} POWER for this duel.',
   'revulsivo.chilena.name': 'Bicycle Kick',
   'revulsivo.chilena.desc': 'Single use: x1.50 Mult for this duel.',
   'revulsivo.marcaje.name': 'Iron Marking',

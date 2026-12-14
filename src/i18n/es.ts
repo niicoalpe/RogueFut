@@ -297,9 +297,11 @@ export const es = {
   'bossMod.BARRO_FISICO_60.banner': '⚠️ BARRIZAL EXTREMO: Solo puntúan cromos con Físico >= 60',
   'bossMod.BARRO_FISICO_60.badge': 'TERRENO PESADO',
   'bossMod.PETRODOLARES_MIN_X2.title': 'CHEQUERA GALÁCTICA',
-  'bossMod.PETRODOLARES_MIN_X2.desc': 'Multiplicadores menores a x2.0 no cuentan.',
-  'bossMod.PETRODOLARES_MIN_X2.banner': '⚠️ CHEQUERA GALÁCTICA: Multiplicadores menores a x2.0 no cuentan',
-  'bossMod.PETRODOLARES_MIN_X2.badge': 'SOLO >= x2.0',
+  'bossMod.PETRODOLARES_MIN_X2.desc':
+    'Anula multiplicadores individuales < x2.0 (incl. Holográfico x1.5 y Chilena x1.5), no el Mult total.',
+  'bossMod.PETRODOLARES_MIN_X2.banner':
+    '⚠️ CHEQUERA GALÁCTICA: Anula multiplicadores individuales < x2.0 (incl. Holo x1.5 y Chilena x1.5), no el Mult total',
+  'bossMod.PETRODOLARES_MIN_X2.badge': 'MULT INDIV. >= x2.0',
   'bossMod.REGIMEN_PENALTIES_2.title': 'ARBITRAJE COMPRADO',
   'bossMod.REGIMEN_PENALTIES_2.desc': 'El rival arranca con ventaja arbitral (1–2 goles).',
   'bossMod.REGIMEN_PENALTIES_2.banner': '⚠️ ARBITRAJE COMPRADO: Rival arranca con ventaja arbitral (1–2 goles)',
@@ -581,6 +583,9 @@ export const es = {
   'arena.revUsed': 'AGOTADO',
   'arena.revActive': 'ACTIVO',
   'arena.revActivate': 'ACTIVAR',
+  'arena.revNullifiedBadge': 'ANULADO (< x2.0)',
+  'arena.revNullifiedDesc':
+    'Anulado por Chequera Galáctica (x{value} < x2.0). No se puede usar ni se consume.',
   'arena.revBtn': 'Revulsivo ({count})',
   'arena.revBtnAriaActive': 'Revulsivo: {name}',
   'arena.revBtnAriaIdle': 'Jugar Revulsivo ({count})',
@@ -611,9 +616,9 @@ export const es = {
   'arena.oneTwoUpper': 'PARED +30',
   'arena.allExhaustedTitle': '¡Toda la plantilla está agotada!',
   'arena.allExhaustedInyeccion':
-    'Activa tu Inyección Milagrosa para revivir hasta 2 jugadores agotados y completar el ataque.',
+    'Usa Último Aliento para recuperar 2 jugadores gratis, o activa tu Inyección Milagrosa para elegir a cuáles 2 revivir.',
   'arena.allExhaustedSuero':
-    'Activa tu Suero Fisiológico para recuperar a 1 jugador agotado.',
+    'Usa Último Aliento para recuperar 2 jugadores gratis, o activa tu Suero Fisiológico para elegir a 1 jugador.',
   'arena.allExhaustedEmergency':
     'Reagrupa de emergencia a 2 jugadores cansados para lanzar este último ataque.',
   'arena.btnUseInyeccion': 'Usar Inyección Milagrosa (Revivir 2)',
@@ -1242,7 +1247,7 @@ export const es = {
 
   // Revulsivos (Super-Subs)
   'revulsivo.sprintFinal.name': 'Sprint Final',
-  'revulsivo.sprintFinal.desc': 'Un solo uso: +35 PEGADA para este duelo.',
+  'revulsivo.sprintFinal.desc': 'Un solo uso: +{value} PEGADA para este duelo.',
   'revulsivo.chilena.name': 'Remate de Chilena',
   'revulsivo.chilena.desc': 'Un solo uso: x1.50 mult para este duelo.',
   'revulsivo.marcaje.name': 'Marcaje Férreo',

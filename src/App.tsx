@@ -7,6 +7,7 @@ import {
   Trophy,
 } from 'lucide-react';
 import {
+  abandonRunToGameOver,
   advanceFromShopToNextMatch,
   applySkipShopReward,
   buildSavedRunPayload,
@@ -1005,17 +1006,25 @@ export default function App() {
     };
   }, [runState.lives, showingArenaImpact]);
 
+  const headerCoins =
+    runState.phase === 'POST_MATCH' &&
+    !showingArenaImpact &&
+    runState.matchState.status === 'VICTORIA' &&
+    runState.lastRewards
+      ? runState.coins + runState.lastRewards.totalCoinsEarned
+      : runState.coins;
+
   useEffect(() => {
     let coinTimer: number | undefined;
-    if (runState.coins > prevCoinsRef.current) {
+    if (headerCoins > prevCoinsRef.current) {
       setCoinHudPop(true);
       coinTimer = window.setTimeout(() => setCoinHudPop(false), 480);
     }
-    prevCoinsRef.current = runState.coins;
+    prevCoinsRef.current = headerCoins;
     return () => {
       if (coinTimer) window.clearTimeout(coinTimer);
     };
-  }, [runState.coins]);
+  }, [headerCoins]);
 
   useEffect(() => {
     const seed = runState.matchState.config.seed;
@@ -1148,14 +1157,6 @@ export default function App() {
     },
     [commitRun, dailyMeta.dateKey]
   );
-
-  const handleAbandonRun = useCallback(() => {
-    clearSavedRun();
-    setHasSavedRun(false);
-    setHasObsoleteSavedRun(false);
-    handleRestartRun();
-    setAppView('menu');
-  }, [handleRestartRun]);
 
   const handleResetAllData = useCallback(() => {
     clearSavedRun();
@@ -1374,6 +1375,47 @@ export default function App() {
     },
     [verifyAndSubmitRun, t]
   );
+
+  const handleAbandonRun = useCallback(() => {
+    let targetRun: RunState | null = null;
+    if (appView === 'game' && runStateRef.current.phase !== 'GAME_OVER') {
+      targetRun = runStateRef.current;
+    } else {
+      const saved = loadSavedRun();
+      if (saved && saved.runState.phase !== 'GAME_OVER') {
+        targetRun = saved.runState;
+        decisionLogRef.current = [...saved.decisionLog];
+      }
+    }
+
+    clearSavedRun();
+    setHasSavedRun(false);
+    setHasObsoleteSavedRun(false);
+
+    if (targetRun && targetRun.matchesWon >= 1) {
+      setShowingArenaImpact(false);
+      recordDecision({ tipo: 'ABANDONAR_RUN' });
+      const ended = abandonRunToGameOver(targetRun);
+      commitRun(ended);
+      setAppView('game');
+      if (ended.isDailyChallenge) {
+        finalizeAndVerifyDailyRun(ended);
+      } else {
+        verifyAndSubmitRun(ended);
+      }
+      return;
+    }
+
+    handleRestartRun();
+    setAppView('menu');
+  }, [
+    appView,
+    commitRun,
+    finalizeAndVerifyDailyRun,
+    handleRestartRun,
+    recordDecision,
+    verifyAndSubmitRun,
+  ]);
 
   const handleToggleCard = useCallback(
     (cardId: string) => {
@@ -1901,13 +1943,13 @@ export default function App() {
           </div>
 
           <div
-            aria-label={headerTexts.coinsAria(runState.coins)}
+            aria-label={headerTexts.coinsAria(headerCoins)}
             className={`gpu-layer inline-flex items-center gap-1 px-2 h-9 rounded-lg bg-[#051d10]/90 border border-[#ffd700]/35 font-mono-tabular text-xs font-black text-[#ffd700] whitespace-nowrap shrink-0 ${
               coinHudPop ? 'animate-coin-pop' : ''
             }`}
           >
             <Coins className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>{runState.coins}</span>
+            <span>{headerCoins}</span>
           </div>
 
           {activeDailyMod && (
@@ -2014,7 +2056,7 @@ export default function App() {
                   }`}
                 >
                   <Coins className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>{runState.coins}</span>
+                  <span>{headerCoins}</span>
                 </div>
               </div>
 
@@ -2155,13 +2197,13 @@ export default function App() {
               </div>
 
               <div
-                aria-label={headerTexts.coinsAria(runState.coins)}
+                aria-label={headerTexts.coinsAria(headerCoins)}
                 className={`gpu-layer shrink-0 h-8 px-2.5 rounded-xl bg-[#051d10]/85 border border-[#ffd700]/35 flex items-center justify-center gap-1 font-mono-tabular text-xs font-black text-[#ffd700] whitespace-nowrap ${
                   coinHudPop ? 'animate-coin-pop' : ''
                 }`}
               >
                 <Coins className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>{runState.coins}</span>
+                <span>{headerCoins}</span>
               </div>
 
               <div className="h-8 shrink-0 flex items-center overflow-visible">
@@ -2257,7 +2299,7 @@ export default function App() {
                 }`}
               >
                 <Coins className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>{runState.coins}</span>
+                <span>{headerCoins}</span>
               </div>
 
               <div className="mobile-landscape-compact-perks hidden shrink-0">

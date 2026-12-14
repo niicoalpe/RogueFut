@@ -258,14 +258,18 @@ const REVULSIVO_KEY_MAP: Readonly<
 };
 
 export function localizeRevulsivo(
-  rev: { id: string; name: string; description: string },
+  rev: { id: string; name: string; description: string; value?: number },
   lang: Language
 ): { name: string; description: string } {
   const keys = REVULSIVO_KEY_MAP[rev.id];
   if (!keys) return { name: rev.name, description: rev.description };
+  const params =
+    rev.id === 'rev-sprint-final'
+      ? { value: Math.round(rev.value ?? 35) }
+      : undefined;
   return {
     name: translate(lang, keys.nameKey),
-    description: translate(lang, keys.descKey),
+    description: translate(lang, keys.descKey, params),
   };
 }
 

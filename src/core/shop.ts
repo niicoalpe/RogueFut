@@ -397,13 +397,14 @@ export function generateBoosterPack(
   rng: RogueFutRng,
   source: BoosterPackState['source'],
   idPrefix: string,
-  division = 1
+  division = 1,
+  excludedSquadNames?: readonly string[]
 ): BoosterPackState {
   const s = rng.stream('sobres');
   const slot1Rarity = rollShopCardRarity(s.next(), division, 1);
   const slot2Rarity = rollShopCardRarity(s.next(), division, 2);
   const slot3Rarity = rollBoosterPackBonusRarity(s.next(), division);
-  const usedNames = new Set<string>();
+  const usedNames = new Set<string>(excludedSquadNames ?? []);
   const usedIds = new Set<string>();
   const cards: PlayerCard[] = [
     generateDistinctProceduralCard(
@@ -533,7 +534,12 @@ export function generateShopState(
   rerollCount = 0,
   division = 1,
   mutator?: Mutator | null,
-  shopContext?: { seed: string; matchNumber: number; coins: number }
+  shopContext?: {
+    seed: string;
+    matchNumber: number;
+    coins: number;
+    excludedSquadNames?: readonly string[];
+  }
 ): ShopState {
   const rules: MutatorShopRules | null = mutator?.reglasTienda
     ? mutator.reglasTienda({
@@ -570,7 +576,7 @@ export function generateShopState(
 
   const slot1Rarity = rollShopCardRarity(s.next(), division, 1);
   const slot2Rarity = rollShopCardRarity(s.next(), division, 2);
-  const usedCardNames = new Set<string>();
+  const usedCardNames = new Set<string>(shopContext?.excludedSquadNames ?? []);
   const usedCardIds = new Set<string>();
 
   const slot1Card = generateDistinctProceduralCard(

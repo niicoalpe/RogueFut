@@ -802,7 +802,7 @@ export const PERK_CATALOG: readonly Perk[] = [
   // [30] R8
   {
     id: 'perk-catenaccio-roto',
-    name: 'Catenaçço Roto',
+    name: 'Catenaccio Roto',
     description: 'Cadenas con >= 2 DEF otorgan x2.00 Mult en este hueco.',
     operation: 'x_mult',
     value: 2.0,
@@ -811,7 +811,7 @@ export const PERK_CATALOG: readonly Perk[] = [
     specialEffect: 'CATENACCIO_ROTO_2DEF_X2',
     i18n: {
       es: {
-        name: 'Catenaçço Roto',
+        name: 'Catenaccio Roto',
         description: 'Cadenas con >= 2 DEF otorgan x2.00 Mult en este hueco.',
       },
       en: {

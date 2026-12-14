@@ -223,7 +223,8 @@ const INFINITE_BOSS_ROTATION: readonly {
   {
     modifier: 'PETRODOLARES_MIN_X2',
     title: 'Modificador Élite: Chequera Galáctica',
-    description: 'Multiplicadores menores a x2.0 no cuentan.',
+    description:
+      'Anula multiplicadores individuales < x2.0 (incl. Holográfico x1.5 y Chilena x1.5), no el Mult total.',
   },
   {
     modifier: 'REGIMEN_PENALTIES_2',
@@ -342,7 +343,8 @@ export function getOpponentMeta(
       isHomeGame,
       bossModifier: 'PETRODOLARES_MIN_X2',
       bossModifierTitle: 'Modificador de Jefe: Chequera Galáctica',
-      bossModifierDescription: 'Multiplicadores menores a x2.0 no cuentan.',
+      bossModifierDescription:
+        'Anula multiplicadores individuales < x2.0 (incl. Holográfico x1.5 y Chilena x1.5), no el Mult total.',
       golesRivalHint: '1 - 2 goles',
     };
   }
@@ -1049,7 +1051,12 @@ export function proceedAfterPostMatch(
     0,
     run.division,
     activeMutator,
-    { seed: run.runSeed, matchNumber: run.matchNumber, coins: nextCoins }
+    {
+      seed: run.runSeed,
+      matchNumber: run.matchNumber,
+      coins: nextCoins,
+      excludedSquadNames: run.squad.map((c) => c.name),
+    }
   );
 
   const shopRun: RunState = {
@@ -1083,7 +1090,12 @@ export function enterShopAfterPromotion(
     0,
     nextDivision,
     activeMutator,
-    { seed: run.runSeed, matchNumber: 1, coins: run.coins }
+    {
+      seed: run.runSeed,
+      matchNumber: 1,
+      coins: run.coins,
+      excludedSquadNames: run.squad.map((c) => c.name),
+    }
   );
   const shopRun: RunState = {
     ...run,
@@ -1168,6 +1180,7 @@ export function rerollShopInRun(run: RunState, runRng: RogueFutRng): RunState {
         seed: run.runSeed,
         matchNumber: run.matchNumber,
         coins: remainingCoins,
+        excludedSquadNames: run.squad.map((c) => c.name),
       }
     ),
     hasPurchased: Boolean(run.shop.hasPurchased),
@@ -1277,7 +1290,8 @@ export function buyBoosterPackInRun(
     runRng,
     'SHOP',
     `d${run.division}-p${run.matchNumber}-r${run.shop.rerollCount}`,
-    run.division
+    run.division,
+    run.squad.map((c) => c.name)
   );
   return {
     ...run,
@@ -1431,7 +1445,8 @@ export function applySkipShopReward(
       runRng,
       'SKIP_REWARD',
       `skip-d${run.division}-p${run.matchNumber}`,
-      run.division
+      run.division,
+      run.squad.map((c) => c.name)
     );
     return {
       ...run,
@@ -1457,6 +1472,18 @@ export function applySkipShopReward(
   }
 
   return run;
+}
+
+export function abandonRunToGameOver(run: RunState): RunState {
+  if (run.phase === 'GAME_OVER') return run;
+  return {
+    ...run,
+    lives: 0,
+    phase: 'GAME_OVER',
+    shop: null,
+    activePack: null,
+    lastRewards: null,
+  };
 }
 
 export function syncPreMatchEdits(

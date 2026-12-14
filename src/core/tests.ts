@@ -2054,7 +2054,7 @@ export function getUnitTestCases(): UnitTestCase[] {
           `Aspersor debe duplicar PEGADA de 2 cartas (${calc2.finalFichas}) y Pared Infinita sumar +0.50 Mult (${calc2.finalMult})`
         );
 
-        // 2. Catenaçço Roto (>=2 DEF -> x2) + El '9' Tanque (DEL tras MED +50% CAL)
+        // 2. Catenaccio Roto (>=2 DEF -> x2) + El '9' Tanque (DEL tras MED +50% CAL)
         const calcDefTank = calculateChance({
           chain: [squad[1], squad[3], squad[5], squad[10]], // DEF, DEF, MED, DEL (CAL 34 -> +17)
           formation: '4-4-2',
@@ -2067,7 +2067,7 @@ export function getUnitTestCases(): UnitTestCase[] {
         assert(
           calcDefTank.perkSteps[0].multAfter === calcDefTank.perkSteps[0].multBefore * 2.0 &&
             calcDefTank.perkSteps[1].fichasAfter - calcDefTank.perkSteps[1].fichasBefore === 17,
-          'Catenaçço Roto (2 DEF -> x2) y El 9 Tanque (+17 PEGADA tras MED) deben activarse'
+          'Catenaccio Roto (2 DEF -> x2) y El 9 Tanque (+17 PEGADA tras MED) deben activarse'
         );
 
         // 3. Barrilete Cósmico (4ª ocasión: mejor cromo aporta x3 PEGADA -> +2x extra)
