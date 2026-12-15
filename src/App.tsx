@@ -2392,8 +2392,8 @@ export default function App() {
               title={activeDailyMod.description}
               className="shrink-0 rounded-xl border border-[#00f0ff]/65 bg-gradient-to-r from-[#1e1b4b]/95 via-[#0f172a]/95 to-[#1e1b4b]/95 px-2 pc:px-3 py-1 flex flex-col gap-0.5 text-xs min-w-0"
             >
-              <div className="flex items-center justify-between gap-2 min-w-0">
-                <div className="flex items-center gap-1.5 min-w-0 flex-1">
+              <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-2 gap-y-1 min-w-0">
+                <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
                   <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-[#00f0ff] text-slate-950 font-mono-tabular font-black text-[9px] mland:text-[11px] shrink-0">
                     {t('app.daily.tagWithDate', { date: runState.dailyChallenge.dateKey })}
                   </span>
@@ -2401,13 +2401,14 @@ export default function App() {
                     modifierId={runState.dailyChallenge.modifierId}
                     lang={lang}
                     size="sm"
+                    className="min-w-0 max-w-full"
                   />
                   <span className="hidden xl:inline text-[11px] text-cyan-100/80 truncate min-w-0">
                     · {activeDailyMod.description}
                   </span>
                 </div>
 
-                <div className="flex items-center gap-1.5 pc:gap-2 font-mono-tabular text-[10px] mland:text-[11px] pc:text-[11px] font-bold shrink-0 whitespace-nowrap">
+                <div className="flex items-center gap-1.5 pc:gap-2 font-mono-tabular text-[10px] mland:text-[11px] pc:text-[11px] font-bold shrink-0 whitespace-nowrap ml-auto">
                   <span className="text-[#00f0ff]">
                     {t('app.daily.dangerStat', {
                       value: formatNumber(Math.round(runState.totalPeligro ?? 0)),

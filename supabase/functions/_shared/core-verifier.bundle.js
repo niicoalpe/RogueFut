@@ -2795,7 +2795,8 @@ function createDefaultRevulsivos() {
 function createStartingRevulsivos() {
 	return createDefaultRevulsivos().map((rev) => ({
 		...rev,
-		used: true
+		used: true,
+		acquired: false
 	}));
 }
 const INTERNATIONAL_PLAYER_POOLS = [
@@ -3408,11 +3409,38 @@ function evaluateMutatorCardFilter(state, overrideSelectedIds) {
 		rng: createMutatorRngStream(state.config.seed, state.config.division, state.config.matchNumber, chanceNumber, "filtrar-cartas")
 	});
 }
+function isCardBlockedByBossModifier(card, bossModifier) {
+	return bossModifier === "BARRO_FISICO_60" && card.attributes.fisico < 60;
+}
 function getAvailableSquadCount(state) {
 	const exhaustedSet = new Set(state.exhaustedCardIds ?? []);
 	const filter = evaluateMutatorCardFilter(state);
 	const disabledSet = new Set(filter?.disabledCardIds ?? []);
 	return state.squad.filter((c) => !exhaustedSet.has(c.id) && !disabledSet.has(c.id)).length;
+}
+function getUsableAvailableSquadCount(state) {
+	const exhaustedSet = new Set(state.exhaustedCardIds ?? []);
+	const filter = evaluateMutatorCardFilter(state);
+	const disabledSet = new Set(filter?.disabledCardIds ?? []);
+	const bossModifier = state.config.bossModifier ?? "NONE";
+	return state.squad.filter((c) => !exhaustedSet.has(c.id) && !disabledSet.has(c.id) && !isCardBlockedByBossModifier(c, bossModifier)).length;
+}
+function canUseEmergencyLastBreath(state) {
+	const exhaustedIds = state.exhaustedCardIds ?? [];
+	if (exhaustedIds.length === 0) return false;
+	const rawAvailable = getAvailableSquadCount(state);
+	if (rawAvailable === 0) return true;
+	if (!(state.status === "EXTRA_TIME")) return false;
+	if (getUsableAvailableSquadCount(state) >= 3) return false;
+	const cardById = new Map(state.squad.map((c) => [c.id, c]));
+	const filter = evaluateMutatorCardFilter(state);
+	const disabledSet = new Set(filter?.disabledCardIds ?? []);
+	const bossModifier = state.config.bossModifier ?? "NONE";
+	const hasUsableExhausted = exhaustedIds.some((id) => {
+		const card = cardById.get(id);
+		return Boolean(card) && !disabledSet.has(id) && !isCardBlockedByBossModifier(card, bossModifier);
+	});
+	return rawAvailable < 3 || hasUsableExhausted;
 }
 function getMinCardsRequiredForAttack(state) {
 	const available = getAvailableSquadCount(state);
@@ -3584,14 +3612,29 @@ function activateSueroFisiologico(state, targetCardId) {
 	};
 }
 /**
-* Emergency fallback when 0 available players remain in Attack 4 / Extra Time (Golden Goal)
-* and no Inyección Milagrosa is available: recovers up to 3 exhausted players.
+* Emergency fallback when 0 available players remain, or in Extra Time (Golden Goal)
+* when fewer than 3 usable (non-exhausted, non-boss-blocked) players remain:
+* recovers exhausted players (prioritizing usable ones) up to 3 playable cards.
 */
 function emergencyLastBreathRevive(state) {
-	if (getAvailableSquadCount(state) > 0) return state;
+	if (!canUseEmergencyLastBreath(state)) return state;
 	const exhaustedIds = state.exhaustedCardIds ?? [];
 	if (exhaustedIds.length === 0) return state;
-	const toRevive = new Set(exhaustedIds.slice(0, 3));
+	const isGoldenGoal = state.status === "EXTRA_TIME";
+	const usableAvailable = getUsableAvailableSquadCount(state);
+	const reviveCount = isGoldenGoal ? Math.max(1, 3 - usableAvailable) : 3;
+	const cardById = new Map(state.squad.map((c) => [c.id, c]));
+	const filter = evaluateMutatorCardFilter(state);
+	const disabledSet = new Set(filter?.disabledCardIds ?? []);
+	const bossModifier = state.config.bossModifier ?? "NONE";
+	const usableExhaustedIds = exhaustedIds.filter((id) => {
+		const card = cardById.get(id);
+		if (!card) return false;
+		return !disabledSet.has(id) && !isCardBlockedByBossModifier(card, bossModifier);
+	});
+	const otherExhaustedIds = exhaustedIds.filter((id) => !usableExhaustedIds.includes(id));
+	const prioritized = [...usableExhaustedIds, ...otherExhaustedIds];
+	const toRevive = new Set(prioritized.slice(0, reviveCount));
 	return {
 		...state,
 		exhaustedCardIds: exhaustedIds.filter((id) => !toRevive.has(id))
@@ -3774,7 +3817,8 @@ function resolvePendingDuel(state, rng) {
 	const instantCoinsEarned = duel.outcome === "GOL" && hasPrimaPorGol ? 2 : 0;
 	const nextRevulsivos = state.revulsivos.map((rev, idx) => idx === pending.revulsivoSlotIndex && !isRevulsivoBlockedByBoss(rev, state.config.bossModifier) ? {
 		...rev,
-		used: true
+		used: true,
+		acquired: true
 	} : rev);
 	let nextGolesUsuario = duel.outcome === "GOL" ? state.golesUsuario + 1 : state.golesUsuario;
 	let nextGolesRival = state.golesRival;
@@ -4224,15 +4268,50 @@ function generateProceduralCard(rng, streamName, rarity, idSuffix, division = 2)
 		trait: s.pick(TRAITS_BY_POSITION[position])
 	};
 }
-const MAX_DISTINCT_CARD_ATTEMPTS = 24;
-function generateDistinctProceduralCard(rng, streamName, rarity, idSuffix, excludedNames, excludedIds, division = 2) {
+const MAX_DISTINCT_CARD_ATTEMPTS = 64;
+function normalizePlayerName(name) {
+	return name.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ");
+}
+function extractPlayerSurnames(name) {
+	const parts = normalizePlayerName(name).split(" ").filter(Boolean);
+	if (parts.length === 0) return [];
+	const lastWord = parts[parts.length - 1];
+	if (parts.length === 1) return [lastWord];
+	const fullSurname = parts.slice(1).join(" ");
+	return fullSurname === lastWord ? [lastWord] : [fullSurname, lastWord];
+}
+function seedExcludedNameSets(names) {
+	const excludedFullNames = /* @__PURE__ */ new Set();
+	const excludedSurnames = /* @__PURE__ */ new Set();
+	if (names) for (const raw of names) {
+		const normalized = normalizePlayerName(raw);
+		if (normalized) excludedFullNames.add(normalized);
+		for (const surname of extractPlayerSurnames(raw)) if (surname) excludedSurnames.add(surname);
+	}
+	return {
+		excludedFullNames,
+		excludedSurnames
+	};
+}
+function hasNameOrSurnameConflict(name, excludedFullNames, excludedSurnames) {
+	const normalized = normalizePlayerName(name);
+	if (normalized && excludedFullNames.has(normalized)) return true;
+	for (const surname of extractPlayerSurnames(name)) if (surname && excludedSurnames.has(surname)) return true;
+	return false;
+}
+function registerExcludedPlayerName(name, excludedFullNames, excludedSurnames) {
+	const normalized = normalizePlayerName(name);
+	if (normalized) excludedFullNames.add(normalized);
+	for (const surname of extractPlayerSurnames(name)) if (surname) excludedSurnames.add(surname);
+}
+function generateDistinctProceduralCard(rng, streamName, rarity, idSuffix, excludedFullNames, excludedSurnames, excludedIds, division = 2) {
 	let candidate = generateProceduralCard(rng, streamName, rarity, idSuffix, division);
 	let attempts = 1;
-	while ((excludedNames.has(candidate.name) || excludedIds.has(candidate.id)) && attempts < MAX_DISTINCT_CARD_ATTEMPTS) {
+	while ((hasNameOrSurnameConflict(candidate.name, excludedFullNames, excludedSurnames) || excludedIds.has(candidate.id)) && attempts < MAX_DISTINCT_CARD_ATTEMPTS) {
 		candidate = generateProceduralCard(rng, streamName, rarity, idSuffix, division);
 		attempts++;
 	}
-	excludedNames.add(candidate.name);
+	registerExcludedPlayerName(candidate.name, excludedFullNames, excludedSurnames);
 	excludedIds.add(candidate.id);
 	return candidate;
 }
@@ -4241,14 +4320,14 @@ function generateBoosterPack(rng, source, idPrefix, division = 1, excludedSquadN
 	const slot1Rarity = rollShopCardRarity(s.next(), division, 1);
 	const slot2Rarity = rollShopCardRarity(s.next(), division, 2);
 	const slot3Rarity = rollBoosterPackBonusRarity(s.next(), division);
-	const usedNames = new Set(excludedSquadNames ?? []);
+	const { excludedFullNames, excludedSurnames } = seedExcludedNameSets(excludedSquadNames);
 	const usedIds = /* @__PURE__ */ new Set();
 	return {
 		source,
 		cards: [
-			generateDistinctProceduralCard(rng, "sobres", slot1Rarity, `${idPrefix}-1`, usedNames, usedIds, division),
-			generateDistinctProceduralCard(rng, "sobres", slot2Rarity, `${idPrefix}-2`, usedNames, usedIds, division),
-			generateDistinctProceduralCard(rng, "sobres", slot3Rarity, `${idPrefix}-3`, usedNames, usedIds, division)
+			generateDistinctProceduralCard(rng, "sobres", slot1Rarity, `${idPrefix}-1`, excludedFullNames, excludedSurnames, usedIds, division),
+			generateDistinctProceduralCard(rng, "sobres", slot2Rarity, `${idPrefix}-2`, excludedFullNames, excludedSurnames, usedIds, division),
+			generateDistinctProceduralCard(rng, "sobres", slot3Rarity, `${idPrefix}-3`, excludedFullNames, excludedSurnames, usedIds, division)
 		]
 	};
 }
@@ -4335,10 +4414,10 @@ function generateShopState(rng, ownedPerkIds, rerollCount = 0, division = 1, mut
 	const tag = `r${rerollCount}`;
 	const slot1Rarity = rollShopCardRarity(s.next(), division, 1);
 	const slot2Rarity = rollShopCardRarity(s.next(), division, 2);
-	const usedCardNames = new Set(shopContext?.excludedSquadNames ?? []);
+	const { excludedFullNames, excludedSurnames } = seedExcludedNameSets(shopContext?.excludedSquadNames);
 	const usedCardIds = /* @__PURE__ */ new Set();
-	const slot1Card = generateDistinctProceduralCard(rng, "tienda", slot1Rarity, `${tag}-c1`, usedCardNames, usedCardIds, division);
-	const slot2Card = generateDistinctProceduralCard(rng, "tienda", slot2Rarity, `${tag}-c2`, usedCardNames, usedCardIds, division);
+	const slot1Card = generateDistinctProceduralCard(rng, "tienda", slot1Rarity, `${tag}-c1`, excludedFullNames, excludedSurnames, usedCardIds, division);
+	const slot2Card = generateDistinctProceduralCard(rng, "tienda", slot2Rarity, `${tag}-c2`, excludedFullNames, excludedSurnames, usedCardIds, division);
 	let cards = [{
 		offerId: `offer-card-1-${tag}`,
 		card: slot1Card,
@@ -4409,7 +4488,8 @@ function generateShopState(rng, ownedPerkIds, rerollCount = 0, division = 1, mut
 function restockRevulsivoSlot(revulsivos, slotIndex) {
 	return revulsivos.map((rev, idx) => idx === slotIndex ? {
 		...rev,
-		used: false
+		used: false,
+		acquired: true
 	} : { ...rev });
 }
 function canReplaceSquadCardWithPosition(squad, replaceSquadIndex, incomingPosition) {
@@ -4837,6 +4917,13 @@ function getOpponentMeta(division, matchNumber, runSeed) {
 		bossModifierDescription: isBoss ? bossConfig.description : null
 	};
 }
+function syncOpponentGolesHintWithMatch(opponent, matchState, isDailyChallenge) {
+	if (!isDailyChallenge) return opponent;
+	return {
+		...opponent,
+		golesRivalHint: `0 - ${matchState.golesRival}`
+	};
+}
 function buildMatchConfigForRun(runSeed, division, matchNumber, retryCount, formation, maxPerkSlots, dailyModifierId = null, runGoalsBeforeMatch = 0, mutatorOverride = null) {
 	const opponent = getOpponentMeta(division, matchNumber, runSeed);
 	return {
@@ -4918,6 +5005,7 @@ function createInitialRun(runSeed = createRandomRunSeed()) {
 	const starterPerkOffers = null;
 	const revulsivos = createStartingRevulsivos();
 	const { config, opponent } = buildMatchConfigForRun(runSeed, division, matchNumber, retryCount, formation, maxPerkSlots, null);
+	const matchState = createMatchState(config, squad, perks, revulsivos, new RogueFutRng(config.seed), lives);
 	return {
 		runSeed,
 		phase: "PRE_MATCH",
@@ -4936,8 +5024,8 @@ function createInitialRun(runSeed = createRandomRunSeed()) {
 		starterPerkOffers,
 		revulsivos,
 		formation,
-		opponent,
-		matchState: createMatchState(config, squad, perks, revulsivos, new RogueFutRng(config.seed), lives),
+		opponent: syncOpponentGolesHintWithMatch(opponent, matchState, true),
+		matchState,
 		lastRewards: null,
 		shop: null,
 		activePack: null,
@@ -4967,6 +5055,7 @@ function createDailyRun(dateKeyOrSeed = getDailyDateKeyUtc(), forcedModifierId) 
 	const starterPerkOffers = null;
 	const revulsivos = createStartingRevulsivos();
 	const { config, opponent } = buildMatchConfigForRun(runSeed, division, matchNumber, retryCount, formation, maxPerkSlots, dailyMeta.modifierId);
+	const matchState = createMatchState(config, squad, perks, revulsivos, new RogueFutRng(config.seed), lives);
 	return {
 		runSeed,
 		phase: "PRE_MATCH",
@@ -4985,8 +5074,8 @@ function createDailyRun(dateKeyOrSeed = getDailyDateKeyUtc(), forcedModifierId) 
 		starterPerkOffers,
 		revulsivos,
 		formation,
-		opponent,
-		matchState: createMatchState(config, squad, perks, revulsivos, new RogueFutRng(config.seed), lives),
+		opponent: syncOpponentGolesHintWithMatch(opponent, matchState, true),
+		matchState,
 		lastRewards: null,
 		shop: null,
 		activePack: null,
@@ -5049,10 +5138,11 @@ function startRunMatch(run) {
 	const { config, opponent } = buildMatchConfigForRun(run.runSeed, run.division, run.matchNumber, run.retryCount, run.formation, run.maxPerkSlots, run.dailyChallenge?.modifierId ?? null, run.totalGoalsScored, run.mutatorOverride ?? null);
 	const matchRng = new RogueFutRng(config.seed);
 	const matchState = createMatchState(config, run.squad, run.perks, run.revulsivos, matchRng, run.lives);
+	const syncedOpponent = syncOpponentGolesHintWithMatch(opponent, matchState, Boolean(run.isDailyChallenge));
 	return {
 		...run,
 		phase: "IN_MATCH",
-		opponent,
+		opponent: syncedOpponent,
 		matchState,
 		lastRewards: null
 	};
@@ -5259,12 +5349,13 @@ function advanceFromShopToNextMatch(run) {
 	const { config, opponent } = buildMatchConfigForRun(run.runSeed, run.division, nextMatchNum, 0, run.formation, run.maxPerkSlots, run.dailyChallenge?.modifierId ?? null, run.totalGoalsScored, run.mutatorOverride ?? null);
 	const freshRng = new RogueFutRng(config.seed);
 	const matchState = createMatchState(config, run.squad, run.perks, run.revulsivos, freshRng, run.lives);
+	const syncedOpponent = syncOpponentGolesHintWithMatch(opponent, matchState, Boolean(run.isDailyChallenge));
 	return {
 		...run,
 		matchNumber: nextMatchNum,
 		retryCount: 0,
 		phase: "PRE_MATCH",
-		opponent,
+		opponent: syncedOpponent,
 		matchState,
 		shop: null,
 		activePack: null,
@@ -5456,6 +5547,7 @@ function abandonRunToGameOver(run) {
 		...run,
 		lives: 0,
 		phase: "GAME_OVER",
+		abandoned: true,
 		shop: null,
 		activePack: null,
 		lastRewards: null

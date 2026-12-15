@@ -30,7 +30,7 @@ export const DailyMutatorBadge: React.FC<DailyMutatorBadgeProps> = React.memo(
       <span
         title={`${localized.title}: ${localized.description}`}
         aria-label={`${ariaPrefix}: ${localized.title}`}
-        className={`inline-flex items-center font-mono-tabular font-black uppercase tracking-wide text-amber-200 bg-gradient-to-r from-[#1c060b] via-[#450a18] to-[#190509] border border-rose-500/80 shadow-[0_0_14px_rgba(225,29,72,0.38),inset_0_1px_0_rgba(255,255,255,0.08)] leading-tight shrink-0 ${sizeClasses} ${className}`}
+        className={`inline-flex items-center font-mono-tabular font-black uppercase tracking-wide text-amber-200 bg-gradient-to-r from-[#1c060b] via-[#450a18] to-[#190509] border border-rose-500/80 shadow-[0_0_14px_rgba(225,29,72,0.38),inset_0_1px_0_rgba(255,255,255,0.08)] leading-tight min-w-0 max-w-full ${sizeClasses} ${className}`}
       >
         <Skull
           className={

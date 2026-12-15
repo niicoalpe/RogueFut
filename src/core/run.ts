@@ -57,6 +57,7 @@ import {
   FormationId,
   MatchConfig,
   MatchOpponentMeta,
+  MatchState,
   MatchType,
   Mutator,
   Perk,
@@ -439,6 +440,18 @@ export function getOpponentMeta(
   };
 }
 
+function syncOpponentGolesHintWithMatch(
+  opponent: MatchOpponentMeta,
+  matchState: MatchState,
+  isDailyChallenge: boolean
+): MatchOpponentMeta {
+  if (!isDailyChallenge) return opponent;
+  return {
+    ...opponent,
+    golesRivalHint: `0 - ${matchState.golesRival}`,
+  };
+}
+
 function buildMatchConfigForRun(
   runSeed: string,
   division: number,
@@ -582,6 +595,11 @@ export function createInitialRun(runSeed = createRandomRunSeed()): RunState {
     matchRng,
     lives
   );
+  const syncedOpponent = syncOpponentGolesHintWithMatch(
+    opponent,
+    matchState,
+    true
+  );
 
   return {
     runSeed,
@@ -601,7 +619,7 @@ export function createInitialRun(runSeed = createRandomRunSeed()): RunState {
     starterPerkOffers,
     revulsivos,
     formation,
-    opponent,
+    opponent: syncedOpponent,
     matchState,
     lastRewards: null,
     shop: null,
@@ -664,6 +682,11 @@ export function createDailyRun(
     matchRng,
     lives
   );
+  const syncedOpponent = syncOpponentGolesHintWithMatch(
+    opponent,
+    matchState,
+    true
+  );
 
   return {
     runSeed,
@@ -683,7 +706,7 @@ export function createDailyRun(
     starterPerkOffers,
     revulsivos,
     formation,
-    opponent,
+    opponent: syncedOpponent,
     matchState,
     lastRewards: null,
     shop: null,
@@ -792,11 +815,16 @@ export function startRunMatch(run: RunState): RunState {
     matchRng,
     run.lives
   );
+  const syncedOpponent = syncOpponentGolesHintWithMatch(
+    opponent,
+    matchState,
+    Boolean(run.isDailyChallenge)
+  );
 
   return {
     ...run,
     phase: 'IN_MATCH',
-    opponent,
+    opponent: syncedOpponent,
     matchState,
     lastRewards: null,
   };
@@ -1153,13 +1181,18 @@ export function advanceFromShopToNextMatch(run: RunState): RunState {
     freshRng,
     run.lives
   );
+  const syncedOpponent = syncOpponentGolesHintWithMatch(
+    opponent,
+    matchState,
+    Boolean(run.isDailyChallenge)
+  );
 
   return {
     ...run,
     matchNumber: nextMatchNum,
     retryCount: 0,
     phase: 'PRE_MATCH',
-    opponent,
+    opponent: syncedOpponent,
     matchState,
     shop: null,
     activePack: null,
@@ -1496,6 +1529,7 @@ export function abandonRunToGameOver(run: RunState): RunState {
     ...run,
     lives: 0,
     phase: 'GAME_OVER',
+    abandoned: true,
     shop: null,
     activePack: null,
     lastRewards: null,

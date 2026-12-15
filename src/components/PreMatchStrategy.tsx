@@ -279,9 +279,10 @@ const FORMATION_ORDER: FormationId[] = ['4-4-2', '5-3-2', '4-3-3', '3-5-2'];
 const parseGolesHint = (hint: string, goalsUnit: string) => {
   const m = hint.match(/^([0-9]+\s*-\s*[0-9]+)\s*(.*)$/);
   if (m) {
+    const hasUnit = Boolean(m[2] && m[2].trim().length > 0);
     return {
       score: m[1],
-      label: goalsUnit,
+      label: hasUnit ? goalsUnit : '',
     };
   }
   return { score: hint, label: '' };

@@ -48,6 +48,7 @@ const DEFEAT_HEADLINE_KEYS: Record<
 };
 
 export interface DefeatContextInfo {
+  isAbandoned: boolean;
   isExtraTimeDefeat: boolean;
   hasCloseCall: boolean;
   headlineCause: DefeatHeadlineCause;
@@ -61,6 +62,9 @@ export function resolveDefeatDiagnosis(
   run: RunState,
   lang: DefeatLang = 'es'
 ): string {
+  if (run.abandoned) {
+    return '';
+  }
   const { matchState, opponent } = run;
   const history = matchState.history ?? [];
 
@@ -128,6 +132,25 @@ export function resolveDefeatContext(
   run: RunState,
   lang: DefeatLang = 'es'
 ): DefeatContextInfo {
+  if (run.abandoned) {
+    return {
+      isAbandoned: true,
+      isExtraTimeDefeat: false,
+      hasCloseCall: false,
+      headlineCause: 'goals',
+      headline: translate(lang, 'defeat.headline.abandoned'),
+      causeText: translate(
+        lang,
+        run.matchesWon === 1
+          ? 'defeat.causeAbandonedOne'
+          : 'defeat.causeAbandonedMany',
+        { count: run.matchesWon }
+      ),
+      causeTitle: translate(lang, 'defeat.causeTitleAbandoned'),
+      diagnosisText: '',
+    };
+  }
+
   const { matchState } = run;
   const lastChance =
     matchState.history.length > 0
@@ -169,6 +192,7 @@ export function resolveDefeatContext(
   );
 
   return {
+    isAbandoned: false,
     isExtraTimeDefeat,
     hasCloseCall,
     headlineCause,
@@ -430,7 +454,7 @@ export const DefeatScreen: React.FC<DefeatScreenProps> = ({
     () => resolveDefeatContext(run, activeLang),
     [run, activeLang]
   );
-  const { headline, causeText, diagnosisText } = defeatContext;
+  const { isAbandoned, headline, causeText, diagnosisText } = defeatContext;
 
   // Real peak peligro across the run (falls back to current match history max, never invented)
   const matchHistoryMaxPeligro = useMemo(
@@ -574,14 +598,21 @@ export const DefeatScreen: React.FC<DefeatScreenProps> = ({
           </h2>
 
           <p className="mt-1.5 pc:mt-1 text-xs [@media(min-height:740px)]:text-[13px] pc:text-sm text-rose-100/95 leading-snug">
-            <span>{causeText}</span>{' '}
-            <strong className="text-white font-bold">{t('defeat.careerEnds')}</strong>
+            <span>{causeText}</span>
+            {!isAbandoned && (
+              <>
+                {' '}
+                <strong className="text-white font-bold">{t('defeat.careerEnds')}</strong>
+              </>
+            )}
           </p>
 
-          <p className="mt-1.5 inline-flex flex-wrap items-center justify-center gap-1 px-2.5 py-1 rounded-lg bg-black/55 border border-amber-400/35 text-[11px] [@media(min-height:740px)]:text-xs font-mono-tabular text-amber-200 leading-snug">
-            <strong className="text-[#ffd700]">{t('defeat.diagnosisLabel')}</strong>
-            <span>{diagnosisText}</span>
-          </p>
+          {!isAbandoned && diagnosisText && (
+            <p className="mt-1.5 inline-flex flex-wrap items-center justify-center gap-1 px-2.5 py-1 rounded-lg bg-black/55 border border-amber-400/35 text-[11px] [@media(min-height:740px)]:text-xs font-mono-tabular text-amber-200 leading-snug">
+              <strong className="text-[#ffd700]">{t('defeat.diagnosisLabel')}</strong>
+              <span>{diagnosisText}</span>
+            </p>
+          )}
         </div>
 
         {/* 3. Estadísticas de la run escalonadas con contador animado */}

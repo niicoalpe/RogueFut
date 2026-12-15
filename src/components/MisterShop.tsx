@@ -23,7 +23,6 @@ import {
   getLocalizedPerkText,
   getPerkPurchasePrice,
   getPerkSellPrice,
-  SYNERGY_TAG_RULES,
 } from '../core';
 import { applyDailyModifierToCard } from '../core/daily';
 import {
@@ -49,6 +48,7 @@ import { playShopCoinFx } from '../utils/audio';
 import { useMobileLandscape } from '../utils/device';
 import {
   CardLang,
+  CardMetaLine,
   EDITION_META_I18N,
   getCardDisplayMeta,
   PitchCollectibleCard,
@@ -281,6 +281,10 @@ export const MisterShop: React.FC<MisterShopProps> = ({
   const isRevulsivosDisabled = Boolean(
     shopMutatorRules?.closed || shopMutatorRules?.disableRevulsivos
   );
+  const isRevulsivoUnowned = (rev: Revulsivo) =>
+    rev.used && rev.acquired === false;
+  const allRevulsivosUnowned =
+    revulsivos.length > 0 && revulsivos.every(isRevulsivoUnowned);
   const effectiveShopCards = shop.cards.map((offer) => ({
     ...offer,
     card: applyDailyModifierToCard(
@@ -549,13 +553,10 @@ export const MisterShop: React.FC<MisterShopProps> = ({
               const canBuy = !offer.sold && coins >= effectivePrice && hasMatchingPosition;
               const { editionLabel, filteredTags } = getCardDisplayMeta(offer.card, activeLang);
               const primaryTrait = offer.card.trait?.trim() || null;
-              const primaryTag = filteredTags[0]
-                ? SYNERGY_TAG_RULES[filteredTags[0]]?.label[activeLang] ?? filteredTags[0]
-                : null;
-              const traitOrTag =
-                primaryTrait && primaryTag
-                  ? `${primaryTrait} · ${primaryTag}`
-                  : primaryTrait || primaryTag || EDITION_META_I18N[activeLang][offer.card.edition].effect;
+              const fallbackEffect =
+                filteredTags.length === 0 && !primaryTrait
+                  ? EDITION_META_I18N[activeLang][offer.card.edition].effect
+                  : null;
 
               return (
                 <div
@@ -623,13 +624,18 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                       </span>
                     </div>
 
-                    <div
-                      className={`text-[10.5px] leading-snug break-words ${
-                        primaryTrait ? 'text-amber-200/90' : 'text-emerald-200/85'
-                      }`}
-                    >
-                      {traitOrTag}
-                    </div>
+                    {fallbackEffect ? (
+                      <div className="text-[10.5px] leading-snug break-words text-emerald-200/85">
+                        {fallbackEffect}
+                      </div>
+                    ) : (
+                      <CardMetaLine
+                        tags={filteredTags}
+                        trait={primaryTrait ?? undefined}
+                        lang={activeLang}
+                        isDarkSurface
+                      />
+                    )}
                   </div>
 
                   <div className="pt-1 border-t border-white/10 flex items-center justify-between gap-1.5">
@@ -836,6 +842,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
           <div className="space-y-1.5">
             {revulsivos.map((rev, idx) => {
               const revText = localizeRevulsivo(rev, activeLang);
+              const unowned = isRevulsivoUnowned(rev);
               return (
               <div
                 key={rev.id}
@@ -861,10 +868,14 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                     </span>
                     <span
                       className={`text-[10px] font-mono-tabular font-bold shrink-0 ${
-                        rev.used ? 'text-amber-300' : 'text-emerald-300'
+                        rev.used
+                          ? unowned
+                            ? 'text-[#ffd700]'
+                            : 'text-amber-300'
+                          : 'text-emerald-300'
                       }`}
                     >
-                      · {rev.used ? t.usedBadge : t.readyBadge}
+                      · {rev.used ? (unowned ? t.buyShort : t.usedBadge) : t.readyBadge}
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-300 leading-snug break-words mt-0.5">
@@ -889,7 +900,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                         }}
                         className="arcade-btn-slate px-2.5 py-1 min-h-[40px] text-[11px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none cursor-pointer whitespace-nowrap"
                       >
-                        {t.restockShort}
+                        {unowned ? t.buyShort : t.restockShort}
                       </button>
                     </>
                   ) : (
@@ -1127,7 +1138,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
               const effectivePrice = getShopCardEffectivePrice(offer, activePerks);
               const isDiscounted = effectivePrice < offer.price;
               const canBuy = !offer.sold && coins >= effectivePrice && hasMatchingPosition;
-              const editionLabel = EDITION_META_I18N[activeLang][offer.card.edition].label;
+              const { editionLabel, filteredTags } = getCardDisplayMeta(offer.card, activeLang);
               return (
                 <div
                   key={offer.offerId}
@@ -1195,6 +1206,13 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                         {menShort} <strong>{offer.card.attributes.mentalidad}</strong>
                       </span>
                     </div>
+
+                    <CardMetaLine
+                      tags={filteredTags}
+                      trait={offer.card.trait}
+                      lang={activeLang}
+                      isDarkSurface
+                    />
 
                     <div className="flex items-center gap-1 text-[10px] text-slate-400">
                       <Info className="w-3 h-3 shrink-0" aria-hidden="true" />
@@ -1390,6 +1408,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
           <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
             {revulsivos.map((rev, idx) => {
               const revText = localizeRevulsivo(rev, activeLang);
+              const unowned = isRevulsivoUnowned(rev);
               return (
               <div
                 key={rev.id}
@@ -1413,11 +1432,13 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                     <span
                       className={`px-1.5 py-0.5 rounded text-[9px] font-mono-tabular font-bold ${
                         rev.used
-                          ? 'bg-amber-500/20 text-amber-300 border border-amber-400/40'
+                          ? unowned
+                            ? 'bg-amber-400/20 text-[#ffd700] border border-[#ffd700]/45'
+                            : 'bg-amber-500/20 text-amber-300 border border-amber-400/40'
                           : 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
                       }`}
                     >
-                      {rev.used ? t.usedBadge : t.readyBadge}
+                      {rev.used ? (unowned ? t.buyShort : t.usedBadge) : t.readyBadge}
                     </span>
                   </div>
 
@@ -1446,7 +1467,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                     }}
                     className="arcade-btn-slate px-2 py-1 min-h-[40px] text-[11px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none cursor-pointer truncate"
                   >
-                    {rev.used ? t.restockShort : t.readyBadge}
+                    {rev.used ? (unowned ? t.buyShort : t.restockShort) : t.readyBadge}
                   </button>
                 </div>
               </div>
@@ -1641,13 +1662,10 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                 const canBuy = !offer.sold && coins >= effectivePrice && hasMatchingPosition;
                 const { editionLabel, filteredTags } = getCardDisplayMeta(offer.card, activeLang);
                 const primaryTrait = offer.card.trait?.trim() || null;
-                const primaryTag = filteredTags[0]
-                  ? SYNERGY_TAG_RULES[filteredTags[0]]?.label[activeLang] ?? filteredTags[0]
-                  : null;
-                const traitOrTag =
-                  primaryTrait && primaryTag
-                    ? `${primaryTrait} · ${primaryTag}`
-                    : primaryTrait || primaryTag || EDITION_META_I18N[activeLang][offer.card.edition].effect;
+                const fallbackEffect =
+                  filteredTags.length === 0 && !primaryTrait
+                    ? EDITION_META_I18N[activeLang][offer.card.edition].effect
+                    : null;
 
                 return (
                   <div
@@ -1715,13 +1733,18 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                         </span>
                       </div>
 
-                      <div
-                        className={`text-[11px] leading-snug break-words ${
-                          primaryTrait ? 'text-amber-200/90' : 'text-emerald-200/85'
-                        }`}
-                      >
-                        {traitOrTag}
-                      </div>
+                      {fallbackEffect ? (
+                        <div className="text-[11px] leading-snug break-words text-emerald-200/85">
+                          {fallbackEffect}
+                        </div>
+                      ) : (
+                        <CardMetaLine
+                          tags={filteredTags}
+                          trait={primaryTrait ?? undefined}
+                          lang={activeLang}
+                          isDarkSurface
+                        />
+                      )}
                     </div>
 
                     <div className="pt-1 border-t border-white/10 flex items-center justify-between gap-1.5">
@@ -1905,6 +1928,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
             <div className="space-y-1.5">
               {revulsivos.map((rev, idx) => {
                 const revText = localizeRevulsivo(rev, activeLang);
+                const unowned = isRevulsivoUnowned(rev);
                 return (
                 <div
                   key={rev.id}
@@ -1926,10 +1950,14 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                       </span>
                       <span
                         className={`text-[11px] font-mono-tabular font-bold shrink-0 ${
-                          rev.used ? 'text-amber-300' : 'text-emerald-300'
+                          rev.used
+                            ? unowned
+                              ? 'text-[#ffd700]'
+                              : 'text-amber-300'
+                            : 'text-emerald-300'
                         }`}
                       >
-                        · {rev.used ? t.usedBadge : t.readyBadge}
+                        · {rev.used ? (unowned ? t.buyShort : t.usedBadge) : t.readyBadge}
                       </span>
                     </div>
                     <p className="text-[11px] text-slate-300 leading-snug break-words">
@@ -1949,7 +1977,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                         }}
                         className="arcade-btn-slate px-2.5 min-h-[40px] text-[11px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none cursor-pointer whitespace-nowrap"
                       >
-                        {t.restockShort} ({revulsivoCost})
+                        {unowned ? t.buyShort : t.restockShort} ({revulsivoCost})
                       </button>
                     ) : (
                       <span className="px-2.5 min-h-[40px] inline-flex items-center rounded-lg bg-emerald-950/60 border border-emerald-500/35 text-[11px] font-mono-tabular font-black text-emerald-300">
@@ -2372,7 +2400,9 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                     className="arcade-btn-slate w-full min-h-[44px] py-2.5 px-4 text-xs font-bold rounded-xl disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
                   >
                     {currentRev.used
-                      ? t.restockFor(revulsivoCost)
+                      ? isRevulsivoUnowned(currentRev)
+                        ? t.buyFor(revulsivoCost)
+                        : t.restockFor(revulsivoCost)
                       : t.readyBadge}
                   </button>
                 </>
@@ -2604,11 +2634,14 @@ export const MisterShop: React.FC<MisterShopProps> = ({
             <div className="space-y-1.5 shrink-0">
               <h3 className="text-[11px] font-bold uppercase tracking-wider text-emerald-200 flex items-center gap-1.5">
                 <Zap className="w-3.5 h-3.5 text-[#ffd700]" aria-hidden="true" />
-                {tr('shop.restockHeading', { cost: revulsivoCost })}
+                {allRevulsivosUnowned
+                  ? tr('shop.buyRevulsivosHeading', { cost: revulsivoCost })
+                  : tr('shop.restockHeading', { cost: revulsivoCost })}
               </h3>
               <div className="space-y-1.5">
                 {revulsivos.map((rev, idx) => {
                   const revText = localizeRevulsivo(rev, activeLang);
+                  const unowned = isRevulsivoUnowned(rev);
                   return (
                   <div
                     key={rev.id}
@@ -2641,7 +2674,11 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                       }}
                       className="tablet-touch-target arcade-btn-slate px-2.5 py-1.5 text-[11px] font-bold rounded-lg disabled:opacity-40 disabled:pointer-events-none shrink-0 cursor-pointer"
                     >
-                      {rev.used ? t.restockFor(revulsivoCost) : t.readyBadge}
+                      {rev.used
+                        ? unowned
+                          ? t.buyFor(revulsivoCost)
+                          : t.restockFor(revulsivoCost)
+                        : t.readyBadge}
                     </button>
                   </div>
                   );

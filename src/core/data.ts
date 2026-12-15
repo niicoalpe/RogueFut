@@ -159,7 +159,11 @@ export function createDefaultRevulsivos(): Revulsivo[] {
  * and can be purchased in the shop).
  */
 export function createStartingRevulsivos(): Revulsivo[] {
-  return createDefaultRevulsivos().map((rev) => ({ ...rev, used: true }));
+  return createDefaultRevulsivos().map((rev) => ({
+    ...rev,
+    used: true,
+    acquired: false,
+  }));
 }
 
 export interface NationalityPoolEntry {

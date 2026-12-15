@@ -333,6 +333,8 @@ export interface Revulsivo {
   operation: PerkOperation;
   value: number;
   used: boolean;
+  /** False when the run starts with 0 charges and the player has not bought/used it yet. */
+  acquired?: boolean;
 }
 
 export type MatchType = 'normal' | 'mini-jefe' | 'jefe';
@@ -655,6 +657,7 @@ export interface RunState {
   isDailyChallenge?: boolean;
   dailyChallenge?: DailyChallengeMeta | null;
   mutatorOverride?: Mutator | null;
+  abandoned?: boolean;
 }
 
 export type AccionJugador =

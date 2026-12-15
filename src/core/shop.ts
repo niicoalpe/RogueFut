@@ -378,14 +378,76 @@ export function generateProceduralCard(
   };
 }
 
-const MAX_DISTINCT_CARD_ATTEMPTS = 24;
+const MAX_DISTINCT_CARD_ATTEMPTS = 64;
+
+export function normalizePlayerName(name: string): string {
+  return name
+    .trim()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ');
+}
+
+export function extractPlayerSurnames(name: string): string[] {
+  const parts = normalizePlayerName(name).split(' ').filter(Boolean);
+  if (parts.length === 0) return [];
+  const lastWord = parts[parts.length - 1];
+  if (parts.length === 1) return [lastWord];
+  const fullSurname = parts.slice(1).join(' ');
+  return fullSurname === lastWord ? [lastWord] : [fullSurname, lastWord];
+}
+
+function seedExcludedNameSets(names?: readonly string[]): {
+  excludedFullNames: Set<string>;
+  excludedSurnames: Set<string>;
+} {
+  const excludedFullNames = new Set<string>();
+  const excludedSurnames = new Set<string>();
+  if (names) {
+    for (const raw of names) {
+      const normalized = normalizePlayerName(raw);
+      if (normalized) excludedFullNames.add(normalized);
+      for (const surname of extractPlayerSurnames(raw)) {
+        if (surname) excludedSurnames.add(surname);
+      }
+    }
+  }
+  return { excludedFullNames, excludedSurnames };
+}
+
+function hasNameOrSurnameConflict(
+  name: string,
+  excludedFullNames: ReadonlySet<string>,
+  excludedSurnames: ReadonlySet<string>
+): boolean {
+  const normalized = normalizePlayerName(name);
+  if (normalized && excludedFullNames.has(normalized)) return true;
+  for (const surname of extractPlayerSurnames(name)) {
+    if (surname && excludedSurnames.has(surname)) return true;
+  }
+  return false;
+}
+
+function registerExcludedPlayerName(
+  name: string,
+  excludedFullNames: Set<string>,
+  excludedSurnames: Set<string>
+): void {
+  const normalized = normalizePlayerName(name);
+  if (normalized) excludedFullNames.add(normalized);
+  for (const surname of extractPlayerSurnames(name)) {
+    if (surname) excludedSurnames.add(surname);
+  }
+}
 
 function generateDistinctProceduralCard(
   rng: RogueFutRng,
   streamName: RngStreamName,
   rarity: CardRarity,
   idSuffix: string,
-  excludedNames: Set<string>,
+  excludedFullNames: Set<string>,
+  excludedSurnames: Set<string>,
   excludedIds: Set<string>,
   division = 2
 ): PlayerCard {
@@ -398,7 +460,12 @@ function generateDistinctProceduralCard(
   );
   let attempts = 1;
   while (
-    (excludedNames.has(candidate.name) || excludedIds.has(candidate.id)) &&
+    (hasNameOrSurnameConflict(
+      candidate.name,
+      excludedFullNames,
+      excludedSurnames
+    ) ||
+      excludedIds.has(candidate.id)) &&
     attempts < MAX_DISTINCT_CARD_ATTEMPTS
   ) {
     candidate = generateProceduralCard(
@@ -410,7 +477,11 @@ function generateDistinctProceduralCard(
     );
     attempts++;
   }
-  excludedNames.add(candidate.name);
+  registerExcludedPlayerName(
+    candidate.name,
+    excludedFullNames,
+    excludedSurnames
+  );
   excludedIds.add(candidate.id);
   return candidate;
 }
@@ -426,7 +497,8 @@ export function generateBoosterPack(
   const slot1Rarity = rollShopCardRarity(s.next(), division, 1);
   const slot2Rarity = rollShopCardRarity(s.next(), division, 2);
   const slot3Rarity = rollBoosterPackBonusRarity(s.next(), division);
-  const usedNames = new Set<string>(excludedSquadNames ?? []);
+  const { excludedFullNames, excludedSurnames } =
+    seedExcludedNameSets(excludedSquadNames);
   const usedIds = new Set<string>();
   const cards: PlayerCard[] = [
     generateDistinctProceduralCard(
@@ -434,7 +506,8 @@ export function generateBoosterPack(
       'sobres',
       slot1Rarity,
       `${idPrefix}-1`,
-      usedNames,
+      excludedFullNames,
+      excludedSurnames,
       usedIds,
       division
     ),
@@ -443,7 +516,8 @@ export function generateBoosterPack(
       'sobres',
       slot2Rarity,
       `${idPrefix}-2`,
-      usedNames,
+      excludedFullNames,
+      excludedSurnames,
       usedIds,
       division
     ),
@@ -452,7 +526,8 @@ export function generateBoosterPack(
       'sobres',
       slot3Rarity,
       `${idPrefix}-3`,
-      usedNames,
+      excludedFullNames,
+      excludedSurnames,
       usedIds,
       division
     ),
@@ -602,7 +677,9 @@ export function generateShopState(
 
   const slot1Rarity = rollShopCardRarity(s.next(), division, 1);
   const slot2Rarity = rollShopCardRarity(s.next(), division, 2);
-  const usedCardNames = new Set<string>(shopContext?.excludedSquadNames ?? []);
+  const { excludedFullNames, excludedSurnames } = seedExcludedNameSets(
+    shopContext?.excludedSquadNames
+  );
   const usedCardIds = new Set<string>();
 
   const slot1Card = generateDistinctProceduralCard(
@@ -610,7 +687,8 @@ export function generateShopState(
     'tienda',
     slot1Rarity,
     `${tag}-c1`,
-    usedCardNames,
+    excludedFullNames,
+    excludedSurnames,
     usedCardIds,
     division
   );
@@ -619,7 +697,8 @@ export function generateShopState(
     'tienda',
     slot2Rarity,
     `${tag}-c2`,
-    usedCardNames,
+    excludedFullNames,
+    excludedSurnames,
     usedCardIds,
     division
   );
@@ -715,7 +794,7 @@ export function restockRevulsivoSlot(
   slotIndex: number
 ): Revulsivo[] {
   return revulsivos.map((rev, idx) =>
-    idx === slotIndex ? { ...rev, used: false } : { ...rev }
+    idx === slotIndex ? { ...rev, used: false, acquired: true } : { ...rev }
   );
 }
 

@@ -4,6 +4,7 @@ import {
   BookOpen,
   Calendar,
   Check,
+  Flag,
   HeartCrack,
   Home,
   Medal,
@@ -108,7 +109,7 @@ export const GameOverSummary: React.FC<GameOverSummaryProps> = ({
   const totalMatchesInDiv = getMatchesInDivision(run.division);
   const rivalTheme = resolveRivalTheme(opponent);
 
-  const { headline, causeText, causeTitle, diagnosisText } = useMemo(
+  const { isAbandoned, headline, causeText, causeTitle, diagnosisText } = useMemo(
     () => resolveDefeatContext(run, activeLang),
     [run, activeLang]
   );
@@ -311,23 +312,33 @@ export const GameOverSummary: React.FC<GameOverSummaryProps> = ({
   return (
     <section
       aria-label={t('gameOver.ariaLabel')}
-      className="dugout-shelf border-2 border-[#ef4444]/75 rounded-2xl pc:rounded-3xl w-full max-w-2xl mland:max-w-[780px] max-h-[92dvh] flex flex-col overflow-hidden p-3.5 mland:p-3 sm:p-5 pc:p-5 text-center shadow-[0_20px_48px_rgba(0,0,0,0.82)]"
+      className={`dugout-shelf border-2 ${
+        isAbandoned ? 'border-amber-400/75' : 'border-[#ef4444]/75'
+      } rounded-2xl pc:rounded-3xl w-full max-w-2xl mland:max-w-[780px] max-h-[92dvh] flex flex-col overflow-hidden p-3.5 mland:p-3 sm:p-5 pc:p-5 text-center shadow-[0_20px_48px_rgba(0,0,0,0.82)]`}
     >
       <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden no-scrollbar pr-0.5">
       {/* Cabecera: Icono con rebote + Causa + Titular 3.3d + Rival */}
       <div className="flex flex-col items-center">
         <div
-          className={`w-11 h-11 mland:w-9 mland:h-9 sm:w-14 sm:h-14 pc:w-12 pc:h-12 rounded-2xl bg-gradient-to-b from-[#f87171] to-[#dc2626] text-white flex items-center justify-center mx-auto shadow-[0_6px_18px_rgba(239,68,68,0.4)] ${
+          className={`w-11 h-11 mland:w-9 mland:h-9 sm:w-14 sm:h-14 pc:w-12 pc:h-12 rounded-2xl ${
+            isAbandoned
+              ? 'bg-gradient-to-b from-amber-400 to-amber-600 text-slate-950 shadow-[0_6px_18px_rgba(245,158,11,0.4)]'
+              : 'bg-gradient-to-b from-[#f87171] to-[#dc2626] text-white shadow-[0_6px_18px_rgba(239,68,68,0.4)]'
+          } flex items-center justify-center mx-auto ${
             reducedMotion ? '' : 'gpu-layer animate-gameover-icon-bounce'
           }`}
         >
-          <HeartCrack className="w-6 h-6 sm:w-7 sm:h-7 pc:w-7 pc:h-7" aria-hidden="true" />
+          {isAbandoned ? (
+            <Flag className="w-6 h-6 sm:w-7 sm:h-7 pc:w-7 pc:h-7" aria-hidden="true" />
+          ) : (
+            <HeartCrack className="w-6 h-6 sm:w-7 sm:h-7 pc:w-7 pc:h-7" aria-hidden="true" />
+          )}
         </div>
 
         <div
           style={staggerStyle(60)}
           className={`mt-2 pc:mt-1.5 text-[11px] pc:text-xs font-mono-tabular font-bold tracking-[0.14em] uppercase ${
-            run.isDailyChallenge ? 'text-[#ffd700]' : 'text-rose-300'
+            run.isDailyChallenge || isAbandoned ? 'text-[#ffd700]' : 'text-rose-300'
           } ${reducedMotion ? 'opacity-100' : 'gpu-layer animate-gameover-title'}`}
         >
           {run.isDailyChallenge && run.dailyChallenge
@@ -362,29 +373,33 @@ export const GameOverSummary: React.FC<GameOverSummaryProps> = ({
           style={staggerStyle(140)}
           className={`mt-2 w-full flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs pc:text-sm font-mono-tabular ${staggerClass}`}
         >
-          <span className="inline-flex items-center gap-1.5 min-w-0 text-slate-100 font-semibold">
-            <RivalCrest
-              theme={rivalTheme}
-              isBoss={opponent.matchType === 'jefe'}
-              size={18}
-              idPrefix="gameover-rival"
-              className="shrink-0"
-            />
-            <span className="break-words">{opponent.rivalName}</span>
-          </span>
-          <span aria-hidden="true" className="text-slate-500">
-            ·
-          </span>
-          <span className="font-display font-black text-sm tabular-nums whitespace-nowrap">
-            <span className="text-[#34d399]">
-              {t('common.you')} {matchState.golesUsuario}
-            </span>
-            <span className="text-slate-400 mx-1">-</span>
-            <span className="text-[#ff6b6b]">{matchState.golesRival}</span>
-          </span>
-          <span aria-hidden="true" className="text-slate-500">
-            ·
-          </span>
+          {!isAbandoned && (
+            <>
+              <span className="inline-flex items-center gap-1.5 min-w-0 text-slate-100 font-semibold">
+                <RivalCrest
+                  theme={rivalTheme}
+                  isBoss={opponent.matchType === 'jefe'}
+                  size={18}
+                  idPrefix="gameover-rival"
+                  className="shrink-0"
+                />
+                <span className="break-words">{opponent.rivalName}</span>
+              </span>
+              <span aria-hidden="true" className="text-slate-500">
+                ·
+              </span>
+              <span className="font-display font-black text-sm tabular-nums whitespace-nowrap">
+                <span className="text-[#34d399]">
+                  {t('common.you')} {matchState.golesUsuario}
+                </span>
+                <span className="text-slate-400 mx-1">-</span>
+                <span className="text-[#ff6b6b]">{matchState.golesRival}</span>
+              </span>
+              <span aria-hidden="true" className="text-slate-500">
+                ·
+              </span>
+            </>
+          )}
           <span className="text-slate-300 text-[11px] sm:text-xs">
             {divisionContextLabel} · {t('gameOver.matchLabel', { match: run.matchNumber, total: totalMatchesInDiv })}
           </span>
@@ -392,19 +407,28 @@ export const GameOverSummary: React.FC<GameOverSummaryProps> = ({
 
         <p
           style={staggerStyle(150)}
-          className={`mt-1 text-xs pc:text-sm text-rose-100/95 leading-snug ${staggerClass}`}
+          className={`mt-1 text-xs pc:text-sm ${
+            isAbandoned ? 'text-amber-100/95' : 'text-rose-100/95'
+          } leading-snug ${staggerClass}`}
         >
-          <span>{causeText}</span>{' '}
-          <strong className="text-white font-bold">{t('defeat.careerEnds')}</strong>
+          <span>{causeText}</span>
+          {!isAbandoned && (
+            <>
+              {' '}
+              <strong className="text-white font-bold">{t('defeat.careerEnds')}</strong>
+            </>
+          )}
         </p>
 
-        <p
-          style={staggerStyle(160)}
-          className={`mt-1.5 inline-flex flex-wrap items-center justify-center gap-1 px-2.5 py-1 rounded-lg bg-black/55 border border-amber-400/35 text-[11px] sm:text-xs font-mono-tabular text-amber-200 leading-snug ${staggerClass}`}
-        >
-          <strong className="text-[#ffd700]">{t('defeat.diagnosisLabel')}</strong>
-          <span>{diagnosisText}</span>
-        </p>
+        {!isAbandoned && diagnosisText && (
+          <p
+            style={staggerStyle(160)}
+            className={`mt-1.5 inline-flex flex-wrap items-center justify-center gap-1 px-2.5 py-1 rounded-lg bg-black/55 border border-amber-400/35 text-[11px] sm:text-xs font-mono-tabular text-amber-200 leading-snug ${staggerClass}`}
+          >
+            <strong className="text-[#ffd700]">{t('defeat.diagnosisLabel')}</strong>
+            <span>{diagnosisText}</span>
+          </p>
+        )}
       </div>
 
       {/* 4 tarjetas escalonadas con contador animado y destaque del mejor dato relativo */}

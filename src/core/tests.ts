@@ -18,6 +18,7 @@ import {
   applyCanteranoMatchGrowth,
   BOSS_GOALS_REDUCTION,
   BOSS_MIN_GOALS,
+  canUseEmergencyLastBreath,
   createMatchState,
   emergencyLastBreathRevive,
   extractFromCircularQueue,
@@ -25,6 +26,7 @@ import {
   getAvailableSquadCount,
   getMaxCardsAllowedForAttack,
   getMinCardsRequiredForAttack,
+  getUsableAvailableSquadCount,
   hasFiveThreeTwoBonus,
   insertActiveHandCardAt,
   removeActiveHandCard,
@@ -83,6 +85,7 @@ import {
 } from './daily';
 import { RogueFutRng } from './rng';
 import {
+  abandonRunToGameOver,
   advanceFromShopToNextMatch,
   applySkipShopReward,
   buyBoosterPackInRun,
@@ -122,10 +125,12 @@ import {
   CARD_POSITION_WEIGHTS,
   CARD_RARITY_PRICE,
   computePostMatchRewards,
+  extractPlayerSurnames,
   generateBoosterPack,
   generateShopState,
   getEligibleSquadIndicesForPosition,
   getShopCardEffectivePrice,
+  normalizePlayerName,
   rollBoosterPackBonusRarity,
   rollCardEdition,
   rollCardPosition,
@@ -6642,6 +6647,218 @@ export function getUnitTestCases(): UnitTestCase[] {
         );
 
         return `Suelo 25%=${calcFloor.adjustedBarraRival}/${origBar} · Maldito 2=${calc2Maldito.adjustedBarraRival} 3=${calc3Maldito.adjustedBarraRival} · Gol de Oro=3 cartas · Palo -10% OK`;
+      }
+    )
+  );
+
+  cases.push(
+    defineTest(
+      'golden-goal-usable-recovery-daily-mud',
+      'Gol de Oro (Muerte Súbita / Barrizal): Último Aliento completa hasta 3 cartas utilizables',
+      'Partido',
+      () => {
+        // Caso A: Muerte Súbita Extrema llega a EXTRA_TIME con 1 carta sin usar -> debe revivir 2 para completar 3 jugables
+        const squadA = createDefaultSquad();
+        const matchMuerteSubita = createMatchState(
+          {
+            seed: 'GG-MS-TEST-1',
+            division: 1,
+            matchNumber: 1,
+            matchType: 'normal',
+            golesRivalOverride: 1,
+            formation: '4-4-2',
+            maxPerkSlots: 3,
+            dailyModifierId: 'MUERTE_SUBITA_EXTREMA',
+          },
+          squadA,
+          [],
+          createDefaultRevulsivos(),
+          new RogueFutRng('GG-MS-TEST-1')
+        );
+        const stateWithOneLeft: MatchState = {
+          ...matchMuerteSubita,
+          status: 'EXTRA_TIME',
+          exhaustedCardIds: squadA.slice(1).map((c) => c.id),
+        };
+        assert(
+          getUsableAvailableSquadCount(stateWithOneLeft) === 1,
+          'Debe comenzar con 1 carta utilizable en EXTRA_TIME'
+        );
+        assert(
+          canUseEmergencyLastBreath(stateWithOneLeft) === true,
+          'Último Aliento debe habilitarse en Gol de Oro con < 3 cartas utilizables'
+        );
+        const revivedA = emergencyLastBreathRevive(stateWithOneLeft);
+        assert(
+          getUsableAvailableSquadCount(revivedA) === 3,
+          `Tras Último Aliento debe haber exactamente 3 cartas utilizables (hubo ${getUsableAvailableSquadCount(revivedA)})`
+        );
+        assert(
+          canUseEmergencyLastBreath(revivedA) === false,
+          'No debe volver a habilitarse Último Aliento una vez alcanzadas 3 cartas utilizables'
+        );
+
+        // Caso B: BARRO_FISICO_60 en EXTRA_TIME con 2 cartas sin usar pero ambas anuladas (FIS < 60)
+        const squadB = createDefaultSquad().map((card, idx) => ({
+          ...card,
+          attributes: {
+            ...card.attributes,
+            fisico: idx < 2 ? 45 : 75,
+          },
+        }));
+        const matchBarro = createMatchState(
+          {
+            seed: 'GG-BARRO-TEST-1',
+            division: 1,
+            matchNumber: 3,
+            matchType: 'jefe',
+            bossModifier: 'BARRO_FISICO_60',
+            golesRivalOverride: 1,
+            formation: '4-4-2',
+            maxPerkSlots: 3,
+            dailyModifierId: 'MUERTE_SUBITA_EXTREMA',
+          },
+          squadB,
+          [],
+          createDefaultRevulsivos(),
+          new RogueFutRng('GG-BARRO-TEST-1')
+        );
+        const stateBlockedLeft: MatchState = {
+          ...matchBarro,
+          status: 'EXTRA_TIME',
+          // Quedan sin agotar las 2 cartas bloqueadas por Barrizal (idx 0 y 1)
+          exhaustedCardIds: squadB.slice(2).map((c) => c.id),
+        };
+        assert(
+          getAvailableSquadCount(stateBlockedLeft) === 2,
+          'Hay 2 cartas no agotadas pero anuladas por BARRO_FISICO_60'
+        );
+        assert(
+          getUsableAvailableSquadCount(stateBlockedLeft) === 0,
+          'Las 2 cartas restantes tienen FIS < 60, por lo que 0 son utilizables'
+        );
+        assert(
+          canUseEmergencyLastBreath(stateBlockedLeft) === true,
+          'Último Aliento debe activarse aunque queden cartas sin usar si están anuladas por el jefe'
+        );
+        const revivedB = emergencyLastBreathRevive(stateBlockedLeft);
+        assert(
+          getUsableAvailableSquadCount(revivedB) === 3,
+          `Barrizal + Gol de Oro debe recuperar 3 cartas con FIS >= 60 (recuperó ${getUsableAvailableSquadCount(revivedB)})`
+        );
+
+        return `Muerte Súbita 1->${getUsableAvailableSquadCount(revivedA)} · Barrizal 0->${getUsableAvailableSquadCount(revivedB)} utilizables OK`;
+      }
+    )
+  );
+
+  cases.push(
+    defineTest(
+      'shop-no-duplicate-names-surnames-and-daily-preview',
+      'Anti-duplicados de nombres y apellidos en tienda, refrescos y sobres + abandono y previa diaria',
+      'Partido',
+      () => {
+        const squad = createDefaultSquad();
+        const squadNames = squad.map((c) => c.name);
+        const squadFullSet = new Set(squadNames.map(normalizePlayerName));
+        const squadSurnameSet = new Set(
+          squadNames.flatMap((n) => extractPlayerSurnames(n))
+        );
+
+        let checkedOffers = 0;
+        let checkedPacks = 0;
+
+        for (let seedIdx = 0; seedIdx < 12; seedIdx++) {
+          const seed = `SHOP-NODUP-${seedIdx}`;
+          const rng = new RogueFutRng(seed);
+          for (let reroll = 0; reroll < 6; reroll++) {
+            const shop = generateShopState(rng, [], reroll, (seedIdx % 4) + 1, null, {
+              seed,
+              matchNumber: 1,
+              coins: 50,
+              excludedSquadNames: squadNames,
+            });
+            const batchSurnames = new Set<string>();
+            for (const offer of shop.cards) {
+              checkedOffers++;
+              const norm = normalizePlayerName(offer.card.name);
+              const surnames = extractPlayerSurnames(offer.card.name);
+              assert(
+                !squadFullSet.has(norm),
+                `Oferta duplicó nombre completo de plantilla: ${offer.card.name}`
+              );
+              for (const s of surnames) {
+                assert(
+                  !squadSurnameSet.has(s),
+                  `Oferta duplicó apellido de plantilla (${s}): ${offer.card.name}`
+                );
+                assert(
+                  !batchSurnames.has(s),
+                  `Dos ofertas de la misma tienda compartieron apellido (${s}): ${offer.card.name}`
+                );
+                batchSurnames.add(s);
+              }
+            }
+          }
+
+          const pack = generateBoosterPack(
+            rng,
+            'SHOP',
+            `pack-${seedIdx}`,
+            (seedIdx % 4) + 1,
+            squadNames
+          );
+          const packSurnames = new Set<string>();
+          for (const card of pack.cards) {
+            checkedPacks++;
+            const norm = normalizePlayerName(card.name);
+            const surnames = extractPlayerSurnames(card.name);
+            assert(
+              !squadFullSet.has(norm),
+              `Sobre duplicó nombre completo de plantilla: ${card.name}`
+            );
+            for (const s of surnames) {
+              assert(
+                !squadSurnameSet.has(s),
+                `Sobre duplicó apellido de plantilla (${s}): ${card.name}`
+              );
+              assert(
+                !packSurnames.has(s),
+                `Dos cartas del mismo sobre compartieron apellido (${s}): ${card.name}`
+              );
+              packSurnames.add(s);
+            }
+          }
+        }
+
+        // Abandono voluntario marca abandoned: true
+        const baseRun = createInitialRun('ABANDON-FLAG-TEST');
+        const abandonedRun = abandonRunToGameOver({
+          ...baseRun,
+          matchesWon: 2,
+          phase: 'SHOP',
+        });
+        assert(
+          abandonedRun.phase === 'GAME_OVER' && abandonedRun.abandoned === true,
+          'abandonRunToGameOver debe marcar phase=GAME_OVER y abandoned=true'
+        );
+
+        // Previa del Partido 1 del Reto Diario alineada con marcador inicial real
+        for (const dateKey of ['2026-12-15', '2026-12-16', '2026-12-17']) {
+          const daily = createDailyRun(dateKey, 'MUERTE_SUBITA_EXTREMA');
+          const expectedHint = `0 - ${daily.matchState.golesRival}`;
+          assert(
+            daily.opponent.golesRivalHint === expectedHint,
+            `Previa diaria (${dateKey}) desalineada: hint="${daily.opponent.golesRivalHint}" vs real="${expectedHint}"`
+          );
+          const started = startRunMatch(daily);
+          assert(
+            started.matchState.golesRival === daily.matchState.golesRival,
+            `Marcador inicial tras arrancar partido debe coincidir con previa (${started.matchState.golesRival} vs ${daily.matchState.golesRival})`
+          );
+        }
+
+        return `0 duplicados en ${checkedOffers} ofertas y ${checkedPacks} cartas de sobres · abandoned=true · previa diaria alineada OK`;
       }
     )
   );

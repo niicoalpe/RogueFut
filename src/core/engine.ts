@@ -364,6 +364,13 @@ export function evaluateMutatorCardFilter(
   });
 }
 
+export function isCardBlockedByBossModifier(
+  card: PlayerCard,
+  bossModifier?: BossModifierId
+): boolean {
+  return bossModifier === 'BARRO_FISICO_60' && card.attributes.fisico < 60;
+}
+
 export function getAvailableSquadCount(state: MatchState): number {
   const exhaustedSet = new Set(state.exhaustedCardIds ?? []);
   const filter = evaluateMutatorCardFilter(state);
@@ -371,6 +378,46 @@ export function getAvailableSquadCount(state: MatchState): number {
   return state.squad.filter(
     (c) => !exhaustedSet.has(c.id) && !disabledSet.has(c.id)
   ).length;
+}
+
+export function getUsableAvailableSquadCount(state: MatchState): number {
+  const exhaustedSet = new Set(state.exhaustedCardIds ?? []);
+  const filter = evaluateMutatorCardFilter(state);
+  const disabledSet = new Set(filter?.disabledCardIds ?? []);
+  const bossModifier = state.config.bossModifier ?? 'NONE';
+  return state.squad.filter(
+    (c) =>
+      !exhaustedSet.has(c.id) &&
+      !disabledSet.has(c.id) &&
+      !isCardBlockedByBossModifier(c, bossModifier)
+  ).length;
+}
+
+export function canUseEmergencyLastBreath(state: MatchState): boolean {
+  const exhaustedIds = state.exhaustedCardIds ?? [];
+  if (exhaustedIds.length === 0) return false;
+  const rawAvailable = getAvailableSquadCount(state);
+  if (rawAvailable === 0) return true;
+  const isGoldenGoal = state.status === 'EXTRA_TIME';
+  if (!isGoldenGoal) return false;
+
+  const usableAvailable = getUsableAvailableSquadCount(state);
+  if (usableAvailable >= LAST_BREATH_REVIVE_COUNT) return false;
+
+  const cardById = new Map(state.squad.map((c) => [c.id, c]));
+  const filter = evaluateMutatorCardFilter(state);
+  const disabledSet = new Set(filter?.disabledCardIds ?? []);
+  const bossModifier = state.config.bossModifier ?? 'NONE';
+  const hasUsableExhausted = exhaustedIds.some((id) => {
+    const card = cardById.get(id);
+    return (
+      Boolean(card) &&
+      !disabledSet.has(id) &&
+      !isCardBlockedByBossModifier(card!, bossModifier)
+    );
+  });
+
+  return rawAvailable < LAST_BREATH_REVIVE_COUNT || hasUsableExhausted;
 }
 
 export function getMinCardsRequiredForAttack(state: MatchState): number {
@@ -797,15 +844,37 @@ export function activateSueroFisiologico(
 }
 
 /**
- * Emergency fallback when 0 available players remain in Attack 4 / Extra Time (Golden Goal)
- * and no Inyección Milagrosa is available: recovers up to 3 exhausted players.
+ * Emergency fallback when 0 available players remain, or in Extra Time (Golden Goal)
+ * when fewer than 3 usable (non-exhausted, non-boss-blocked) players remain:
+ * recovers exhausted players (prioritizing usable ones) up to 3 playable cards.
  */
 export function emergencyLastBreathRevive(state: MatchState): MatchState {
-  if (getAvailableSquadCount(state) > 0) return state;
+  if (!canUseEmergencyLastBreath(state)) return state;
   const exhaustedIds = state.exhaustedCardIds ?? [];
   if (exhaustedIds.length === 0) return state;
 
-  const toRevive = new Set(exhaustedIds.slice(0, LAST_BREATH_REVIVE_COUNT));
+  const isGoldenGoal = state.status === 'EXTRA_TIME';
+  const usableAvailable = getUsableAvailableSquadCount(state);
+  const reviveCount = isGoldenGoal
+    ? Math.max(1, LAST_BREATH_REVIVE_COUNT - usableAvailable)
+    : LAST_BREATH_REVIVE_COUNT;
+
+  const cardById = new Map(state.squad.map((c) => [c.id, c]));
+  const filter = evaluateMutatorCardFilter(state);
+  const disabledSet = new Set(filter?.disabledCardIds ?? []);
+  const bossModifier = state.config.bossModifier ?? 'NONE';
+
+  const usableExhaustedIds = exhaustedIds.filter((id) => {
+    const card = cardById.get(id);
+    if (!card) return false;
+    return !disabledSet.has(id) && !isCardBlockedByBossModifier(card, bossModifier);
+  });
+  const otherExhaustedIds = exhaustedIds.filter(
+    (id) => !usableExhaustedIds.includes(id)
+  );
+  const prioritized = [...usableExhaustedIds, ...otherExhaustedIds];
+  const toRevive = new Set(prioritized.slice(0, reviveCount));
+
   return {
     ...state,
     exhaustedCardIds: exhaustedIds.filter((id) => !toRevive.has(id)),
@@ -1082,7 +1151,7 @@ export function resolvePendingDuel(
   const nextRevulsivos = state.revulsivos.map((rev, idx) =>
     idx === pending.revulsivoSlotIndex &&
     !isRevulsivoBlockedByBoss(rev, state.config.bossModifier)
-      ? { ...rev, used: true }
+      ? { ...rev, used: true, acquired: true }
       : rev
   );
 

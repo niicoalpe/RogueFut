@@ -21,6 +21,7 @@ import {
 import {
   applyComboSoftCap,
   calculateChance,
+  canUseEmergencyLastBreath,
   evaluateMutatorCardFilter,
   evaluatePokerCombos,
   evaluateTacticalSequence,
@@ -705,6 +706,9 @@ export const GameArena: React.FC<GameArenaProps> = ({
   }, [orderedSquad, squadFilter]);
 
   const availableCount = matchState.squad.length - displayedExhaustedSet.size;
+  const isGoldenGoal = matchState.status === 'EXTRA_TIME';
+  const shouldOfferLastBreath =
+    availableCount === 0 || (isGoldenGoal && canUseEmergencyLastBreath(matchState));
   const minRequired = getMinCardsRequiredForAttack(matchState);
   const maxSelectable = getMaxCardsAllowedForAttack(matchState);
   const hasAvailableDef = matchState.squad.some(
@@ -3038,7 +3042,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
               : 'border-white/12 bg-emerald-950/35'
           }`}
         >
-          {availableCount === 0 && displayCards.length === 0 ? (
+          {shouldOfferLastBreath && displayCards.length === 0 ? (
             <div className="relative z-10 max-w-lg w-full rounded-2xl border-2 border-amber-400/60 bg-black/55 p-3 pc:p-6 text-center space-y-2 pc:space-y-3">
               <HeartPulse
                 className="w-7 h-7 pc:w-9 pc:h-9 text-[#34d399] mx-auto"
