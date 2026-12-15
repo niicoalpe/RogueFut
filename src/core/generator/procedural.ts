@@ -114,9 +114,27 @@ export function generateProceduralPlayer(
   const trait = rng.pick(traitsList);
 
   const tagsList: PlayerCard['tags'][number][] = ['Canterano', 'Veterano', 'Crack', 'Muro', 'Tanque'];
-  const tag1 = edition === 'CANTERANO' ? 'Canterano' : rng.pick(tagsList);
-  const tag2 = rng.pick(tagsList);
-  const tags: PlayerCard['tags'] = tag1 === tag2 ? [tag1] : [tag1, tag2];
+  const nonCanteranoNonVeterano: PlayerCard['tags'][number][] = ['Crack', 'Muro', 'Tanque'];
+  let tags: PlayerCard['tags'];
+  if (edition === 'CANTERANO') {
+    if (rng.next() < 0.6) {
+      const tag2 = rng.pick(nonCanteranoNonVeterano);
+      tags = ['Canterano', tag2];
+    } else {
+      const tag1 = rng.pick(nonCanteranoNonVeterano);
+      const tag2 = rng.pick(nonCanteranoNonVeterano);
+      tags = tag1 === tag2 ? [tag1] : [tag1, tag2];
+    }
+  } else {
+    const tag1 = rng.pick(tagsList);
+    const compatible = tagsList.filter(
+      (t) =>
+        !(tag1 === 'Canterano' && t === 'Veterano') &&
+        !(tag1 === 'Veterano' && t === 'Canterano')
+    );
+    const tag2 = rng.pick(compatible);
+    tags = tag1 === tag2 ? [tag1] : [tag1, tag2];
+  }
 
   return {
     id: `proc-${position.toLowerCase()}-${index}-${Math.floor(rng.next() * 100000)}`,

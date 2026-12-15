@@ -204,7 +204,7 @@ export const es = {
     'Pulsa «¡Disparar a puerta!» para resolver los 3 golpes (Base → Combo → Talentos). Cuando fiches revulsivos en la Tienda, podrás activarlos aquí antes de tirar.',
   'tutorial.shop.offers.title': 'Fichajes y ediciones',
   'tutorial.shop.offers.body':
-    'Usa tus monedas entre partidos para fichar cromos y ediciones especiales (Foil, Holo, Canterano o Maldito), o abre Sobres para elegir 1 de 3 jugadores.',
+    'Usa tus monedas entre partidos para fichar cromos y ediciones especiales (Foil, Holo, Promesa o Maldito), o abre Sobres para elegir 1 de 3 jugadores.',
   'tutorial.shop.talents.title': 'Talentos',
   'tutorial.shop.talents.body':
     'Ficha Talentos pasivos que multiplican tu Peligro en el 3er golpe del disparo. Se aplican de izquierda a derecha: ordénalos para exprimir tus combos.',
@@ -240,7 +240,7 @@ export const es = {
     'Cada Talento que fiches en la Tienda queda guardado para siempre en tu Álbum. ¡Descúbrelos todos entre carreras!',
   'tutorial.album.tabs.title': 'Talentos, Ediciones y Sistemas',
   'tutorial.album.tabs.body':
-    'Explora todos los Talentos por rareza, las 5 ediciones de cromos (Normal, Canterano, Foil, Holográfico y Maldito) y las 4 formaciones tácticas.',
+    'Explora todos los Talentos por rareza, las 5 ediciones de cromos (Normal, Promesa, Foil, Holográfico y Maldito) y las 4 formaciones tácticas.',
 
   'tutorial.rankings.tabs.title': 'Clasificaciones Oficiales',
   'tutorial.rankings.tabs.body':
@@ -1088,7 +1088,7 @@ export const es = {
   'playbook.attr.menLabel': 'MEN ≥ 75',
   'playbook.attr.menBonus': '+0.05× · Prórroga +0.15×',
   'playbook.synergy.Canterano.bonus': '+8 PEG/u',
-  'playbook.synergy.Canterano.cond': '2+ Canteranos (incl. edición)',
+  'playbook.synergy.Canterano.cond': '2+ Canteranos (incl. edición Promesa)',
   'playbook.synergy.Muro.bonus': '-8% Barra',
   'playbook.synergy.Muro.cond': '2+ Muro en jugada',
   'playbook.synergy.Tanque.bonus': '+15 PEG',
@@ -1175,7 +1175,7 @@ export const es = {
   'album.synergy.corner':
     'Sinergia: Suma +30 PEGADA fácil en Jugada de Pizarra o cadenas largas de 3+ cromos.',
   'album.synergy.cantera':
-    'Sinergia: Multiplica su valor con cromos edición Canterano y Química de Cantera.',
+    'Sinergia: Multiplica su valor con cromos edición Promesa y Química de Cantera.',
   'album.synergy.porMult':
     'Sinergia: Inicia jugadas con POR → MED → DEL para sumar Salida Limpia + Jugada de Pizarra.',
   'album.synergy.fisico':
@@ -1195,7 +1195,7 @@ export const es = {
   'album.synergy.crackDuo':
     'Sinergia: Combina con Sociedad Galáctica (2+ Cracks) para alcanzar multiplicadores > x4.',
   'album.synergy.barrilete':
-    'Sinergia: Reserva tu cromo con mayor Calidad (o Canterano entrenado) para la Ocasión 4.',
+    'Sinergia: Reserva tu cromo con mayor Calidad (o Promesa entrenado) para la Ocasión 4.',
   'album.synergy.laser':
     'Sinergia: Elimina la mala suerte del portero rival cuando superas x3.00 Mult.',
   'album.synergy.manoDios':
@@ -1321,7 +1321,7 @@ export const es = {
   'card.false9Title': 'Falso 9: actúa como DEL (+25% PEGADA base)',
   'card.finisher50Title': 'Bonus de Definición: rematador DEL (+50% Calidad)',
   'card.finisher25Title': 'Rematador (+25% PEGADA base)',
-  'card.canteranoTitle': 'Edición Canterano (+3 CAL al ganar si juega)',
+  'card.canteranoTitle': 'Edición Promesa (+3 CAL al ganar si juega)',
   'goal.paloWearShort': '¡Al palo! -10% Defensa',
   'impact.postWearBonus': '¡Desgaste al palo! −10% Barra Rival en la siguiente ocasión',
   'card.blockedBadge': 'SIN PEGADA (FÍS < 60)',
@@ -1349,7 +1349,7 @@ export const es = {
   'cardDetail.tagsHeading': 'Etiquetas de sinergia y combos',
   'cardDetail.noTags': 'Sin etiquetas de sinergia',
   'cardDetail.canteranoNativeNote':
-    'Incluida por edición Canterano (sinergia + combo acumulables).',
+    'Incluida por edición Promesa (sinergia + combo acumulables).',
   'cardDetail.stackableCombo': 'Combo acumulable',
 
   // Album Editions Showcase

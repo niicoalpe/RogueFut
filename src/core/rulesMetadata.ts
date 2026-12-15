@@ -27,8 +27,8 @@ export const SYNERGY_TAG_RULES: Record<SynergyTag, SynergyTagRuleMeta> = {
     tag: 'Canterano',
     label: { es: 'Canterano', en: 'Academy' },
     synergyEffect: {
-      es: '+8 PEGADA por cada cromo Canterano (2+ en jugada; incluye edición Canterano).',
-      en: '+8 POWER per Academy card (2+ in play; includes Academy edition).',
+      es: '+8 PEGADA por cada cromo Canterano (2+ en jugada; incluye edición Promesa).',
+      en: '+8 POWER per Academy card (2+ in play; includes Prospect edition).',
     },
     associatedCombo: {
       id: 'quimica-cantera',
@@ -330,11 +330,11 @@ export const CARD_EDITION_RULES: Record<CardEdition, CardEditionRuleMeta> = {
   },
   CANTERANO: {
     edition: 'CANTERANO',
-    label: { es: 'Canterano', en: 'Academy' },
+    label: { es: 'Promesa', en: 'Prospect' },
     shortEffect: { es: '+3 CAL (victoria si juega)', en: '+3 QUA (win if played)' },
     fullDescription: {
-      es: 'Promesa de la Academia. Solo la edición Canterano (no la etiqueta) gana +3 de Calidad permanente tras cada victoria en la que haya jugado (hasta 99). También cuenta para la sinergia y combo Canterano.',
-      en: 'Academy prospect. Only the Academy edition (not the tag) gains +3 permanent Quality after every win in which the card played (up to 99). Also counts toward Academy synergy and combo.',
+      es: 'Promesa de la Academia. Solo la edición Promesa (no la etiqueta Canterano) gana +3 de Calidad permanente tras cada victoria en la que haya jugado (hasta 99). También cuenta para la sinergia y combo Canterano.',
+      en: 'Academy prospect. Only the Prospect edition (not the Academy tag) gains +3 permanent Quality after every win in which the card played (up to 99). Also counts toward Academy synergy and combo.',
     },
     synergyTip: {
       es: 'Fíchalo en Divisiones 1–2 y alinéalo en cada victoria para escalar su Calidad; la etiqueta Canterano sola no sube Calidad.',

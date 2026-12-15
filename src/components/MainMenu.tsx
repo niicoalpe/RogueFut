@@ -1284,7 +1284,9 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                         {card.edition === 'HOLOGRAFICO'
                           ? 'HOLO'
                           : card.edition === 'CANTERANO'
-                          ? 'CANT'
+                          ? lang === 'en'
+                            ? 'PROSP'
+                            : 'PROM'
                           : card.edition}
                       </span>
                     </div>

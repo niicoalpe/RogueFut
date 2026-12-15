@@ -127,6 +127,7 @@ import {
   computePostMatchRewards,
   extractPlayerSurnames,
   generateBoosterPack,
+  generateProceduralCard,
   generateShopState,
   getEligibleSquadIndicesForPosition,
   getShopCardEffectivePrice,
@@ -6933,6 +6934,173 @@ export function getUnitTestCases(): UnitTestCase[] {
         }
 
         return `0 duplicados en ${checkedOffers} ofertas y ${checkedPacks} cartas de sobres · abandoned=true · previa diaria alineada OK`;
+      }
+    )
+  );
+
+  cases.push(
+    defineTest(
+      'promesa-edition-canterano-veterano-exclusion-and-no-double-count',
+      'Exclusión mutua Canterano/Veterano, afinidad ~60% de edición Promesa y sin doble conteo en sinergias/combos',
+      'Fórmulas',
+      () => {
+        const assertValidCard = (card: PlayerCard, source: string) => {
+          const hasCanterano = card.tags.includes('Canterano');
+          const hasVeterano = card.tags.includes('Veterano');
+          assert(
+            !(hasCanterano && hasVeterano),
+            `${source}: carta "${card.name}" combina etiquetas Canterano y Veterano`
+          );
+          assert(
+            !(card.edition === 'CANTERANO' && hasVeterano),
+            `${source}: carta "${card.name}" combina edición CANTERANO (Promesa) con etiqueta Veterano`
+          );
+        };
+
+        // 1. Plantilla por defecto
+        for (const card of createDefaultSquad()) {
+          assertValidCard(card, 'createDefaultSquad');
+        }
+
+        // 2. Onces iniciales procedurales (todas las formaciones)
+        const formations: FormationId[] = ['4-4-2', '4-3-3', '3-5-2', '5-3-2'];
+        let starterChecked = 0;
+        for (let seedIdx = 0; seedIdx < 40; seedIdx++) {
+          const rng = new RogueFutRng(`PROMESA-STARTER-${seedIdx}`);
+          const formation = formations[seedIdx % formations.length];
+          const squad = createProceduralStartingSquad(rng, formation);
+          for (const card of squad) {
+            assertValidCard(card, `starter(${formation}, #${seedIdx})`);
+            starterChecked++;
+          }
+        }
+
+        // 3. Tienda, refrescos y sobres
+        let shopChecked = 0;
+        let packChecked = 0;
+        for (let seedIdx = 0; seedIdx < 60; seedIdx++) {
+          const div = (seedIdx % 4) + 1;
+          const rng = new RogueFutRng(`PROMESA-SHOP-${seedIdx}`);
+          for (let reroll = 0; reroll < 3; reroll++) {
+            const shop = generateShopState(rng, [], reroll, div);
+            for (const offer of shop.cards) {
+              assertValidCard(offer.card, `shop(r${reroll}, d${div}, #${seedIdx})`);
+              shopChecked++;
+            }
+          }
+          const pack = generateBoosterPack(rng, 'SHOP', `pk-${seedIdx}`, div);
+          for (const card of pack.cards) {
+            assertValidCard(card, `pack(d${div}, #${seedIdx})`);
+            packChecked++;
+          }
+        }
+
+        // 4. Muestra grande para verificar afinidad ~60% de edición CANTERANO -> etiqueta Canterano
+        const sampleRng = new RogueFutRng('PROMESA-AFFINITY-SAMPLE-2026');
+        let prospectTotal = 0;
+        let prospectWithCanteranoTag = 0;
+        for (let i = 0; i < 4000; i++) {
+          const card = generateProceduralCard(sampleRng, 'tienda', 'RARA', `aff-${i}`, 2);
+          assertValidCard(card, `procedural(#${i})`);
+          if (card.edition === 'CANTERANO') {
+            prospectTotal++;
+            if (card.tags.includes('Canterano')) {
+              prospectWithCanteranoTag++;
+            }
+          }
+        }
+        assert(
+          prospectTotal >= 150,
+          `Se esperaban suficientes cromos edición Promesa en la muestra, got ${prospectTotal}`
+        );
+        const affinityPct = (prospectWithCanteranoTag / prospectTotal) * 100;
+        assert(
+          affinityPct >= 50 && affinityPct <= 70,
+          `Afinidad Promesa -> etiqueta Canterano fuera de rango (~60%): ${affinityPct.toFixed(1)}% (${prospectWithCanteranoTag}/${prospectTotal})`
+        );
+
+        // 5. Sin doble conteo en evaluateSynergies, evaluatePokerCombos y perk CANTERA_CHIPS_18
+        const prospectDualCard: PlayerCard = {
+          id: 'test-prospect-dual',
+          name: 'Promesa Cantera',
+          position: 'MED',
+          attributes: { calidad: 40, fisico: 70, mentalidad: 70 },
+          edition: 'CANTERANO',
+          tags: ['Canterano', 'Muro'],
+          matchesPlayed: 0,
+        };
+        const normalNeutralCard: PlayerCard = {
+          id: 'test-normal-neutral',
+          name: 'Neutro Uno',
+          position: 'DEL',
+          attributes: { calidad: 40, fisico: 70, mentalidad: 70 },
+          edition: 'NORMAL',
+          tags: ['Crack'],
+          matchesPlayed: 0,
+        };
+        const normalCanteranoCard: PlayerCard = {
+          id: 'test-normal-canterano',
+          name: 'Canterano Normal',
+          position: 'DEF',
+          attributes: { calidad: 40, fisico: 70, mentalidad: 70 },
+          edition: 'NORMAL',
+          tags: ['Canterano'],
+          matchesPlayed: 0,
+        };
+
+        // 1 carta con edición CANTERANO + etiqueta Canterano NO debe activar sinergia 2+ ni Química de Cantera
+        const singleChain = [prospectDualCard, normalNeutralCard];
+        const singleSynergies = evaluateSynergies(singleChain);
+        assert(
+          !singleSynergies.some((syn) => syn.tag === 'Canterano'),
+          '1 sola carta con edición Promesa + etiqueta Canterano NO debe activar sinergia 2+ Canterano'
+        );
+        const singleCombos = evaluatePokerCombos(singleChain);
+        assert(
+          !singleCombos.some((c) => c.id === 'QUIMICA_CANTERA'),
+          '1 sola carta con edición Promesa + etiqueta Canterano NO debe activar combo Química de Cantera'
+        );
+
+        // 2 cartas (1 Promesa+Canterano y 1 Normal+Canterano) deben contar exactamente 2 (no 3)
+        const pairChain = [prospectDualCard, normalCanteranoCard];
+        const pairSynergies = evaluateSynergies(pairChain);
+        const cantSyn = pairSynergies.find((syn) => syn.tag === 'Canterano');
+        assert(Boolean(cantSyn), '2 cartas Canterano deben activar sinergia Canterano');
+        assert(
+          cantSyn!.count === 2 && cantSyn!.chipsBonus === 16,
+          `Sinergia Canterano debe contar 2 (+16 PEGADA), got count=${cantSyn!.count}, chips=${cantSyn!.chipsBonus}`
+        );
+
+        // Perk CANTERA_CHIPS_18 (+18 por carta Canterano) debe sumar +18 (no +36) con 1 carta dual
+        const canteraPerk = PERK_CATALOG.find((p) => p.specialEffect === 'CANTERA_CHIPS_18');
+        assert(Boolean(canteraPerk), 'Debe existir el talento CANTERA_CHIPS_18 en PERK_CATALOG');
+        const calcSingleWithPerk = calculateChance({
+          chain: singleChain,
+          formation: '4-4-2',
+          formationChainBonusApplied: false,
+          perks: [canteraPerk!],
+          revulsivo: null,
+          barraRivalBase: 100,
+          isExtraTime: false,
+        });
+        const calcSingleWithoutPerk = calculateChance({
+          chain: singleChain,
+          formation: '4-4-2',
+          formationChainBonusApplied: false,
+          perks: [],
+          revulsivo: null,
+          barraRivalBase: 100,
+          isExtraTime: false,
+        });
+        const deltaFichas = round2(
+          calcSingleWithPerk.finalFichas - calcSingleWithoutPerk.finalFichas
+        );
+        assert(
+          deltaFichas === (canteraPerk!.value || 18),
+          `Talento CANTERA_CHIPS_18 debe sumar exactamente +${canteraPerk!.value || 18} con 1 carta Promesa+Canterano, got +${deltaFichas}`
+        );
+
+        return `0 conflictos en ${starterChecked} starters, ${shopChecked} ofertas, ${packChecked} sobres · afinidad Promesa=${affinityPct.toFixed(1)}% (${prospectWithCanteranoTag}/${prospectTotal}) · sin doble conteo OK`;
       }
     )
   );

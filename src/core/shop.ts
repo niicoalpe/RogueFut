@@ -253,6 +253,21 @@ const SYNERGY_TAGS: readonly SynergyTag[] = [
   'Tanque',
 ] as const;
 
+const NON_CANTERANO_NON_VETERANO_TAGS: readonly SynergyTag[] = [
+  'Crack',
+  'Muro',
+  'Tanque',
+] as const;
+
+const PROSPECT_CANTERANO_TAG_AFFINITY = 0.6;
+
+function areSynergyTagsMutuallyExclusive(a: SynergyTag, b: SynergyTag): boolean {
+  return (
+    (a === 'Canterano' && b === 'Veterano') ||
+    (a === 'Veterano' && b === 'Canterano')
+  );
+}
+
 export { PERK_RARITY_PRICE };
 
 export const CARD_RARITY_PRICE: Record<CardRarity, number> = {
@@ -351,12 +366,25 @@ export function generateProceduralCard(
 
   const edition: CardEdition = rollCardEdition(s.next(), division);
 
-  const tag1 = s.pick(SYNERGY_TAGS);
-  const tag2Candidate = s.pick(SYNERGY_TAGS);
-  const tags: SynergyTag[] =
-    tag2Candidate !== tag1 && s.next() < 0.65 ? [tag1, tag2Candidate] : [tag1];
-  if (edition === 'CANTERANO' && !tags.includes('Canterano')) {
-    tags.push('Canterano');
+  let tags: SynergyTag[];
+  if (edition === 'CANTERANO') {
+    // Edición Promesa: nunca Veterano y ~60% de afinidad con la etiqueta Canterano.
+    if (s.next() < PROSPECT_CANTERANO_TAG_AFFINITY) {
+      const secondaryTag = s.pick(NON_CANTERANO_NON_VETERANO_TAGS);
+      tags = s.next() < 0.65 ? ['Canterano', secondaryTag] : ['Canterano'];
+    } else {
+      const tag1 = s.pick(NON_CANTERANO_NON_VETERANO_TAGS);
+      const tag2Pool = NON_CANTERANO_NON_VETERANO_TAGS.filter((t) => t !== tag1);
+      const tag2Candidate = s.pick(tag2Pool);
+      tags = s.next() < 0.65 ? [tag1, tag2Candidate] : [tag1];
+    }
+  } else {
+    const tag1 = s.pick(SYNERGY_TAGS);
+    const tag2Pool = SYNERGY_TAGS.filter(
+      (t) => t !== tag1 && !areSynergyTagsMutuallyExclusive(tag1, t)
+    );
+    const tag2Candidate = s.pick(tag2Pool);
+    tags = s.next() < 0.65 ? [tag1, tag2Candidate] : [tag1];
   }
 
   return {

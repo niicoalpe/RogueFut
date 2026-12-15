@@ -2169,7 +2169,8 @@ function evaluatePerksLeftToRight(perks, initialFichas, initialMult, initialRiva
 function evaluateSynergies(chain) {
 	const grouped = /* @__PURE__ */ new Map();
 	for (const card of chain) {
-		const effectiveTags = card.edition === "CANTERANO" && !card.tags.includes("Canterano") ? [...card.tags, "Canterano"] : card.tags;
+		const effectiveTags = new Set(card.tags);
+		if (card.edition === "CANTERANO") effectiveTags.add("Canterano");
 		for (const tag of effectiveTags) {
 			const list = grouped.get(tag) ?? [];
 			list.push(card);
@@ -3230,7 +3231,7 @@ const STARTER_TAG_BLUEPRINTS_BY_POSITION = {
 	MED: [
 		["Canterano", "Crack"],
 		["Veterano", "Crack"],
-		["Canterano", "Veterano"],
+		["Canterano", "Tanque"],
 		["Crack", "Tanque"]
 	],
 	DEL: [["Crack", "Tanque"], ["Canterano", "Crack"]]
@@ -3289,8 +3290,12 @@ function createProceduralStartingSquad(rng, formation = "4-4-2") {
 		const edition = "NORMAL";
 		const posBlueprints = STARTER_TAG_BLUEPRINTS_BY_POSITION[position];
 		const blueprint = posBlueprints[positionSeen[position]++ % posBlueprints.length] ?? ["Canterano"];
+		const isMutuallyExclusive = (a, b) => a === "Canterano" && b === "Veterano" || a === "Veterano" && b === "Canterano";
 		const primaryTag = blueprint[0];
-		const secondaryCandidate = s.next() < .72 ? blueprint[1] ?? s.pick(CORE_SYNERGY_TAGS) : s.pick(CORE_SYNERGY_TAGS);
+		const compatibleSecondaryPool = CORE_SYNERGY_TAGS.filter((tag) => tag !== primaryTag && !isMutuallyExclusive(primaryTag, tag) && true);
+		const blueprintSecondary = blueprint[1];
+		const isBlueprintSecondaryValid = Boolean(blueprintSecondary) && blueprintSecondary !== primaryTag && !isMutuallyExclusive(primaryTag, blueprintSecondary) && true;
+		const secondaryCandidate = s.next() < .72 && isBlueprintSecondaryValid ? blueprintSecondary : s.pick(compatibleSecondaryPool);
 		const rawTags = secondaryCandidate && secondaryCandidate !== primaryTag && s.next() < .82 ? [primaryTag, secondaryCandidate] : [primaryTag];
 		const tags = Array.from(new Set(rawTags)).slice(0, 2);
 		const trait = s.pick(TRAITS_BY_POSITION[position]);
@@ -4232,6 +4237,15 @@ const SYNERGY_TAGS = [
 	"Muro",
 	"Tanque"
 ];
+const NON_CANTERANO_NON_VETERANO_TAGS = [
+	"Crack",
+	"Muro",
+	"Tanque"
+];
+const PROSPECT_CANTERANO_TAG_AFFINITY = .6;
+function areSynergyTagsMutuallyExclusive(a, b) {
+	return a === "Canterano" && b === "Veterano" || a === "Veterano" && b === "Canterano";
+}
 const CARD_RARITY_PRICE = {
 	COMUN: 4,
 	RARA: 7,
@@ -4271,10 +4285,23 @@ function generateProceduralCard(rng, streamName, rarity, idSuffix, division = 2)
 	const fisico = rarity === "LEGENDARIA" ? s.nextInt(74, 95) : rarity === "RARA" ? s.nextInt(62, 88) : s.nextInt(54, 78);
 	const mentalidad = rarity === "LEGENDARIA" ? s.nextInt(76, 96) : rarity === "RARA" ? s.nextInt(65, 90) : s.nextInt(56, 78);
 	const edition = rollCardEdition(s.next(), division);
-	const tag1 = s.pick(SYNERGY_TAGS);
-	const tag2Candidate = s.pick(SYNERGY_TAGS);
-	const tags = tag2Candidate !== tag1 && s.next() < .65 ? [tag1, tag2Candidate] : [tag1];
-	if (edition === "CANTERANO" && !tags.includes("Canterano")) tags.push("Canterano");
+	let tags;
+	if (edition === "CANTERANO") {
+		if (s.next() < PROSPECT_CANTERANO_TAG_AFFINITY) {
+			const secondaryTag = s.pick(NON_CANTERANO_NON_VETERANO_TAGS);
+			tags = s.next() < .65 ? ["Canterano", secondaryTag] : ["Canterano"];
+		} else {
+			const tag1 = s.pick(NON_CANTERANO_NON_VETERANO_TAGS);
+			const tag2Pool = NON_CANTERANO_NON_VETERANO_TAGS.filter((t) => t !== tag1);
+			const tag2Candidate = s.pick(tag2Pool);
+			tags = s.next() < .65 ? [tag1, tag2Candidate] : [tag1];
+		}
+	} else {
+		const tag1 = s.pick(SYNERGY_TAGS);
+		const tag2Pool = SYNERGY_TAGS.filter((t) => t !== tag1 && !areSynergyTagsMutuallyExclusive(tag1, t));
+		const tag2Candidate = s.pick(tag2Pool);
+		tags = s.next() < .65 ? [tag1, tag2Candidate] : [tag1];
+	}
 	return {
 		id: `proc-${idSuffix}-${Math.floor(s.next() * 1e5)}`,
 		name: `${first} ${last}`,

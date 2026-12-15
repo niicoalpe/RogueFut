@@ -345,7 +345,7 @@ const STARTER_TAG_BLUEPRINTS_BY_POSITION: Record<
   MED: [
     ['Canterano', 'Crack'],
     ['Veterano', 'Crack'],
-    ['Canterano', 'Veterano'],
+    ['Canterano', 'Tanque'],
     ['Crack', 'Tanque'],
   ],
   DEL: [
@@ -436,14 +436,37 @@ export function createProceduralStartingSquad(
     const mentalidadRange = [60, 84];
 
     // Clean start: every starting XI card begins with NORMAL edition (special editions are acquired in shop/packs).
-    const edition: PlayerCard['edition'] = 'NORMAL';
+    const edition = 'NORMAL' as PlayerCard['edition'];
 
     const posBlueprints = STARTER_TAG_BLUEPRINTS_BY_POSITION[position];
     const blueprint: StarterTagBlueprint =
       posBlueprints[positionSeen[position]++ % posBlueprints.length] ?? ['Canterano'];
-    const primaryTag = blueprint[0];
+    const isMutuallyExclusive = (
+      a: PlayerCard['tags'][number],
+      b: PlayerCard['tags'][number]
+    ): boolean =>
+      (a === 'Canterano' && b === 'Veterano') ||
+      (a === 'Veterano' && b === 'Canterano');
+    const primaryTag =
+      edition === 'CANTERANO' && blueprint[0] === 'Veterano'
+        ? 'Canterano'
+        : blueprint[0];
+    const compatibleSecondaryPool = CORE_SYNERGY_TAGS.filter(
+      (tag) =>
+        tag !== primaryTag &&
+        !isMutuallyExclusive(primaryTag, tag) &&
+        !(edition === 'CANTERANO' && tag === 'Veterano')
+    );
+    const blueprintSecondary = blueprint[1];
+    const isBlueprintSecondaryValid =
+      Boolean(blueprintSecondary) &&
+      blueprintSecondary !== primaryTag &&
+      !isMutuallyExclusive(primaryTag, blueprintSecondary!) &&
+      !(edition === 'CANTERANO' && blueprintSecondary === 'Veterano');
     const secondaryCandidate =
-      s.next() < 0.72 ? blueprint[1] ?? s.pick(CORE_SYNERGY_TAGS) : s.pick(CORE_SYNERGY_TAGS);
+      s.next() < 0.72 && isBlueprintSecondaryValid
+        ? blueprintSecondary
+        : s.pick(compatibleSecondaryPool);
     const rawTags: PlayerCard['tags'] =
       secondaryCandidate && secondaryCandidate !== primaryTag && s.next() < 0.82
         ? [primaryTag, secondaryCandidate]

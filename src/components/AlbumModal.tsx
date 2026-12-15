@@ -262,7 +262,7 @@ const EDITION_SHOWCASE: EditionShowcaseItem[] = [
       trait: 'Metrónomo',
       attributes: { calidad: 34, fisico: 72, mentalidad: 78 },
       edition: 'FOIL',
-      tags: ['Veterano', 'Canterano'],
+      tags: ['Veterano', 'Crack'],
     },
   },
   {

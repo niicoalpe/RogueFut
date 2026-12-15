@@ -207,7 +207,7 @@ export const en: Record<TranslationKey, string> = {
     'Press "Shoot on Goal!" to resolve the 3 beats (Base → Combo → Talents). Once you sign Super-Subs in the Shop, you can activate them here before shooting.',
   'tutorial.shop.offers.title': 'Signings & Editions',
   'tutorial.shop.offers.body':
-    'Spend coins between matches to sign cards and special editions (Foil, Holo, Academy, or Cursed), or open Packs to choose 1 of 3 players.',
+    'Spend coins between matches to sign cards and special editions (Foil, Holo, Prospect, or Cursed), or open Packs to choose 1 of 3 players.',
   'tutorial.shop.talents.title': 'Talents',
   'tutorial.shop.talents.body':
     'Sign passive Talents that multiply your Danger on the 3rd shot beat. They trigger left to right—reorder them to maximize your combos.',
@@ -243,7 +243,7 @@ export const en: Record<TranslationKey, string> = {
     'Every Talent you sign in the Shop is saved forever in your Album. Discover them all across runs!',
   'tutorial.album.tabs.title': 'Talents, Editions & Systems',
   'tutorial.album.tabs.body':
-    'Browse all Talents by rarity, all 5 card editions (Normal, Academy, Foil, Holographic, and Cursed), and all 4 tactical formations.',
+    'Browse all Talents by rarity, all 5 card editions (Normal, Prospect, Foil, Holographic, and Cursed), and all 4 tactical formations.',
 
   'tutorial.rankings.tabs.title': 'Official Leaderboards',
   'tutorial.rankings.tabs.body':
@@ -1089,7 +1089,7 @@ export const en: Record<TranslationKey, string> = {
   'playbook.attr.menLabel': 'MEN ≥ 75',
   'playbook.attr.menBonus': '+0.05× · ET +0.15×',
   'playbook.synergy.Canterano.bonus': '+8 PWR/card',
-  'playbook.synergy.Canterano.cond': '2+ Academy (incl. edition)',
+  'playbook.synergy.Canterano.cond': '2+ Academy (incl. Prospect edition)',
   'playbook.synergy.Muro.bonus': '-8% Bar',
   'playbook.synergy.Muro.cond': '2+ Wall in play',
   'playbook.synergy.Tanque.bonus': '+15 PWR',
@@ -1176,7 +1176,7 @@ export const en: Record<TranslationKey, string> = {
   'album.synergy.corner':
     'Synergy: Adds an easy +30 POWER in Set Piece Play or long 3+ card chains.',
   'album.synergy.cantera':
-    'Synergy: Multiplies its value with Academy edition cards and Academy Chemistry.',
+    'Synergy: Multiplies its value with Prospect edition cards and Academy Chemistry.',
   'album.synergy.porMult':
     'Synergy: Start plays with GK → MID → FWD to stack Clean Build-up + Set Piece Play.',
   'album.synergy.fisico':
@@ -1196,7 +1196,7 @@ export const en: Record<TranslationKey, string> = {
   'album.synergy.crackDuo':
     'Synergy: Pairs with Galactico Society (2+ Stars) to reach multipliers > x4.',
   'album.synergy.barrilete':
-    'Synergy: Save your highest-QUA card (or trained Academy) for Chance 4.',
+    'Synergy: Save your highest-QUA card (or trained Prospect) for Chance 4.',
   'album.synergy.laser':
     'Synergy: Removes rival keeper bad luck once you exceed x3.00 Mult.',
   'album.synergy.manoDios':
@@ -1322,7 +1322,7 @@ export const en: Record<TranslationKey, string> = {
   'card.false9Title': 'False 9: counts as FWD (+25% base POWER)',
   'card.finisher50Title': 'Finishing Bonus: FWD finisher (+50% Quality)',
   'card.finisher25Title': 'Finisher (+25% base POWER)',
-  'card.canteranoTitle': 'Academy Edition (+3 QUA on win if played)',
+  'card.canteranoTitle': 'Prospect Edition (+3 QUA on win if played)',
   'goal.paloWearShort': 'Post wear! -10% Defense',
   'impact.postWearBonus': 'Woodwork wear! −10% Rival Bar on the next chance',
   'card.blockedBadge': 'NO POWER (PHY < 60)',
@@ -1350,7 +1350,7 @@ export const en: Record<TranslationKey, string> = {
   'cardDetail.tagsHeading': 'Synergy tags & combos',
   'cardDetail.noTags': 'No synergy tags',
   'cardDetail.canteranoNativeNote':
-    'Included by Academy edition (synergy + combo stack).',
+    'Included by Prospect edition (synergy + combo stack).',
   'cardDetail.stackableCombo': 'Stackable combo',
 
   // Album Editions Showcase

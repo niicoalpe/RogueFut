@@ -287,7 +287,7 @@ export const MatchSimulator: React.FC<MatchSimulatorProps> = ({
                 {history.length === 5 ? ' · PRÓRROGA (GOL DE ORO)' : ''}
               </div>
               <p className="text-xs text-emerald-100 mt-0.5">
-                Todos los cromos Canterano subieron +5 de Calidad para el siguiente partido.
+                Todos los cromos Promesa que jugaron subieron +3 de Calidad para el siguiente partido.
               </p>
             </div>
           </div>

@@ -761,10 +761,10 @@ export function evaluatePerksLeftToRight(
 export function evaluateSynergies(chain: readonly PlayerCard[]): SynergyBonus[] {
   const grouped = new Map<SynergyTag, PlayerCard[]>();
   for (const card of chain) {
-    const effectiveTags: SynergyTag[] =
-      card.edition === 'CANTERANO' && !card.tags.includes('Canterano')
-        ? [...card.tags, 'Canterano']
-        : card.tags;
+    const effectiveTags = new Set<SynergyTag>(card.tags);
+    if (card.edition === 'CANTERANO') {
+      effectiveTags.add('Canterano');
+    }
     for (const tag of effectiveTags) {
       const list = grouped.get(tag) ?? [];
       list.push(card);
