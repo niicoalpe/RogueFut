@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
+  ChevronDown,
   ClipboardList,
   Compass,
   Flame,
@@ -207,11 +208,19 @@ export const ComboPlaybookModal: React.FC<ComboPlaybookModalProps> =
   React.memo(({ open, lang, discoveredCombos, onClose }) => {
     const { t, lang: ctxLang } = useI18n();
     const activeLang = lang ?? ctxLang;
+    const [advancedOpen, setAdvancedOpen] = useState(false);
     const effectiveDiscovered = useMemo(() => {
       const list = discoveredCombos ?? loadDiscoveredCombos();
       return new Set<PokerComboId>(list);
     }, [discoveredCombos, open]);
     const discoveredCount = effectiveDiscovered.size;
+
+    useEffect(() => {
+      if (!open) {
+        setAdvancedOpen(false);
+      }
+    }, [open]);
+
     useEffect(() => {
       if (!open) return;
       const handleKeyDown = (e: KeyboardEvent) => {
@@ -416,55 +425,85 @@ export const ComboPlaybookModal: React.FC<ComboPlaybookModalProps> =
             })}
           </div>
 
-          <div className="rounded-xl bg-black/35 border border-white/10 p-2.5 space-y-1.5">
-            <div className="font-bold text-[#34d399]">{t('playbook.synergiesTitle')}</div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
-              {SYNERGY_TAG_ORDER.map((tagKey) => {
-                const rule = SYNERGY_TAG_RULES[tagKey];
-                const assocComboId = rule.associatedCombo
-                  ? PLAYBOOK_ID_TO_COMBO_ID[rule.associatedCombo.id]
-                  : undefined;
-                const assocUnlocked =
-                  !assocComboId || effectiveDiscovered.has(assocComboId);
-                return (
-                  <div key={tagKey} className="leading-snug text-emerald-100/85">
-                    <strong className="text-white">{rule.label[activeLang]}:</strong>{' '}
-                    {rule.synergyEffect[activeLang]}
-                    {rule.associatedCombo && (
-                      <span className="text-[#ffd700] font-semibold">
-                        {' '}
-                        ({t('playbook.stackNote')}{' '}
-                        {assocUnlocked
-                          ? `${rule.associatedCombo.name[activeLang]} ${rule.associatedCombo.effect[activeLang]}`
-                          : '???'}
-                        )
-                      </span>
-                    )}
+          {/* Acordeón cerrado por defecto: sinergias de etiqueta, bonos por orden de toque y bonos de atributos */}
+          <div className="rounded-xl border border-white/15 bg-black/30 overflow-hidden">
+            <button
+              type="button"
+              aria-expanded={advancedOpen}
+              onClick={() => setAdvancedOpen((prev) => !prev)}
+              className="w-full min-h-[42px] px-3 py-2.5 flex items-center justify-between gap-2 text-left text-xs font-bold text-[#34d399] hover:bg-white/5 transition-colors cursor-pointer"
+            >
+              <span>
+                {activeLang === 'en'
+                  ? advancedOpen
+                    ? 'Hide synergies & advanced bonuses'
+                    : 'Show synergies & advanced bonuses'
+                  : advancedOpen
+                  ? 'Ocultar sinergias y bonos avanzados'
+                  : 'Ver sinergias y bonos avanzados'}
+              </span>
+              <ChevronDown
+                className={`w-4 h-4 shrink-0 transition-transform duration-200 ${
+                  advancedOpen ? 'rotate-180' : ''
+                }`}
+                aria-hidden="true"
+              />
+            </button>
+
+            {advancedOpen && (
+              <div className="px-3 pb-3 pt-1 space-y-2.5 border-t border-white/10">
+                <div className="rounded-xl bg-black/35 border border-white/10 p-2.5 space-y-1.5">
+                  <div className="font-bold text-[#34d399]">{t('playbook.synergiesTitle')}</div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
+                    {SYNERGY_TAG_ORDER.map((tagKey) => {
+                      const rule = SYNERGY_TAG_RULES[tagKey];
+                      const assocComboId = rule.associatedCombo
+                        ? PLAYBOOK_ID_TO_COMBO_ID[rule.associatedCombo.id]
+                        : undefined;
+                      const assocUnlocked =
+                        !assocComboId || effectiveDiscovered.has(assocComboId);
+                      return (
+                        <div key={tagKey} className="leading-snug text-emerald-100/85">
+                          <strong className="text-white">{rule.label[activeLang]}:</strong>{' '}
+                          {rule.synergyEffect[activeLang]}
+                          {rule.associatedCombo && (
+                            <span className="text-[#ffd700] font-semibold">
+                              {' '}
+                              ({t('playbook.stackNote')}{' '}
+                              {assocUnlocked
+                                ? `${rule.associatedCombo.name[activeLang]} ${rule.associatedCombo.effect[activeLang]}`
+                                : '???'}
+                              )
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
-                );
-              })}
-            </div>
-          </div>
+                </div>
 
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-emerald-200/75">
-            <span className="font-bold text-[#00f0ff]">{t('playbook.touchOrderLabel')}</span>
-            {TOUCH_ORDER_KEYS.map((key, idx) => (
-              <React.Fragment key={key}>
-                {idx > 0 && <span aria-hidden="true">·</span>}
-                <span>{t(key)}</span>
-              </React.Fragment>
-            ))}
-          </div>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-emerald-200/75">
+                  <span className="font-bold text-[#00f0ff]">{t('playbook.touchOrderLabel')}</span>
+                  {TOUCH_ORDER_KEYS.map((key, idx) => (
+                    <React.Fragment key={key}>
+                      {idx > 0 && <span aria-hidden="true">·</span>}
+                      <span>{t(key)}</span>
+                    </React.Fragment>
+                  ))}
+                </div>
 
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-emerald-200/75">
-            <span className="font-bold text-amber-300">{t('playbook.attrBonusLabel')}</span>
-            <span>
-              {ATTRIBUTE_RULES.fisico.label[activeLang]}: {ATTRIBUTE_RULES.fisico.hint[activeLang]}
-            </span>
-            <span aria-hidden="true">·</span>
-            <span>
-              {ATTRIBUTE_RULES.mentalidad.label[activeLang]}: {ATTRIBUTE_RULES.mentalidad.hint[activeLang]}
-            </span>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-emerald-200/75">
+                  <span className="font-bold text-amber-300">{t('playbook.attrBonusLabel')}</span>
+                  <span>
+                    {ATTRIBUTE_RULES.fisico.label[activeLang]}: {ATTRIBUTE_RULES.fisico.hint[activeLang]}
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span>
+                    {ATTRIBUTE_RULES.mentalidad.label[activeLang]}: {ATTRIBUTE_RULES.mentalidad.hint[activeLang]}
+                  </span>
+                </div>
+              </div>
+            )}
           </div>
         </div>
         </div>

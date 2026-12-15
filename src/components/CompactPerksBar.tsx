@@ -89,7 +89,21 @@ export const CompactPerksBar: React.FC<CompactPerksBarProps> = React.memo(
     const t = TALENTS_I18N[activeLang];
     const extraT = COMPACT_PERKS_EXTRA_I18N[activeLang];
     const [inspectedIdx, setInspectedIdx] = useState<number | null>(null);
+    const [draggedIdx, setDraggedIdx] = useState<number | null>(null);
+    const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
+    const slotRefs = useRef<(HTMLButtonElement | null)[]>([]);
+    const pointerDragRef = useRef<{
+      fromIdx: number;
+      pointerId: number;
+      startX: number;
+      startY: number;
+      dragging: boolean;
+      hoverIdx: number | null;
+    } | null>(null);
+    const suppressClickRef = useRef(false);
+    const pointerCleanupRef = useRef<(() => void) | null>(null);
     const activePerks = perks.slice(0, maxSlots);
+    const canReorder = !locked && Boolean(onReorderPerks) && activePerks.length > 1;
     const activeIdsSignature = activePerks.map((p) => p.id).join('|');
     const prevPerkIdsRef = useRef<string[]>(activePerks.map((p) => p.id));
     const [newlyEquippedIds, setNewlyEquippedIds] = useState<Record<string, boolean>>({});
@@ -130,6 +144,109 @@ export const CompactPerksBar: React.FC<CompactPerksBarProps> = React.memo(
         setInspectedIdx(null);
       }
     }, [inspectedIdx, locked, activePerks.length]);
+
+    useEffect(() => {
+      if (locked) {
+        pointerCleanupRef.current?.();
+        pointerCleanupRef.current = null;
+        pointerDragRef.current = null;
+        setDraggedIdx(null);
+        setDragOverIdx(null);
+      }
+    }, [locked]);
+
+    useEffect(() => {
+      return () => {
+        pointerCleanupRef.current?.();
+        pointerCleanupRef.current = null;
+      };
+    }, []);
+
+    const handleSlotPointerDown = (
+      e: React.PointerEvent<HTMLButtonElement>,
+      idx: number
+    ) => {
+      if (!canReorder) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+      pointerCleanupRef.current?.();
+      pointerDragRef.current = {
+        fromIdx: idx,
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        dragging: false,
+        hoverIdx: idx,
+      };
+
+      const findHitSlot = (clientX: number, clientY: number): number | null => {
+        for (let i = 0; i < activePerks.length; i += 1) {
+          const el = slotRefs.current[i];
+          if (!el) continue;
+          const rect = el.getBoundingClientRect();
+          if (
+            clientX >= rect.left &&
+            clientX <= rect.right &&
+            clientY >= rect.top &&
+            clientY <= rect.bottom
+          ) {
+            return i;
+          }
+        }
+        return null;
+      };
+
+      const onPointerMove = (ev: PointerEvent) => {
+        const st = pointerDragRef.current;
+        if (!st || ev.pointerId !== st.pointerId) return;
+        const dx = ev.clientX - st.startX;
+        const dy = ev.clientY - st.startY;
+        if (!st.dragging && Math.hypot(dx, dy) >= 8) {
+          st.dragging = true;
+          setDraggedIdx(st.fromIdx);
+        }
+        if (st.dragging) {
+          const hit = findHitSlot(ev.clientX, ev.clientY);
+          st.hoverIdx = hit;
+          setDragOverIdx((prev) => (prev === hit ? prev : hit));
+        }
+      };
+
+      const finishPointer = (ev: PointerEvent, commit: boolean) => {
+        const st = pointerDragRef.current;
+        if (!st || ev.pointerId !== st.pointerId) return;
+        const wasDragging = st.dragging;
+        const fromIdx = st.fromIdx;
+        const hitIdx = commit ? findHitSlot(ev.clientX, ev.clientY) ?? st.hoverIdx : null;
+        cleanup();
+        pointerDragRef.current = null;
+        setDraggedIdx(null);
+        setDragOverIdx(null);
+        if (wasDragging) {
+          suppressClickRef.current = true;
+          window.setTimeout(() => {
+            suppressClickRef.current = false;
+          }, 0);
+          if (commit && hitIdx !== null && hitIdx !== fromIdx) {
+            onReorderPerks?.(fromIdx, hitIdx);
+          }
+        }
+      };
+
+      const onPointerUp = (ev: PointerEvent) => finishPointer(ev, true);
+      const onPointerCancel = (ev: PointerEvent) => finishPointer(ev, false);
+
+      const cleanup = () => {
+        window.removeEventListener('pointermove', onPointerMove);
+        window.removeEventListener('pointerup', onPointerUp);
+        window.removeEventListener('pointercancel', onPointerCancel);
+      };
+
+      pointerCleanupRef.current = cleanup;
+      window.addEventListener('pointermove', onPointerMove, { passive: true });
+      window.addEventListener('pointerup', onPointerUp);
+      window.addEventListener('pointercancel', onPointerCancel);
+    };
 
     useEffect(() => {
       if (!isInspecting) return;
@@ -279,11 +396,11 @@ export const CompactPerksBar: React.FC<CompactPerksBarProps> = React.memo(
                 </button>
               )}
 
-            {/* Reordenar perks (si se puede) */}
+            {/* Reordenar perks (botones claros en móvil) */}
             {!locked && onReorderPerks && activePerks.length > 1 && (
-              <div className="flex items-center justify-between gap-2 pt-1 border-t border-white/10 text-xs">
-                <span className="text-slate-400 font-mono-tabular text-[11px]">{t.reorder}:</span>
-                <div className="flex items-center gap-1">
+              <div className="space-y-1.5 pt-2 border-t border-white/10 text-xs">
+                <div className="text-slate-400 font-mono-tabular text-[11px]">{t.reorder}:</div>
+                <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     disabled={inspectedIdx === 0}
@@ -291,7 +408,8 @@ export const CompactPerksBar: React.FC<CompactPerksBarProps> = React.memo(
                       onReorderPerks(inspectedIdx, inspectedIdx - 1);
                       setInspectedIdx(inspectedIdx - 1);
                     }}
-                    className="px-2.5 py-1 min-w-[40px] min-h-[40px] rounded-lg bg-white/10 text-slate-200 hover:text-white disabled:opacity-30 cursor-pointer font-bold"
+                    aria-label={t.moveLeftAria(inspectedText.name)}
+                    className="arcade-btn-slate px-2.5 py-2 min-h-[42px] rounded-xl text-xs font-extrabold disabled:opacity-35 disabled:pointer-events-none cursor-pointer"
                   >
                     {t.moveLeftShort}
                   </button>
@@ -302,11 +420,15 @@ export const CompactPerksBar: React.FC<CompactPerksBarProps> = React.memo(
                       onReorderPerks(inspectedIdx, inspectedIdx + 1);
                       setInspectedIdx(inspectedIdx + 1);
                     }}
-                    className="px-2.5 py-1 min-w-[40px] min-h-[40px] rounded-lg bg-white/10 text-slate-200 hover:text-white disabled:opacity-30 cursor-pointer font-bold"
+                    aria-label={t.moveRightAria(inspectedText.name)}
+                    className="arcade-btn-slate px-2.5 py-2 min-h-[42px] rounded-xl text-xs font-extrabold disabled:opacity-35 disabled:pointer-events-none cursor-pointer"
                   >
                     {t.moveRightShort}
                   </button>
                 </div>
+                <p className="text-[10.5px] text-emerald-200/80 leading-snug">
+                  {t.executionHint}
+                </p>
               </div>
             )}
 
@@ -419,21 +541,31 @@ export const CompactPerksBar: React.FC<CompactPerksBarProps> = React.memo(
               (perk.specialEffect === 'INYECCION_REVIVE_2' && inyeccionUsed) ||
               (perk.specialEffect === 'SUERO_REVIVE_1' && sueroUsed);
 
+            const isDropTarget = dragOverIdx === idx && draggedIdx !== null && draggedIdx !== idx;
+            const isDraggingThis = draggedIdx === idx;
+
             return (
               <button
                 key={`${perk.id}-${idx}`}
+                ref={(el) => {
+                  slotRefs.current[idx] = el;
+                }}
                 type="button"
                 disabled={locked}
+                onPointerDown={(e) => handleSlotPointerDown(e, idx)}
                 onClick={() => {
+                  if (suppressClickRef.current) return;
                   if (!locked) setInspectedIdx(idx);
                 }}
                 title={t.inspectTooltip(displayName)}
                 aria-label={t.inspectAria(displayName)}
-                className={`gpu-layer relative w-10 h-10 min-w-[40px] min-h-[40px] ${
+                className={`gpu-layer relative w-10 h-10 min-w-[40px] min-h-[40px] select-none ${
+                  draggedIdx !== null ? 'touch-none' : 'touch-manipulation'
+                } ${
                   isChip ? `${chipTouchOverlapClass} -my-1` : ''
                 } rounded-full flex items-center justify-center shrink-0 bg-transparent ${
                   locked ? 'cursor-default' : 'cursor-pointer'
-                } ${isLit ? 'z-10' : ''}`}
+                } ${isLit || isDropTarget ? 'z-10' : ''}`}
               >
                 <span
                   className={`relative ${slotVisualSizeClass} rounded-full ${
@@ -441,7 +573,11 @@ export const CompactPerksBar: React.FC<CompactPerksBarProps> = React.memo(
                   } border flex items-center justify-center transition-transform ${
                     isNewlyEquipped ? 'animate-talent-equip' : ''
                   } ${
-                    isLit
+                    isDraggingThis
+                      ? 'opacity-55 scale-90 border-[#00f0ff]'
+                      : isDropTarget
+                      ? 'border-[#00f0ff] ring-2 ring-[#00f0ff] scale-110 bg-[#042f38]'
+                      : isLit
                       ? 'border-[#ffd700] ring-2 ring-[#ffd700] scale-110 bg-[#0b2a19]'
                       : isRevivingActive
                       ? 'border-[#34d399] ring-2 ring-[#34d399] scale-105 bg-[#0b2a19]'

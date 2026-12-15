@@ -799,10 +799,6 @@ export const GameArena: React.FC<GameArenaProps> = ({
     () => new Set<PokerComboId>(discoveredCombos),
     [discoveredCombos]
   );
-  const baseCalSum = useMemo(
-    () => displayCards.reduce((sum, c) => sum + c.attributes.calidad, 0),
-    [displayCards]
-  );
   const shotBeatValues = useMemo<ShotBeatValues | null>(() => {
     const calc = impactRecord?.calculation ?? shotSnapshot?.calculation ?? null;
     if (!calc) return null;
@@ -2344,6 +2340,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
           currentChanceNumber={currentChanceDisplay}
           chancesRegularTotal={matchState.chancesRegularTotal}
           dailyModifierId={matchState.config.dailyModifierId ?? null}
+          activeFichas={impactRecord ? impactRecord.calculation.finalFichas : activeFichas}
           activeMult={impactRecord ? impactRecord.calculation.finalMult : activeMult}
           isExtraTime={matchState.status === 'EXTRA_TIME'}
           rivalGoals={matchState.golesRival}
@@ -2353,68 +2350,39 @@ export const GameArena: React.FC<GameArenaProps> = ({
 
       {/* CIFRAS DE POTENCIA Y BOTONES EN COLUMNA IZQUIERDA (SOLO PC >= 1024px) */}
       <div className={`${isMobileLandscape ? 'hidden' : 'hidden pc:flex'} pc:flex-col pc:gap-[clamp(8px,1.2dvh,12px)] pc:shrink-0 w-full min-w-0 relative`}>
-        {/* Marcador de potencia en PC: pre-disparo solo CAL base + Combo descubierto (sin spoiler de PELIGRO); al disparar muestra PEGADA × MULT = PELIGRO */}
+        {/* Marcador de potencia en PC: pre-disparo muestra PEGADA × MULT sin PELIGRO final; al disparar revela = PELIGRO */}
         <div
           ref={powerBarRef}
           className={`dugout-shelf w-full min-w-0 rounded-2xl border-2 border-white/15 px-2 xl:px-3 py-[clamp(8px,1.4dvh,16px)] flex flex-nowrap items-center justify-center gap-1.5 xl:gap-2 ${getPcFocusClass('combos')}`}
         >
-          {shotPhase === 'idle' ? (
+          <div className="flex items-center gap-1 xl:gap-1.5 px-2 xl:px-3 py-[clamp(6px,1dvh,11px)] rounded-xl bg-[#042f38] border-2 border-[#00f0ff] shrink-0 min-w-0">
+            <PegadaIcon className="w-3.5 h-3.5 xl:w-4 xl:h-4 text-[#00f0ff] shrink-0" />
+            <div className="flex items-baseline gap-1">
+              <span className="font-display text-[clamp(1.05rem,2.35dvh,1.8rem)] font-extrabold tabular-nums text-[#00f0ff] leading-none">
+                {activeFichas.toFixed(activeFichas % 1 === 0 ? 0 : 1)}
+              </span>
+              <span className="font-display text-[10px] xl:text-xs font-extrabold uppercase tracking-wider text-[#00f0ff]/90 leading-none">
+                {t('common.powerShort')}
+              </span>
+            </div>
+          </div>
+
+          <span className="font-display text-base xl:text-lg font-bold text-white shrink-0">×</span>
+
+          <div className="flex items-center gap-1 xl:gap-1.5 px-2 xl:px-3 py-[clamp(6px,1dvh,11px)] rounded-xl bg-[#3b0a0a] border-2 border-[#ff3838] shrink-0 min-w-0">
+            <Flame className="w-3.5 h-3.5 xl:w-4 xl:h-4 text-[#ff3838] shrink-0" aria-hidden="true" />
+            <div className="flex items-baseline gap-1">
+              <span className="font-display text-[clamp(1.05rem,2.35dvh,1.8rem)] font-extrabold tabular-nums text-[#ff6b6b] leading-none">
+                {activeMult.toFixed(2)}
+              </span>
+              <span className="font-display text-[10px] xl:text-xs font-extrabold uppercase tracking-wider text-rose-200/90 leading-none">
+                {t('common.mult')}
+              </span>
+            </div>
+          </div>
+
+          {shotPhase !== 'idle' && (
             <>
-              <div className="flex items-center gap-1.5 px-2.5 xl:px-3.5 py-[clamp(6px,1dvh,11px)] rounded-xl bg-[#042f38] border-2 border-[#00f0ff] shrink-0 min-w-0">
-                <PegadaIcon className="w-4 h-4 text-[#00f0ff] shrink-0" />
-                <div className="flex items-baseline gap-1.5">
-                  <span className="font-display text-[clamp(1.05rem,2.35dvh,1.75rem)] font-extrabold tabular-nums text-[#00f0ff] leading-none">
-                    {baseCalSum}
-                  </span>
-                  <span className="font-display text-[10px] xl:text-xs font-extrabold uppercase tracking-wider text-[#00f0ff]/90 leading-none">
-                    {t('arena.baseCalLabel')}
-                  </span>
-                </div>
-              </div>
-
-              <div className="flex-1 min-w-0 flex items-center justify-center gap-1.5 px-2.5 xl:px-3.5 py-[clamp(6px,1dvh,11px)] rounded-xl bg-slate-950/75 border-2 border-[#ffd700]/50">
-                <Trophy className="w-4 h-4 text-[#ffd700] shrink-0" aria-hidden="true" />
-                <span className="font-display text-xs xl:text-sm font-extrabold tracking-wide text-white truncate">
-                  {liveCombos.length > 0
-                    ? liveCombos
-                        .map((c) =>
-                          discoveredComboSet.has(c.id)
-                            ? localizeComboName(c, activeLang)
-                            : '???'
-                        )
-                        .join(' + ')
-                    : t('arena.noComboYet')}
-                </span>
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="flex items-center gap-1 xl:gap-1.5 px-2 xl:px-3 py-[clamp(6px,1dvh,11px)] rounded-xl bg-[#042f38] border-2 border-[#00f0ff] shrink-0 min-w-0">
-                <PegadaIcon className="w-3.5 h-3.5 xl:w-4 xl:h-4 text-[#00f0ff] shrink-0" />
-                <div className="flex items-baseline gap-1">
-                  <span className="font-display text-[clamp(1.05rem,2.35dvh,1.8rem)] font-extrabold tabular-nums text-[#00f0ff] leading-none">
-                    {activeFichas.toFixed(activeFichas % 1 === 0 ? 0 : 1)}
-                  </span>
-                  <span className="font-display text-[10px] xl:text-xs font-extrabold uppercase tracking-wider text-[#00f0ff]/90 leading-none">
-                    {t('common.powerShort')}
-                  </span>
-                </div>
-              </div>
-
-              <span className="font-display text-base xl:text-lg font-bold text-white shrink-0">×</span>
-
-              <div className="flex items-center gap-1 xl:gap-1.5 px-2 xl:px-3 py-[clamp(6px,1dvh,11px)] rounded-xl bg-[#3b0a0a] border-2 border-[#ff3838] shrink-0 min-w-0">
-                <Flame className="w-3.5 h-3.5 xl:w-4 xl:h-4 text-[#ff3838] shrink-0" aria-hidden="true" />
-                <div className="flex items-baseline gap-1">
-                  <span className="font-display text-[clamp(1.05rem,2.35dvh,1.8rem)] font-extrabold tabular-nums text-[#ff6b6b] leading-none">
-                    {activeMult.toFixed(2)}
-                  </span>
-                  <span className="font-display text-[10px] xl:text-xs font-extrabold uppercase tracking-wider text-rose-200/90 leading-none">
-                    {t('common.mult')}
-                  </span>
-                </div>
-              </div>
-
               <span className="font-display text-base xl:text-lg font-bold text-white shrink-0">=</span>
 
               <div className="flex items-center gap-1 xl:gap-1.5 px-2 xl:px-3.5 py-[clamp(6px,1dvh,11px)] rounded-xl bg-gradient-to-b from-[#422006] to-[#1e1003] border-2 border-[#ffd700] shrink-0 min-w-0">
@@ -3624,75 +3592,46 @@ export const GameArena: React.FC<GameArenaProps> = ({
           )}
         </div>
 
-        {/* MARCADOR DE POTENCIA EN < pc: pre-disparo solo CAL base + Combo descubierto; al disparar muestra PEGADA × MULT = PELIGRO */}
+        {/* MARCADOR DE POTENCIA EN < pc: pre-disparo muestra PEGADA × MULT sin PELIGRO final; al disparar revela = PELIGRO */}
         <div
           className={`mobile-power-bar ${isMobileLandscape ? 'mt-0.5' : 'pc:hidden mt-1 md:mt-1'} shrink-0 flex flex-nowrap items-center justify-center gap-1.5`}
         >
-          {shotPhase === 'idle' ? (
+          <div className="flex items-center gap-1 pc:gap-2 px-1.5 pc:px-4 py-0.5 pc:py-2 rounded-lg pc:rounded-xl bg-[#042f38] border-2 border-[#00f0ff] shrink-0">
+            <PegadaIcon className="w-3 h-3 pc:w-6 pc:h-6 text-[#00f0ff] shrink-0" />
+            <div className="flex items-baseline gap-0.5 pc:gap-1.5">
+              <span className="font-display text-sm pc:text-3xl font-extrabold tabular-nums text-[#00f0ff] leading-none">
+                {activeFichas.toFixed(activeFichas % 1 === 0 ? 0 : 1)}
+              </span>
+              <span
+                className={`font-display text-[11px] ${
+                  isMobileLandscape ? '' : 'md:text-[9px]'
+                } pc:text-base font-extrabold uppercase tracking-wide pc:tracking-wider text-[#00f0ff]/90 leading-none`}
+              >
+                {t('common.powerShort')}
+              </span>
+            </div>
+          </div>
+
+          <span className="font-display text-sm pc:text-2xl font-bold text-white shrink-0">×</span>
+
+          <div className="flex items-center gap-1 pc:gap-2 px-1.5 pc:px-4 py-0.5 pc:py-2 rounded-lg pc:rounded-xl bg-[#3b0a0a] border-2 border-[#ff3838] shrink-0">
+            <Flame className="w-3 h-3 pc:w-5 pc:h-5 text-[#ff3838] shrink-0" aria-hidden="true" />
+            <div className="flex items-baseline gap-0.5 pc:gap-1.5">
+              <span className="font-display text-sm pc:text-3xl font-extrabold tabular-nums text-[#ff6b6b] leading-none">
+                {activeMult.toFixed(2)}
+              </span>
+              <span
+                className={`font-display text-[11px] ${
+                  isMobileLandscape ? '' : 'md:text-[9px]'
+                } pc:text-base font-extrabold uppercase tracking-wide pc:tracking-wider text-rose-200/90 leading-none`}
+              >
+                {t('common.mult')}
+              </span>
+            </div>
+          </div>
+
+          {shotPhase !== 'idle' && (
             <>
-              <div className="flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#042f38] border-2 border-[#00f0ff] shrink-0">
-                <PegadaIcon className="w-3 h-3 text-[#00f0ff] shrink-0" />
-                <div className="flex items-baseline gap-1">
-                  <span className="font-display text-sm font-extrabold tabular-nums text-[#00f0ff] leading-none">
-                    {baseCalSum}
-                  </span>
-                  <span className="font-display text-[10.5px] font-extrabold uppercase tracking-wide text-[#00f0ff]/90 leading-none">
-                    {t('arena.baseCalLabel')}
-                  </span>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-950/75 border border-[#ffd700]/55 min-w-0 max-w-[60%]">
-                <Trophy className="w-3 h-3 text-[#ffd700] shrink-0" aria-hidden="true" />
-                <span className="font-display text-[11px] font-extrabold text-white truncate leading-none">
-                  {liveCombos.length > 0
-                    ? liveCombos
-                        .map((c) =>
-                          discoveredComboSet.has(c.id)
-                            ? localizeComboName(c, activeLang)
-                            : '???'
-                        )
-                        .join(' + ')
-                    : t('arena.noComboYet')}
-                </span>
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="flex items-center gap-1 pc:gap-2 px-1.5 pc:px-4 py-0.5 pc:py-2 rounded-lg pc:rounded-xl bg-[#042f38] border-2 border-[#00f0ff] shrink-0">
-                <PegadaIcon className="w-3 h-3 pc:w-6 pc:h-6 text-[#00f0ff] shrink-0" />
-                <div className="flex items-baseline gap-0.5 pc:gap-1.5">
-                  <span className="font-display text-sm pc:text-3xl font-extrabold tabular-nums text-[#00f0ff] leading-none">
-                    {activeFichas.toFixed(activeFichas % 1 === 0 ? 0 : 1)}
-                  </span>
-                  <span
-                    className={`font-display text-[11px] ${
-                      isMobileLandscape ? '' : 'md:text-[9px]'
-                    } pc:text-base font-extrabold uppercase tracking-wide pc:tracking-wider text-[#00f0ff]/90 leading-none`}
-                  >
-                    {t('common.powerShort')}
-                  </span>
-                </div>
-              </div>
-
-              <span className="font-display text-sm pc:text-2xl font-bold text-white shrink-0">×</span>
-
-              <div className="flex items-center gap-1 pc:gap-2 px-1.5 pc:px-4 py-0.5 pc:py-2 rounded-lg pc:rounded-xl bg-[#3b0a0a] border-2 border-[#ff3838] shrink-0">
-                <Flame className="w-3 h-3 pc:w-5 pc:h-5 text-[#ff3838] shrink-0" aria-hidden="true" />
-                <div className="flex items-baseline gap-0.5 pc:gap-1.5">
-                  <span className="font-display text-sm pc:text-3xl font-extrabold tabular-nums text-[#ff6b6b] leading-none">
-                    {activeMult.toFixed(2)}
-                  </span>
-                  <span
-                    className={`font-display text-[11px] ${
-                      isMobileLandscape ? '' : 'md:text-[9px]'
-                    } pc:text-base font-extrabold uppercase tracking-wide pc:tracking-wider text-rose-200/90 leading-none`}
-                  >
-                    {t('common.mult')}
-                  </span>
-                </div>
-              </div>
-
               <span className="font-display text-sm pc:text-2xl font-bold text-white shrink-0">=</span>
 
               <div className="flex items-center gap-1 pc:gap-2 px-1.5 pc:px-5 py-0.5 pc:py-2 rounded-lg pc:rounded-xl bg-gradient-to-b from-[#422006] to-[#1e1003] border-2 border-[#ffd700] shrink-0">

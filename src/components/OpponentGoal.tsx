@@ -3,6 +3,7 @@ import { AlertTriangle, CheckCircle2, Flame, Scale, XCircle, Zap } from 'lucide-
 import { resolveRivalTheme } from '../core/rivalThemes';
 import { DailyModifierId, DuelOutcome, MatchOpponentMeta } from '../core/types';
 import { RivalCrest, RivalCrestVector } from './RivalCrest';
+import { PegadaIcon } from './PegadaIcon';
 import { localizeElementLabel, localizeRivalName, useI18n } from '../i18n';
 import { useMobileLandscape } from '../utils/device';
 
@@ -31,6 +32,7 @@ interface OpponentGoalProps {
   currentChanceNumber?: number;
   chancesRegularTotal?: number;
   dailyModifierId?: DailyModifierId | null;
+  activeFichas?: number | null;
   activeMult?: number | null;
   isExtraTime?: boolean;
   compact?: boolean;
@@ -112,6 +114,7 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
   currentChanceNumber = 1,
   chancesRegularTotal = 4,
   dailyModifierId = null,
+  activeFichas = null,
   activeMult = null,
   isExtraTime = false,
   compact = false,
@@ -1531,14 +1534,44 @@ export const OpponentGoal: React.FC<OpponentGoalProps> = React.memo(({
                   </div>
                 ) : (
                   <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 w-full">
-                    <span className="text-slate-300/90 font-semibold">
-                      {t('goal.rivalBarBase', { value: roundedDefense })}
-                    </span>
-                    {paloWearActive && (
-                      <span className="text-[#fb923c] font-extrabold">
-                        {t('goal.paloNextWear')}
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="text-slate-300/90 font-semibold">
+                        {t('goal.rivalBarBase', { value: roundedDefense })}
                       </span>
-                    )}
+                      {paloWearActive && (
+                        <span className="text-[#fb923c] font-extrabold">
+                          {t('goal.paloNextWear')}
+                        </span>
+                      )}
+                    </div>
+                    {selectedCardsCount > 0 &&
+                      typeof activeFichas === 'number' &&
+                      typeof activeMult === 'number' && (
+                        <div
+                          aria-label={`${t('common.powerShort')} ${activeFichas.toFixed(activeFichas % 1 === 0 ? 0 : 1)} × ${activeMult.toFixed(2)} ${t('common.mult')}`}
+                          className="inline-flex items-center gap-1 shrink-0 whitespace-nowrap"
+                        >
+                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#042f38] border border-[#00f0ff]/75 text-[#00f0ff] font-extrabold">
+                            <PegadaIcon className="w-2.5 h-2.5 shrink-0" />
+                            <span>
+                              {activeFichas.toFixed(activeFichas % 1 === 0 ? 0 : 1)}
+                            </span>
+                            <span className="opacity-85 uppercase">
+                              {t('common.powerShort')}
+                            </span>
+                          </span>
+                          <span className="text-slate-300 font-bold" aria-hidden="true">
+                            ×
+                          </span>
+                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#3b0a0a] border border-[#ff3838]/75 text-[#ff6b6b] font-extrabold">
+                            <Flame className="w-2.5 h-2.5 text-[#ff3838] shrink-0" aria-hidden="true" />
+                            <span>{activeMult.toFixed(2)}</span>
+                            <span className="opacity-85 uppercase">
+                              {t('common.mult')}
+                            </span>
+                          </span>
+                        </div>
+                      )}
                   </div>
                 )}
               </div>

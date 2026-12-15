@@ -1,7 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  ArrowLeft,
-  ArrowRight,
   Flame,
   Plus,
   ShieldAlert,
@@ -124,6 +122,117 @@ export const ActivePerksBar: React.FC<ActivePerksBarProps> = ({
   const activeIdsSignature = activePerks.map((p) => p.id).join('|');
   const prevPerkIdsRef = useRef<string[]>(activePerks.map((p) => p.id));
   const [newlyEquippedIds, setNewlyEquippedIds] = useState<Record<string, boolean>>({});
+  const [draggedIdx, setDraggedIdx] = useState<number | null>(null);
+  const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
+  const slotRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const pointerDragRef = useRef<{
+    fromIdx: number;
+    pointerId: number;
+    startX: number;
+    startY: number;
+    dragging: boolean;
+    hoverIdx: number | null;
+  } | null>(null);
+  const pointerCleanupRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    if (locked) {
+      pointerCleanupRef.current?.();
+      pointerCleanupRef.current = null;
+      pointerDragRef.current = null;
+      setDraggedIdx(null);
+      setDragOverIdx(null);
+    }
+  }, [locked]);
+
+  useEffect(() => {
+    return () => {
+      pointerCleanupRef.current?.();
+      pointerCleanupRef.current = null;
+    };
+  }, []);
+
+  const handleSlotPointerDown = (
+    e: React.PointerEvent<HTMLDivElement>,
+    idx: number
+  ) => {
+    if (locked || activePerks.length <= 1) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const targetEl = e.target as HTMLElement | null;
+    if (targetEl?.closest('button')) return;
+
+    pointerCleanupRef.current?.();
+    pointerDragRef.current = {
+      fromIdx: idx,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      dragging: false,
+      hoverIdx: idx,
+    };
+
+    const findHitSlot = (clientX: number, clientY: number): number | null => {
+      for (let i = 0; i < activePerks.length; i += 1) {
+        const el = slotRefs.current[i];
+        if (!el) continue;
+        const rect = el.getBoundingClientRect();
+        if (
+          clientX >= rect.left &&
+          clientX <= rect.right &&
+          clientY >= rect.top &&
+          clientY <= rect.bottom
+        ) {
+          return i;
+        }
+      }
+      return null;
+    };
+
+    const onPointerMove = (ev: PointerEvent) => {
+      const st = pointerDragRef.current;
+      if (!st || ev.pointerId !== st.pointerId) return;
+      const dx = ev.clientX - st.startX;
+      const dy = ev.clientY - st.startY;
+      if (!st.dragging && Math.hypot(dx, dy) >= 8) {
+        st.dragging = true;
+        setDraggedIdx(st.fromIdx);
+      }
+      if (st.dragging) {
+        const hit = findHitSlot(ev.clientX, ev.clientY);
+        st.hoverIdx = hit;
+        setDragOverIdx((prev) => (prev === hit ? prev : hit));
+      }
+    };
+
+    const finishPointer = (ev: PointerEvent, commit: boolean) => {
+      const st = pointerDragRef.current;
+      if (!st || ev.pointerId !== st.pointerId) return;
+      const wasDragging = st.dragging;
+      const fromIdx = st.fromIdx;
+      const hitIdx = commit ? findHitSlot(ev.clientX, ev.clientY) ?? st.hoverIdx : null;
+      cleanup();
+      pointerDragRef.current = null;
+      setDraggedIdx(null);
+      setDragOverIdx(null);
+      if (wasDragging && commit && hitIdx !== null && hitIdx !== fromIdx) {
+        onMovePerk(fromIdx, hitIdx);
+      }
+    };
+
+    const onPointerUp = (ev: PointerEvent) => finishPointer(ev, true);
+    const onPointerCancel = (ev: PointerEvent) => finishPointer(ev, false);
+
+    const cleanup = () => {
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerCancel);
+    };
+
+    pointerCleanupRef.current = cleanup;
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerCancel);
+  };
 
   useEffect(() => {
     const currentIds = activeIdsSignature ? activeIdsSignature.split('|') : [];
@@ -248,11 +357,24 @@ export const ActivePerksBar: React.FC<ActivePerksBarProps> = ({
             const isNewlyEquipped = Boolean(newlyEquippedIds[perk.id]);
             const perkText = getLocalizedPerkText(perk, activeLang);
 
+            const isDropTarget = dragOverIdx === slotIdx && draggedIdx !== null && draggedIdx !== slotIdx;
+            const isDraggingThis = draggedIdx === slotIdx;
+
             return (
               <div
                 key={perk.id}
+                ref={(el) => {
+                  slotRefs.current[slotIdx] = el;
+                }}
+                onPointerDown={(e) => handleSlotPointerDown(e, slotIdx)}
                 title={perkText.description}
-                className={`relative border-2 ${rarityStyle.cardClass} rounded-xl p-3.5 flex flex-col justify-between min-h-[126px] shadow-[0_8px_18px_rgba(0,0,0,0.45)] transition-transform duration-150 hover:-translate-y-0.5 ${
+                className={`relative border-2 ${
+                  isDropTarget
+                    ? 'border-[#00f0ff] ring-2 ring-[#00f0ff] scale-[1.02] bg-slate-900'
+                    : rarityStyle.cardClass
+                } rounded-xl p-3.5 flex flex-col justify-between min-h-[126px] shadow-[0_8px_18px_rgba(0,0,0,0.45)] transition-transform duration-150 hover:-translate-y-0.5 select-none ${
+                  draggedIdx !== null ? 'touch-none' : 'touch-manipulation'
+                } ${isDraggingThis ? 'opacity-65 scale-[0.97]' : ''} ${
                   isNewlyEquipped ? 'animate-talent-equip' : ''
                 }`}
               >
@@ -311,26 +433,24 @@ export const ActivePerksBar: React.FC<ActivePerksBarProps> = ({
                 </div>
 
                 {/* Botones de Reordenamiento */}
-                <div className="flex items-center justify-between gap-1.5 mt-3 pt-2 border-t border-white/10">
+                <div className="grid grid-cols-2 gap-1.5 mt-3 pt-2 border-t border-white/10">
                   <button
                     type="button"
                     aria-label={uiT('shop.moveLeftAria', { name: perkText.name })}
                     disabled={locked || slotIdx === 0}
                     onClick={() => onMovePerk(slotIdx, slotIdx - 1)}
-                    className="arcade-btn-slate inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-md disabled:opacity-30 disabled:pointer-events-none transition-transform cursor-pointer"
+                    className="arcade-btn-slate min-h-[36px] inline-flex items-center justify-center px-2 py-1 text-[11px] font-bold rounded-lg disabled:opacity-30 disabled:pointer-events-none transition-transform cursor-pointer"
                   >
-                    <ArrowLeft className="w-3 h-3" aria-hidden="true" />
-                    {uiT('activePerks.leftShort')}
+                    {t.moveLeftShort}
                   </button>
                   <button
                     type="button"
                     aria-label={uiT('shop.moveRightAria', { name: perkText.name })}
                     disabled={locked || slotIdx === activePerks.length - 1}
                     onClick={() => onMovePerk(slotIdx, slotIdx + 1)}
-                    className="arcade-btn-slate inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-md disabled:opacity-30 disabled:pointer-events-none transition-transform cursor-pointer"
+                    className="arcade-btn-slate min-h-[36px] inline-flex items-center justify-center px-2 py-1 text-[11px] font-bold rounded-lg disabled:opacity-30 disabled:pointer-events-none transition-transform cursor-pointer"
                   >
-                    {uiT('activePerks.rightShort')}
-                    <ArrowRight className="w-3 h-3" aria-hidden="true" />
+                    {t.moveRightShort}
                   </button>
                 </div>
               </div>

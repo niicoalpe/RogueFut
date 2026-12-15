@@ -427,44 +427,49 @@ export const MisterShop: React.FC<MisterShopProps> = ({
       aria-label={t.shopTitle}
       className="md:hidden flex-1 min-h-0 flex flex-col dugout-shelf border-2 border-[#ffd700]/45 rounded-2xl overflow-hidden"
     >
-      {/* Cabecera compacta en una fila con contador de monedas siempre visible */}
-      <div className="shrink-0 bg-black/45 border-b border-white/15 px-2 py-1.5 flex items-center justify-between gap-1.5 min-w-0">
-        <div className="flex-1 flex items-center gap-1.5 min-w-0">
-          <div className="w-7 h-7 rounded-lg bg-gradient-to-b from-[#fde047] to-[#eab308] text-slate-950 flex items-center justify-center shadow-[0_2px_8px_rgba(250,204,21,0.35)] shrink-0">
-            <ShoppingBag className="w-4 h-4" aria-hidden="true" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <h2 className="font-display text-sm min-[380px]:text-[15px] font-bold text-white leading-tight break-words">
+      {/* Cabecera móvil en 2 filas equilibradas (sin compresión vertical) */}
+      <div className="shrink-0 bg-black/45 border-b border-white/15 px-2.5 py-2 flex flex-col gap-2 min-w-0">
+        {/* Fila 1: Icono + Título en una sola línea a la izquierda; badge dorado MON + interés compacto a la derecha */}
+        <div className="flex items-center justify-between gap-2 min-w-0">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <div className="w-7 h-7 rounded-lg bg-gradient-to-b from-[#fde047] to-[#eab308] text-slate-950 flex items-center justify-center shadow-[0_2px_8px_rgba(250,204,21,0.35)] shrink-0">
+              <ShoppingBag className="w-4 h-4" aria-hidden="true" />
+            </div>
+            <h2 className="font-display text-[15px] min-[380px]:text-base font-bold text-white leading-none truncate whitespace-nowrap">
               {t.shopTitle}
             </h2>
-            <p className="text-[10px] min-[380px]:text-[10.5px] text-emerald-200/85 font-mono-tabular leading-tight mt-0.5">
-              {t.interestShort(interestPreview)}
-            </p>
+          </div>
+
+          <div className="flex flex-col min-[430px]:flex-row items-end min-[430px]:items-center gap-0.5 min-[430px]:gap-1.5 shrink-0">
+            <div
+              aria-label={`${coins} ${coinsShort}`}
+              className={`gpu-layer px-2.5 py-1 rounded-xl bg-gradient-to-b from-[#fef08a] via-[#facc15] to-[#eab308] text-slate-950 border-2 border-[#fffbeb]/85 shadow-[0_3px_12px_rgba(250,204,21,0.45)] font-mono-tabular text-xs min-[380px]:text-sm font-black inline-flex items-center gap-1 shrink-0 transition-all ${shopCoinPulseClass}`}
+            >
+              <Coins className="w-3.5 h-3.5 text-amber-950 shrink-0" aria-hidden="true" />
+              <span>{coins}</span>
+              <span className="text-[10px] font-extrabold opacity-85">{coinsShort}</span>
+            </div>
+            <span className="text-[10px] font-mono-tabular font-semibold text-emerald-200/90 leading-none whitespace-nowrap">
+              {activeLang === 'en'
+                ? `+${interestPreview} ${coinsShort} interest`
+                : `+${interestPreview} ${coinsShort} interés`}
+            </span>
           </div>
         </div>
 
-        <div
-          aria-label={`${coins} ${coinsShort}`}
-          className={`gpu-layer px-2.5 py-1.5 rounded-xl bg-gradient-to-b from-[#fef08a] via-[#facc15] to-[#eab308] text-slate-950 border-2 border-[#fffbeb]/85 shadow-[0_3px_12px_rgba(250,204,21,0.45)] font-mono-tabular text-sm font-black inline-flex items-center gap-1 shrink-0 transition-all ${shopCoinPulseClass}`}
-        >
-          <Coins className="w-4 h-4 text-amber-950 shrink-0" aria-hidden="true" />
-          <span>{coins}</span>
-          <span className="text-[10px] font-extrabold opacity-85">{coinsShort}</span>
-        </div>
-
-        <div className="flex items-center gap-1 shrink-0">
-          {onMoveSquadCard && (
-            <button
-              type="button"
-              onClick={() => setShowTacticsModal(true)}
-              aria-label={t.tacticsShort(run.formation)}
-              title={t.tacticsShort(run.formation)}
-              className="arcade-btn-slate inline-flex flex-col items-center justify-center gap-0.5 px-1 min-[380px]:px-1.5 py-1 min-w-[40px] min-[380px]:min-w-[44px] min-h-[40px] text-[9.5px] min-[380px]:text-[10px] font-bold leading-none rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Users className="w-3.5 h-3.5 text-[#34d399]" aria-hidden="true" />
-              <span>{t.tacticsCompact}</span>
-            </button>
-          )}
+        {/* Fila 2: Botones Táctica, Refrescar (X) y Saltar en cuadrícula equilibrada de 3 columnas */}
+        <div className="grid grid-cols-3 gap-1.5 w-full">
+          <button
+            type="button"
+            disabled={!onMoveSquadCard}
+            onClick={() => setShowTacticsModal(true)}
+            aria-label={t.tacticsShort(run.formation)}
+            title={t.tacticsShort(run.formation)}
+            className="arcade-btn-slate inline-flex items-center justify-center gap-1 px-2 py-1.5 min-h-[40px] text-[11px] font-bold leading-none rounded-xl disabled:opacity-40 disabled:pointer-events-none whitespace-nowrap cursor-pointer"
+          >
+            <Users className="w-3.5 h-3.5 text-[#34d399] shrink-0" aria-hidden="true" />
+            <span className="truncate">{t.tacticsCompact}</span>
+          </button>
 
           <button
             type="button"
@@ -473,26 +478,25 @@ export const MisterShop: React.FC<MisterShopProps> = ({
               playShopCoinFx(soundEnabled);
               onRerollShop();
             }}
-            className="arcade-btn-slate inline-flex flex-col items-center justify-center gap-0.5 px-1 min-[380px]:px-1.5 py-1 min-w-[40px] min-[380px]:min-w-[44px] min-h-[40px] text-[9.5px] min-[380px]:text-[10px] font-bold leading-none rounded-lg disabled:opacity-40 disabled:pointer-events-none whitespace-nowrap shrink-0 cursor-pointer"
+            className="arcade-btn-slate inline-flex items-center justify-center gap-1 px-2 py-1.5 min-h-[40px] text-[11px] font-bold leading-none rounded-xl disabled:opacity-40 disabled:pointer-events-none whitespace-nowrap cursor-pointer"
           >
-            <RefreshCw className="w-3.5 h-3.5 text-[#00f0ff]" aria-hidden="true" />
-            <span className="font-mono-tabular">{t.rerollShort(shop.rerollCost)}</span>
+            <RefreshCw className="w-3.5 h-3.5 text-[#00f0ff] shrink-0" aria-hidden="true" />
+            <span className="font-mono-tabular truncate">{t.rerollShort(shop.rerollCost)}</span>
           </button>
 
-          {skipAllowed && (
-            <button
-              type="button"
-              onClick={() => {
-                setPickingFoilTarget(false);
-                setPendingFoilOverwriteIdx(null);
-                setShowSkipModal(true);
-              }}
-              className="arcade-btn-slate inline-flex flex-col items-center justify-center gap-0.5 px-1 min-[380px]:px-1.5 py-1 min-w-[40px] min-[380px]:min-w-[44px] min-h-[40px] text-[9.5px] min-[380px]:text-[10px] font-bold leading-none rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <FastForward className="w-3.5 h-3.5 text-[#ffd700]" aria-hidden="true" />
-              <span>{t.skipShort}</span>
-            </button>
-          )}
+          <button
+            type="button"
+            disabled={!skipAllowed}
+            onClick={() => {
+              setPickingFoilTarget(false);
+              setPendingFoilOverwriteIdx(null);
+              setShowSkipModal(true);
+            }}
+            className="arcade-btn-slate inline-flex items-center justify-center gap-1 px-2 py-1.5 min-h-[40px] text-[11px] font-bold leading-none rounded-xl disabled:opacity-40 disabled:pointer-events-none whitespace-nowrap cursor-pointer"
+          >
+            <FastForward className="w-3.5 h-3.5 text-[#ffd700] shrink-0" aria-hidden="true" />
+            <span className="truncate">{t.skipShort}</span>
+          </button>
         </div>
       </div>
 

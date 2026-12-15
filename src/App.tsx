@@ -1462,10 +1462,11 @@ export default function App() {
 
   const handleReorderPerks = useCallback(
     (fromIndex: number, toIndex: number) => {
+      playPerkShiftFx(soundEnabled);
       recordDecision({ tipo: 'REORDENAR_PERKS', desde: fromIndex, hasta: toIndex });
       commitRun(runReorderPerks(runStateRef.current, fromIndex, toIndex));
     },
-    [commitRun, recordDecision]
+    [commitRun, recordDecision, soundEnabled]
   );
 
   const handleActivateInyeccion = useCallback(
@@ -1999,7 +2000,7 @@ export default function App() {
             totalRunGoals={getLiveTotalRunGoals(runState)}
             onTriggerInyeccion={handleActivateInyeccion}
             onTriggerSuero={handleActivateSuero}
-            onReorderPerks={handleShopMovePerk}
+            onReorderPerks={inGameArena ? handleReorderPerks : handleShopMovePerk}
             onSellPerk={handleSellPerk}
           />
         </div>
@@ -2097,7 +2098,7 @@ export default function App() {
                   totalRunGoals={getLiveTotalRunGoals(runState)}
                   onTriggerInyeccion={handleActivateInyeccion}
                   onTriggerSuero={handleActivateSuero}
-                  onReorderPerks={handleShopMovePerk}
+                  onReorderPerks={inGameArena ? handleReorderPerks : handleShopMovePerk}
                   onSellPerk={handleSellPerk}
                 />
               </div>
@@ -2243,7 +2244,7 @@ export default function App() {
                   totalRunGoals={getLiveTotalRunGoals(runState)}
                   onTriggerInyeccion={handleActivateInyeccion}
                   onTriggerSuero={handleActivateSuero}
-                  onReorderPerks={handleShopMovePerk}
+                  onReorderPerks={inGameArena ? handleReorderPerks : handleShopMovePerk}
                   onSellPerk={handleSellPerk}
                 />
               </div>
@@ -2343,7 +2344,7 @@ export default function App() {
                   totalRunGoals={getLiveTotalRunGoals(runState)}
                   onTriggerInyeccion={handleActivateInyeccion}
                   onTriggerSuero={handleActivateSuero}
-                  onReorderPerks={handleShopMovePerk}
+                  onReorderPerks={inGameArena ? handleReorderPerks : handleShopMovePerk}
                   onSellPerk={handleSellPerk}
                 />
               </div>
