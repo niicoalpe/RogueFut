@@ -124,6 +124,7 @@ export const ActivePerksBar: React.FC<ActivePerksBarProps> = ({
   const [newlyEquippedIds, setNewlyEquippedIds] = useState<Record<string, boolean>>({});
   const [draggedIdx, setDraggedIdx] = useState<number | null>(null);
   const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
+  const [dragOffsetX, setDragOffsetX] = useState(0);
   const slotRefs = useRef<(HTMLDivElement | null)[]>([]);
   const pointerDragRef = useRef<{
     fromIdx: number;
@@ -132,25 +133,58 @@ export const ActivePerksBar: React.FC<ActivePerksBarProps> = ({
     startY: number;
     dragging: boolean;
     hoverIdx: number | null;
+    slotRects: (DOMRect | null)[];
   } | null>(null);
-  const pointerCleanupRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     if (locked) {
-      pointerCleanupRef.current?.();
-      pointerCleanupRef.current = null;
       pointerDragRef.current = null;
       setDraggedIdx(null);
       setDragOverIdx(null);
+      setDragOffsetX(0);
     }
   }, [locked]);
 
-  useEffect(() => {
-    return () => {
-      pointerCleanupRef.current?.();
-      pointerCleanupRef.current = null;
-    };
-  }, []);
+  const findTargetSlotIndex = (
+    clientX: number,
+    clientY: number,
+    rects: (DOMRect | null)[]
+  ): number | null => {
+    const valid: { idx: number; rect: DOMRect }[] = [];
+    for (let i = 0; i < rects.length; i += 1) {
+      const rect = rects[i];
+      if (rect) valid.push({ idx: i, rect });
+    }
+    if (valid.length === 0) return null;
+
+    const firstTop = valid[0].rect.top;
+    const isMultiRow = valid.some((v) => Math.abs(v.rect.top - firstTop) > 12);
+    let candidates = valid;
+    if (isMultiRow) {
+      let closestRowYDist = Infinity;
+      for (const v of valid) {
+        const centerY = (v.rect.top + v.rect.bottom) / 2;
+        const distY = Math.abs(clientY - centerY);
+        if (distY < closestRowYDist) closestRowYDist = distY;
+      }
+      candidates = valid.filter((v) => {
+        const centerY = (v.rect.top + v.rect.bottom) / 2;
+        return Math.abs(Math.abs(clientY - centerY) - closestRowYDist) <= 16;
+      });
+    }
+
+    let bestIdx: number | null = null;
+    let bestDistX = Infinity;
+    for (const v of candidates) {
+      const centerX = (v.rect.left + v.rect.right) / 2;
+      const distX = Math.abs(clientX - centerX);
+      if (distX < bestDistX) {
+        bestDistX = distX;
+        bestIdx = v.idx;
+      }
+    }
+    return bestIdx;
+  };
 
   const handleSlotPointerDown = (
     e: React.PointerEvent<HTMLDivElement>,
@@ -161,7 +195,11 @@ export const ActivePerksBar: React.FC<ActivePerksBarProps> = ({
     const targetEl = e.target as HTMLElement | null;
     if (targetEl?.closest('button')) return;
 
-    pointerCleanupRef.current?.();
+    const slotRects: (DOMRect | null)[] = [];
+    for (let i = 0; i < activePerks.length; i += 1) {
+      slotRects.push(slotRefs.current[i]?.getBoundingClientRect() ?? null);
+    }
+
     pointerDragRef.current = {
       fromIdx: idx,
       pointerId: e.pointerId,
@@ -169,69 +207,61 @@ export const ActivePerksBar: React.FC<ActivePerksBarProps> = ({
       startY: e.clientY,
       dragging: false,
       hoverIdx: idx,
+      slotRects,
     };
 
-    const findHitSlot = (clientX: number, clientY: number): number | null => {
-      for (let i = 0; i < activePerks.length; i += 1) {
-        const el = slotRefs.current[i];
-        if (!el) continue;
-        const rect = el.getBoundingClientRect();
-        if (
-          clientX >= rect.left &&
-          clientX <= rect.right &&
-          clientY >= rect.top &&
-          clientY <= rect.bottom
-        ) {
-          return i;
-        }
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore if pointer capture is unsupported in synthetic environments
+    }
+  };
+
+  const handleSlotPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const st = pointerDragRef.current;
+    if (!st || e.pointerId !== st.pointerId) return;
+    const dx = e.clientX - st.startX;
+    const dy = e.clientY - st.startY;
+    if (!st.dragging && Math.hypot(dx, dy) >= 8) {
+      st.dragging = true;
+      setDraggedIdx(st.fromIdx);
+    }
+    if (st.dragging) {
+      setDragOffsetX(dx);
+      const hit = findTargetSlotIndex(e.clientX, e.clientY, st.slotRects);
+      st.hoverIdx = hit;
+      setDragOverIdx((prev) => (prev === hit ? prev : hit));
+    }
+  };
+
+  const finishSlotPointer = (
+    e: React.PointerEvent<HTMLDivElement>,
+    commit: boolean
+  ) => {
+    const st = pointerDragRef.current;
+    if (!st || e.pointerId !== st.pointerId) return;
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
       }
-      return null;
-    };
+    } catch {
+      // Ignore if capture was already released
+    }
 
-    const onPointerMove = (ev: PointerEvent) => {
-      const st = pointerDragRef.current;
-      if (!st || ev.pointerId !== st.pointerId) return;
-      const dx = ev.clientX - st.startX;
-      const dy = ev.clientY - st.startY;
-      if (!st.dragging && Math.hypot(dx, dy) >= 8) {
-        st.dragging = true;
-        setDraggedIdx(st.fromIdx);
-      }
-      if (st.dragging) {
-        const hit = findHitSlot(ev.clientX, ev.clientY);
-        st.hoverIdx = hit;
-        setDragOverIdx((prev) => (prev === hit ? prev : hit));
-      }
-    };
+    const wasDragging = st.dragging;
+    const fromIdx = st.fromIdx;
+    const hitIdx = commit
+      ? findTargetSlotIndex(e.clientX, e.clientY, st.slotRects) ?? st.hoverIdx
+      : null;
 
-    const finishPointer = (ev: PointerEvent, commit: boolean) => {
-      const st = pointerDragRef.current;
-      if (!st || ev.pointerId !== st.pointerId) return;
-      const wasDragging = st.dragging;
-      const fromIdx = st.fromIdx;
-      const hitIdx = commit ? findHitSlot(ev.clientX, ev.clientY) ?? st.hoverIdx : null;
-      cleanup();
-      pointerDragRef.current = null;
-      setDraggedIdx(null);
-      setDragOverIdx(null);
-      if (wasDragging && commit && hitIdx !== null && hitIdx !== fromIdx) {
-        onMovePerk(fromIdx, hitIdx);
-      }
-    };
+    pointerDragRef.current = null;
+    setDraggedIdx(null);
+    setDragOverIdx(null);
+    setDragOffsetX(0);
 
-    const onPointerUp = (ev: PointerEvent) => finishPointer(ev, true);
-    const onPointerCancel = (ev: PointerEvent) => finishPointer(ev, false);
-
-    const cleanup = () => {
-      window.removeEventListener('pointermove', onPointerMove);
-      window.removeEventListener('pointerup', onPointerUp);
-      window.removeEventListener('pointercancel', onPointerCancel);
-    };
-
-    pointerCleanupRef.current = cleanup;
-    window.addEventListener('pointermove', onPointerMove, { passive: true });
-    window.addEventListener('pointerup', onPointerUp);
-    window.addEventListener('pointercancel', onPointerCancel);
+    if (wasDragging && commit && hitIdx !== null && hitIdx !== fromIdx) {
+      onMovePerk(fromIdx, hitIdx);
+    }
   };
 
   useEffect(() => {
@@ -367,14 +397,22 @@ export const ActivePerksBar: React.FC<ActivePerksBarProps> = ({
                   slotRefs.current[slotIdx] = el;
                 }}
                 onPointerDown={(e) => handleSlotPointerDown(e, slotIdx)}
+                onPointerMove={handleSlotPointerMove}
+                onPointerUp={(e) => finishSlotPointer(e, true)}
+                onPointerCancel={(e) => finishSlotPointer(e, false)}
+                style={
+                  isDraggingThis
+                    ? { transform: `translateX(${dragOffsetX}px) translateY(-4px) scale(1.04)` }
+                    : undefined
+                }
                 title={perkText.description}
                 className={`relative border-2 ${
-                  isDropTarget
-                    ? 'border-[#00f0ff] ring-2 ring-[#00f0ff] scale-[1.02] bg-slate-900'
-                    : rarityStyle.cardClass
-                } rounded-xl p-3.5 flex flex-col justify-between min-h-[126px] shadow-[0_8px_18px_rgba(0,0,0,0.45)] transition-transform duration-150 hover:-translate-y-0.5 select-none ${
-                  draggedIdx !== null ? 'touch-none' : 'touch-manipulation'
-                } ${isDraggingThis ? 'opacity-65 scale-[0.97]' : ''} ${
+                  isDraggingThis
+                    ? 'z-30 border-[#00f0ff] ring-2 ring-[#00f0ff] shadow-[0_10px_24px_rgba(0,240,255,0.35)] bg-slate-900 transition-none cursor-grabbing'
+                    : isDropTarget
+                    ? 'border-[#00f0ff] ring-2 ring-[#00f0ff] scale-[1.02] bg-[#042f38]/90 transition-transform duration-150'
+                    : `${rarityStyle.cardClass} transition-transform duration-150 hover:-translate-y-0.5`
+                } rounded-xl p-3.5 flex flex-col justify-between min-h-[126px] shadow-[0_8px_18px_rgba(0,0,0,0.45)] touch-none select-none ${
                   isNewlyEquipped ? 'animate-talent-equip' : ''
                 }`}
               >

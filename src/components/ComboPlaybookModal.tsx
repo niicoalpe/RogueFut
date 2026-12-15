@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
-  ChevronDown,
   ClipboardList,
   Compass,
   Flame,
@@ -17,13 +16,12 @@ import {
   Zap,
 } from 'lucide-react';
 import {
-  ATTRIBUTE_RULES,
   PLAYBOOK_COMBO_RULES,
   RulesLang,
   SYNERGY_TAG_ORDER,
   SYNERGY_TAG_RULES,
 } from '../core/rulesMetadata';
-import { PokerComboId } from '../core/types';
+import { PokerComboId, SynergyTag } from '../core/types';
 import { useI18n } from '../i18n';
 import type { TranslationKey } from '../i18n/es';
 import {
@@ -198,17 +196,94 @@ const SECONDARY_COMBO_IDS = [
   'control-total',
 ] as const;
 
-const TOUCH_ORDER_KEYS: readonly TranslationKey[] = [
-  'playbook.touchOrder.0',
-  'playbook.touchOrder.1',
-  'playbook.touchOrder.2',
+type PlaybookTab = 'combos' | 'synergies';
+
+interface TouchOrderStepSpec {
+  labelKey: TranslationKey;
+  bonusKey: TranslationKey;
+  blockClass: string;
+  bonusClass: string;
+}
+
+const TOUCH_ORDER_STEPS: readonly TouchOrderStepSpec[] = [
+  {
+    labelKey: 'playbook.touchOrder.0',
+    bonusKey: 'playbook.touchOrder.0.bonus',
+    blockClass: 'border-blue-400/50 bg-blue-950/45 text-blue-100',
+    bonusClass: 'text-[#00f0ff]',
+  },
+  {
+    labelKey: 'playbook.touchOrder.1',
+    bonusKey: 'playbook.touchOrder.1.bonus',
+    blockClass: 'border-amber-400/50 bg-amber-950/40 text-amber-100',
+    bonusClass: 'text-amber-300',
+  },
+  {
+    labelKey: 'playbook.touchOrder.2',
+    bonusKey: 'playbook.touchOrder.2.bonus',
+    blockClass: 'border-rose-400/50 bg-rose-950/40 text-rose-100',
+    bonusClass: 'text-[#ff6b6b]',
+  },
 ];
+
+interface SynergyCardMeta {
+  bonusKey: TranslationKey;
+  condKey: TranslationKey;
+  cardClass: string;
+  titleClass: string;
+  bonusClass: string;
+}
+
+const SYNERGY_CARD_META: Record<SynergyTag, SynergyCardMeta> = {
+  Canterano: {
+    bonusKey: 'playbook.synergy.Canterano.bonus',
+    condKey: 'playbook.synergy.Canterano.cond',
+    cardClass: 'border-emerald-400/40 bg-emerald-950/30',
+    titleClass: 'text-[#34d399]',
+    bonusClass: 'text-[#00f0ff]',
+  },
+  Muro: {
+    bonusKey: 'playbook.synergy.Muro.bonus',
+    condKey: 'playbook.synergy.Muro.cond',
+    cardClass: 'border-sky-400/40 bg-sky-950/30',
+    titleClass: 'text-sky-300',
+    bonusClass: 'text-[#ffd700]',
+  },
+  Tanque: {
+    bonusKey: 'playbook.synergy.Tanque.bonus',
+    condKey: 'playbook.synergy.Tanque.cond',
+    cardClass: 'border-orange-400/40 bg-orange-950/30',
+    titleClass: 'text-orange-300',
+    bonusClass: 'text-[#00f0ff]',
+  },
+  Crack: {
+    bonusKey: 'playbook.synergy.Crack.bonus',
+    condKey: 'playbook.synergy.Crack.cond',
+    cardClass: 'border-[#ffd700]/45 bg-amber-950/30',
+    titleClass: 'text-[#fde047]',
+    bonusClass: 'text-[#ff6b6b]',
+  },
+  Veterano: {
+    bonusKey: 'playbook.synergy.Veterano.bonus',
+    condKey: 'playbook.synergy.Veterano.cond',
+    cardClass: 'border-violet-400/40 bg-violet-950/30',
+    titleClass: 'text-violet-300',
+    bonusClass: 'text-amber-300',
+  },
+  Bocazas: {
+    bonusKey: 'playbook.synergy.Bocazas.bonus',
+    condKey: 'playbook.synergy.Bocazas.cond',
+    cardClass: 'border-rose-400/40 bg-rose-950/30',
+    titleClass: 'text-rose-300',
+    bonusClass: 'text-[#ff6b6b]',
+  },
+};
 
 export const ComboPlaybookModal: React.FC<ComboPlaybookModalProps> =
   React.memo(({ open, lang, discoveredCombos, onClose }) => {
     const { t, lang: ctxLang } = useI18n();
     const activeLang = lang ?? ctxLang;
-    const [advancedOpen, setAdvancedOpen] = useState(false);
+    const [activeTab, setActiveTab] = useState<PlaybookTab>('combos');
     const effectiveDiscovered = useMemo(() => {
       const list = discoveredCombos ?? loadDiscoveredCombos();
       return new Set<PokerComboId>(list);
@@ -217,7 +292,7 @@ export const ComboPlaybookModal: React.FC<ComboPlaybookModalProps> =
 
     useEffect(() => {
       if (!open) {
-        setAdvancedOpen(false);
+        setActiveTab('combos');
       }
     }, [open]);
 
@@ -254,258 +329,298 @@ export const ComboPlaybookModal: React.FC<ComboPlaybookModalProps> =
         />
 
         {/* Cabecera */}
-        <div className="relative shrink-0 flex items-start justify-between gap-3 sm:gap-4 px-3.5 pt-3.5 pb-2.5 sm:px-7 sm:pt-6 sm:pb-4 mland:px-4 mland:pt-2.5 mland:pb-2 border-b border-white/15">
-          <div className="space-y-1 mland:space-y-0.5 min-w-0">
-            <div className="flex flex-wrap items-center gap-2 text-[#ffd700]">
+        <div className="relative shrink-0 px-3.5 pt-3.5 pb-2.5 sm:px-7 sm:pt-5 sm:pb-3 mland:px-4 mland:pt-2.5 mland:pb-2 border-b border-white/15 space-y-2.5 mland:space-y-1.5">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-[#ffd700] min-w-0">
               <ClipboardList className="w-5 h-5 sm:w-6 sm:h-6 shrink-0" aria-hidden="true" />
               <h2
                 id="combo-playbook-title"
-                className="font-display text-xl sm:text-3xl mland:text-xl font-extrabold tracking-wide text-white leading-tight"
+                className="font-display text-lg sm:text-2xl mland:text-lg font-extrabold tracking-wide text-white leading-tight truncate"
               >
                 {t('playbook.title')}
               </h2>
-              <span className="px-2.5 py-0.5 rounded-lg bg-[#ffd700]/20 border border-[#ffd700]/70 font-mono-tabular text-xs font-extrabold text-[#ffd700] whitespace-nowrap">
-                {t('playbook.discoveredCounter', {
-                  discovered: discoveredCount,
-                  total: TOTAL_DISCOVERABLE_COMBOS,
-                })}
-              </span>
             </div>
-            <p className="text-xs sm:text-sm mland:text-xs text-emerald-100/80">
-              {t('playbook.subtitle')}
-            </p>
+
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={t('playbook.closeAria')}
+              className="tablet-touch-target w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 flex items-center justify-center text-slate-200 hover:text-white transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-[#ffd700]"
+            >
+              <X className="w-5 h-5" aria-hidden="true" />
+            </button>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t('playbook.closeAria')}
-            className="tablet-touch-target w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 flex items-center justify-center text-slate-200 hover:text-white transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-[#ffd700]"
+          {/* 2 Pestañas limpias */}
+          <div
+            role="tablist"
+            aria-label={t('playbook.title')}
+            className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-black/45 border border-white/15"
           >
-            <X className="w-5 h-5" aria-hidden="true" />
-          </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'combos'}
+              onClick={() => setActiveTab('combos')}
+              className={`min-h-[38px] px-3 py-1.5 rounded-xl font-display text-xs sm:text-sm font-extrabold tracking-wide transition-colors cursor-pointer ${
+                activeTab === 'combos'
+                  ? 'bg-[#ffd700]/20 border border-[#ffd700]/75 text-[#ffd700] shadow-sm'
+                  : 'border border-transparent text-slate-300 hover:text-white hover:bg-white/5'
+              }`}
+            >
+              {t('playbook.tabCombos', {
+                discovered: discoveredCount,
+                total: TOTAL_DISCOVERABLE_COMBOS,
+              })}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'synergies'}
+              onClick={() => setActiveTab('synergies')}
+              className={`min-h-[38px] px-3 py-1.5 rounded-xl font-display text-xs sm:text-sm font-extrabold tracking-wide transition-colors cursor-pointer ${
+                activeTab === 'synergies'
+                  ? 'bg-[#34d399]/20 border border-[#34d399]/75 text-[#34d399] shadow-sm'
+                  : 'border border-transparent text-slate-300 hover:text-white hover:bg-white/5'
+              }`}
+            >
+              {t('playbook.tabSynergies')}
+            </button>
+          </div>
         </div>
 
         <div className="relative flex-1 min-h-0 overflow-y-auto px-3.5 py-3 sm:px-7 sm:py-5 mland:px-4 mland:py-2.5">
-        {/* Rejilla de Jugadas Ilustradas */}
-        <div className="grid grid-cols-1 mland:grid-cols-2 md:grid-cols-2 gap-3.5 mland:gap-2.5">
-          {PLAYBOOK_ENTRIES.map((entry) => {
-            const comboId = PLAYBOOK_ID_TO_COMBO_ID[entry.id];
-            const isDiscovered = !comboId || effectiveDiscovered.has(comboId);
-            const isBasic = Boolean(comboId && isBasicCombo(comboId));
-            const rule = PLAYBOOK_COMBO_RULES[entry.id];
-            const title = rule ? rule.title[activeLang] : entry.id;
-            const requirement = rule ? rule.requirement[activeLang] : '';
-            const pegadaText = rule?.pegadaText?.[activeLang];
-            const multText = rule?.multText?.[activeLang];
+          {activeTab === 'combos' ? (
+            <div role="tabpanel" className="space-y-3.5 mland:space-y-2.5">
+              {/* Una sola línea corta de intro */}
+              <p className="text-xs sm:text-sm mland:text-xs text-emerald-100/80">
+                {t('playbook.subtitle')}
+              </p>
 
-            if (!isDiscovered) {
-              return (
-                <div
-                  key={entry.id}
-                  className="rounded-2xl border border-white/15 bg-slate-950/65 p-3.5 sm:p-4 mland:p-2.5 flex flex-col justify-between gap-2.5"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <Lock className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
-                        <h3 className="font-display text-lg sm:text-xl mland:text-base font-bold text-slate-300 leading-tight">
-                          ???
-                        </h3>
-                      </div>
-                      <p className="text-xs text-slate-400 mt-1">
-                        {t('playbook.lockedComboHint')}
-                      </p>
-                    </div>
-                    <span className="px-2 py-0.5 rounded-lg bg-slate-900 border border-white/15 font-mono-tabular text-xs font-extrabold text-slate-400 shrink-0">
-                      ???
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1.5 pt-2 border-t border-white/10">
-                    {entry.cards.map((_, idx) => (
+              {/* Rejilla de Jugadas Ilustradas */}
+              <div className="grid grid-cols-1 mland:grid-cols-2 md:grid-cols-2 gap-3.5 mland:gap-2.5">
+                {PLAYBOOK_ENTRIES.map((entry) => {
+                  const comboId = PLAYBOOK_ID_TO_COMBO_ID[entry.id];
+                  const isDiscovered = !comboId || effectiveDiscovered.has(comboId);
+                  const isBasic = Boolean(comboId && isBasicCombo(comboId));
+                  const rule = PLAYBOOK_COMBO_RULES[entry.id];
+                  const title = rule ? rule.title[activeLang] : entry.id;
+                  const requirement = rule ? rule.requirement[activeLang] : '';
+                  const pegadaText = rule?.pegadaText?.[activeLang];
+                  const multText = rule?.multText?.[activeLang];
+
+                  if (!isDiscovered) {
+                    return (
                       <div
-                        key={`${entry.id}-locked-${idx}`}
-                        className="h-9 sm:h-10 min-w-[34px] px-2 rounded-lg border-2 border-slate-700/80 bg-slate-900/90 flex items-center justify-center font-display text-xs font-extrabold text-slate-500"
+                        key={entry.id}
+                        className="rounded-2xl border border-white/15 bg-slate-950/65 p-3.5 sm:p-4 mland:p-2.5 flex flex-col justify-between gap-2.5"
                       >
-                        ?
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <Lock className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
+                              <h3 className="font-display text-lg sm:text-xl mland:text-base font-bold text-slate-300 leading-tight">
+                                ???
+                              </h3>
+                            </div>
+                            <p className="text-xs text-slate-400 mt-1">
+                              {t('playbook.lockedComboHint')}
+                            </p>
+                          </div>
+                          <span className="px-2 py-0.5 rounded-lg bg-slate-900 border border-white/15 font-mono-tabular text-xs font-extrabold text-slate-400 shrink-0">
+                            ???
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5 pt-2 border-t border-white/10">
+                          {entry.cards.map((_, idx) => (
+                            <div
+                              key={`${entry.id}-locked-${idx}`}
+                              className="h-9 sm:h-10 min-w-[34px] px-2 rounded-lg border-2 border-slate-700/80 bg-slate-900/90 flex items-center justify-center font-display text-xs font-extrabold text-slate-500"
+                            >
+                              ?
+                            </div>
+                          ))}
+                        </div>
                       </div>
-                    ))}
-                  </div>
-                </div>
-              );
-            }
+                    );
+                  }
 
-            return (
-              <div
-                key={entry.id}
-                className={`rounded-2xl border p-3.5 sm:p-4 mland:p-2.5 flex flex-col justify-between gap-3 mland:gap-2 ${entry.accentBorder}`}
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      {entry.icon}
-                      <h3 className="font-display text-lg sm:text-xl mland:text-base font-bold text-white leading-tight break-words">
-                        {title}
-                      </h3>
-                      {isBasic && (
-                        <span className="px-1.5 py-0.5 rounded bg-emerald-950/90 border border-[#34d399]/50 font-mono-tabular text-[10px] font-bold text-[#34d399]">
-                          {t('playbook.basicBadge')}
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-xs text-emerald-100/80 mt-0.5">
-                      {requirement}
-                    </p>
-                  </div>
+                  return (
+                    <div
+                      key={entry.id}
+                      className={`rounded-2xl border p-3.5 sm:p-4 mland:p-2.5 flex flex-col justify-between gap-3 mland:gap-2 ${entry.accentBorder}`}
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            {entry.icon}
+                            <h3 className="font-display text-lg sm:text-xl mland:text-base font-bold text-white leading-tight break-words">
+                              {title}
+                            </h3>
+                            {isBasic && (
+                              <span className="px-1.5 py-0.5 rounded bg-emerald-950/90 border border-[#34d399]/50 font-mono-tabular text-[10px] font-bold text-[#34d399]">
+                                {t('playbook.basicBadge')}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-emerald-100/80 mt-0.5">
+                            {requirement}
+                          </p>
+                        </div>
 
-                  {/* Etiquetas de Recompensa */}
-                  <div className="flex flex-col items-end gap-1 shrink-0 font-mono-tabular">
-                    {pegadaText && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#042f38] border border-[#00f0ff]/65 text-xs font-extrabold text-[#00f0ff]">
-                        <PegadaIcon className="w-3.5 h-3.5 shrink-0" />
-                        {pegadaText}
-                      </span>
-                    )}
-                    {multText && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#3b0a0a] border border-[#ff3838]/70 text-xs font-extrabold text-[#ff6b6b]">
-                        <Flame className="w-3 h-3 shrink-0" aria-hidden="true" />
-                        {multText}
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {/* Diagrama de Mini Cromos */}
-                <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-white/10">
-                  {entry.cards.map((c, idx) => (
-                    <React.Fragment key={`${entry.id}-card-${idx}`}>
-                      {idx > 0 && entry.ordered && (
-                        <ArrowRight
-                          className={`w-3.5 h-3.5 shrink-0 ${
-                            entry.linkedPairs ? 'text-[#00f0ff]' : 'text-[#ffd700]'
-                          }`}
-                          aria-hidden="true"
-                        />
-                      )}
-                      <div
-                        className={`h-10 sm:h-11 mland:h-9 min-w-[36px] px-2 rounded-lg border-2 flex flex-col items-center justify-center shadow-md font-display text-xs font-extrabold tracking-wide ${MINI_CARD_STYLES[c.tone]}`}
-                      >
-                        <span>{c.labelKey ? t(c.labelKey) : c.label}</span>
-                      </div>
-                    </React.Fragment>
-                  ))}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Referencia rápida adicional: otros combos, sinergias de etiqueta y bonos de orden */}
-        <div className="mt-4 pt-3.5 border-t border-white/15 space-y-2.5 text-xs text-emerald-100/85">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="inline-flex items-center gap-1 font-bold text-[#ffd700]">
-              <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-              {t('playbook.otherCombosLabel')}
-            </span>
-            {SECONDARY_COMBO_IDS.map((playbookId, idx) => {
-              const mappedId = PLAYBOOK_ID_TO_COMBO_ID[playbookId];
-              const unlocked = !mappedId || effectiveDiscovered.has(mappedId);
-              const c = PLAYBOOK_COMBO_RULES[playbookId];
-              const reward = c.pegadaText?.[activeLang] ?? c.multText?.[activeLang] ?? '';
-              return (
-                <React.Fragment key={playbookId}>
-                  {idx > 0 && <span aria-hidden="true">·</span>}
-                  <span className={unlocked ? '' : 'text-slate-400 font-mono-tabular'}>
-                    {unlocked
-                      ? `${c.title[activeLang]} (${c.requirement[activeLang]}: ${reward})`
-                      : '???'}
-                  </span>
-                </React.Fragment>
-              );
-            })}
-          </div>
-
-          {/* Acordeón cerrado por defecto: sinergias de etiqueta, bonos por orden de toque y bonos de atributos */}
-          <div className="rounded-xl border border-white/15 bg-black/30 overflow-hidden">
-            <button
-              type="button"
-              aria-expanded={advancedOpen}
-              onClick={() => setAdvancedOpen((prev) => !prev)}
-              className="w-full min-h-[42px] px-3 py-2.5 flex items-center justify-between gap-2 text-left text-xs font-bold text-[#34d399] hover:bg-white/5 transition-colors cursor-pointer"
-            >
-              <span>
-                {activeLang === 'en'
-                  ? advancedOpen
-                    ? 'Hide synergies & advanced bonuses'
-                    : 'Show synergies & advanced bonuses'
-                  : advancedOpen
-                  ? 'Ocultar sinergias y bonos avanzados'
-                  : 'Ver sinergias y bonos avanzados'}
-              </span>
-              <ChevronDown
-                className={`w-4 h-4 shrink-0 transition-transform duration-200 ${
-                  advancedOpen ? 'rotate-180' : ''
-                }`}
-                aria-hidden="true"
-              />
-            </button>
-
-            {advancedOpen && (
-              <div className="px-3 pb-3 pt-1 space-y-2.5 border-t border-white/10">
-                <div className="rounded-xl bg-black/35 border border-white/10 p-2.5 space-y-1.5">
-                  <div className="font-bold text-[#34d399]">{t('playbook.synergiesTitle')}</div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
-                    {SYNERGY_TAG_ORDER.map((tagKey) => {
-                      const rule = SYNERGY_TAG_RULES[tagKey];
-                      const assocComboId = rule.associatedCombo
-                        ? PLAYBOOK_ID_TO_COMBO_ID[rule.associatedCombo.id]
-                        : undefined;
-                      const assocUnlocked =
-                        !assocComboId || effectiveDiscovered.has(assocComboId);
-                      return (
-                        <div key={tagKey} className="leading-snug text-emerald-100/85">
-                          <strong className="text-white">{rule.label[activeLang]}:</strong>{' '}
-                          {rule.synergyEffect[activeLang]}
-                          {rule.associatedCombo && (
-                            <span className="text-[#ffd700] font-semibold">
-                              {' '}
-                              ({t('playbook.stackNote')}{' '}
-                              {assocUnlocked
-                                ? `${rule.associatedCombo.name[activeLang]} ${rule.associatedCombo.effect[activeLang]}`
-                                : '???'}
-                              )
+                        {/* Etiquetas de Recompensa */}
+                        <div className="flex flex-col items-end gap-1 shrink-0 font-mono-tabular">
+                          {pegadaText && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#042f38] border border-[#00f0ff]/65 text-xs font-extrabold text-[#00f0ff]">
+                              <PegadaIcon className="w-3.5 h-3.5 shrink-0" />
+                              {pegadaText}
+                            </span>
+                          )}
+                          {multText && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#3b0a0a] border border-[#ff3838]/70 text-xs font-extrabold text-[#ff6b6b]">
+                              <Flame className="w-3 h-3 shrink-0" aria-hidden="true" />
+                              {multText}
                             </span>
                           )}
                         </div>
-                      );
-                    })}
-                  </div>
-                </div>
+                      </div>
 
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-emerald-200/75">
-                  <span className="font-bold text-[#00f0ff]">{t('playbook.touchOrderLabel')}</span>
-                  {TOUCH_ORDER_KEYS.map((key, idx) => (
-                    <React.Fragment key={key}>
+                      {/* Diagrama de Mini Cromos */}
+                      <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-white/10">
+                        {entry.cards.map((c, idx) => (
+                          <React.Fragment key={`${entry.id}-card-${idx}`}>
+                            {idx > 0 && entry.ordered && (
+                              <ArrowRight
+                                className={`w-3.5 h-3.5 shrink-0 ${
+                                  entry.linkedPairs ? 'text-[#00f0ff]' : 'text-[#ffd700]'
+                                }`}
+                                aria-hidden="true"
+                              />
+                            )}
+                            <div
+                              className={`h-10 sm:h-11 mland:h-9 min-w-[36px] px-2 rounded-lg border-2 flex flex-col items-center justify-center shadow-md font-display text-xs font-extrabold tracking-wide ${MINI_CARD_STYLES[c.tone]}`}
+                            >
+                              <span>{c.labelKey ? t(c.labelKey) : c.label}</span>
+                            </div>
+                          </React.Fragment>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Otros combos descubribles (3 restantes hasta 14) */}
+              <div className="pt-3 border-t border-white/15 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-emerald-100/85">
+                <span className="inline-flex items-center gap-1 font-bold text-[#ffd700]">
+                  <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                  {t('playbook.otherCombosLabel')}
+                </span>
+                {SECONDARY_COMBO_IDS.map((playbookId, idx) => {
+                  const mappedId = PLAYBOOK_ID_TO_COMBO_ID[playbookId];
+                  const unlocked = !mappedId || effectiveDiscovered.has(mappedId);
+                  const c = PLAYBOOK_COMBO_RULES[playbookId];
+                  const reward = c.pegadaText?.[activeLang] ?? c.multText?.[activeLang] ?? '';
+                  return (
+                    <React.Fragment key={playbookId}>
                       {idx > 0 && <span aria-hidden="true">·</span>}
-                      <span>{t(key)}</span>
+                      <span className={unlocked ? '' : 'text-slate-400 font-mono-tabular'}>
+                        {unlocked
+                          ? `${c.title[activeLang]} (${c.requirement[activeLang]}: ${reward})`
+                          : '???'}
+                      </span>
+                    </React.Fragment>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <div role="tabpanel" className="space-y-4 mland:space-y-3">
+              {/* 1. Orden de toque: mini-diagrama horizontal de 3 bloques conectados con flechas */}
+              <section className="space-y-2">
+                <h3 className="font-display text-xs sm:text-sm font-extrabold uppercase tracking-wider text-[#00f0ff]">
+                  {t('playbook.touchOrderLabel')}
+                </h3>
+                <div className="flex items-stretch justify-between gap-1.5 sm:gap-2.5">
+                  {TOUCH_ORDER_STEPS.map((step, idx) => (
+                    <React.Fragment key={step.labelKey}>
+                      {idx > 0 && (
+                        <div className="flex items-center justify-center shrink-0 text-[#ffd700] font-extrabold text-sm sm:text-base">
+                          <span aria-hidden="true">→</span>
+                        </div>
+                      )}
+                      <div
+                        className={`flex-1 min-w-0 rounded-2xl border px-2 py-2.5 sm:px-3.5 sm:py-3 flex flex-col items-center justify-center text-center gap-1 ${step.blockClass}`}
+                      >
+                        <span className="text-[11px] sm:text-xs font-bold leading-tight">
+                          {t(step.labelKey)}
+                        </span>
+                        <span
+                          className={`font-mono-tabular text-sm sm:text-lg font-extrabold leading-none ${step.bonusClass}`}
+                        >
+                          {t(step.bonusKey)}
+                        </span>
+                      </div>
                     </React.Fragment>
                   ))}
                 </div>
+              </section>
 
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-emerald-200/75">
-                  <span className="font-bold text-amber-300">{t('playbook.attrBonusLabel')}</span>
-                  <span>
-                    {ATTRIBUTE_RULES.fisico.label[activeLang]}: {ATTRIBUTE_RULES.fisico.hint[activeLang]}
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span>
-                    {ATTRIBUTE_RULES.mentalidad.label[activeLang]}: {ATTRIBUTE_RULES.mentalidad.hint[activeLang]}
-                  </span>
+              {/* 2. Sinergias de Etiqueta (2+ en jugada): cuadrícula grid-cols-2 gap-2 */}
+              <section className="space-y-2">
+                <h3 className="font-display text-xs sm:text-sm font-extrabold uppercase tracking-wider text-[#34d399]">
+                  {t('playbook.synergiesTitle')}
+                </h3>
+                <div className="grid grid-cols-2 gap-2">
+                  {SYNERGY_TAG_ORDER.map((tagKey) => {
+                    const rule = SYNERGY_TAG_RULES[tagKey];
+                    const meta = SYNERGY_CARD_META[tagKey];
+                    return (
+                      <div
+                        key={tagKey}
+                        className={`rounded-2xl border px-3 py-2.5 sm:px-3.5 sm:py-3 flex flex-col justify-between gap-1 ${meta.cardClass}`}
+                      >
+                        <div className={`font-display text-xs sm:text-sm font-extrabold uppercase tracking-wide ${meta.titleClass}`}>
+                          {rule.label[activeLang]}
+                        </div>
+                        <div className={`font-mono-tabular text-lg sm:text-xl font-black leading-tight ${meta.bonusClass}`}>
+                          {t(meta.bonusKey)}
+                        </div>
+                        <div className="text-[11px] sm:text-xs text-slate-200/80 leading-tight">
+                          {t(meta.condKey)}
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
-              </div>
-            )}
-          </div>
-        </div>
+              </section>
+
+              {/* 3. Bonos de atributos: 2 píldoras/tarjetas compactas en fila */}
+              <section className="space-y-2">
+                <h3 className="font-display text-xs sm:text-sm font-extrabold uppercase tracking-wider text-amber-300">
+                  {t('playbook.attrBonusLabel')}
+                </h3>
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="rounded-2xl border border-[#00f0ff]/40 bg-[#042f38]/55 px-3 py-2.5 sm:px-4 sm:py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
+                    <span className="inline-flex items-center self-start px-2 py-0.5 rounded-lg bg-black/45 border border-[#00f0ff]/45 font-mono-tabular text-xs font-extrabold text-[#00f0ff]">
+                      {t('playbook.attr.fisLabel')}
+                    </span>
+                    <span className="font-mono-tabular text-sm sm:text-base font-black text-white">
+                      {t('playbook.attr.fisBonus')}
+                    </span>
+                  </div>
+                  <div className="rounded-2xl border border-amber-400/40 bg-amber-950/35 px-3 py-2.5 sm:px-4 sm:py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
+                    <span className="inline-flex items-center self-start px-2 py-0.5 rounded-lg bg-black/45 border border-amber-400/45 font-mono-tabular text-xs font-extrabold text-amber-300">
+                      {t('playbook.attr.menLabel')}
+                    </span>
+                    <span className="font-mono-tabular text-xs sm:text-sm font-black text-white leading-tight">
+                      {t('playbook.attr.menBonus')}
+                    </span>
+                  </div>
+                </div>
+              </section>
+            </div>
+          )}
         </div>
 
         {/* Botón inferior fijo */}
