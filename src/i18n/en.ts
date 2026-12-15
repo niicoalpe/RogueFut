@@ -161,6 +161,7 @@ export const en: Record<TranslationKey, string> = {
   'menu.dailyTop.youBadge': '(You)',
   'menu.dailyTop.stats': '{wins}W · {div}',
   'menu.dailyTop.viewProfileAria': "View {name}'s profile",
+  'menu.dailyTop.loading': 'Loading leaderboard...',
   'menu.dailyTop.empty': "No scores recorded for today's challenge yet.",
   'menu.dailyTop.viewAll': 'View leaderboard',
   'menu.restartModal.title':
@@ -180,7 +181,7 @@ export const en: Record<TranslationKey, string> = {
   'tutorial.welcome.badge': 'Welcome, Gaffer!',
   'tutorial.welcome.title': 'Want to take the guided tutorial?',
   'tutorial.welcome.body':
-    "In under a minute we'll show you starting formations, how to build plays on the pitch, and how to shop at the Manager's Store.",
+    "In under a minute we'll show you how to pick a formation, chain plays and combos, resolve 3-beat shots, and strengthen your squad in the Manager's Store.",
   'tutorial.welcome.accept': 'Yes, show me',
   'tutorial.welcome.skip': 'Skip, I already know',
   'tutorial.prematch.formation.title': 'Starting Formation',
@@ -194,25 +195,25 @@ export const en: Record<TranslationKey, string> = {
     'Once your formation is ready, press here to step onto the pitch and kick off the match.',
   'tutorial.match.squad.title': 'Your Squad',
   'tutorial.match.squad.body':
-    'Pick 2 to 5 cards to build a play. Each card becomes exhausted after you play it in the match.',
-  'tutorial.match.playzone.title': 'Play Zone & Order',
+    'Pick 2 to 5 cards to build your play (each becomes exhausted after playing it). Open "Combos" to check the playbook and discover hidden combos (???).',
+  'tutorial.match.playzone.title': 'Chain Plays & Combos',
   'tutorial.match.playzone.body':
-    'Order matters: Build-up → Passes → Finisher (last card). Open "Combos" to see bonus synergies.',
-  'tutorial.match.rivalbar.title': 'Live Rival Bar',
+    'Order matters: Build-up (GK/DEF) → Midfield (MID) → Finisher (last FWD). Combine positions and tags to trigger combos and unlock hidden ones (???).',
+  'tutorial.match.rivalbar.title': 'Rival Bar & 3-Beat Shot',
   'tutorial.match.rivalbar.body':
-    'Compare your estimated Danger against Rival Defense: red is Miss, amber is On the wire (±10% variance zone where the keeper roll decides), and green is a sure Goal.',
-  'tutorial.match.shoot.title': 'Shoot & Super-Subs',
+    'When you shoot, your Danger builds with tension in 3 beats (Base → Combo → Talents) against Rival Defense. Hitting the Post wears down the Rival Bar by -10% on your next chance.',
+  'tutorial.match.shoot.title': 'Shoot on Goal!',
   'tutorial.match.shoot.body':
-    'Press "Shoot on Goal!" to resolve the chance. Activate a Super-Sub before shooting for a decisive boost.',
-  'tutorial.shop.offers.title': 'Coins & Offers',
+    'Press "Shoot on Goal!" to resolve the 3 beats (Base → Combo → Talents). Once you sign Super-Subs in the Shop, you can activate them here before shooting.',
+  'tutorial.shop.offers.title': 'Signings & Editions',
   'tutorial.shop.offers.body':
-    'Spend coins to sign cards that upgrade your Starting XI, or open Packs to choose 1 of 3 players.',
+    'Spend coins between matches to sign cards and special editions (Foil, Holo, Academy, or Cursed), or open Packs to choose 1 of 3 players.',
   'tutorial.shop.talents.title': 'Talents',
   'tutorial.shop.talents.body':
-    'Passives that multiply your Danger. They trigger left to right—reorder them to maximize your combos.',
+    'Sign passive Talents that multiply your Danger on the 3rd shot beat. They trigger left to right—reorder them to maximize your combos.',
   'tutorial.shop.training.title': 'Training & Super-Subs',
   'tutorial.shop.training.body':
-    'Raise Quality (+5 QUA) on key cards or restock spent Super-Subs before the next clash.',
+    'Raise Quality (+5 QUA) on key cards or sign tactical Super-Subs to trigger in clutch moments of upcoming matches.',
   'tutorial.shop.next.title': 'Next Match',
   'tutorial.shop.next.body':
     'Once your shopping is done, press here to advance to the next match in your division.',
@@ -239,10 +240,10 @@ export const en: Record<TranslationKey, string> = {
 
   'tutorial.album.progress.title': 'Permanent Collection',
   'tutorial.album.progress.body':
-    'Every Talent you discover across runs is saved forever in your Album. Can you sign them all?',
+    'Every Talent you sign in the Shop is saved forever in your Album. Discover them all across runs!',
   'tutorial.album.tabs.title': 'Talents, Editions & Systems',
   'tutorial.album.tabs.body':
-    'Browse all Talents with rarity filters, the 5 card editions, and all 4 tactical formations.',
+    'Browse all Talents by rarity, all 5 card editions (Normal, Academy, Foil, Holographic, and Cursed), and all 4 tactical formations.',
 
   'tutorial.rankings.tabs.title': 'Official Leaderboards',
   'tutorial.rankings.tabs.body':

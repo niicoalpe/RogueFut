@@ -1940,10 +1940,14 @@ export const GameArena: React.FC<GameArenaProps> = ({
     const badge = seqEl.querySelector<HTMLElement>(
       `[data-seq-idx="${highlightedCardIdx}"]`
     );
-    badge?.scrollIntoView({
+    if (!badge) return;
+    const targetLeft = Math.max(
+      0,
+      badge.offsetLeft - seqEl.clientWidth / 2 + badge.offsetWidth / 2
+    );
+    seqEl.scrollTo({
+      left: targetLeft,
       behavior: prefersReducedMotionQuery() ? 'auto' : 'smooth',
-      inline: 'nearest',
-      block: 'nearest',
     });
   }, [shotPhase, highlightedCardIdx]);
 
@@ -2251,7 +2255,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
         className={
           isMobileLandscape
             ? 'contents'
-            : 'mobile-arena-upper flex-1 min-h-0 flex flex-col overflow-y-auto md:overflow-visible pc:contents no-scrollbar'
+            : 'mobile-arena-upper flex-1 min-h-0 flex flex-col overflow-y-auto [overflow-anchor:none] md:overflow-visible pc:contents no-scrollbar'
         }
       >
       {/* 1. PERKS RACK REORDENABLE + INSPECTOR/VENTA (en tablet y PC; en móvil < 768px y apaisado vive en cabecera) */}
@@ -2780,14 +2784,15 @@ export const GameArena: React.FC<GameArenaProps> = ({
           )}
         </div>
 
-        <div className="relative shrink-0 min-w-0">
+        <div className="relative shrink-0 min-w-0 w-full">
           <div
             ref={mobileSeqRef}
             onScroll={updateSeqFade}
-            className={`mobile-seq-bar shrink-0 ${
+            className={`mobile-seq-bar shrink-0 w-full min-w-0 ${
               isMobileLandscape ? 'h-[20px]' : 'h-[19px] md:h-[22px]'
-            } rounded-lg border border-white/15 bg-black/40 px-1.5 flex flex-nowrap overflow-x-auto no-scrollbar items-center justify-start gap-0.5 md:gap-1`}
+            } rounded-lg border border-white/15 bg-black/40 flex items-center overflow-x-auto no-scrollbar`}
           >
+            <div className="flex flex-nowrap items-center justify-start gap-0.5 md:gap-1 w-max min-w-full px-2">
             {displayCards.length > 0 ? (
               tacticalSeq.cardRoles.map((node, idx) => {
                 const posBanner = POSITION_BANNER[node.position];
@@ -2853,6 +2858,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                 {t('arena.seqHint')}
               </span>
             )}
+            </div>
           </div>
           {seqFade.left && (
             <div
@@ -2870,7 +2876,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
         </div>
 
         {/* BADGE DE SINERGIA + SECUENCIA TÁCTICA EN PC (compacto, altura acotada incluso con 5 combos) */}
-        <div className={isMobileLandscape ? 'hidden' : 'hidden pc:flex flex-col gap-1 shrink-0 mb-1.5'}>
+        <div className={isMobileLandscape ? 'hidden' : 'hidden pc:flex flex-col gap-1 shrink-0 min-w-0 w-full mb-1.5'}>
           <div
             ref={pcComboBadgeRef}
             className="min-h-[26px] flex items-center justify-center"
@@ -2956,8 +2962,9 @@ export const GameArena: React.FC<GameArenaProps> = ({
 
           <div
             ref={pcSequenceRef}
-            className="min-h-[28px] rounded-xl border border-white/15 bg-black/40 px-2.5 py-1 flex flex-nowrap overflow-x-auto no-scrollbar items-center justify-start xl:justify-center gap-1.5"
+            className="min-h-[28px] w-full min-w-0 rounded-xl border border-white/15 bg-black/40 py-1 overflow-x-auto no-scrollbar"
           >
+            <div className="flex flex-nowrap items-center justify-center gap-1.5 w-max min-w-full px-3">
             {displayCards.length > 0 ? (
               tacticalSeq.cardRoles.map((node, idx) => {
                 const posBanner = POSITION_BANNER[node.position];
@@ -3030,6 +3037,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
                 {t('arena.seqHint')}
               </span>
             )}
+            </div>
           </div>
         </div>
 
@@ -4005,12 +4013,12 @@ export const GameArena: React.FC<GameArenaProps> = ({
             }}
             className={
               isMobileLandscape
-                ? `no-scrollbar flex-1 min-h-0 overflow-x-hidden overscroll-contain grid grid-cols-2 content-start gap-1.5 pb-2 pr-0.5 ${
+                ? `no-scrollbar flex-1 min-h-0 overflow-x-hidden overscroll-contain [overflow-anchor:none] grid grid-cols-2 content-start gap-1.5 pt-0.5 pb-2 pr-0.5 ${
                     dragSession?.source === 'squad'
                       ? 'overflow-y-hidden touch-none'
                       : 'overflow-y-auto touch-pan-y'
                   }`
-                : `mobile-squad-grid pc-scroll-pane-fallback no-scrollbar flex flex-row items-stretch gap-2 overflow-x-auto overflow-y-hidden overscroll-x-contain touch-pan-x snap-x snap-mandatory pb-0.5 pr-4 md:flex-1 md:min-h-0 md:overflow-x-hidden md:overscroll-contain md:grid md:grid-cols-3 md:content-start md:gap-1.5 md:pb-2 md:pr-0.5 md:snap-none pc:grid-cols-4 xl:grid-cols-5 pc:gap-2 pc:pb-1 pc:pr-1 ${
+                : `mobile-squad-grid pc-scroll-pane-fallback no-scrollbar [overflow-anchor:none] flex flex-row items-stretch gap-2 overflow-x-auto overflow-y-hidden overscroll-x-contain touch-pan-x snap-x snap-proximity pb-0.5 pr-4 md:flex-1 md:min-h-0 md:overflow-x-hidden md:overscroll-contain md:grid md:grid-cols-3 md:content-start md:gap-1.5 md:pt-1 md:pb-2 md:pr-0.5 md:snap-none pc:grid-cols-4 xl:grid-cols-5 pc:gap-2 pc:pt-1 pc:pb-1 pc:pr-1 ${
                     dragSession?.source === 'squad'
                       ? 'md:overflow-y-hidden md:touch-none'
                       : 'md:overflow-y-auto md:touch-pan-y pc:touch-auto'
@@ -4096,6 +4104,9 @@ export const GameArena: React.FC<GameArenaProps> = ({
                             isMutatorDisabled ||
                             (!isSelected && selectedIds.length >= limitForCard))
                       }
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                      }}
                       onPointerDown={(e) => {
                         startInspectLongPress(e, card);
                         handleStartSquadLongPressDrag(e, card);

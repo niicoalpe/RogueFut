@@ -42,7 +42,7 @@ export const TutorialWelcomeModal: React.FC<TutorialWelcomeModalProps> = ({
       aria-describedby="tutorial-welcome-body"
       className="fixed inset-0 z-[85] flex items-center justify-center p-3 sm:p-5 overlay-safe-padding bg-black/80 backdrop-blur-sm animate-fade-in"
     >
-      <div className="relative w-full max-w-sm mland:max-w-md max-h-[92dvh] flex flex-col rounded-3xl border-2 border-[#ffd700]/75 bg-gradient-to-b from-[#0c3b21] via-[#072414] to-[#04160c] text-slate-100 shadow-[0_22px_56px_rgba(0,0,0,0.85)] overflow-hidden">
+      <div className="relative w-full max-w-sm mland:max-w-md max-h-[92dvh] flex flex-col rounded-3xl border-2 border-[#ffd700]/75 bg-gradient-to-b from-[#0c3b21] via-[#072414] to-[#04160c] text-slate-100 shadow-[0_22px_56px_rgba(0,0,0,0.85)] overflow-hidden overflow-x-hidden">
         {/* Cabecera */}
         <div className="px-4 pt-4 pb-3 mland:py-2.5 flex items-start justify-between gap-2.5 border-b border-white/12 bg-black/35 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -76,11 +76,11 @@ export const TutorialWelcomeModal: React.FC<TutorialWelcomeModalProps> = ({
         <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-4 py-3.5 mland:py-2.5">
           <p
             id="tutorial-welcome-body"
-            className="text-sm mland:text-xs text-emerald-50/95 leading-relaxed"
+            className="text-sm mland:text-xs text-emerald-50/95 leading-relaxed break-words"
           >
             {t('tutorial.welcome.body')}
           </p>
-          <p className="mt-2 text-[11px] text-emerald-200/75 leading-snug">
+          <p className="mt-2 text-[11px] text-emerald-200/75 leading-snug break-words">
             {t('tutorial.skipNote')}
           </p>
         </div>

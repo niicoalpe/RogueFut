@@ -671,7 +671,7 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({
         aria-label={t('tutorial.dialogAria')}
         aria-labelledby="tutorial-step-title"
         aria-describedby="tutorial-step-body"
-        className="tutorial-tooltip-positioner fixed top-0 left-0 z-10"
+        className="tutorial-tooltip-positioner fixed top-0 left-0 z-10 max-w-[calc(100vw-20px)] box-border"
         style={
           tooltipLayout
             ? {
@@ -686,111 +686,112 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({
               }
         }
       >
-        <div
-          key={currentStep.id}
-          className="tutorial-tooltip-card relative rounded-2xl border-2 border-[#ffd700]/80 bg-gradient-to-b from-[#0b2e1b] via-[#071f13] to-[#05150d] text-slate-100 shadow-[0_18px_48px_rgba(0,0,0,0.75)] px-4 py-3.5 mland:px-3 mland:py-2.5 max-h-[calc(100dvh-16px)] overflow-y-auto"
-        >
-          {/* Flecha direccional en PC */}
+        <div key={currentStep.id} className="relative w-full max-w-full">
+          {/* Flecha direccional en PC (fuera del contenedor con overflow para no provocar scroll horizontal) */}
           {isPcArrow && arrowStyle && (
             <span
               aria-hidden="true"
               style={arrowStyle}
-              className={`absolute w-3.5 h-3.5 rotate-45 bg-[#0b2e1b] border-[#ffd700]/80 pointer-events-none ${arrowBorderClass}`}
+              className={`absolute z-10 w-3.5 h-3.5 rotate-45 bg-[#0b2e1b] border-[#ffd700]/80 pointer-events-none ${arrowBorderClass}`}
             />
           )}
 
-          {/* Cabecera del bocadillo: título + botón "Saltar tutorial" siempre visible */}
-          <div className="flex items-start justify-between gap-2">
-            <div className="flex items-center gap-1.5 min-w-0 pt-1">
-              <Sparkles
-                className="w-4 h-4 text-[#ffd700] shrink-0"
-                aria-hidden="true"
-              />
-              <h3
-                id="tutorial-step-title"
-                className="font-display text-base sm:text-lg mland:text-sm font-extrabold text-[#ffd700] leading-tight tracking-wide line-clamp-2"
-              >
-                {titleText}
-              </h3>
-            </div>
-
-            <button
-              type="button"
-              onClick={onSkip}
-              aria-label={t('tutorial.skipAria')}
-              title={t('tutorial.skipNote')}
-              className="tablet-touch-target inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[40px] -mr-1.5 -mt-1 rounded-lg text-[11px] font-semibold text-emerald-200/85 hover:text-white hover:bg-white/10 active:scale-95 transition-[transform,opacity] duration-150 cursor-pointer shrink-0 whitespace-nowrap"
-            >
-              <span>{t('tutorial.skip')}</span>
-              <X className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            </button>
-          </div>
-
-          {/* Descripción del paso */}
-          <p
-            id="tutorial-step-body"
-            className="mt-1.5 mland:mt-1 text-[13px] mland:text-[12px] text-emerald-50/95 leading-snug"
+          <div
+            className="tutorial-tooltip-card relative w-full max-w-full box-border rounded-2xl border-2 border-[#ffd700]/80 bg-gradient-to-b from-[#0b2e1b] via-[#071f13] to-[#05150d] text-slate-100 shadow-[0_18px_48px_rgba(0,0,0,0.75)] px-3.5 sm:px-4 py-3.5 mland:px-3 mland:py-2.5 max-h-[calc(100dvh-16px)] overflow-y-auto overflow-x-hidden"
           >
-            {bodyText}
-          </p>
+            {/* Cabecera del bocadillo: título + botón "Saltar tutorial" siempre visible */}
+            <div className="flex items-start justify-between gap-2 min-w-0">
+              <div className="flex items-center gap-1.5 min-w-0 pt-1">
+                <Sparkles
+                  className="w-4 h-4 text-[#ffd700] shrink-0"
+                  aria-hidden="true"
+                />
+                <h3
+                  id="tutorial-step-title"
+                  className="font-display text-base sm:text-lg mland:text-sm font-extrabold text-[#ffd700] leading-tight tracking-wide line-clamp-2 break-words min-w-0"
+                >
+                  {titleText}
+                </h3>
+              </div>
 
-          <p className="mt-1.5 mland:mt-1 text-[10.5px] mland:text-[10px] text-emerald-200/70 leading-tight">
-            {t('tutorial.skipNote')}
-          </p>
-
-          {/* Pie: puntos de progreso + navegación Atrás / Siguiente */}
-          <div className="mt-3 mland:mt-2 pt-2.5 mland:pt-2 border-t border-white/12 flex items-center justify-between gap-2">
-            {/* Puntos de progreso */}
-            <div
-              className="flex items-center gap-1.5"
-              role="group"
-              aria-label={t('tutorial.progressAria', {
-                current: currentStepIndex + 1,
-                total: steps.length,
-              })}
-            >
-              {steps.map((step, index) => {
-                const isCurrent = index === currentStepIndex;
-                const isPast = index < currentStepIndex;
-                return (
-                  <span
-                    key={step.id}
-                    aria-current={isCurrent ? 'step' : undefined}
-                    className={`h-2 rounded-full transition-[transform,opacity] duration-200 ${
-                      isCurrent
-                        ? 'w-5 bg-[#ffd700] opacity-100'
-                        : isPast
-                          ? 'w-2 bg-emerald-400 opacity-85'
-                          : 'w-2 bg-white/30 opacity-60'
-                    }`}
-                  />
-                );
-              })}
-              <span className="ml-1 font-mono-tabular text-[11px] font-bold text-emerald-200/80">
-                {currentStepIndex + 1}/{steps.length}
-              </span>
+              <button
+                type="button"
+                onClick={onSkip}
+                aria-label={t('tutorial.skipAria')}
+                title={t('tutorial.skipNote')}
+                className="tablet-touch-target inline-flex items-center gap-1 px-2 py-1.5 min-h-[40px] -mt-1 rounded-lg text-[11px] font-semibold text-emerald-200/85 hover:text-white hover:bg-white/10 active:scale-95 transition-[transform,opacity] duration-150 cursor-pointer shrink-0 whitespace-nowrap"
+              >
+                <span>{t('tutorial.skip')}</span>
+                <X className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              </button>
             </div>
 
-            {/* Botones Atrás / Siguiente */}
-            <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                onClick={onBack}
-                disabled={!canGoBack}
-                className="tablet-touch-target min-h-[40px] px-2.5 py-1.5 rounded-xl border border-white/20 bg-white/8 hover:bg-white/15 disabled:opacity-35 disabled:cursor-not-allowed text-xs font-bold text-slate-100 inline-flex items-center gap-1 active:scale-95 transition-[transform,opacity] duration-150 cursor-pointer"
-              >
-                <ChevronLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>{t('tutorial.back')}</span>
-              </button>
+            {/* Descripción del paso */}
+            <p
+              id="tutorial-step-body"
+              className="mt-1.5 mland:mt-1 text-[13px] mland:text-[12px] text-emerald-50/95 leading-snug break-words"
+            >
+              {bodyText}
+            </p>
 
-              <button
-                type="button"
-                onClick={onNext}
-                className="tablet-touch-target arcade-btn-emerald min-h-[40px] px-3.5 py-1.5 rounded-xl text-xs font-extrabold inline-flex items-center gap-1 active:scale-95 transition-[transform,opacity] duration-150 cursor-pointer whitespace-nowrap"
+            <p className="mt-1.5 mland:mt-1 text-[10.5px] mland:text-[10px] text-emerald-200/70 leading-tight break-words">
+              {t('tutorial.skipNote')}
+            </p>
+
+            {/* Pie: puntos de progreso + navegación Atrás / Siguiente */}
+            <div className="mt-3 mland:mt-2 pt-2.5 mland:pt-2 border-t border-white/12 flex flex-wrap items-center justify-between gap-2 min-w-0">
+              {/* Puntos de progreso */}
+              <div
+                className="flex items-center gap-1.5 min-w-0"
+                role="group"
+                aria-label={t('tutorial.progressAria', {
+                  current: currentStepIndex + 1,
+                  total: steps.length,
+                })}
               >
-                <span>{isLastStep ? t('tutorial.finish') : t('tutorial.next')}</span>
-                <ChevronRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              </button>
+                {steps.map((step, index) => {
+                  const isCurrent = index === currentStepIndex;
+                  const isPast = index < currentStepIndex;
+                  return (
+                    <span
+                      key={step.id}
+                      aria-current={isCurrent ? 'step' : undefined}
+                      className={`h-2 rounded-full transition-[transform,opacity] duration-200 ${
+                        isCurrent
+                          ? 'w-5 bg-[#ffd700] opacity-100'
+                          : isPast
+                            ? 'w-2 bg-emerald-400 opacity-85'
+                            : 'w-2 bg-white/30 opacity-60'
+                      }`}
+                    />
+                  );
+                })}
+                <span className="ml-1 font-mono-tabular text-[11px] font-bold text-emerald-200/80 shrink-0">
+                  {currentStepIndex + 1}/{steps.length}
+                </span>
+              </div>
+
+              {/* Botones Atrás / Siguiente */}
+              <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+                <button
+                  type="button"
+                  onClick={onBack}
+                  disabled={!canGoBack}
+                  className="tablet-touch-target min-h-[40px] px-2.5 py-1.5 rounded-xl border border-white/20 bg-white/8 hover:bg-white/15 disabled:opacity-35 disabled:cursor-not-allowed text-xs font-bold text-slate-100 inline-flex items-center gap-1 active:scale-95 transition-[transform,opacity] duration-150 cursor-pointer whitespace-nowrap"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>{t('tutorial.back')}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onNext}
+                  className="tablet-touch-target arcade-btn-emerald min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-extrabold inline-flex items-center gap-1 active:scale-95 transition-[transform,opacity] duration-150 cursor-pointer whitespace-nowrap"
+                >
+                  <span>{isLastStep ? t('tutorial.finish') : t('tutorial.next')}</span>
+                  <ChevronRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                </button>
+              </div>
             </div>
           </div>
         </div>

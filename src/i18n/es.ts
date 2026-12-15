@@ -159,6 +159,7 @@ export const es = {
   'menu.dailyTop.youBadge': '(Tú)',
   'menu.dailyTop.stats': '{wins}V · {div}',
   'menu.dailyTop.viewProfileAria': 'Ver perfil de {name}',
+  'menu.dailyTop.loading': 'Cargando ranking...',
   'menu.dailyTop.empty': 'Aún no hay marcas registradas para el reto de hoy.',
   'menu.dailyTop.viewAll': 'Ver clasificación',
   'menu.restartModal.title': '¿Seguro que quieres reiniciar tu carrera actual?',
@@ -177,7 +178,7 @@ export const es = {
   'tutorial.welcome.badge': '¡Bienvenido, Míster!',
   'tutorial.welcome.title': '¿Quieres hacer el tutorial guiado?',
   'tutorial.welcome.body':
-    'Te enseñamos en menos de un minuto la formación inicial, cómo montar jugadas en el partido y cómo fichar en la Tienda del Míster.',
+    'Te enseñamos en menos de un minuto cómo elegir formación, encadenar jugadas y combos, resolver disparos en 3 golpes y reforzar tu equipo en la Tienda del Míster.',
   'tutorial.welcome.accept': 'Sí, enséñame',
   'tutorial.welcome.skip': 'Saltar, ya sé jugar',
   'tutorial.prematch.formation.title': 'Formación inicial',
@@ -191,25 +192,25 @@ export const es = {
     'Cuando tengas lista tu formación, pulsa aquí para saltar al césped y empezar el partido.',
   'tutorial.match.squad.title': 'Tu plantilla',
   'tutorial.match.squad.body':
-    'Elige entre 2 y 5 cromos para montar tu jugada. Cada cromo se agota tras jugarlo en el partido.',
-  'tutorial.match.playzone.title': 'Zona de jugada y orden',
+    'Elige entre 2 y 5 cromos para montar tu jugada (cada uno se agota tras jugarlo). Toca «Combos» para ver la pizarra y descubrir combos ocultos (???).',
+  'tutorial.match.playzone.title': 'Encadena tu jugada y combos',
   'tutorial.match.playzone.body':
-    'El orden importa: Salida → Pases → Rematador (último cromo). Pulsa «Combos» para ver sinergias extra.',
-  'tutorial.match.rivalbar.title': 'Barra Rival en vivo',
+    'El orden importa: Salida (POR/DEF) → Construcción (MED) → Remate (último DEL). Combina posiciones y etiquetas para activar combos y desbloquear los ocultos (???).',
+  'tutorial.match.rivalbar.title': 'Barra Rival y disparo en 3 golpes',
   'tutorial.match.rivalbar.body':
-    'Compara tu Peligro estimado frente a la Defensa rival: rojo es Fallo, ámbar es En el alambre (zona ±10% donde decide el azar del portero) y verde es Gol seguro.',
-  'tutorial.match.shoot.title': 'Disparo y Revulsivos',
+    'Al disparar, tu Peligro sube con tensión en 3 golpes (Base → Combo → Talentos) frente a la Defensa rival. Dar ¡Al palo! desgasta un -10% la Barra rival en la siguiente ocasión.',
+  'tutorial.match.shoot.title': '¡Disparar a puerta!',
   'tutorial.match.shoot.body':
-    'Pulsa «¡Disparar a puerta!» para resolver la ocasión. Activa un Revulsivo antes de tirar para un impulso extra.',
-  'tutorial.shop.offers.title': 'Monedas y ofertas',
+    'Pulsa «¡Disparar a puerta!» para resolver los 3 golpes (Base → Combo → Talentos). Cuando fiches revulsivos en la Tienda, podrás activarlos aquí antes de tirar.',
+  'tutorial.shop.offers.title': 'Fichajes y ediciones',
   'tutorial.shop.offers.body':
-    'Usa tus monedas para fichar cromos que mejoren tu 11 titular o abre Sobres para elegir 1 de 3 jugadores.',
+    'Usa tus monedas entre partidos para fichar cromos y ediciones especiales (Foil, Holo, Canterano o Maldito), o abre Sobres para elegir 1 de 3 jugadores.',
   'tutorial.shop.talents.title': 'Talentos',
   'tutorial.shop.talents.body':
-    'Pasivas que multiplican tu Peligro. Se aplican de izquierda a derecha: ordénalos para exprimir tus combos.',
+    'Ficha Talentos pasivos que multiplican tu Peligro en el 3er golpe del disparo. Se aplican de izquierda a derecha: ordénalos para exprimir tus combos.',
   'tutorial.shop.training.title': 'Entrenamiento y Revulsivos',
   'tutorial.shop.training.body':
-    'Sube la Calidad (+5 CAL) de tus cromos clave o repón revulsivos gastados antes del próximo duelo.',
+    'Sube la Calidad (+5 CAL) de tus cromos clave o ficha revulsivos tácticos para usarlos en los momentos decisivos de tus próximos partidos.',
   'tutorial.shop.next.title': 'Siguiente partido',
   'tutorial.shop.next.body':
     'Cuando acabes tus fichajes, pulsa aquí para pasar al siguiente partido de tu división.',
@@ -236,10 +237,10 @@ export const es = {
 
   'tutorial.album.progress.title': 'Colección Permanente',
   'tutorial.album.progress.body':
-    'Cada Talento que descubras en tus carreras queda guardado para siempre en tu Álbum. ¡A ver si los fichas todos!',
+    'Cada Talento que fiches en la Tienda queda guardado para siempre en tu Álbum. ¡Descúbrelos todos entre carreras!',
   'tutorial.album.tabs.title': 'Talentos, Ediciones y Sistemas',
   'tutorial.album.tabs.body':
-    'Explora todos los Talentos con filtros de rareza, las 5 ediciones de cromos y las 4 formaciones tácticas.',
+    'Explora todos los Talentos por rareza, las 5 ediciones de cromos (Normal, Canterano, Foil, Holográfico y Maldito) y las 4 formaciones tácticas.',
 
   'tutorial.rankings.tabs.title': 'Clasificaciones Oficiales',
   'tutorial.rankings.tabs.body':

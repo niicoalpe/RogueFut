@@ -266,6 +266,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
   );
   const [confirmRestartOpen, setConfirmRestartOpen] = useState(false);
   const [dailyTopEntries, setDailyTopEntries] = useState<LeaderboardEntry[]>([]);
+  const [dailyTopLoading, setDailyTopLoading] = useState<boolean>(true);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   const savedRun = useMemo(
@@ -280,6 +281,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
 
   useEffect(() => {
     let active = true;
+    setDailyTopLoading(true);
     backend
       .getRankings({
         scope: 'DAILY',
@@ -289,10 +291,12 @@ export const MainMenu: React.FC<MainMenuProps> = ({
       .then((res) => {
         if (!active) return;
         setDailyTopEntries((res.entries ?? []).slice(0, 3));
+        setDailyTopLoading(false);
       })
       .catch(() => {
         if (!active) return;
         setDailyTopEntries([]);
+        setDailyTopLoading(false);
       });
     return () => {
       active = false;
@@ -1111,7 +1115,25 @@ export const MainMenu: React.FC<MainMenuProps> = ({
               </span>
             </div>
 
-            {dailyTopEntries.length > 0 ? (
+            {dailyTopLoading ? (
+              <div
+                role="status"
+                aria-live="polite"
+                className="py-2 flex flex-col gap-2"
+              >
+                <div className="flex items-center gap-2 text-[12px] font-mono-tabular font-semibold text-indigo-200/85">
+                  <span
+                    className="inline-block w-2 h-2 rounded-full bg-[#818cf8] animate-pulse shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span>{t('menu.dailyTop.loading')}</span>
+                </div>
+                <div className="space-y-1.5" aria-hidden="true">
+                  <div className="h-7 rounded-lg bg-white/[0.06] animate-pulse" />
+                  <div className="h-7 rounded-lg bg-white/[0.05] animate-pulse" />
+                </div>
+              </div>
+            ) : dailyTopEntries.length > 0 ? (
               <div className="divide-y divide-white/15">
                 {dailyTopEntries.map((entry) => {
                   const rowContent = (
