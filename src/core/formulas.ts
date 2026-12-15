@@ -277,12 +277,14 @@ export function resolveDuel(
 ): DuelResolution {
   const clampedE = Math.max(-0.1, Math.min(0.1, varianceE));
   const barraEfectiva = round2(adjustedBarraRival * (1 + clampedE));
-  const paloThreshold = round2(0.9 * barraEfectiva);
+  const finalPeligro = round2(peligro);
+  const rawPaloThreshold = 0.9 * barraEfectiva;
+  const paloThreshold = round2(rawPaloThreshold);
 
   let outcome: DuelOutcome;
-  if (peligro >= barraEfectiva) {
+  if (finalPeligro >= barraEfectiva) {
     outcome = 'GOL';
-  } else if (peligro >= paloThreshold) {
+  } else if (finalPeligro >= rawPaloThreshold || finalPeligro >= paloThreshold) {
     outcome = 'PALO';
   } else {
     outcome = 'PARADA';
@@ -294,7 +296,7 @@ export function resolveDuel(
     varianceE: round2(clampedE),
     barraEfectiva,
     paloThreshold,
-    peligro: round2(peligro),
+    peligro: finalPeligro,
     outcome,
   };
 }

@@ -1963,6 +1963,29 @@ export const GameArena: React.FC<GameArenaProps> = ({
 
   const chanceResetKey = `${matchState.config.seed}:${matchState.history.length}:${matchState.status}`;
 
+  const resetSquadScrollToStart = useCallback(() => {
+    lastScrollRatioRef.current = 0;
+    const el = squadScrollRef.current;
+    if (el) {
+      el.scrollLeft = 0;
+      el.scrollTop = 0;
+      if (typeof el.scrollTo === 'function') {
+        el.scrollTo({ left: 0, top: 0, behavior: 'auto' });
+      }
+    }
+    window.requestAnimationFrame(() => {
+      const target = squadScrollRef.current;
+      if (target) {
+        target.scrollLeft = 0;
+        target.scrollTop = 0;
+        if (typeof target.scrollTo === 'function') {
+          target.scrollTo({ left: 0, top: 0, behavior: 'auto' });
+        }
+      }
+      updateSquadScrollFade();
+    });
+  }, [updateSquadScrollFade]);
+
   useLayoutEffect(() => {
     const seedChanged = prevMatchSeedRef.current !== matchState.config.seed;
     const sigChanged =
@@ -1981,22 +2004,14 @@ export const GameArena: React.FC<GameArenaProps> = ({
       prevMatchSeedRef.current = matchState.config.seed;
       prevExhaustedSigRef.current = exhaustedSignature;
       prevChanceResetKeyRef.current = chanceResetKey;
-      lastScrollRatioRef.current = 0;
-      if (squadScrollRef.current) {
-        squadScrollRef.current.scrollTop = 0;
-        squadScrollRef.current.scrollLeft = 0;
-      }
+      resetSquadScrollToStart();
       updateSquadScrollFade();
       captureSquadRects();
       return;
     }
 
     if (newChanceStarted && !sigChanged) {
-      lastScrollRatioRef.current = 0;
-      if (squadScrollRef.current) {
-        squadScrollRef.current.scrollTop = 0;
-        squadScrollRef.current.scrollLeft = 0;
-      }
+      resetSquadScrollToStart();
       updateSquadScrollFade();
       captureSquadRects();
       return;
@@ -2010,22 +2025,10 @@ export const GameArena: React.FC<GameArenaProps> = ({
     prevExhaustedSigRef.current = exhaustedSignature;
 
     // 1. Volver al inicio de la plantilla tras nueva ocasión (móvil/tablet/PC) o tras reordenar agotadas (tablet/PC)
-    if (squadScrollRef.current) {
-      if (!isMobileVertical && !isMobileLandscape) {
-        squadScrollRef.current.scrollTop = 0;
-        squadScrollRef.current.scrollLeft = 0;
-        lastScrollRatioRef.current = 0;
-      } else if (newChanceStarted) {
-        squadScrollRef.current.scrollLeft = 0;
-        squadScrollRef.current.scrollTop = 0;
-        lastScrollRatioRef.current = 0;
-        window.requestAnimationFrame(() => {
-          if (squadScrollRef.current) {
-            squadScrollRef.current.scrollLeft = 0;
-            updateSquadScrollFade();
-          }
-        });
-      }
+    if (!isMobileVertical && !isMobileLandscape) {
+      resetSquadScrollToStart();
+    } else if (newChanceStarted) {
+      resetSquadScrollToStart();
     }
     updateSquadScrollFade();
 
@@ -2102,6 +2105,7 @@ export const GameArena: React.FC<GameArenaProps> = ({
     isMobileLandscape,
     exhaustedSignature,
     orderedSquad,
+    resetSquadScrollToStart,
     updateSquadScrollFade,
     captureSquadRects,
   ]);

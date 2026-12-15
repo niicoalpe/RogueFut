@@ -1120,6 +1120,18 @@ export function resolvePendingDuel(
     duel = { ...duel, ruletaResult: null };
   }
 
+  if (
+    duel.outcome === 'PARADA' &&
+    duel.peligro < duel.barraEfectiva &&
+    (duel.peligro >= 0.9 * duel.barraEfectiva ||
+      duel.peligro >= duel.paloThreshold)
+  ) {
+    duel = {
+      ...duel,
+      outcome: 'PALO',
+    };
+  }
+
   // Mano de Dios: convierte 1 tiro al PALO por partido en ¡GOL! directo
   const hasManoDeDios =
     activePerks.some((p) => p.specialEffect === 'MANO_DE_DIOS_PALO_GOL') &&

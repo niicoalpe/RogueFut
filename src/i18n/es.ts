@@ -145,7 +145,7 @@ export const es = {
   'menu.daily.title': 'RETO DIARIO',
   'menu.daily.attemptBadge': '1 intento/día',
   'menu.daily.playCta': 'JUGAR',
-  'menu.daily.doneCta': 'LISTO',
+  'menu.daily.doneCta': 'COMPLETADO ✓',
   'menu.daily.nextIn': 'Siguiente:',
   'menu.daily.localSuffix': 'local',
   'menu.rankings.title': '🏆 RANKINGS',

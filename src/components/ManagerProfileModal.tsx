@@ -199,10 +199,23 @@ export const ManagerProfileModal: React.FC<ManagerProfileModalProps> = React.mem
       `${fmtNum(n)} ${
         n === 1 ? tr('dailyStreak.daySingular') : tr('dailyStreak.dayPlural')
       }`;
-    const formatDivShort = (d: number) =>
-      d >= 5
-        ? tr('managerProfile.divInfiniteShort', { season: d - 4 })
+    const formatDivShort = (d: number) => {
+      if (d <= 0) return '—';
+      if (d >= 5) {
+        return tr('divisions.infiniteTier', { season: d - 4 });
+      }
+      const tierKey = (
+        {
+          1: 'divisions.tier1',
+          2: 'divisions.tier2',
+          3: 'divisions.tier3',
+          4: 'divisions.tier4',
+        } as const
+      )[d];
+      return tierKey
+        ? tr(tierKey)
         : tr('managerProfile.divShort', { div: d });
+    };
 
     if (!isOpen || !target) return null;
 

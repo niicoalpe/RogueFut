@@ -1883,10 +1883,12 @@ function computeBarraRival(division, matchNumber, matchType) {
 function resolveDuel(peligro, barraRivalBase, adjustedBarraRival, varianceE) {
 	const clampedE = Math.max(-.1, Math.min(.1, varianceE));
 	const barraEfectiva = round2(adjustedBarraRival * (1 + clampedE));
-	const paloThreshold = round2(.9 * barraEfectiva);
+	const finalPeligro = round2(peligro);
+	const rawPaloThreshold = .9 * barraEfectiva;
+	const paloThreshold = round2(rawPaloThreshold);
 	let outcome;
-	if (peligro >= barraEfectiva) outcome = "GOL";
-	else if (peligro >= paloThreshold) outcome = "PALO";
+	if (finalPeligro >= barraEfectiva) outcome = "GOL";
+	else if (finalPeligro >= rawPaloThreshold || finalPeligro >= paloThreshold) outcome = "PALO";
 	else outcome = "PARADA";
 	return {
 		barraRivalBase,
@@ -1894,7 +1896,7 @@ function resolveDuel(peligro, barraRivalBase, adjustedBarraRival, varianceE) {
 		varianceE: round2(clampedE),
 		barraEfectiva,
 		paloThreshold,
-		peligro: round2(peligro),
+		peligro: finalPeligro,
 		outcome
 	};
 }
@@ -3815,6 +3817,10 @@ function resolvePendingDuel(state, rng) {
 	} else duel = {
 		...duel,
 		ruletaResult: null
+	};
+	if (duel.outcome === "PARADA" && duel.peligro < duel.barraEfectiva && (duel.peligro >= .9 * duel.barraEfectiva || duel.peligro >= duel.paloThreshold)) duel = {
+		...duel,
+		outcome: "PALO"
 	};
 	const hasManoDeDios = activePerks.some((p) => p.specialEffect === "MANO_DE_DIOS_PALO_GOL") && !state.manoDeDiosUsedThisMatch;
 	let nextManoDeDiosUsed = Boolean(state.manoDeDiosUsedThisMatch);

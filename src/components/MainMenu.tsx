@@ -4,7 +4,6 @@ import {
   ArrowRight,
   BookOpen,
   Calendar,
-  CheckCircle2,
   Clock,
   Coins,
   Download,
@@ -363,8 +362,11 @@ export const MainMenu: React.FC<MainMenuProps> = ({
     ? t('divisions.infiniteTier', { season: infiniteSavedSeason })
     : localizedDivisionTier;
   const continueButtonSubtitle = `${continueButtonDivisionLabel} · ${activeMatchLabel}`;
+  const isPostPromotionShop =
+    savedRun?.phase === 'SHOP' &&
+    Boolean(savedRun.lastRewards?.isDivisionBossWin);
   const isCurrentMatchWon =
-    savedRun?.phase === 'SHOP' ||
+    (savedRun?.phase === 'SHOP' && !isPostPromotionShop) ||
     savedRun?.phase === 'PROMOTED' ||
     (savedRun?.phase === 'POST_MATCH' &&
       savedRun.matchState?.status === 'VICTORIA');
@@ -897,12 +899,11 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                 <div className="shrink-0">
                   {dailyLockoutRecord ? (
                     <span
-                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#34d399] text-slate-950 font-mono-tabular ${
+                      className={`inline-flex items-center px-2 py-0.5 rounded-lg bg-[#34d399] text-slate-950 font-mono-tabular ${
                         isMobileLandscape ? 'text-[11px]' : 'text-[10px] sm:text-[11px]'
                       } font-black leading-tight whitespace-nowrap`}
                     >
-                      <CheckCircle2 className="w-3 h-3 shrink-0" aria-hidden="true" />
-                      <span>{t('menu.daily.doneCta')}</span>
+                      {t('menu.daily.doneCta')}
                     </span>
                   ) : (
                     <span

@@ -294,7 +294,7 @@ export const ActivePerksBar: React.FC<ActivePerksBarProps> = ({
                     >
                       <PerkIllustration perk={perk} className="w-full h-full" />
                     </div>
-                    <div className={`font-display text-lg font-bold leading-tight break-words min-w-0 ${rarityStyle.nameClass}`}>
+                    <div className={`font-display text-lg font-bold leading-tight break-normal min-w-0 ${rarityStyle.nameClass}`}>
                       {perkText.name}
                     </div>
                   </div>

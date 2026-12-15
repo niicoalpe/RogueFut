@@ -1057,10 +1057,10 @@ export const PerksMedalRack: React.FC<PerksMedalRackProps> = React.memo(
                       )}
 
                       <div
-                        className={`font-display font-bold leading-[1.1] break-words w-full ${
+                        className={`font-display font-bold leading-[1.1] break-normal w-full ${
                           compactEmbedded
-                            ? 'text-[12px]'
-                            : 'text-[12.5px] pc:text-[13px] xl:text-[14px]'
+                            ? 'text-[11px]'
+                            : 'text-[11.5px] pc:text-[12.5px] xl:text-[13.5px]'
                         } ${rarityStyle.nameClass}`}
                       >
                         {perkText.name}

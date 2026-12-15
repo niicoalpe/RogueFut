@@ -2719,7 +2719,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                             <PerkIllustration perk={perk} className="w-full h-full" />
                           </div>
                           <div className="min-w-0 space-y-0.5">
-                            <div className="text-[11px] font-bold text-white leading-tight break-words">
+                            <div className="text-[11px] font-bold text-white leading-tight break-normal">
                               {perkText.name}
                             </div>
                             <div className="flex flex-wrap items-center gap-1">

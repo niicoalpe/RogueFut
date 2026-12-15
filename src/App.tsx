@@ -1377,7 +1377,7 @@ export default function App() {
     [verifyAndSubmitRun, t]
   );
 
-  const handleAbandonRun = useCallback(() => {
+  const abandonActiveRunToGameOver = useCallback((): boolean => {
     let targetRun: RunState | null = null;
     if (appView === 'game' && runStateRef.current.phase !== 'GAME_OVER') {
       targetRun = runStateRef.current;
@@ -1386,6 +1386,7 @@ export default function App() {
       if (saved && saved.runState.phase !== 'GAME_OVER') {
         targetRun = saved.runState;
         decisionLogRef.current = [...saved.decisionLog];
+        setUiRunMeta(loadUiRunMeta(saved.runState.runSeed));
       }
     }
 
@@ -1404,19 +1405,28 @@ export default function App() {
       } else {
         verifyAndSubmitRun(ended);
       }
-      return;
+      return true;
     }
 
-    handleRestartRun();
-    setAppView('menu');
+    return false;
   }, [
     appView,
     commitRun,
     finalizeAndVerifyDailyRun,
-    handleRestartRun,
     recordDecision,
     verifyAndSubmitRun,
   ]);
+
+  const handleAbandonRun = useCallback(() => {
+    if (abandonActiveRunToGameOver()) return;
+    handleRestartRun();
+    setAppView('menu');
+  }, [abandonActiveRunToGameOver, handleRestartRun]);
+
+  const handleNewRunFromMenu = useCallback(() => {
+    if (abandonActiveRunToGameOver()) return;
+    handleNewCareer();
+  }, [abandonActiveRunToGameOver, handleNewCareer]);
 
   const handleToggleCard = useCallback(
     (cardId: string) => {
@@ -1749,7 +1759,7 @@ export default function App() {
           serverClockOffsetMs={serverClockOffsetMs}
           onDailyRollover={refreshDailyDateKey}
           soundEnabled={soundEnabled || musicEnabled}
-          onNewRun={handleNewCareer}
+          onNewRun={handleNewRunFromMenu}
           onContinueRun={handleContinueRun}
           onDismissObsoleteSavedRun={handleDismissObsoleteSavedRun}
           onDailyChallenge={() => setDailyModalOpen(true)}

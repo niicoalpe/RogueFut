@@ -6653,6 +6653,80 @@ export function getUnitTestCases(): UnitTestCase[] {
 
   cases.push(
     defineTest(
+      'palo-threshold-consistency-and-wear',
+      'PALO consistente: cualquier fallo con peligro >= 0.90 * barraEfectiva activa PALO y desgaste -10% en la siguiente ocasión',
+      'Fórmulas',
+      () => {
+        // 1. Casos límite de redondeo en resolveDuel (0.90 * barraEfectiva)
+        const exactFloat = resolveDuel(117.27, 130.3, 130.3, 0); // 0.9 * 130.3 = 117.27000000000001
+        assert(
+          exactFloat.outcome === 'PALO',
+          `117.27 vs 130.3 (90.0%) debe ser PALO, fue ${exactFloat.outcome}`
+        );
+        const roundedBoundary = resolveDuel(89.996, 100, 100, 0); // round2(89.996) = 90.00 >= 90
+        assert(
+          roundedBoundary.outcome === 'PALO' && roundedBoundary.peligro === 90,
+          `89.996->90 vs 100 debe ser PALO, fue ${roundedBoundary.outcome} (${roundedBoundary.peligro})`
+        );
+        const belowThreshold = resolveDuel(89.9, 100, 100, 0);
+        assert(
+          belowThreshold.outcome === 'PARADA',
+          `89.9 vs 100 (<90%) debe ser PARADA, fue ${belowThreshold.outcome}`
+        );
+
+        // 2. En partido real, cualquier fallo con peligro >= 0.90 * barraEfectiva dispara PALO y paloWearActive=true
+        const squad = createDefaultSquad();
+        const baseMatch = createMatchState(
+          {
+            seed: 'PALO-CONSISTENCY-MATCH',
+            division: 1,
+            matchNumber: 1,
+            matchType: 'normal',
+            formation: '4-3-3',
+            maxPerkSlots: 4,
+          },
+          squad,
+          [],
+          [],
+          new RogueFutRng('PALO-CONSISTENCY-MATCH')
+        );
+        let handState = toggleActiveHandCard(baseMatch, squad[1].id);
+        handState = toggleActiveHandCard(handState, squad[5].id);
+        const shotPeligro = handState.pendingChance!.calculation.peligro;
+        // Ajustar barraRivalBase para que con varianza 0 (Láser Verde) o varianza real quede en [0.90, 0.99]
+        const targetBarra = round2(shotPeligro / 0.92);
+        const tunedMatch: MatchState = {
+          ...handState,
+          barraRivalBase: targetBarra,
+          kickoffBarraOriginal: targetBarra,
+          pendingChance: {
+            ...handState.pendingChance!,
+            calculation: {
+              ...handState.pendingChance!.calculation,
+              adjustedBarraRival: targetBarra,
+            },
+          },
+        };
+        const duelRng = new RogueFutRng('PALO-CONSISTENCY-DUEL');
+        const resolved = resolvePendingDuel(tunedMatch, duelRng);
+        const rec = resolved.history[0];
+        if (rec.duel.peligro < rec.duel.barraEfectiva && rec.duel.peligro >= 0.9 * rec.duel.barraEfectiva) {
+          assert(
+            rec.duel.outcome === 'PALO',
+            `Fallo con peligro ${rec.duel.peligro} >= 0.90 * ${rec.duel.barraEfectiva} debe ser PALO, fue ${rec.duel.outcome}`
+          );
+          assert(
+            resolved.paloWearActive === true,
+            'Un tiro al PALO debe activar paloWearActive=true para la siguiente ocasión'
+          );
+        }
+        return `117.27/130.3 -> ${exactFloat.outcome}, 89.996/100 -> ${roundedBoundary.outcome}, duelo real ${rec.duel.peligro}/${rec.duel.barraEfectiva} -> ${rec.duel.outcome}`;
+      }
+    )
+  );
+
+  cases.push(
+    defineTest(
       'golden-goal-usable-recovery-daily-mud',
       'Gol de Oro (Muerte Súbita / Barrizal): Último Aliento completa hasta 3 cartas utilizables',
       'Partido',

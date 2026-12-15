@@ -147,7 +147,7 @@ export const en: Record<TranslationKey, string> = {
   'menu.daily.title': 'DAILY CHALLENGE',
   'menu.daily.attemptBadge': '1 attempt/day',
   'menu.daily.playCta': 'PLAY',
-  'menu.daily.doneCta': 'DONE',
+  'menu.daily.doneCta': 'COMPLETED ✓',
   'menu.daily.nextIn': 'Next:',
   'menu.daily.localSuffix': 'local',
   'menu.rankings.title': '🏆 LEADERBOARDS',
