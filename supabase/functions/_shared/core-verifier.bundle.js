@@ -3233,6 +3233,17 @@ const STARTER_TAG_BLUEPRINTS_BY_POSITION = {
 	],
 	DEL: [["Crack", "Tanque"], ["Canterano", "Crack"]]
 };
+function normalizeStarterName(name) {
+	return name.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ");
+}
+function extractStarterSurnames(name) {
+	const parts = normalizeStarterName(name).split(" ").filter(Boolean);
+	if (parts.length === 0) return [];
+	const lastWord = parts[parts.length - 1];
+	if (parts.length === 1) return [lastWord];
+	const fullSurname = parts.slice(1).join(" ");
+	return fullSurname === lastWord ? [lastWord] : [fullSurname, lastWord];
+}
 /**
 * Generates a genuinely randomized Starting XI whose composition matches the formation
 * (4-4-2: 1/4/4/2 · 4-3-3: 1/4/3/3 · 3-5-2: 1/3/5/2 · 5-3-2: 1/5/3/2)
@@ -3247,21 +3258,29 @@ function createProceduralStartingSquad(rng, formation = "4-4-2") {
 		DEL: 0
 	};
 	const usedNames = /* @__PURE__ */ new Set();
+	const usedSurnames = /* @__PURE__ */ new Set();
+	const hasNameOrSurnameConflict = (candidate) => {
+		const normalized = normalizeStarterName(candidate);
+		if (normalized && usedNames.has(normalized)) return true;
+		for (const surname of extractStarterSurnames(candidate)) if (surname && usedSurnames.has(surname)) return true;
+		return false;
+	};
 	return getFormationStarterPositions(formation).map((position, idx) => {
 		let pool = s.pick(INTERNATIONAL_PLAYER_POOLS);
 		let fullName = `${s.pick(pool.firstNames)} ${s.pick(pool.lastNames)}`;
 		let guard = 0;
-		while (usedNames.has(fullName) && guard < 64) {
+		while (hasNameOrSurnameConflict(fullName) && guard < 64) {
 			pool = s.pick(INTERNATIONAL_PLAYER_POOLS);
 			fullName = `${s.pick(pool.firstNames)} ${s.pick(pool.lastNames)}`;
 			guard++;
 		}
-		if (usedNames.has(fullName)) {
+		if (usedNames.has(normalizeStarterName(fullName))) {
 			let suffix = 2;
-			while (usedNames.has(`${fullName} ${suffix}`)) suffix++;
+			while (usedNames.has(normalizeStarterName(`${fullName} ${suffix}`))) suffix++;
 			fullName = `${fullName} ${suffix}`;
 		}
-		usedNames.add(fullName);
+		usedNames.add(normalizeStarterName(fullName));
+		for (const surname of extractStarterSurnames(fullName)) if (surname) usedSurnames.add(surname);
 		const calidadRange = position === "DEL" ? [29, 37] : position === "MED" ? [26, 34] : position === "POR" ? [22, 29] : [21, 29];
 		const fisicoRange = position === "DEF" ? [68, 84] : position === "DEL" ? [64, 80] : position === "POR" ? [62, 78] : [55, 76];
 		const mentalidadRange = [60, 84];

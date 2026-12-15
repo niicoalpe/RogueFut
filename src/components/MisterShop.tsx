@@ -552,9 +552,8 @@ export const MisterShop: React.FC<MisterShopProps> = ({
               const isDiscounted = effectivePrice < offer.price;
               const canBuy = !offer.sold && coins >= effectivePrice && hasMatchingPosition;
               const { editionLabel, filteredTags } = getCardDisplayMeta(offer.card, activeLang);
-              const primaryTrait = offer.card.trait?.trim() || null;
               const fallbackEffect =
-                filteredTags.length === 0 && !primaryTrait
+                filteredTags.length === 0
                   ? EDITION_META_I18N[activeLang][offer.card.edition].effect
                   : null;
 
@@ -631,7 +630,6 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                     ) : (
                       <CardMetaLine
                         tags={filteredTags}
-                        trait={primaryTrait ?? undefined}
                         lang={activeLang}
                         isDarkSurface
                       />
@@ -1209,7 +1207,6 @@ export const MisterShop: React.FC<MisterShopProps> = ({
 
                     <CardMetaLine
                       tags={filteredTags}
-                      trait={offer.card.trait}
                       lang={activeLang}
                       isDarkSurface
                     />
@@ -1661,9 +1658,8 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                 const isDiscounted = effectivePrice < offer.price;
                 const canBuy = !offer.sold && coins >= effectivePrice && hasMatchingPosition;
                 const { editionLabel, filteredTags } = getCardDisplayMeta(offer.card, activeLang);
-                const primaryTrait = offer.card.trait?.trim() || null;
                 const fallbackEffect =
-                  filteredTags.length === 0 && !primaryTrait
+                  filteredTags.length === 0
                     ? EDITION_META_I18N[activeLang][offer.card.edition].effect
                     : null;
 
@@ -1740,7 +1736,6 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                       ) : (
                         <CardMetaLine
                           tags={filteredTags}
-                          trait={primaryTrait ?? undefined}
                           lang={activeLang}
                           isDarkSurface
                         />
@@ -2597,7 +2592,7 @@ export const MisterShop: React.FC<MisterShopProps> = ({
                         }`}
                       >
                         <PitchCollectibleCard
-                          card={offer.card}
+                          card={{ ...offer.card, trait: undefined }}
                           orderNumber={idx + 1}
                           isFinisher={false}
                           disabled={offer.sold}

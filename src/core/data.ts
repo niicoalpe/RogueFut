@@ -353,6 +353,24 @@ const STARTER_TAG_BLUEPRINTS_BY_POSITION: Record<
     ['Canterano', 'Crack'],
   ],
 };
+function normalizeStarterName(name: string): string {
+  return name
+    .trim()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ');
+}
+
+function extractStarterSurnames(name: string): string[] {
+  const parts = normalizeStarterName(name).split(' ').filter(Boolean);
+  if (parts.length === 0) return [];
+  const lastWord = parts[parts.length - 1];
+  if (parts.length === 1) return [lastWord];
+  const fullSurname = parts.slice(1).join(' ');
+  return fullSurname === lastWord ? [lastWord] : [fullSurname, lastWord];
+}
+
 /**
  * Generates a genuinely randomized Starting XI whose composition matches the formation
  * (4-4-2: 1/4/4/2 · 4-3-3: 1/4/3/3 · 3-5-2: 1/3/5/2 · 5-3-2: 1/5/3/2)
@@ -369,22 +387,35 @@ export function createProceduralStartingSquad(
   const s = rng.stream('partido');
   const positionSeen: Record<PlayerCard['position'], number> = { POR: 0, DEF: 0, MED: 0, DEL: 0 };
   const usedNames = new Set<string>();
+  const usedSurnames = new Set<string>();
+
+  const hasNameOrSurnameConflict = (candidate: string): boolean => {
+    const normalized = normalizeStarterName(candidate);
+    if (normalized && usedNames.has(normalized)) return true;
+    for (const surname of extractStarterSurnames(candidate)) {
+      if (surname && usedSurnames.has(surname)) return true;
+    }
+    return false;
+  };
 
   return getFormationStarterPositions(formation).map((position, idx) => {
     let pool = s.pick(INTERNATIONAL_PLAYER_POOLS);
     let fullName = `${s.pick(pool.firstNames)} ${s.pick(pool.lastNames)}`;
     let guard = 0;
-    while (usedNames.has(fullName) && guard < 64) {
+    while (hasNameOrSurnameConflict(fullName) && guard < 64) {
       pool = s.pick(INTERNATIONAL_PLAYER_POOLS);
       fullName = `${s.pick(pool.firstNames)} ${s.pick(pool.lastNames)}`;
       guard++;
     }
-    if (usedNames.has(fullName)) {
+    if (usedNames.has(normalizeStarterName(fullName))) {
       let suffix = 2;
-      while (usedNames.has(`${fullName} ${suffix}`)) suffix++;
+      while (usedNames.has(normalizeStarterName(`${fullName} ${suffix}`))) suffix++;
       fullName = `${fullName} ${suffix}`;
     }
-    usedNames.add(fullName);
+    usedNames.add(normalizeStarterName(fullName));
+    for (const surname of extractStarterSurnames(fullName)) {
+      if (surname) usedSurnames.add(surname);
+    }
 
     const calidadRange =
       position === 'DEL'
